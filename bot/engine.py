@@ -37,7 +37,8 @@ DEFAULTS = {
 LIMIT_PAUSE = 60 * 60          # Instagram kısıtlarsa hesap bu kadar dinlenir
 FOLLOW_REFRESH = 12 * 3600     # takip listesi bu sıklıkla yenilenir
 SHARED_SKIP = 3 * 60           # bir kişiyi başka hesap az önce kontrol ettiyse atla
-MAX_SLOW = 8.0                 # kısıt gelince tarama en fazla bu kat yavaşlar
+MAX_SLOW = 8.0
+REQUESTS_EVERY = 10 * 60       # gelen takip istekleri bu sıklıkla sayılır                 # kısıt gelince tarama en fazla bu kat yavaşlar
 
 
 def _limited(e: Exception) -> bool:
@@ -81,6 +82,10 @@ class Worker:
         self.login_task: asyncio.Task | None = None
         self.scan_task: asyncio.Task | None = None
         self.setup_task: asyncio.Task | None = None
+        self.req_task: asyncio.Task | None = None
+        self.requests: int | None = None    # gelen takip isteği sayısı
+        self.requests_more = False
+        self.requests_at = 0.0
         self.next_follow_at = 0.0
         self.login_wake = asyncio.Event()
         self.wake = asyncio.Event()
@@ -395,6 +400,7 @@ class Engine:
                     self._drop(u)
                 w = Worker(row, self.make_insta(row))
                 w.scan_task = self._spawn(self._scan_loop(w))
+                w.req_task = self._spawn(self._requests_loop(w))
                 w.setup_task = None
             else:
                 w.active = bool(row["active"])
@@ -407,7 +413,7 @@ class Engine:
     def _drop(self, username):
         w = self.workers.pop(username, None)
         if w:
-            for t in (w.login_task, w.scan_task, w.setup_task):
+            for t in (w.login_task, w.scan_task, w.setup_task, w.req_task):
                 if t:
                     t.cancel()
 
@@ -492,6 +498,24 @@ class Engine:
             f"🛑 @{w.username} Instagram tarafından kısıtlandı ({where}). 1 saat dinlenecek, "
             f"sonra tarama {w.slow:g} kat yavaş devam edecek. Diğer hesaplar çalışıyor."
         )
+
+    # ---------- gelen takip istekleri ----------
+    async def _requests_loop(self, w: Worker):
+        while self.workers.get(w.username) is w:
+            if not (w.ready and self.working(w)):
+                await asyncio.sleep(30)
+                continue
+            try:
+                w.requests, w.requests_more = await w.call(w.insta.pending_requests)
+                w.requests_at = time.time()
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                if _limited(e):
+                    await self._on_limit(w, "istek sayımı")
+                else:
+                    log.warning("@%s takip istekleri okunamadı: %s", w.username, e)
+            await asyncio.sleep(REQUESTS_EVERY + random.uniform(0, 120))
 
     # ---------- tarama ----------
     def _can_scan(self, w: Worker) -> bool:

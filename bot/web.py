@@ -137,6 +137,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "paused_left": max(0, int(w.paused_until - now)),
                 "login_left": 0 if w.insta.logged_in else max(0, int(w.next_login_at - now)),
                 "setup": setup,
+                "requests": w.requests,
+                "requests_more": w.requests_more,
             })
 
         max_age = engine.setting("queue_max_min") * 60

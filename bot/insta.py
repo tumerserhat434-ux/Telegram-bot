@@ -201,6 +201,20 @@ class Insta:
     def set_private(self):
         return self._call(self.cl.account_set_private)
 
+    def pending_requests(self, max_pages: int = 25) -> tuple[int, bool]:
+        """Hesaba gelen, onay bekleyen takip isteği sayısı. (sayı, daha_fazlası_var_mı)"""
+        def fetch():
+            total, max_id = 0, None
+            for _ in range(max_pages):
+                params = {"max_id": max_id} if max_id else {}
+                res = self.cl.private_request("friendships/pending/", params=params)
+                total += len(res.get("users", []) or [])
+                max_id = res.get("next_max_id")
+                if not max_id:
+                    return total, False
+            return total, True
+        return self._call(fetch)
+
     def user_posts(self, user_pk: str, amount: int = 12) -> list[dict]:
         """Kişinin profilindeki en yeni medyalar (tek istek)."""
         def fetch():

@@ -241,6 +241,7 @@
   .grid3 label { font-size: 11.5px; color: var(--hint); font-weight: 600; display: grid; gap: 4px; }
   .grid3 .field { height: 42px; padding: 0 10px; text-align: center; }
   .rowsw { display: flex; justify-content: space-between; align-items: center; padding: 2px 2px; }
+  .reqline { margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--link); }
   .setupbox { margin: 8px 0 0 54px; font-size: 12.5px; color: var(--hint); }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .proxyrow .field { min-width: 0; }
@@ -675,6 +676,7 @@ function renderIG() {
           <div class="usage"><i style="width:${pct}%"></i></div>
           ${line2 ? `<div class="desc">${esc(line2)}</div>` : ""}
           ${scanTxt ? `<div class="desc">${esc(scanTxt)}</div>` : ""}
+          ${a.requests != null ? `<div class="reqline">📩 ${a.requests ? "+" + a.requests + (a.requests_more ? "+" : "") : "0"} takip isteği</div>` : ""}
           ${a.scanning ? `<div class="scanbar"><i style="width:${scanPct}%"></i></div>` : ""}
         </div>
         <button class="iconbtn del" data-deligu="${esc(a.username)}" aria-label="Sil">${icon("trash")}</button>
