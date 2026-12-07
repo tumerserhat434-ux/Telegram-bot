@@ -655,7 +655,9 @@ function renderIG() {
     const open = openCards.has(a.username);
     const su = a.setup;
     let suHtml = "";
-    if (su && su.status !== "done") {
+    if (su && su.status === "done" && su.log) {
+      suHtml = `<div class="setupbox"><div class="desc err">${esc(su.log)}</div></div>`;
+    } else if (su && su.status !== "done") {
       let t = su.status === "profile" ? "🛠 Profil düzenleniyor…"
         : su.status === "queue" ? "🛠 Takip listesi hazırlanıyor…"
         : `👥 Takip ${su.followed}/${su.total} · bugün ${su.today}/${su.daily_max}` +
@@ -695,7 +697,10 @@ function renderIG() {
           <button class="btn ghost" data-follows="${esc(a.username)}">${icon("refresh")}Takip yenile</button>
           <button class="btn danger" data-deligu="${esc(a.username)}">${icon("trash")}Sil</button>
         </div>
-        ${su && su.status !== "done" ? `<button class="btn danger" data-cancelsetup="${esc(a.username)}" style="height:40px">Hazırlığı iptal et</button>` : ""}
+        ${su ? `<div class="btns">
+          <button class="btn ghost" data-retryprofile="${esc(a.username)}" style="height:40px">${icon("refresh")}Profili tekrar dene</button>
+          ${su.status !== "done" ? `<button class="btn danger" data-cancelsetup="${esc(a.username)}" style="height:40px">Hazırlığı iptal et</button>` : ""}
+        </div>` : ""}
       </div>
     </div>`;
   }).join("");
@@ -869,6 +874,8 @@ document.addEventListener("click", async e => {
   } else if (d.deligu) {
     if (await confirmBox(`@${d.deligu} hesabı silinsin mi?`))
       run(() => api(`/api/ig/${enc(d.deligu)}`, { method: "DELETE" }), "Hesap silindi");
+  } else if (d.retryprofile) {
+    run(() => post(`/api/setup/${enc(d.retryprofile)}/retry`, {}), "Profil tekrar düzenlenecek");
   } else if (d.cancelsetup) {
     if (await confirmBox(`@${d.cancelsetup} hazırlığı iptal edilsin mi? (Yapılan takipler geri alınmaz)`))
       run(() => api(`/api/setup/${enc(d.cancelsetup)}`, { method: "DELETE" }), "Hazırlık iptal edildi");

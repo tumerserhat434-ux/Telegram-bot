@@ -49,6 +49,20 @@ def _short(e: Exception) -> str:
     return f"{type(e).__name__}: {e}"[:200]
 
 
+def _explain(e: Exception) -> str:
+    """Instagram profil hatalarını anlaşılır Türkçeye çevirir."""
+    s = f"{type(e).__name__} {e}"
+    if "ContactPoint" in s or "email or confirmed phone" in s:
+        return ("hesapta onaylı e-posta/telefon yok. Instagram uygulamasından "
+                "Ayarlar → Hesap Merkezi → Kişisel bilgiler kısmına e-posta veya telefon ekleyip onayla")
+    if "Business Accounts can't be private" in s or "can't be private" in s:
+        return ("işletme hesabı gizli olamaz. Uygulamadan Ayarlar → Hesap türü ve araçlar → "
+                "Kişisel hesaba geç, sonra tekrar dene")
+    if "username" in s.lower() and ("taken" in s.lower() or "isn't available" in s.lower() or "not available" in s.lower()):
+        return "bu kullanıcı adı alınmış, başka bir ad dene"
+    return _short(e)
+
+
 class Worker:
     """Tek bir Instagram hesabı ve çalışma durumu."""
 
@@ -197,6 +211,17 @@ class Engine:
         self.wake_all()
         return ok
 
+    def retry_profile(self, username: str) -> bool:
+        s = self.db.setup_get(username)
+        if not s:
+            return False
+        self.db.setup_update(username, status="profile", log="")
+        self.ensure_setups()
+        w = self.workers.get(username)
+        if w:
+            w.wake.set()
+        return True
+
     async def _setup_loop(self, w: Worker):
         while self.workers.get(w.username) is w:
             s = self.db.setup_get(w.username)
@@ -233,15 +258,15 @@ class Engine:
             except Exception as e:  # noqa: BLE001
                 if _limited(e):
                     raise
-                errs.append(f"{name}: {_short(e)}")
+                errs.append(f"{name}: {_explain(e)}")
             await asyncio.sleep(random.uniform(5, 15))
 
         if s["photo"]:
             await step("profil fotoğrafı", w.insta.change_picture, s["photo"])
-        fields = {k: s[k] for k in ("full_name", "bio") if s[k]}
-        if fields:
-            await step("ad soyad / biyografi", w.insta.edit_profile,
-                       **{"full_name" if k == "full_name" else "biography": v for k, v in fields.items()})
+        if s["full_name"]:
+            await step("ad soyad", w.insta.set_full_name, s["full_name"])
+        if s["bio"]:
+            await step("biyografi", w.insta.set_bio, s["bio"])
         if s["private"]:
             await step("gizli profil", w.insta.set_private)
 
@@ -258,12 +283,15 @@ class Engine:
                 except Exception as e:  # noqa: BLE001
                     if _limited(e):
                         raise
-                    errs.append(f"kullanıcı adı: {_short(e)}")
+                    errs.append(f"kullanıcı adı: {_explain(e)}")
 
-        self.db.setup_update(u, status="queue", log="; ".join(errs)[:500])
+        # takip listesi daha önce hazırlandıysa (profil tekrar denendi) kaldığı yerden devam et
+        nxt = "follow" if sum(self.db.fq_counts(u).values()) else "queue"
+        self.db.setup_update(u, status=nxt, log="; ".join(errs)[:500])
         msg = f"🛠 @{u} profil düzenlendi: " + (", ".join(done) or "değişiklik yok")
         if errs:
-            msg += "\n⚠️ Yapılamayan: " + "; ".join(errs)
+            msg += "\n⚠️ Yapılamayan:\n• " + "\n• ".join(errs)
+            msg += "\n\nDüzelttikten sonra panelde hesabın kartından “Profili tekrar dene”ye bas."
         await self.notify(msg)
 
         if renamed:

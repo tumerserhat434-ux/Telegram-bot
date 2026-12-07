@@ -305,6 +305,9 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         engine.ensure_setups()
         return ok()
 
+    async def setup_retry(request):
+        return ok() if engine.retry_profile(request.match_info["u"]) else bad("Hazırlık bulunamadı")
+
     async def setup_cancel(request):
         return ok() if engine.cancel_setup(request.match_info["u"]) else bad("Hazırlık bulunamadı")
 
@@ -368,6 +371,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         web.post("/api/proxy/test", proxy_test),
         web.post("/api/setup", setup_create),
         web.delete("/api/setup/{u}", setup_cancel),
+        web.post("/api/setup/{u}/retry", setup_retry),
         web.post("/api/comments", add_comments),
         web.post("/api/comments/clear", clear_comments),
         web.delete("/api/comments/{id:\\d+}", delete_comment),

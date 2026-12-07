@@ -177,6 +177,27 @@ class Insta:
         self.cl.dump_settings(self.session_file)
         return res
 
+    def set_bio(self, bio: str):
+        """Biyografi ayrı istekle gider; onaylı e-posta/telefon gerektirmez."""
+        return self._call(self.cl.account_set_biography, bio)
+
+    def set_full_name(self, full_name: str):
+        try:
+            return self.edit_profile(full_name=full_name)
+        except Exception as e:  # noqa: BLE001
+            if "ContactPoint" not in type(e).__name__ and "email or confirmed phone" not in str(e):
+                raise
+            # Onaylı e-posta/telefon yoksa uygulamanın sadece isim güncelleyen isteğini dene
+            def fallback():
+                return self.cl.private_request(
+                    "accounts/update_profile_name/",
+                    self.cl.with_default_data({"first_name": full_name}),
+                )
+            try:
+                return self._call(fallback)
+            except Exception:  # noqa: BLE001
+                raise e
+
     def set_private(self):
         return self._call(self.cl.account_set_private)
 
