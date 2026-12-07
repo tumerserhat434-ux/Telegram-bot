@@ -677,6 +677,7 @@ function renderIG() {
           ${scanTxt ? `<div class="desc">${esc(scanTxt)}</div>` : ""}
           ${a.scanning ? `<div class="scanbar"><i style="width:${scanPct}%"></i></div>` : ""}
         </div>
+        <button class="iconbtn del" data-deligu="${esc(a.username)}" aria-label="Sil">${icon("trash")}</button>
         <button class="switch ${a.active ? "on" : ""}" data-igtoggle="${esc(a.username)}" aria-label="Aktif"></button>
       </div>
       ${a.error && !["ready", "rest"].includes(a.status) ? `<div class="desc err" style="font-size:12.5px;margin:8px 0 0 54px">${esc(a.error)}</div>` : ""}
