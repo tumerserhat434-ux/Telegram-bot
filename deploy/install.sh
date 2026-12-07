@@ -13,11 +13,30 @@ echo "📦 Sistem paketleri kuruluyor..."
 apt-get update -y >/dev/null
 apt-get install -y python3 python3-venv python3-pip git curl >/dev/null
 
-python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' \
-  || { echo "❌ Python 3.10 veya üstü gerekli (Ubuntu 22.04+ önerilir)"; exit 1; }
-
-echo "🐍 Python ortamı hazırlanıyor..."
-[ -d .venv ] || python3 -m venv .venv
+# instagrapi Python 3.11+ ister. Sistemde yoksa (ör. Ubuntu 22.04'te 3.10 var) 3.11 kurulur.
+find_py() {
+  for c in python3.13 python3.12 python3.11 python3; do
+    if command -v "$c" >/dev/null && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)'; then
+      echo "$c"; return 0
+    fi
+  done
+  return 1
+}
+PY="$(find_py || true)"
+if [ -z "$PY" ]; then
+  echo "🐍 Python 3.11 kuruluyor (sistemdeki sürüm eski)..."
+  apt-get install -y software-properties-common >/dev/null
+  add-apt-repository -y ppa:deadsnakes/ppa >/dev/null
+  apt-get update -y >/dev/null
+  apt-get install -y python3.11 python3.11-venv >/dev/null
+  PY=python3.11
+fi
+echo "🐍 Python ortamı hazırlanıyor ($($PY --version))..."
+# eski/yanlış sürümle kurulmuş ortam varsa sil
+if [ -d .venv ] && ! .venv/bin/python -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+  rm -rf .venv
+fi
+[ -d .venv ] || "$PY" -m venv .venv
 .venv/bin/pip install -q --upgrade pip
 .venv/bin/pip install -q -r requirements.txt
 

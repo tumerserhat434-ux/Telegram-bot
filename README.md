@@ -30,7 +30,7 @@ git clone -b claude/kind-brown-g15m2h https://github.com/tumerserhat434-ux/Teleg
 cd postbot
 bash deploy/install.sh
 ```
-Kurulum token'ı ve Telegram ID'ni sorar, botu 7/24 çalışan bir servis (`postbot`) olarak başlatır.
+Gerekirse Python 3.11'i kendisi kurar (Ubuntu 22.04'te 3.10 var). Token'ı ve Telegram ID'ni sorar, botu 7/24 çalışan bir servis (`postbot`) olarak başlatır.
 
 ### 3) Butonlu paneli aç
 ```bash
