@@ -14,7 +14,7 @@ Listeye eklediğin Instagram hesaplarını sürekli kontrol eder, **yeni bir Ree
 - Telegram'da **@BotFather** → `/newbot` → token'ı kopyala.
 - **@userinfobot**'a yazıp kendi Telegram ID'ni öğren.
 
-### 2) Kodu çalıştır (bilgisayar / VPS / sunucu)
+### 2) Kodu çalıştır (bilgisayar / VPS / sunucu) — Python 3.11 veya üstü gerekir
 ```bash
 git clone <bu repo>
 cd Telegram-bot
