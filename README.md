@@ -12,7 +12,7 @@ yorum yapar. Her şeyi telefondan Telegram botu ve butonlu panel ile yönetirsin
    Sırası gelen hesap dinlenmedeyse veya limiti dolduysa sıradaki hesap atar.
 6. **Saatlik limit hesap başınadır** (örn. 8) ve saate yayılır: yaklaşık 7,5 dakikada bir, rastgele kaydırmalı.
 7. Her hesap **3 saat çalışır, 1 saat dinlenir.** Dinlenmeler hesaplar arasında kaydırılır, hepsi aynı anda dinlenmez.
-8. Kuyrukta **2 saat** içinde yorumlanamayan post düşer.
+8. Kuyrukta **1 saat** içinde yorumlanamayan post düşer. Arka arkaya post atan kişinin **1 saatte en fazla 2 postuna** yorum atılır.
 9. Sadece bot başladıktan SONRA atılan postlara yorum yapılır. **Reels'e yorum yapılmaz.**
 10. Instagram bir hesabı kısıtlarsa o hesap 1 saat dinlenir, sonra **otomatik olarak daha yavaş** tarar.
 

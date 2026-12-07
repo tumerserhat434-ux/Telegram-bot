@@ -26,6 +26,7 @@ LIMITS = {
     "work_min": (30, 720),
     "rest_min": (0, 300),
     "queue_max_min": (10, 720),
+    "target_hourly_max": (1, 10),
     "scan_delay": (0, 30),
     "pass_rest_min": (0, 60),
     "notify_comments": (0, 1),

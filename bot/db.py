@@ -238,6 +238,10 @@ class DB:
             args.append(ig_user)
         return self._q(sql, args, one=True)["c"]
 
+    def target_count_since(self, target_pk: str, seconds: int) -> int:
+        return self._q("SELECT COUNT(*) c FROM comment_log WHERE target_pk=? AND ts >= ?",
+                       (target_pk, int(time.time()) - seconds), one=True)["c"]
+
     def total_commented(self) -> int:
         return self._q("SELECT COUNT(*) c FROM comment_log", one=True)["c"]
 

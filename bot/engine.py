@@ -28,7 +28,8 @@ DEFAULTS = {
     "hourly_limit": 8,      # hesap başına saatte en fazla yorum
     "work_min": 180,        # çalışma süresi (dk)
     "rest_min": 60,         # dinlenme süresi (dk), 0 = dinlenme yok
-    "queue_max_min": 120,   # yorumlanamayan post kuyrukta en fazla bu kadar bekler (dk)
+    "queue_max_min": 60,    # yorumlanamayan post kuyrukta en fazla bu kadar bekler (dk)
+    "target_hourly_max": 2, # aynı kişinin postlarına 1 saatte en fazla kaç yorum (tüm hesaplar toplam)
     "scan_delay": 2,        # iki profil kontrolü arası bekleme (sn)
     "pass_rest_min": 1,     # bir tam tur bitince yeni tura kadar bekleme (dk)
     "notify_comments": 0,   # her yorumda Telegram bildirimi
@@ -96,6 +97,9 @@ class Engine:
         self._wake = asyncio.Event()
         self._tasks: set[asyncio.Task] = set()
         self._warned_empty = False
+        if not db.get("mig_q60"):          # kuyruk süresi 2 saatten 1 saate indirildi
+            db.set("queue_max_min", 60)
+            db.set("mig_q60", 1)
 
     # ---------- yardımcılar ----------
     def setting(self, key) -> int:
@@ -421,8 +425,17 @@ class Engine:
             return
         self._warned_empty = False
         limit = self.setting("hourly_limit")
+        per_target = self.setting("target_hourly_max")
+        inflight: dict[str, int] = {}
         for p in pending:
             if p["media_pk"] in self.processing:
+                inflight[p["target_pk"]] = inflight.get(p["target_pk"], 0) + 1
+        for p in pending:
+            if p["media_pk"] in self.processing:
+                continue
+            # Arka arkaya post atan kişi: 1 saatte en fazla `per_target` postuna yorum
+            done = self.db.target_count_since(p["target_pk"], 3600) + inflight.get(p["target_pk"], 0)
+            if done >= per_target:
                 continue
             followers = [u for u in self.db.followers_of(p["target_pk"])
                          if u in self.workers and self.workers[u].active]
@@ -434,6 +447,7 @@ class Engine:
                 w = self.workers[u]
                 if self.can_comment(w, limit):
                     self.processing.add(p["media_pk"])
+                    inflight[p["target_pk"]] = inflight.get(p["target_pk"], 0) + 1
                     w.commenting = True
                     self._spawn(self.comment_post(w, dict(p)))
                     break
