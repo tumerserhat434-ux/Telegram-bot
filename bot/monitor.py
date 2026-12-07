@@ -30,6 +30,8 @@ class Monitor:
         self.notify = notify          # async def notify(text)
         self.last_round: float | None = None
         self.paused_until = 0.0
+        self.login_failures = 0
+        self.next_login_at = 0.0
         self._wake = asyncio.Event()
 
     # ---- ayarlar ----
@@ -44,11 +46,7 @@ class Monitor:
         while True:
             try:
                 if not self.ig.logged_in:
-                    await self.notify("🔑 Instagram'a giriş yapılıyor...")
-                    ok = await asyncio.to_thread(self.ig.login)
-                    await self.notify("✅ Instagram girişi başarılı." if ok else "❌ Giriş yapılamadı.")
-                    if not ok:
-                        await self._sleep(30 * 60)
+                    if not await self._try_login():
                         continue
 
                 if self.setting("running") and time.time() >= self.paused_until:
@@ -63,6 +61,47 @@ class Monitor:
             # tur arası: biraz rastgelelik ekle ki bot gibi görünmesin
             base = self.setting("interval_min") * 60
             await self._sleep(base + random.randint(0, max(30, base // 5)))
+
+    async def _try_login(self) -> bool:
+        """Instagram'a giriş dener. Başarısızsa giderek artan sürelerle bekler
+        (art arda deneme Instagram engelini uzatır)."""
+        wait = self.next_login_at - time.time()
+        if wait > 0:
+            await self._sleep(wait)
+            if self.next_login_at - time.time() > 0:
+                return False  # /giris ile erken uyandırılmadıysa tekrar bekle
+        await self.notify("🔑 Instagram'a giriş yapılıyor...")
+        try:
+            ok = await asyncio.to_thread(self.ig.login)
+            err = None
+        except Exception as e:  # noqa: BLE001
+            log.exception("Instagram giriş hatası")
+            ok, err = False, e
+        if ok:
+            self.login_failures = 0
+            await self.notify("✅ Instagram girişi başarılı! Bot çalışıyor.")
+            return True
+
+        self.login_failures += 1
+        minutes = min(30 * 2 ** (self.login_failures - 1), 240)  # 30, 60, 120, 240 dk
+        self.next_login_at = time.time() + minutes * 60
+        if isinstance(err, PleaseWaitFewMinutes) or "429" in str(err):
+            reason = ("Instagram bu sunucudan gelen girişleri geçici olarak engelledi (çok fazla deneme / 429).\n"
+                      "👉 Bu sürede Instagram uygulamasını aç, 'Bu sen miydin?' uyarısı varsa 'Evet, bendim' de.")
+        elif err is not None and "password" in str(err).lower():
+            reason = f"Kullanıcı adı veya şifre hatalı olabilir.\nDetay: {err}"
+        else:
+            reason = f"Detay: {type(err).__name__}: {err}" if err else "Doğrulama kodu gelmedi."
+        await self.notify(
+            f"❌ Instagram girişi başarısız.\n{reason}\n\n"
+            f"⏳ {minutes} dakika sonra tekrar denenecek. Daha erken denemek için /giris"
+        )
+        return False
+
+    def force_login(self):
+        self.ig.logged_in = False
+        self.next_login_at = 0
+        self.wake()
 
     async def _sleep(self, seconds):
         self._wake.clear()

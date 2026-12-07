@@ -268,9 +268,7 @@ async def code(update: Update, context):
 
 @admin_only
 async def relogin(update: Update, context):
-    ig: Insta = context.application.bot_data["insta"]
-    ig.logged_in = False
-    context.application.bot_data["monitor"].wake()
+    context.application.bot_data["monitor"].force_login()
     await update.message.reply_text("🔑 Yeniden giriş başlatıldı.")
 
 
@@ -303,6 +301,7 @@ async def post_init(app: Application):
     insta = Insta(
         os.environ["IG_USERNAME"], os.environ["IG_PASSWORD"],
         DATA_DIR / "ig_session.json", notify_threadsafe, os.getenv("IG_PROXY", ""),
+        os.getenv("IG_SESSIONID", ""),
     )
     monitor = Monitor(db, insta, notify)
     app.bot_data.update(insta=insta, monitor=monitor)

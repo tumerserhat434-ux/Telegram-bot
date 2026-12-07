@@ -44,11 +44,12 @@ class CodeWaiter:
 
 class Insta:
     def __init__(self, username: str, password: str, session_file: Path,
-                 notify: Callable[[str], None], proxy: str = ""):
+                 notify: Callable[[str], None], proxy: str = "", sessionid: str = ""):
         self.username = username
         self.password = password
         self.session_file = session_file
         self.notify = notify  # thread-safe Telegram bildirim fonksiyonu
+        self.sessionid = sessionid.strip()
         self.codes = CodeWaiter()
         self.cl = Client()
         self.cl.delay_range = [2, 5]  # her istek arasına insan benzeri gecikme
@@ -85,6 +86,12 @@ class Insta:
                 self.cl.set_settings({})
                 if old_uuids:
                     self.cl.set_uuids(old_uuids)  # aynı "cihaz" gibi görünmek için
+
+        if self.sessionid:
+            # Tarayıcıdan alınan sessionid çerezi ile şifresiz giriş (engel riskini azaltır)
+            self.cl.login_by_sessionid(self.sessionid)
+            self._after_login()
+            return True
 
         try:
             self.cl.login(self.username, self.password)
