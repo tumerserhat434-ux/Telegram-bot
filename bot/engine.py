@@ -387,6 +387,11 @@ class Engine:
             fp = (row["password"], row["proxy"], row["sessionid"])
             if w is None or w.fingerprint != fp:
                 if w:
+                    if w.fingerprint[2] != fp[2] and fp[2]:
+                        try:   # yeni sessionid girildi: eski oturum dosyasını bırak
+                            w.insta.session_file.unlink(missing_ok=True)
+                        except OSError:
+                            pass
                     self._drop(u)
                 w = Worker(row, self.make_insta(row))
                 w.scan_task = self._spawn(self._scan_loop(w))

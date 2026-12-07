@@ -322,6 +322,7 @@
           <button class="btn ghost" id="igProxyTest"><svg><use href="#i-activity"/></svg>Test</button>
         </div>
         <div id="igProxyResult" hidden></div>
+        <input class="field" id="igSession" placeholder="Session ID (isteğe bağlı — giriş sorununda)" autocapitalize="off" autocorrect="off" spellcheck="false">
         <button class="btn block" id="igAdd" style="margin-top:2px"><svg><use href="#i-plus"/></svg>Hesabı ekle</button>
         <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Hesap eklenince takip ettiği kişiler Instagram'dan otomatik çekilir ve taranmaya başlar. Her hesaba ayrı proxy önerilir.</span></div>
       </div>
@@ -691,6 +692,8 @@ function renderIG() {
           <button class="btn ghost" data-proxy="${esc(a.username)}" style="height:40px">Kaydet</button></div>
         <div class="row"><input class="field" type="password" data-k="pass-${esc(a.username)}" placeholder="Yeni şifre" autocomplete="new-password" style="height:40px">
           <button class="btn ghost" data-pass="${esc(a.username)}" style="height:40px">Kaydet</button></div>
+        <div class="row"><input class="field" data-k="sess-${esc(a.username)}" placeholder="Session ID ile giriş" autocapitalize="off" autocorrect="off" spellcheck="false" style="height:40px">
+          <button class="btn ghost" data-sess="${esc(a.username)}" style="height:40px">Kaydet</button></div>
         <div class="btns">
           <button class="btn ghost" data-login="${esc(a.username)}">${icon("key")}Giriş</button>
           <button class="btn ghost" data-ptest="${esc(a.username)}">${icon("activity")}Proxy test</button>
@@ -826,11 +829,11 @@ $("#followsBtn").onclick = () => run(() => post("/api/control", { action: "follo
 $("#notifySw").onclick = () => run(() => post("/api/settings", { notify_comments: S.settings.notify_comments ? 0 : 1 }), "Kaydedildi");
 
 $("#igAdd").onclick = () => {
-  const username = $("#igUser").value.trim(), password = $("#igPass").value, proxy = $("#igProxy").value.trim();
+  const username = $("#igUser").value.trim(), password = $("#igPass").value, proxy = $("#igProxy").value.trim(), sessionid = $("#igSession").value.trim();
   if (!username || !password) return toast("Kullanıcı adı ve şifre gerekli", "err");
   run(async () => {
-    const r = await post("/api/ig", { username, password, proxy });
-    $("#igUser").value = $("#igPass").value = $("#igProxy").value = "";
+    const r = await post("/api/ig", { username, password, proxy, sessionid });
+    $("#igUser").value = $("#igPass").value = $("#igProxy").value = $("#igSession").value = "";
     $("#igProxyResult").hidden = true;
     toast(`@${r.username} eklendi, giriş yapılıyor…`);
   });
@@ -892,6 +895,10 @@ document.addEventListener("click", async e => {
   } else if (d.proxy) {
     const v = $(`[data-k="proxy-${d.proxy}"]`).value.trim();
     run(async () => { await post(`/api/ig/${enc(d.proxy)}`, { proxy: v }); $(`[data-k="proxy-${d.proxy}"]`).value = ""; }, v ? "Proxy kaydedildi, yeniden bağlanıyor" : "Proxy kaldırıldı");
+  } else if (d.sess) {
+    const v = $(`[data-k="sess-${d.sess}"]`).value.trim();
+    if (!v) return;
+    run(async () => { await post(`/api/ig/${enc(d.sess)}`, { sessionid: v }); $(`[data-k="sess-${d.sess}"]`).value = ""; }, "Session ID kaydedildi, giriş deneniyor");
   } else if (d.pass) {
     const v = $(`[data-k="pass-${d.pass}"]`).value;
     if (!v) return;

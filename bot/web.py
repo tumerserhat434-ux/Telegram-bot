@@ -183,7 +183,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             proxy = normalize_proxy(str(body.get("proxy", "")))
         except ValueError as e:
             return bad(str(e))
-        if not db.ig_add(u, pw, proxy):
+        sessionid = str(body.get("sessionid", "")).strip()
+        if not db.ig_add(u, pw, proxy, sessionid):
             return bad("Bu hesap zaten ekli")
         engine.sync()
         return ok(username=u)
@@ -201,6 +202,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 return bad(str(e))
         if body.get("password"):
             fields["password"] = str(body["password"])
+        if body.get("sessionid"):
+            fields["sessionid"] = str(body["sessionid"]).strip()
         if not db.ig_update(u, **fields):
             return bad("Hesap bulunamadı")
         engine.sync()
