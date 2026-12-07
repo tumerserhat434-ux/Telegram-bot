@@ -339,7 +339,7 @@ class Engine:
                     return
                 log.warning("@%s → @%s kontrol hatası: %s", w.username, fresh["username"], e)
                 self.db.update_target(fresh["pk"], last_checked=int(time.time()), last_error=_short(e))
-            await asyncio.sleep(self.setting("scan_delay") * w.slow + random.uniform(0.3, 1.5))
+            await asyncio.sleep(self.setting("scan_delay") * w.slow + random.uniform(0.2, 0.8))
         w.last_pass_at = time.time()
         w.slow = max(1.0, w.slow * 0.8)   # sorunsuz tur: yavaş yavaş normal hıza dön
 

@@ -79,7 +79,7 @@ class Insta:
         self.sessionid = sessionid.strip()
         self.codes = CodeWaiter()
         self.cl = Client()
-        self.cl.delay_range = [0.5, 1.5]  # her istek arasına küçük, insan benzeri gecikme
+        self.cl.delay_range = [0.2, 0.6]  # her istek arasına küçük, insan benzeri gecikme
         if proxy:
             self.cl.set_proxy(proxy)
         self.cl.challenge_code_handler = self._challenge_code_handler
