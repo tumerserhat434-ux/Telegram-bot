@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Post Yorum Botu</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, #f2f2f7);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
+    --text: var(--tg-theme-text-color, #111114);
+    --hint: var(--tg-theme-hint-color, #8e8e93);
+    --link: var(--tg-theme-link-color, #2f80ed);
+    --accent: var(--tg-theme-button-color, #7c4dff);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --sep: color-mix(in srgb, var(--hint) 22%, transparent);
+    --soft: color-mix(in srgb, var(--hint) 12%, transparent);
+    --danger: var(--tg-theme-destructive-text-color, #ff3b30);
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --grad: linear-gradient(135deg, #6d28d9 0%, #c026d3 45%, #f43f5e 75%, #f59e0b 100%);
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  body { padding: 12px 12px calc(28px + env(safe-area-inset-bottom)); }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  input, textarea { font: inherit; color: var(--text); }
+  svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+  /* Hero */
+  .hero { position: relative; overflow: hidden; border-radius: 24px; padding: 18px; color: #fff;
+    background: var(--grad); box-shadow: 0 10px 30px -12px rgba(192, 38, 211, .55); }
+  .hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px;
+    border-radius: 50%; background: rgba(255,255,255,.12); }
+  .hero::before { content: ""; position: absolute; right: 40px; bottom: -90px; width: 160px; height: 160px;
+    border-radius: 50%; background: rgba(255,255,255,.08); }
+  .hero-top { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+  .logo { width: 44px; height: 44px; border-radius: 14px; background: rgba(255,255,255,.2);
+    display: grid; place-items: center; backdrop-filter: blur(6px); }
+  .logo svg { width: 24px; height: 24px; }
+  .hero h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.2px; }
+  .hero .sub { font-size: 13px; opacity: .85; display: flex; align-items: center; gap: 5px; }
+  .hero .sub svg { width: 14px; height: 14px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; background: rgba(255,255,255,.22); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+  .dot.live { background: #4ade80; box-shadow: 0 0 0 0 rgba(74,222,128,.7); animation: pulse 1.8s infinite; }
+  .dot.warn { background: #fde047; } .dot.off { background: rgba(255,255,255,.55); }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(74,222,128,0); } 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); } }
+  .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; position: relative; z-index: 1; }
+  .hbtn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 14px;
+    font-weight: 600; background: rgba(255,255,255,.2); color: #fff; transition: transform .12s, background .2s; }
+  .hbtn.primary { background: #fff; color: #9d174d; }
+  .hbtn:active { transform: scale(.97); }
+  .hbtn .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+  .stat { background: var(--card); border-radius: var(--radius); padding: 14px; }
+  .stat .label { display: flex; align-items: center; gap: 6px; color: var(--hint); font-size: 12.5px; font-weight: 500; }
+  .stat .label svg { width: 16px; height: 16px; }
+  .stat .value { font-size: 24px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+  .stat .value small { font-size: 14px; color: var(--hint); font-weight: 600; }
+  .bar { height: 6px; border-radius: 3px; background: var(--soft); margin-top: 8px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 3px; background: var(--grad); transition: width .4s; }
+
+  /* Alerts */
+  .alert { display: flex; gap: 12px; align-items: flex-start; border-radius: var(--radius); padding: 14px;
+    margin-bottom: 12px; background: var(--card); border: 1.5px solid var(--warn); }
+  .alert.danger { border-color: var(--danger); }
+  .alert .ic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .alert.danger .ic { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+  .alert b { display: block; margin-bottom: 2px; }
+  .alert p { margin: 0; color: var(--hint); font-size: 13.5px; }
+  .alert .row { margin-top: 10px; }
+
+  /* Tabs */
+  .tabs { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    padding: 4px; border-radius: 14px; background: var(--card); margin-bottom: 12px;
+    box-shadow: 0 4px 16px -10px rgba(0,0,0,.25); }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 10px;
+    font-size: 11.5px; font-weight: 600; color: var(--hint); transition: background .2s, color .2s; }
+  .tab svg { width: 19px; height: 19px; }
+  .tab.on { background: var(--soft); color: var(--text); }
+  .tab.on svg { color: #c026d3; }
+
+  /* Sections */
+  .card { background: var(--card); border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
+  .card-h { padding: 14px 16px 6px; font-size: 13px; font-weight: 600; color: var(--hint);
+    text-transform: uppercase; letter-spacing: .4px; display: flex; justify-content: space-between; }
+  .pad { padding: 12px 16px 16px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .field { flex: 1; min-width: 0; height: 46px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--sep);
+    background: var(--bg); outline: none; transition: border-color .2s; }
+  textarea.field { height: auto; min-height: 92px; padding: 12px 14px; resize: none; line-height: 1.45; }
+  .field:focus { border-color: #c026d3; }
+  .btn { height: 46px; padding: 0 18px; border-radius: 12px; font-weight: 600; display: inline-flex; align-items: center;
+    justify-content: center; gap: 6px; background: var(--grad); color: #fff; transition: transform .12s, opacity .2s; }
+  .btn:active { transform: scale(.97); } .btn:disabled { opacity: .5; }
+  .btn.block { width: 100%; margin-top: 10px; }
+  .btn.ghost { background: var(--soft); color: var(--text); }
+  .hint { color: var(--hint); font-size: 12.5px; margin-top: 8px; display: flex; gap: 6px; }
+  .hint svg { width: 15px; height: 15px; margin-top: 1px; }
+
+  .list > .item { display: flex; align-items: center; gap: 12px; padding: 11px 16px; position: relative; }
+  .list > .item + .item::before { content: ""; position: absolute; top: 0; left: 68px; right: 0; height: 1px; background: var(--sep); }
+  .avatar { width: 42px; height: 42px; border-radius: 50%; padding: 2px; background: var(--grad); flex-shrink: 0; }
+  .avatar span { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center;
+    background: var(--card); font-weight: 700; font-size: 16px; text-transform: uppercase; border: 2px solid var(--card); }
+  .avatar.off { background: var(--sep); }
+  .meta { flex: 1; min-width: 0; }
+  .meta .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .desc { font-size: 12.5px; color: var(--hint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .desc.err { color: var(--danger); }
+  .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 7px;
+    border-radius: 6px; margin-right: 4px; vertical-align: 1px; }
+  .tag.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+  .tag.wait { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .tag.off { background: var(--soft); color: var(--hint); }
+  .iconbtn { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--hint); }
+  .iconbtn:active { background: var(--soft); }
+  .iconbtn.del:active { color: var(--danger); }
+
+  .switch { position: relative; width: 46px; height: 28px; border-radius: 14px; background: var(--sep);
+    transition: background .2s; flex-shrink: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: transform .2s; }
+  .switch.on { background: var(--ok); } .switch.on::after { transform: translateX(18px); }
+
+  .num { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0;
+    background: var(--soft); font-size: 13px; font-weight: 700; color: var(--hint); }
+  .ctext { flex: 1; min-width: 0; word-break: break-word; }
+
+  .act { display: flex; gap: 12px; padding: 12px 16px; position: relative; }
+  .act + .act::before { content: ""; position: absolute; top: 0; left: 68px; right: 0; height: 1px; background: var(--sep); }
+  .bubble { margin-top: 5px; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: var(--soft);
+    font-size: 14px; word-break: break-word; }
+  .act .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .act .time { font-size: 12px; color: var(--hint); white-space: nowrap; }
+  .open { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; color: var(--link);
+    font-size: 13px; font-weight: 600; }
+  .open svg { width: 14px; height: 14px; }
+
+  .empty { text-align: center; padding: 30px 20px 34px; color: var(--hint); }
+  .empty .eic { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 20px; display: grid; place-items: center;
+    background: var(--soft); color: #c026d3; }
+  .empty .eic svg { width: 30px; height: 30px; }
+  .empty b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
+
+  .set { padding: 14px 16px; }
+  .set + .set { border-top: 1px solid var(--sep); }
+  .set-h { display: flex; justify-content: space-between; align-items: center; }
+  .set-h b { font-weight: 600; } .set-h .desc { font-size: 12.5px; color: var(--hint); }
+  .stepper { display: flex; align-items: center; gap: 2px; background: var(--soft); border-radius: 12px; padding: 3px; }
+  .stepper button { width: 34px; height: 32px; border-radius: 9px; font-size: 20px; font-weight: 500; }
+  .stepper button:active { background: var(--card); }
+  .stepper output { min-width: 46px; text-align: center; font-weight: 700; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { padding: 6px 12px; border-radius: 999px; background: var(--soft); font-size: 13px; font-weight: 600; }
+  .chip.on { background: var(--grad); color: #fff; }
+
+  .acc-card { display: flex; align-items: center; gap: 12px; }
+  .codebox { display: flex; gap: 8px; margin-top: 10px; }
+  .codebox .field { letter-spacing: 6px; font-size: 20px; font-weight: 700; text-align: center; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 30px);
+    background: rgba(28,28,30,.94); color: #fff; padding: 11px 16px; border-radius: 14px; font-size: 14px; font-weight: 500;
+    display: flex; align-items: center; gap: 8px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 50;
+    max-width: calc(100% - 32px); box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast svg { width: 18px; height: 18px; }
+
+  .skeleton { height: 64px; margin: 8px 16px; border-radius: 12px;
+    background: linear-gradient(90deg, var(--soft) 25%, color-mix(in srgb, var(--hint) 20%, transparent) 50%, var(--soft) 75%);
+    background-size: 200% 100%; animation: sh 1.2s infinite; }
+  @keyframes sh { to { background-position: -200% 0; } }
+  .fatal { text-align: center; padding: 60px 24px; color: var(--hint); }
+  .fatal b { display: block; color: var(--text); font-size: 17px; margin: 12px 0 6px; }
+  .tab { font-size: 10.5px; }
+  .form-grid { display: grid; gap: 8px; }
+  .igcard { padding: 12px 16px; position: relative; }
+  .igcard + .igcard { border-top: 1px solid var(--sep); }
+  .igcard .head { display: flex; align-items: center; gap: 12px; }
+  .igcard .more { margin-top: 12px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+  .igcard .more .row .btn { flex-shrink: 0; }
+  .igcard .btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .igcard .btns .btn { height: 40px; padding: 0 8px; font-size: 13.5px; }
+  .btn.danger { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .usage { height: 4px; border-radius: 2px; background: var(--soft); margin-top: 6px; overflow: hidden; max-width: 160px; }
+  .usage > i { display: block; height: 100%; background: var(--grad); }
+  .desc.err { color: var(--danger); }
+  .tag.err { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .tag.blue { background: color-mix(in srgb, var(--link) 15%, transparent); color: var(--link); }
+  .reelgrp { padding: 14px 16px; }
+  .reelgrp + .reelgrp { border-top: 1px solid var(--sep); }
+  .reelgrp .gh { display: flex; align-items: center; gap: 10px; }
+  .reelgrp .gh .meta .desc { white-space: normal; }
+  .cm { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; }
+  .cm .who { font-size: 12px; font-weight: 600; color: var(--hint); white-space: nowrap; padding-top: 7px; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+  .cm .bubble { margin: 0; flex: 1; }
+  .codealert { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  .codealert b { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 35%; margin: 0; }
+  .codealert .field { height: 42px; letter-spacing: 4px; font-weight: 700; text-align: center; }
+  .codealert .btn { height: 42px; }
+  .ptest { border-radius: 12px; padding: 10px 12px; font-size: 13px; background: var(--soft); line-height: 1.5; }
+  .ptest.ok { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+  .ptest.bad { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+  .ptest b { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  .ptest b svg { width: 17px; height: 17px; }
+  .ptest .k { color: var(--hint); }
+  .ptest .warn { color: var(--warn); font-weight: 600; }
+  .ptest .okc { color: var(--ok); font-weight: 600; }
+  .ptest .badc { color: var(--danger); font-weight: 600; }
+  .proxyrow { display: flex; gap: 8px; }
+  .proxyrow .field { flex: 1; }
+  .proxyrow .btn { flex-shrink: 0; padding: 0 14px; }
+  [hidden] { display: none !important; }
+  .fade { animation: fade .25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+  .tabs { grid-template-columns: repeat(5, 1fr); }
+  .scanbar { height: 4px; border-radius: 2px; background: var(--soft); margin-top: 6px; overflow: hidden; max-width: 200px; }
+  .scanbar > i { display: block; height: 100%; background: var(--link); transition: width .4s; }
+  .igcard .btns { grid-template-columns: 1fr 1fr; }
+  .tag.rest { background: color-mix(in srgb, #8b5cf6 16%, transparent); color: #8b5cf6; }
+  .qitem { display: flex; align-items: center; gap: 12px; padding: 11px 16px; }
+  .qitem + .qitem { border-top: 1px solid var(--sep); }
+  .set-h .switch { margin-left: 12px; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .proxyrow .field { min-width: 0; }
+  .igcard .meta .desc { white-space: normal; }
+</style>
+</head>
+<body>
+
+<!-- İkonlar (Lucide, ISC lisansı) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-cam" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m6 3 14 9-14 9z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+</svg>
+
+<div id="app">
+  <div class="hero">
+    <div class="hero-top">
+      <div class="logo"><svg><use href="#i-cam"/></svg></div>
+      <div style="flex:1;min-width:0">
+        <h1>Post Yorum Botu</h1>
+        <div class="sub"><svg><use href="#i-user"/></svg><span id="igName">yükleniyor…</span></div>
+      </div>
+      <div class="pill" id="statusPill"><i class="dot off"></i><span>…</span></div>
+    </div>
+    <div class="hero-actions">
+      <button class="hbtn primary" id="toggleBtn"><svg><use href="#i-pause"/></svg><span>Durdur</span></button>
+      <button class="hbtn" id="followsBtn"><svg><use href="#i-refresh"/></svg><span>Takipleri yenile</span></button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="label"><svg><use href="#i-clock"/></svg>Son 1 saat</div>
+      <div class="value" id="sHour">–</div><div class="bar"><i id="sHourBar" style="width:0"></i></div></div>
+    <div class="stat"><div class="label"><svg><use href="#i-users"/></svg>Takip edilen</div>
+      <div class="value" id="sTargets">–</div></div>
+    <div class="stat"><div class="label"><svg><use href="#i-inbox"/></svg>Kuyruk</div>
+      <div class="value" id="sQueue">–</div></div>
+    <div class="stat"><div class="label"><svg><use href="#i-user"/></svg>Hesaplar</div>
+      <div class="value" id="sIg">–</div></div>
+  </div>
+
+  <div id="alerts"></div>
+
+  <nav class="tabs">
+    <button class="tab on" data-tab="ig"><svg><use href="#i-user"/></svg>Hesaplar</button>
+    <button class="tab" data-tab="queue"><svg><use href="#i-inbox"/></svg>Kuyruk</button>
+    <button class="tab" data-tab="comments"><svg><use href="#i-msg"/></svg>Yorumlar</button>
+    <button class="tab" data-tab="activity"><svg><use href="#i-activity"/></svg>Aktivite</button>
+    <button class="tab" data-tab="settings"><svg><use href="#i-settings"/></svg>Ayarlar</button>
+  </nav>
+
+  <!-- Instagram hesapları -->
+  <section data-page="ig" class="fade">
+    <div class="card">
+      <div class="card-h">Instagram hesabı ekle</div>
+      <div class="pad form-grid">
+        <input class="field" id="igUser" placeholder="Kullanıcı adı" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <input class="field" id="igPass" type="password" placeholder="Şifre" autocomplete="new-password">
+        <div class="proxyrow">
+          <input class="field" id="igProxy" placeholder="Proxy — ip:port:kullanıcı:şifre" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button class="btn ghost" id="igProxyTest"><svg><use href="#i-activity"/></svg>Test</button>
+        </div>
+        <div id="igProxyResult" hidden></div>
+        <button class="btn block" id="igAdd" style="margin-top:2px"><svg><use href="#i-plus"/></svg>Hesabı ekle</button>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Hesap eklenince takip ettiği kişiler Instagram'dan otomatik çekilir ve taranmaya başlar. Her hesaba ayrı proxy önerilir.</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><span>Hesaplar <span id="igCount" style="opacity:.7"></span></span><button id="testAll" style="color:var(--link);font-weight:600;text-transform:none;letter-spacing:0">Tüm proxy'leri test et</button></div>
+      <div class="hint" style="margin:0 16px 4px"><svg><use href="#i-info"/></svg><span>Proxy, şifre, takip yenileme veya silme için hesabın üstüne dokun.</span></div>
+      <div id="igList"></div>
+    </div>
+  </section>
+
+  <!-- Kuyruk -->
+  <section data-page="queue" hidden class="fade">
+    <div class="card">
+      <div class="card-h"><span>Yorum bekleyen postlar</span><span id="qCount"></span></div>
+      <div id="qList"></div>
+    </div>
+    <div class="hint" style="margin:0 6px 12px"><svg><use href="#i-info"/></svg><span id="qHint"></span></div>
+  </section>
+
+  <!-- Yorumlar -->
+  <section data-page="comments" hidden class="fade">
+    <div class="card">
+      <div class="card-h">Yorum ekle</div>
+      <div class="pad">
+        <textarea class="field" id="cInput" style="width:100%" placeholder="Harika olmuş 🔥&#10;Çok güzel 👏&#10;(her satır ayrı bir yorum)"></textarea>
+        <button class="btn block" id="cAdd"><svg><use href="#i-plus"/></svg>Yorumları ekle</button>
+        <div class="hint"><svg><use href="#i-shield"/></svg><span>Bot bu listeden rastgele seçer; aynı hesap arka arkaya aynı yorumu, aynı kişiye de son yorumları tekrar atmaz. 20+ farklı yorum önerilir.</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><span>Yorum havuzu <span id="cCount" style="opacity:.7"></span></span><button id="cClear" style="color:var(--danger);font-weight:600;text-transform:none;letter-spacing:0">Hepsini sil</button></div>
+      <div class="list" id="cList"></div>
+    </div>
+  </section>
+
+  <!-- Aktivite -->
+  <section data-page="activity" hidden class="fade">
+    <div class="card">
+      <div class="card-h">Son atılan yorumlar</div>
+      <div id="actList"></div>
+    </div>
+  </section>
+
+  <!-- Ayarlar -->
+  <section data-page="settings" hidden class="fade">
+    <div class="card">
+      <div class="card-h">Yorum</div>
+      <div class="set">
+        <div class="set-h">
+          <div><b>Saatlik limit (hesap başı)</b><div class="desc">Saate yayılarak atılır</div></div>
+          <div class="stepper" data-key="hourly_limit" data-min="1" data-max="30">
+            <button data-d="-1">−</button><output>–</output><button data-d="1">+</button></div>
+        </div>
+        <div class="chips" data-key="hourly_limit"><button class="chip" data-v="6">6</button><button class="chip" data-v="7">7</button><button class="chip" data-v="8">8</button><button class="chip" data-v="9">9</button><button class="chip" data-v="10">10</button></div>
+      </div>
+      <div class="set">
+        <div class="set-h">
+          <div><b>Kuyrukta bekleme (dk)</b><div class="desc">Bu süreyi geçen post düşer</div></div>
+          <div class="stepper" data-key="queue_max_min" data-min="10" data-max="720">
+            <button data-d="-10">−</button><output>–</output><button data-d="10">+</button></div>
+        </div>
+        <div class="chips" data-key="queue_max_min"><button class="chip" data-v="60">1 sa</button><button class="chip" data-v="120">2 sa</button><button class="chip" data-v="180">3 sa</button></div>
+      </div>
+      <div class="set">
+        <div class="set-h">
+          <div><b>Her yorumda bildirim</b><div class="desc">Telegram'a mesaj at</div></div>
+          <button class="switch" id="notifySw" aria-label="Bildirim"></button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h">Çalışma / dinlenme</div>
+      <div class="set">
+        <div class="set-h">
+          <div><b>Çalışma süresi (dk)</b><div class="desc">Hesap bu kadar çalışır</div></div>
+          <div class="stepper" data-key="work_min" data-min="30" data-max="720">
+            <button data-d="-30">−</button><output>–</output><button data-d="30">+</button></div>
+        </div>
+        <div class="chips" data-key="work_min"><button class="chip" data-v="120">2 sa</button><button class="chip" data-v="180">3 sa</button><button class="chip" data-v="240">4 sa</button></div>
+      </div>
+      <div class="set">
+        <div class="set-h">
+          <div><b>Dinlenme süresi (dk)</b><div class="desc">Sonra bu kadar dinlenir (0 = yok)</div></div>
+          <div class="stepper" data-key="rest_min" data-min="0" data-max="300">
+            <button data-d="-15">−</button><output>–</output><button data-d="15">+</button></div>
+        </div>
+        <div class="chips" data-key="rest_min"><button class="chip" data-v="0">Yok</button><button class="chip" data-v="30">30 dk</button><button class="chip" data-v="60">1 sa</button><button class="chip" data-v="90">1,5 sa</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h">Tarama hızı</div>
+      <div class="set">
+        <div class="set-h">
+          <div><b>Profiller arası (sn)</b><div class="desc">İki profil kontrolü arası bekleme</div></div>
+          <div class="stepper" data-key="scan_delay" data-min="0" data-max="30">
+            <button data-d="-1">−</button><output>–</output><button data-d="1">+</button></div>
+        </div>
+        <div class="chips" data-key="scan_delay"><button class="chip" data-v="1">1 sn</button><button class="chip" data-v="2">2 sn</button><button class="chip" data-v="3">3 sn</button><button class="chip" data-v="5">5 sn</button></div>
+      </div>
+      <div class="set">
+        <div class="set-h">
+          <div><b>Turlar arası (dk)</b><div class="desc">Liste bitince yeni tura kadar</div></div>
+          <div class="stepper" data-key="pass_rest_min" data-min="0" data-max="60">
+            <button data-d="-1">−</button><output>–</output><button data-d="1">+</button></div>
+        </div>
+        <div class="chips" data-key="pass_rest_min"><button class="chip" data-v="0">Hemen</button><button class="chip" data-v="1">1 dk</button><button class="chip" data-v="5">5 dk</button><button class="chip" data-v="10">10 dk</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h">Nasıl çalışır?</div>
+      <div class="pad" style="color:var(--hint);font-size:13.5px;padding-top:6px">
+        • Her hesap kendi takip ettiklerini gezer: önce ana akış, sonra profiller tek tek.<br>
+        • Sadece fotoğraf ve carousel postlarına yorum atılır, Reels'e atılmaz.<br>
+        • Her posta tek hesap yorum atar. Aynı kişiyi birden çok hesap takip ediyorsa sıra döner.<br>
+        • Dinlenmeler hesaplar arasında kaydırılır, hepsi aynı anda dinlenmez.<br>
+        • Instagram kısıtlarsa hesap 1 saat dinlenir, sonra daha yavaş tarar.
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="fatal" id="fatal" hidden>
+  <div class="empty"><div class="eic"><svg><use href="#i-lock"/></svg></div></div>
+  <b id="fatalTitle">Erişim yok</b><span id="fatalMsg"></span>
+</div>
+
+<div class="toast" id="toast"><svg><use href="#i-check"/></svg><span></span></div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+tg?.ready(); tg?.expand();
+try { tg?.setHeaderColor("secondary_bg_color"); tg?.setBackgroundColor("secondary_bg_color"); } catch (e) {}
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const icon = n => `<svg><use href="#i-${n}"/></svg>`;
+const haptic = (t = "light") => { try { tg?.HapticFeedback?.impactOccurred(t); } catch (e) {} };
+const notify = t => { try { tg?.HapticFeedback?.notificationOccurred(t); } catch (e) {} };
+
+let S = null, busy = false;
+const openCards = new Set();
+const testResults = new Map();
+
+function testHtml(r) {
+  if (r === "loading") return `<div class="ptest"><b><svg class="spin"><use href="#i-refresh"/></svg>Test ediliyor…</b><span class="k">10 saniye kadar sürebilir</span></div>`;
+  if (!r.ok) return `<div class="ptest bad"><b>${icon("alert")}Çalışmıyor</b>${esc(r.error || "Bilinmeyen hata")}</div>`;
+  const ig = r.instagram === "ok" ? `<span class="okc">erişiyor ✓</span>`
+    : r.instagram === "limited" ? `<span class="warn">bu IP'yi sınırlıyor (429)</span>`
+    : `<span class="badc">erişemiyor</span>${r.instagram_error ? " — " + esc(r.instagram_error) : ""}`;
+  const speed = r.latency_ms < 1500 ? "hızlı" : r.latency_ms < 4000 ? "orta" : "yavaş";
+  return `<div class="ptest ${r.instagram === "ok" ? "ok" : ""}">
+    <b>${icon(r.instagram === "ok" ? "check" : "alert")}${r.proxy ? "Proxy çalışıyor" : "Proxy yok — sunucu IP'si"}</b>
+    <span class="k">IP:</span> ${esc(r.ip || "?")} ${r.flag} ${esc([r.city, r.country].filter(Boolean).join(", "))}<br>
+    <span class="k">Hız:</span> ${r.latency_ms} ms (${speed})${r.org ? ` · <span class="k">${esc(r.org)}</span>` : ""}<br>
+    <span class="k">Instagram:</span> ${ig}</div>`;
+}
+
+async function runTest(key, body, after) {
+  testResults.set(key, "loading"); after();
+  try { testResults.set(key, await post("/api/proxy/test", body)); }
+  catch (e) { testResults.set(key, { ok: false, error: e.message }); }
+  after();
+  const r = testResults.get(key); notify(r.ok && r.instagram === "ok" ? "success" : "error");
+}
+const rerenderIG = () => { $("#igList").dataset.h = ""; if (S) renderIG(); };
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    method: opts.method || "GET",
+    headers: { "Content-Type": "application/json", "X-Init-Data": tg?.initData || "" },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || `Hata ${res.status}`); e.status = res.status; throw e; }
+  return data;
+}
+const post = (path, body) => api(path, { method: "POST", body });
+
+let toastT;
+function toast(msg, kind = "ok") {
+  const t = $("#toast");
+  t.querySelector("span").textContent = msg;
+  t.querySelector("use").setAttribute("href", kind === "ok" ? "#i-check" : "#i-alert");
+  t.classList.add("show"); clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove("show"), 2600);
+  notify(kind === "ok" ? "success" : "error");
+}
+const confirmBox = msg => new Promise(r => tg?.showConfirm ? tg.showConfirm(msg, r) : r(confirm(msg)));
+
+const parseUTC = s => s ? new Date(s.replace(" ", "T") + "Z") : null;
+function ago(sec) {
+  if (sec == null) return "–";
+  if (sec < 60) return "az önce";
+  if (sec < 3600) return Math.floor(sec / 60) + " dk önce";
+  if (sec < 86400) return Math.floor(sec / 3600) + " sa önce";
+  return Math.floor(sec / 86400) + " gün önce";
+}
+const agoDate = d => d ? ago((Date.now() - d.getTime()) / 1000) : "–";
+const mins = s => s >= 3600 ? `${Math.floor(s/3600)} sa ${Math.floor((s%3600)/60)} dk` : `${Math.max(1, Math.ceil(s/60))} dk`;
+
+const STATUS = {
+  running: { t: "Çalışıyor", d: "live" },
+  rest:    { t: "Dinleniyor", d: "warn" },
+  stopped: { t: "Durduruldu", d: "off" },
+  login:   { t: "Giriş bekleniyor", d: "warn" },
+  noacc:   { t: "Hesap yok", d: "warn" },
+};
+const IGSTAT = {
+  ready:   ["ok", "Çalışıyor"],
+  rest:    ["rest", "Dinleniyor"],
+  code:    ["wait", "Kod bekliyor"],
+  login:   ["blue", "Giriş yapılıyor"],
+  limited: ["wait", "Kısıtlı"],
+  error:   ["err", "Giriş hatası"],
+  off:     ["off", "Kapalı"],
+};
+
+function render() {
+  const st = STATUS[S.status] || STATUS.running;
+  $("#statusPill").innerHTML = `<i class="dot ${st.d}"></i><span>${st.t}</span>`;
+  $("#igName").textContent = S.stats.ig_total ? `${S.stats.ig_ready}/${S.stats.ig_total} hesap bağlı` : "Instagram hesabı ekle";
+  const stopped = S.status === "stopped";
+  $("#toggleBtn").innerHTML = stopped ? `${icon("play")}<span>Başlat</span>` : `${icon("pause")}<span>Durdur</span>`;
+
+  const cap = Math.max(1, S.settings.hourly_limit * Math.max(1, S.stats.ig_total));
+  $("#sHour").innerHTML = `${S.stats.hour} <small>/ ${cap}</small>`;
+  $("#sHourBar").style.width = Math.min(100, S.stats.hour / cap * 100) + "%";
+  $("#sTargets").innerHTML = `${S.stats.targets} <small>kişi</small>`;
+  $("#sQueue").innerHTML = `${S.stats.queue} <small>post</small>`;
+  $("#sIg").innerHTML = `${S.stats.ig_ready} <small>/ ${S.stats.ig_total}</small>`;
+
+  renderAlerts(); renderIG(); renderQueue(); renderComments(); renderActivity(); renderSettings();
+}
+
+function keepInputs(box, html) {
+  if (box.dataset.h === html) return;
+  const typed = {}; $$("input", box).forEach(i => { if (i.dataset.k) typed[i.dataset.k] = i.value; });
+  const focused = document.activeElement?.dataset?.k;
+  box.innerHTML = html; box.dataset.h = html;
+  $$("input", box).forEach(i => { if (typed[i.dataset.k]) i.value = typed[i.dataset.k]; if (i.dataset.k === focused) i.focus(); });
+}
+
+function renderAlerts() {
+  let html = "";
+  if (S.waiting_codes.length) {
+    html += `<div class="alert"><div class="ic">${icon("key")}</div><div style="flex:1;min-width:0">
+      <b>Doğrulama kodu gerekli</b><p>Instagram'ın SMS, e-posta veya uygulama ile gönderdiği kodu gir.</p>
+      ${S.waiting_codes.map(u => `<div class="codealert"><b>@${esc(u)}</b>
+        <input class="field" data-k="code-${esc(u)}" inputmode="numeric" maxlength="8" placeholder="••••••" autocomplete="one-time-code">
+        <button class="btn" data-code="${esc(u)}">Gönder</button></div>`).join("")}</div></div>`;
+  }
+  if (!S.stats.ig_total) {
+    html += `<div class="alert"><div class="ic">${icon("user")}</div><div><b>Instagram hesabı yok</b>
+      <p>Yorum atacak hesapları aşağıdan ekle. Takip ettikleri kişiler otomatik çekilir.</p></div></div>`;
+  }
+  if (!S.comments.length) {
+    html += `<div class="alert"><div class="ic">${icon("msg")}</div><div><b>Yorum havuzu boş</b>
+      <p>Yeni postlara yorum atılabilmesi için Yorumlar sekmesinden yorum ekle.</p></div></div>`;
+  } else if (S.comments.length < 10) {
+    html += `<div class="alert"><div class="ic">${icon("msg")}</div><div><b>Yorum sayısı az</b>
+      <p>Havuzda ${S.comments.length} yorum var. Tekrar etmesin diye en az 20 farklı yorum ekle.</p></div></div>`;
+  }
+  keepInputs($("#alerts"), html);
+}
+
+function renderIG() {
+  $("#igCount").textContent = S.ig_accounts.length || "";
+  const el = $("#igList");
+  if (!S.ig_accounts.length) {
+    keepInputs(el, `<div class="empty"><div class="eic">${icon("user")}</div><b>Henüz hesap yok</b>Yorum atacak Instagram hesaplarını yukarıdan ekle.</div>`);
+    return;
+  }
+  const html = S.ig_accounts.map(a => {
+    const [cls, label] = IGSTAT[a.status] || IGSTAT.error;
+    let line2 = "";
+    if (a.status === "limited") line2 = `${mins(a.paused_left)} sonra devam`;
+    else if (a.status === "error" && a.login_left) line2 = `${mins(a.login_left)} sonra tekrar giriş`;
+    else if (a.status === "rest" && a.phase_left != null) line2 = `${mins(a.phase_left)} sonra çalışmaya döner`;
+    else if (a.status === "ready") {
+      const parts = [];
+      if (a.phase_left != null) parts.push(`${mins(a.phase_left)} sonra mola`);
+      if (a.hour >= a.limit) parts.push("saatlik limit doldu");
+      else if (a.next_comment) parts.push(`sonraki yorum ≥ ${mins(a.next_comment)}`);
+      if (a.slow > 1) parts.push(`tarama ${a.slow}× yavaş`);
+      line2 = parts.join(" · ");
+    }
+    const pct = Math.min(100, a.hour / a.limit * 100);
+    const scanPct = a.scan_total ? Math.min(100, a.scan_pos / a.scan_total * 100) : 0;
+    const scanTxt = !a.follows_synced ? "takip listesi bekleniyor"
+      : a.scanning ? `taranıyor ${a.scan_pos}/${a.scan_total}`
+      : a.last_pass != null ? `son tur ${ago(a.last_pass)}` : "";
+    const open = openCards.has(a.username);
+    return `<div class="igcard">
+      <div class="head" data-card="${esc(a.username)}">
+        <div class="avatar ${a.active ? "" : "off"}"><span>${esc(a.username[0])}</span></div>
+        <div class="meta">
+          <div class="name">@${esc(a.username)}</div>
+          <div class="desc"><span class="tag ${cls}">${label}</span>1 saat ${a.hour}/${a.limit} · 24 sa ${a.day} · takip ${a.follows}</div>
+          <div class="usage"><i style="width:${pct}%"></i></div>
+          ${line2 ? `<div class="desc">${esc(line2)}</div>` : ""}
+          ${scanTxt ? `<div class="desc">${esc(scanTxt)}</div>` : ""}
+          ${a.scanning ? `<div class="scanbar"><i style="width:${scanPct}%"></i></div>` : ""}
+        </div>
+        <button class="switch ${a.active ? "on" : ""}" data-igtoggle="${esc(a.username)}" aria-label="Aktif"></button>
+      </div>
+      ${a.error && !["ready", "rest"].includes(a.status) ? `<div class="desc err" style="font-size:12.5px;margin:8px 0 0 54px">${esc(a.error)}</div>` : ""}
+      ${testResults.has(a.username) ? `<div style="margin:10px 0 0 54px">${testHtml(testResults.get(a.username))}</div>` : ""}
+      ${a.status === "code" ? `<div class="codealert" style="margin-left:54px">
+          <input class="field" data-k="code-${esc(a.username)}" inputmode="numeric" maxlength="8" placeholder="Kod" autocomplete="one-time-code">
+          <button class="btn" data-code="${esc(a.username)}">Gönder</button></div>` : ""}
+      <div class="more" ${open ? "" : "hidden"}>
+        <div class="desc" style="font-size:12.5px;color:var(--hint)">Proxy: ${a.proxy ? esc(a.proxy) : "yok (sunucu IP'si)"}</div>
+        <div class="row"><input class="field" data-k="proxy-${esc(a.username)}" placeholder="Yeni proxy (boş = kaldır)" autocapitalize="off" autocorrect="off" spellcheck="false" style="height:40px">
+          <button class="iconbtn" data-ptestnew="${esc(a.username)}" aria-label="Yeni proxy'yi test et" style="background:var(--soft);height:40px;width:40px">${icon("activity")}</button>
+          <button class="btn ghost" data-proxy="${esc(a.username)}" style="height:40px">Kaydet</button></div>
+        <div class="row"><input class="field" type="password" data-k="pass-${esc(a.username)}" placeholder="Yeni şifre" autocomplete="new-password" style="height:40px">
+          <button class="btn ghost" data-pass="${esc(a.username)}" style="height:40px">Kaydet</button></div>
+        <div class="btns">
+          <button class="btn ghost" data-login="${esc(a.username)}">${icon("key")}Giriş</button>
+          <button class="btn ghost" data-ptest="${esc(a.username)}">${icon("activity")}Proxy test</button>
+          <button class="btn ghost" data-follows="${esc(a.username)}">${icon("refresh")}Takip yenile</button>
+          <button class="btn danger" data-deligu="${esc(a.username)}">${icon("trash")}Sil</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+  keepInputs(el, html);
+}
+
+function renderQueue() {
+  $("#qCount").textContent = S.queue.length || "";
+  $("#qHint").textContent = `Her posta sırası gelen tek hesap yorum atar. ${mins(S.settings.queue_max_min * 60)} içinde yorumlanamayan post düşer` +
+    (S.stats.expired_day ? ` (son 24 saatte ${S.stats.expired_day} post düştü).` : ".");
+  $("#qList").innerHTML = S.queue.length ? S.queue.map(q => `<div class="qitem">
+      <div class="avatar"><span>${esc(q.target[0])}</span></div>
+      <div class="meta"><div class="name">@${esc(q.target)}</div>
+        <div class="desc">${q.working ? `<span class="tag ok">Yorum atılıyor</span>` : `<span class="tag wait">Sırada</span>`}${ago(q.age)} bulundu · ${mins(q.left)} kaldı</div></div>
+      <button class="open" data-post="${esc(q.code)}" style="margin:0">${icon("ext")}Aç</button></div>`).join("")
+    : `<div class="empty"><div class="eic">${icon("inbox")}</div><b>Kuyruk boş</b>Takip edilenler yeni post atınca burada görünür.</div>`;
+}
+
+function renderComments() {
+  $("#cCount").textContent = S.comments.length || "";
+  $("#cClear").hidden = !S.comments.length;
+  $("#cList").innerHTML = S.comments.length ? S.comments.map((c, i) => `<div class="item">
+      <div class="num">${i + 1}</div><div class="ctext">${esc(c.text)}</div>
+      <button class="iconbtn del" data-delc="${c.id}" aria-label="Sil">${icon("trash")}</button></div>`).join("")
+    : `<div class="empty"><div class="eic">${icon("msg")}</div><b>Yorum havuzu boş</b>Yukarıdan birkaç farklı yorum ekle.</div>`;
+}
+
+function renderActivity() {
+  $("#actList").innerHTML = S.activity.length ? S.activity.map(r => `<div class="act">
+      <div class="avatar"><span>${esc(r.target[0])}</span></div>
+      <div class="meta" style="flex:1">
+        <div class="top"><div class="name">@${esc(r.ig_user)} → @${esc(r.target)}</div><span class="time">${agoDate(parseUTC(r.at))}</span></div>
+        <div class="bubble">${esc(r.comment)}</div>
+        <button class="open" data-post="${esc(r.code)}">${icon("ext")}Postu aç</button>
+      </div></div>`).join("")
+    : `<div class="empty"><div class="eic">${icon("activity")}</div><b>Henüz yorum atılmadı</b>Takip edilenler yeni post attığında burada görünecek.</div>`;
+}
+
+function renderSettings() {
+  $$(".stepper").forEach(s => { if (!s.dataset.editing) s.querySelector("output").textContent = S.settings[s.dataset.key]; });
+  $$(".chips").forEach(c => $$(".chip", c).forEach(ch => ch.classList.toggle("on", +ch.dataset.v === S.settings[c.dataset.key])));
+  $("#notifySw").classList.toggle("on", !!S.settings.notify_comments);
+}
+
+async function load() {
+  try {
+    S = await api("/api/state");
+    $("#fatal").hidden = true; $("#app").hidden = false;
+    render();
+  } catch (e) {
+    if (e.status === 401 || e.status === 403) {
+      $("#app").hidden = true; $("#fatal").hidden = false;
+      $("#fatalTitle").textContent = e.status === 403 ? "Yetkin yok" : "Paneli Telegram'dan aç";
+      $("#fatalMsg").textContent = e.message;
+    }
+  }
+}
+
+async function run(fn, okMsg) {
+  if (busy) return; busy = true; haptic();
+  try { await fn(); if (okMsg) toast(okMsg); await load(); }
+  catch (e) { toast(e.message, "err"); }
+  finally { busy = false; }
+}
+
+// --- olaylar ---
+$$(".tab").forEach(t => t.onclick = () => {
+  haptic("soft");
+  $$(".tab").forEach(x => x.classList.toggle("on", x === t));
+  $$("section[data-page]").forEach(p => p.hidden = p.dataset.page !== t.dataset.tab);
+});
+
+$("#toggleBtn").onclick = () => {
+  const stop = S.status !== "stopped";
+  run(() => post("/api/control", { action: stop ? "stop" : "start" }), stop ? "Bot durduruldu" : "Bot başlatıldı");
+};
+$("#followsBtn").onclick = () => run(() => post("/api/control", { action: "follows" }), "Takip listeleri yenilenecek");
+$("#notifySw").onclick = () => run(() => post("/api/settings", { notify_comments: S.settings.notify_comments ? 0 : 1 }), "Kaydedildi");
+
+$("#igAdd").onclick = () => {
+  const username = $("#igUser").value.trim(), password = $("#igPass").value, proxy = $("#igProxy").value.trim();
+  if (!username || !password) return toast("Kullanıcı adı ve şifre gerekli", "err");
+  run(async () => {
+    const r = await post("/api/ig", { username, password, proxy });
+    $("#igUser").value = $("#igPass").value = $("#igProxy").value = "";
+    $("#igProxyResult").hidden = true;
+    toast(`@${r.username} eklendi, giriş yapılıyor…`);
+  });
+};
+$("#igProxyTest").onclick = () => {
+  const v = $("#igProxy").value.trim();
+  if (!v) return toast("Önce proxy'yi yaz", "err");
+  const box = $("#igProxyResult"); box.hidden = false;
+  runTest("__new__", { proxy: v }, () => { box.innerHTML = testHtml(testResults.get("__new__")); });
+};
+$("#testAll").onclick = () => {
+  if (!S?.ig_accounts.length) return toast("Önce hesap ekle", "err");
+  haptic();
+  S.ig_accounts.forEach(a => runTest(a.username, { username: a.username }, rerenderIG));
+};
+
+$("#cAdd").onclick = () => {
+  const v = $("#cInput").value.trim(); if (!v) return;
+  run(async () => {
+    const r = await post("/api/comments", { text: v });
+    $("#cInput").value = ""; toast(`${r.added} yorum eklendi`);
+  });
+};
+$("#cClear").onclick = async () => {
+  if (await confirmBox("Yorum havuzundaki TÜM yorumlar silinsin mi?"))
+    run(() => post("/api/comments/clear", {}), "Yorum havuzu temizlendi");
+};
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button, [data-card]"); if (!b) return;
+  const d = b.dataset, enc = encodeURIComponent;
+  if (d.igtoggle) {
+    e.stopPropagation();
+    const a = S.ig_accounts.find(x => x.username === d.igtoggle);
+    b.classList.toggle("on");
+    run(() => post(`/api/ig/${enc(a.username)}`, { active: !a.active }), a.active ? `@${a.username} kapatıldı` : `@${a.username} açıldı`);
+  } else if (d.card) {
+    haptic("soft");
+    openCards.has(d.card) ? openCards.delete(d.card) : openCards.add(d.card);
+    rerenderIG();
+  } else if (d.deligu) {
+    if (await confirmBox(`@${d.deligu} hesabı silinsin mi?`))
+      run(() => api(`/api/ig/${enc(d.deligu)}`, { method: "DELETE" }), "Hesap silindi");
+  } else if (d.ptest) {
+    runTest(d.ptest, { username: d.ptest }, rerenderIG);
+  } else if (d.ptestnew) {
+    const v = $(`[data-k="proxy-${d.ptestnew}"]`).value.trim();
+    if (!v) return toast("Önce yeni proxy'yi yaz", "err");
+    runTest(d.ptestnew, { proxy: v }, rerenderIG);
+  } else if (d.login) {
+    run(() => post(`/api/ig/${enc(d.login)}/login`, {}), `@${d.login} giriş deniyor`);
+  } else if (d.follows) {
+    run(() => post(`/api/ig/${enc(d.follows)}/follows`, {}), `@${d.follows} takip listesi yenilenecek`);
+  } else if (d.proxy) {
+    const v = $(`[data-k="proxy-${d.proxy}"]`).value.trim();
+    run(async () => { await post(`/api/ig/${enc(d.proxy)}`, { proxy: v }); $(`[data-k="proxy-${d.proxy}"]`).value = ""; }, v ? "Proxy kaydedildi, yeniden bağlanıyor" : "Proxy kaldırıldı");
+  } else if (d.pass) {
+    const v = $(`[data-k="pass-${d.pass}"]`).value;
+    if (!v) return;
+    run(async () => { await post(`/api/ig/${enc(d.pass)}`, { password: v }); $(`[data-k="pass-${d.pass}"]`).value = ""; }, "Şifre kaydedildi, yeniden bağlanıyor");
+  } else if (d.code) {
+    const inp = $(`[data-k="code-${d.code}"]`); const c = inp?.value.trim(); if (!c) return;
+    run(async () => { await post(`/api/ig/${enc(d.code)}/code`, { code: c }); }, "Kod gönderildi");
+  } else if (d.delc) {
+    if (await confirmBox("Bu yorum silinsin mi?"))
+      run(() => api(`/api/comments/${d.delc}`, { method: "DELETE" }), "Yorum silindi");
+  } else if (d.post) {
+    const url = `https://www.instagram.com/p/${d.post}/`;
+    tg?.openLink ? tg.openLink(url) : window.open(url, "_blank");
+  } else if (b.classList.contains("chip")) {
+    const key = b.parentElement.dataset.key;
+    run(() => post("/api/settings", { [key]: +d.v }), "Kaydedildi");
+  } else if (d.d) {
+    const st = b.parentElement, out = st.querySelector("output");
+    const v = Math.max(+st.dataset.min, Math.min(+st.dataset.max, +out.textContent + +d.d));
+    out.textContent = v; st.dataset.editing = "1"; haptic("soft");
+    clearTimeout(st._t);
+    st._t = setTimeout(async () => {
+      try { await post("/api/settings", { [st.dataset.key]: v }); toast("Kaydedildi"); }
+      catch (err) { toast(err.message, "err"); }
+      delete st.dataset.editing; load();
+    }, 700);
+  }
+});
+
+if (!tg?.initData) {
+  $("#app").hidden = true; $("#fatal").hidden = false;
+  $("#fatalTitle").textContent = "Paneli Telegram'dan aç";
+  $("#fatalMsg").textContent = "Bu panel sadece bot içindeki Panel butonuyla açılabilir.";
+} else {
+  load();
+  setInterval(() => { if (!document.hidden && !busy) load(); }, 5000);
+}
+</script>
+</body>
+</html>

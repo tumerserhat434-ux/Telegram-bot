@@ -1,2 +1,72 @@
-# Telegram-bot
-Telegram bot
+# 📸 Instagram Post Yorum Botu (Telegram ile yönetim)
+
+Instagram hesaplarının **takip ettiği kişileri** gezer, yeni **post** (fotoğraf / carousel) atan olursa
+yorum yapar. Her şeyi telefondan Telegram botu ve butonlu panel ile yönetirsin.
+
+## Nasıl çalışır?
+1. Panelden yorum atacak Instagram hesaplarını (3-5 tane, her birine ayrı proxy) eklersin.
+2. Bot her hesabın **takip ettiği kişileri Instagram'dan otomatik çeker** (12 saatte bir yeniler).
+3. Her hesap kendi listesini gezer: önce **ana akışı** yeniler, sonra **profillere tek tek** bakar.
+4. Yeni post bulununca kuyruğa girer. **Her posta tek hesap yorum atar.**
+5. Aynı kişiyi birden fazla hesap takip ediyorsa **sıra döner**: 1. postu A, 2. postu B, 3. postu C...
+   Sırası gelen hesap dinlenmedeyse veya limiti dolduysa sıradaki hesap atar.
+6. **Saatlik limit hesap başınadır** (örn. 8) ve saate yayılır: yaklaşık 7,5 dakikada bir, rastgele kaydırmalı.
+7. Her hesap **3 saat çalışır, 1 saat dinlenir.** Dinlenmeler hesaplar arasında kaydırılır, hepsi aynı anda dinlenmez.
+8. Kuyrukta **2 saat** içinde yorumlanamayan post düşer.
+9. Sadece bot başladıktan SONRA atılan postlara yorum yapılır. **Reels'e yorum yapılmaz.**
+10. Instagram bir hesabı kısıtlarsa o hesap 1 saat dinlenir, sonra **otomatik olarak daha yavaş** tarar.
+
+Bu sürelerin hepsi panelin **Ayarlar** sekmesinden değiştirilebilir.
+
+## Kurulum (VPS — Ubuntu 22.04 / 24.04)
+
+### 1) Telegram botu oluştur
+- Telegram'da **@BotFather** → `/newbot` → **token**'ı kopyala.
+- **@userinfobot**'a yazıp kendi **Telegram ID**'ni öğren.
+
+### 2) Sunucuya kur (root olarak)
+```bash
+git clone -b claude/kind-brown-g15m2h https://github.com/tumerserhat434-ux/Telegram-bot.git postbot
+cd postbot
+bash deploy/install.sh
+```
+Kurulum token'ı ve Telegram ID'ni sorar, botu 7/24 çalışan bir servis (`postbot`) olarak başlatır.
+
+### 3) Butonlu paneli aç
+```bash
+bash deploy/setup_webapp.sh
+```
+Alan adı gerekmez; ücretsiz `IP.sslip.io` adresi ve otomatik HTTPS kullanılır.
+VPS panelinde **80 ve 443** portları açık olmalı. Sonra Telegram'da bota `/panel` yaz.
+
+### Faydalı komutlar (sunucuda)
+| Komut | Ne yapar |
+|---|---|
+| `journalctl -u postbot -f` | Canlı loglar |
+| `systemctl restart postbot` | Botu yeniden başlat |
+| `git pull && systemctl restart postbot` | Güncelle |
+
+## Telegram komutları
+| Komut | Ne yapar |
+|---|---|
+| `/panel` | Kontrol paneli |
+| `/hesapekle kullanici sifre [proxy]` | Instagram hesabı ekle (mesaj güvenlik için silinir) |
+| `/hesapsil kullanici` | Hesabı sil |
+| `/hesaplar` | Hesapların durumu |
+| `/proxytest [kullanici veya proxy]` | Proxy testi (IP, ülke, hız, Instagram erişimi) |
+| `/yenile [kullanici]` | Takip listesini yeniden çek |
+| `/yorumekle Harika 🔥` | Yorum havuzuna ekle (her satır ayrı yorum) |
+| `/yorumlar` · `/yorumsil 2` | Havuzu gör / sil |
+| `/limit 8` | Hesap başına saatlik yorum limiti |
+| `/mola 180 60` | 180 dk çalış, 60 dk dinlen |
+| `/baslat` · `/durdur` | Botu aç / kapat |
+| `/durum` · `/kuyruk` · `/son` | Durum / bekleyen postlar / son yorumlar |
+| `/giris [kullanici]` · `/kod [kullanici] 123456` | Yeniden giriş / doğrulama kodu |
+
+Proxy biçimleri: `ip:port:kullanici:sifre`, `kullanici:sifre@ip:port`, `http://...`, `socks5://...`
+
+## Güvenli kullanım
+- Ana hesabını değil, **yedek hesapları** kullan.
+- Her hesaba **ayrı proxy** ver (mobil veya residential en iyisi). Panelden **Test** ile kontrol et.
+- Yorum havuzuna **20+ farklı yorum** ekle.
+- Instagram otomatik yorumu kurallarına aykırı sayar. Limitleri yüksek tutmak hesabın kısıtlanma riskini artırır.

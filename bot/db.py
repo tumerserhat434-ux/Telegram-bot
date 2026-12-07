@@ -1,0 +1,257 @@
+"""SQLite depolama.
+
+Tablolar:
+  ig_accounts  yorum atan Instagram hesapları (her biri kendi takip listesini gezer)
+  follows      hangi Instagram hesabı kimi takip ediyor (Instagram'dan otomatik çekilir)
+  targets      takip edilen kişiler: son görülen post ve sıradaki yorumcu bilgisi
+  posts        bulunan yeni postlar (yorum kuyruğu)
+  comments     yorum havuzu
+  comment_log  atılan her yorum
+  settings     ayarlar
+"""
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+
+class DB:
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(path, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._lock = threading.Lock()
+        with self._lock, self._conn:
+            self._conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS ig_accounts (
+                    username        TEXT PRIMARY KEY,
+                    password        TEXT NOT NULL,
+                    proxy           TEXT DEFAULT '',
+                    sessionid       TEXT DEFAULT '',
+                    active          INTEGER DEFAULT 1,
+                    follows_synced  INTEGER DEFAULT 0,
+                    added_at        TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS follows (
+                    ig_user    TEXT NOT NULL,
+                    target_pk  TEXT NOT NULL,
+                    PRIMARY KEY (ig_user, target_pk)
+                );
+                CREATE INDEX IF NOT EXISTS follows_target ON follows(target_pk);
+                CREATE TABLE IF NOT EXISTS targets (
+                    pk              TEXT PRIMARY KEY,
+                    username        TEXT,
+                    last_pk         TEXT,
+                    last_checked    INTEGER DEFAULT 0,
+                    last_commenter  TEXT,
+                    last_error      TEXT
+                );
+                CREATE TABLE IF NOT EXISTS posts (
+                    media_pk    TEXT PRIMARY KEY,
+                    media_id    TEXT NOT NULL,
+                    target_pk   TEXT NOT NULL,
+                    target      TEXT,
+                    code        TEXT,
+                    taken_at    INTEGER,
+                    found_at    INTEGER,
+                    found_by    TEXT,
+                    status      TEXT DEFAULT 'pending',
+                    ig_user     TEXT,
+                    attempts    INTEGER DEFAULT 0,
+                    error       TEXT
+                );
+                CREATE INDEX IF NOT EXISTS posts_status ON posts(status, found_at);
+                CREATE TABLE IF NOT EXISTS comments (
+                    id   INTEGER PRIMARY KEY AUTOINCREMENT,
+                    text TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS comment_log (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    media_pk   TEXT NOT NULL,
+                    target_pk  TEXT,
+                    target     TEXT,
+                    code       TEXT,
+                    comment    TEXT,
+                    ig_user    TEXT,
+                    ts         INTEGER,
+                    at         TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE INDEX IF NOT EXISTS log_user_ts ON comment_log(ig_user, ts);
+                CREATE TABLE IF NOT EXISTS settings (
+                    key   TEXT PRIMARY KEY,
+                    value TEXT
+                );
+                """
+            )
+
+    def _q(self, sql, args=(), one=False):
+        with self._lock, self._conn:
+            rows = self._conn.execute(sql, args).fetchall()
+        return (rows[0] if rows else None) if one else rows
+
+    def _exists(self, table, key, value) -> bool:
+        return self._q(f"SELECT 1 FROM {table} WHERE {key}=?", (value,), one=True) is not None
+
+    # ---------- Instagram hesapları ----------
+    def ig_add(self, username, password, proxy="", sessionid="") -> bool:
+        try:
+            self._q(
+                "INSERT INTO ig_accounts(username, password, proxy, sessionid) VALUES (?,?,?,?)",
+                (username, password, proxy or "", sessionid or ""),
+            )
+            return True
+        except sqlite3.IntegrityError:
+            return False
+
+    def ig_accounts(self, only_active=False):
+        sql = "SELECT * FROM ig_accounts" + (" WHERE active=1" if only_active else "")
+        return self._q(sql + " ORDER BY added_at, username")
+
+    def ig_get(self, username):
+        return self._q("SELECT * FROM ig_accounts WHERE username=?", (username,), one=True)
+
+    def ig_update(self, username, **fields) -> bool:
+        existed = self._exists("ig_accounts", "username", username)
+        if fields:
+            cols = ", ".join(f"{k}=?" for k in fields)
+            self._q(f"UPDATE ig_accounts SET {cols} WHERE username=?", (*fields.values(), username))
+        return existed
+
+    def ig_remove(self, username) -> bool:
+        existed = self._exists("ig_accounts", "username", username)
+        self._q("DELETE FROM ig_accounts WHERE username=?", (username,))
+        self._q("DELETE FROM follows WHERE ig_user=?", (username,))
+        return existed
+
+    # ---------- takip listeleri ----------
+    def set_follows(self, ig_user: str, users: list[tuple[str, str]]):
+        """Hesabın takip listesini Instagram'dan gelen listeyle değiştirir. users: [(pk, username)]"""
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM follows WHERE ig_user=?", (ig_user,))
+            self._conn.executemany("INSERT OR IGNORE INTO follows(ig_user, target_pk) VALUES (?,?)",
+                                   [(ig_user, pk) for pk, _ in users])
+            self._conn.executemany(
+                "INSERT INTO targets(pk, username) VALUES (?,?) "
+                "ON CONFLICT(pk) DO UPDATE SET username=excluded.username",
+                users,
+            )
+            self._conn.execute("UPDATE ig_accounts SET follows_synced=? WHERE username=?",
+                               (int(time.time()), ig_user))
+
+    def follows_of(self, ig_user: str):
+        return self._q(
+            "SELECT t.* FROM follows f JOIN targets t ON t.pk=f.target_pk WHERE f.ig_user=?", (ig_user,))
+
+    def follow_pks(self, ig_user: str) -> set[str]:
+        return {r["target_pk"] for r in self._q("SELECT target_pk FROM follows WHERE ig_user=?", (ig_user,))}
+
+    def follow_counts(self) -> dict[str, int]:
+        return {r["ig_user"]: r["c"] for r in
+                self._q("SELECT ig_user, COUNT(*) c FROM follows GROUP BY ig_user")}
+
+    def followers_of(self, target_pk: str) -> list[str]:
+        return [r["ig_user"] for r in self._q("SELECT ig_user FROM follows WHERE target_pk=?", (target_pk,))]
+
+    def target_count(self) -> int:
+        return self._q("SELECT COUNT(DISTINCT target_pk) c FROM follows", one=True)["c"]
+
+    # ---------- hedefler ----------
+    def target(self, pk: str):
+        return self._q("SELECT * FROM targets WHERE pk=?", (pk,), one=True)
+
+    def update_target(self, pk: str, **fields):
+        cols = ", ".join(f"{k}=?" for k in fields)
+        self._q(f"UPDATE targets SET {cols} WHERE pk=?", (*fields.values(), pk))
+
+    # ---------- post kuyruğu ----------
+    def add_post(self, media_pk, media_id, target_pk, target, code, taken_at, found_by) -> bool:
+        try:
+            self._q(
+                "INSERT INTO posts(media_pk, media_id, target_pk, target, code, taken_at, found_at, found_by) "
+                "VALUES (?,?,?,?,?,?,?,?)",
+                (media_pk, media_id, target_pk, target, code, taken_at, int(time.time()), found_by),
+            )
+            return True
+        except sqlite3.IntegrityError:
+            return False
+
+    def expire_posts(self, max_age_sec: int) -> int:
+        cutoff = int(time.time()) - max_age_sec
+        rows = self._q("SELECT media_pk FROM posts WHERE status='pending' AND found_at < ?", (cutoff,))
+        if rows:
+            self._q("UPDATE posts SET status='expired' WHERE status='pending' AND found_at < ?", (cutoff,))
+        return len(rows)
+
+    def pending_posts(self):
+        return self._q("SELECT * FROM posts WHERE status='pending' ORDER BY found_at, media_pk")
+
+    def finish_post(self, media_pk, status, ig_user=None, error=None):
+        self._q("UPDATE posts SET status=?, ig_user=?, error=? WHERE media_pk=?",
+                (status, ig_user, error, media_pk))
+
+    def post_attempt(self, media_pk) -> int:
+        self._q("UPDATE posts SET attempts=attempts+1 WHERE media_pk=?", (media_pk,))
+        return self._q("SELECT attempts FROM posts WHERE media_pk=?", (media_pk,), one=True)["attempts"]
+
+    def post_counts(self, since_sec: int) -> dict[str, int]:
+        cutoff = int(time.time()) - since_sec
+        return {r["status"]: r["c"] for r in
+                self._q("SELECT status, COUNT(*) c FROM posts WHERE found_at >= ? GROUP BY status", (cutoff,))}
+
+    # ---------- yorum havuzu ----------
+    def add_comment(self, text: str):
+        self._q("INSERT INTO comments(text) VALUES (?)", (text,))
+
+    def comments(self):
+        return self._q("SELECT * FROM comments ORDER BY id")
+
+    def remove_comment(self, cid: int) -> bool:
+        existed = self._exists("comments", "id", cid)
+        self._q("DELETE FROM comments WHERE id=?", (cid,))
+        return existed
+
+    def clear_comments(self) -> int:
+        n = self._q("SELECT COUNT(*) c FROM comments", one=True)["c"]
+        self._q("DELETE FROM comments")
+        return n
+
+    # ---------- yorum kaydı ----------
+    def log_comment(self, media_pk, target_pk, target, code, comment, ig_user):
+        self._q(
+            "INSERT INTO comment_log(media_pk, target_pk, target, code, comment, ig_user, ts) VALUES (?,?,?,?,?,?,?)",
+            (media_pk, target_pk, target, code, comment, ig_user, int(time.time())),
+        )
+
+    def last_comment_of(self, ig_user) -> str | None:
+        row = self._q("SELECT comment FROM comment_log WHERE ig_user=? ORDER BY id DESC LIMIT 1", (ig_user,), one=True)
+        return row["comment"] if row else None
+
+    def recent_comments_on_target(self, target_pk, limit=5) -> list[str]:
+        return [r["comment"] for r in self._q(
+            "SELECT comment FROM comment_log WHERE target_pk=? ORDER BY id DESC LIMIT ?", (target_pk, limit))]
+
+    def count_since(self, seconds: int, ig_user: str | None = None) -> int:
+        sql, args = "SELECT COUNT(*) c FROM comment_log WHERE ts >= ?", [int(time.time()) - seconds]
+        if ig_user:
+            sql += " AND ig_user=?"
+            args.append(ig_user)
+        return self._q(sql, args, one=True)["c"]
+
+    def total_commented(self) -> int:
+        return self._q("SELECT COUNT(*) c FROM comment_log", one=True)["c"]
+
+    def recent_log(self, limit=50):
+        return self._q("SELECT * FROM comment_log ORDER BY id DESC LIMIT ?", (limit,))
+
+    # ---------- ayarlar ----------
+    def get(self, key, default=None):
+        row = self._q("SELECT value FROM settings WHERE key=?", (key,), one=True)
+        return row["value"] if row else default
+
+    def set(self, key, value):
+        self._q(
+            "INSERT INTO settings(key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, str(value)),
+        )
