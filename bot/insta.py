@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 
 
 class CodeWaiter:
-    """Telegram'dan /kod ile gelecek doğrulama kodunu bekler."""
+    """Panelden ya da /kod ile gelecek doğrulama kodunu bekler."""
 
     def __init__(self):
         self._event = threading.Event()
@@ -53,7 +53,7 @@ class Insta:
         self.sessionid = sessionid.strip()
         self.codes = CodeWaiter()
         self.cl = Client()
-        self.cl.delay_range = [2, 5]  # her istek arasına insan benzeri gecikme
+        self.cl.delay_range = [1, 3]  # her istek arasına insan benzeri gecikme
         if proxy:
             self.cl.set_proxy(proxy)
         self.cl.challenge_code_handler = self._challenge_code_handler
@@ -64,12 +64,12 @@ class Insta:
     def _challenge_code_handler(self, username, choice):
         where = "e-posta" if choice == ChallengeChoice.EMAIL else "SMS"
         self.notify(
-            f"⚠️ Instagram güvenlik doğrulaması istiyor ({where}).\n"
-            f"Gelen kodu 5 dakika içinde şöyle gönder: /kod 123456"
+            f"⚠️ @{self.username}: Instagram güvenlik doğrulaması istiyor ({where}).\n"
+            f"Gelen kodu 5 dakika içinde panelden gir ya da gönder: /kod {self.username} 123456"
         )
         code = self.codes.wait()
         if not code:
-            self.notify("⏰ Kod gelmedi, giriş iptal edildi. Tekrar denemek için /giris")
+            self.notify(f"⏰ @{self.username}: kod gelmedi, giriş iptal edildi.")
             return False
         return code
 
@@ -99,10 +99,13 @@ class Insta:
         try:
             self.cl.login(self.username, self.password)
         except TwoFactorRequired:
-            self.notify("🔐 İki adımlı doğrulama açık. Uygulamadaki/SMS kodunu gönder: /kod 123456")
+            self.notify(
+                f"🔐 @{self.username}: iki adımlı doğrulama kodu gerekli.\n"
+                f"Kodu panelden gir ya da gönder: /kod {self.username} 123456"
+            )
             code = self.codes.wait()
             if not code:
-                self.notify("⏰ Kod gelmedi, giriş iptal edildi. Tekrar denemek için /giris")
+                self.notify(f"⏰ @{self.username}: kod gelmedi, giriş iptal edildi.")
                 return False
             self.cl.login(self.username, self.password, verification_code=code)
         self._after_login()

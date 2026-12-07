@@ -3,10 +3,12 @@
 Listeye eklediğin Instagram hesaplarını sürekli kontrol eder, **yeni bir Reels atıldığı anda kendi hesabından yorum yapar** ve sana Telegram'dan haber verir. Her şeyi telefondan Telegram botu üzerinden yönetirsin.
 
 ## Nasıl çalışır?
-1. `/ekle` ile hesapları eklersin.
-2. Bot ilk kontrolde o hesabın mevcut reels'lerini "görüldü" olarak kaydeder (**eski reels'lere yorum atmaz**).
-3. Her X dakikada bir (varsayılan 10) hesapları kontrol eder.
-4. Yeni reels bulunca yorum havuzundan rastgele bir yorum seçip atar ve sana linkiyle bildirir.
+1. Panelden yorum atacak **Instagram hesaplarını** (her birine ayrı proxy ile) eklersin.
+2. **Takip listesine** 10-50 hedef hesap eklersin; tüm Instagram hesapları bu ortak listeyle çalışır.
+3. Her turda (varsayılan 2 dk) takip listesi hesaplara bölünür ve **paralel** taranır.
+4. Yeni reels bulununca **tüm hesaplar**, aralarında 15 sn boşlukla, her biri **farklı** bir yorumla yorum atar.
+5. Sadece hedef listeye eklendikten SONRA atılan reels'lere yorum yapılır.
+6. Kısıtlanan hesap 1 saat dinlenir, diğerleri devam eder. Her hesabın günlük limiti vardır.
 
 ## Kurulum
 

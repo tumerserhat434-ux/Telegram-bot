@@ -1,217 +1,352 @@
-"""Takip döngüsü: hesapları sırayla kontrol eder, yeni reels'e yorum atar."""
+"""Çok hesaplı takip & yorum motoru.
+
+- Hedef listesi tek: tüm Instagram hesapları aynı listeyle çalışır.
+- Kontrol: her turda hedefler hazır hesaplara bölünür ve hesaplar PARALEL kontrol eder
+  (yeni reels'i bir hesabın görmesi yeterli).
+- Yorum: yeni reels bulununca tüm hazır hesaplar sırayla, aralarında `gap_sec` saniye
+  boşlukla, her biri FARKLI bir yorumla yorum atar.
+"""
 import asyncio
 import logging
 import random
 import time
 from datetime import datetime, timezone
+from typing import Callable
 
-from instagrapi.exceptions import (
-    FeedbackRequired,
-    PleaseWaitFewMinutes,
-    UserNotFound,
-)
+from instagrapi.exceptions import FeedbackRequired, PleaseWaitFewMinutes, UserNotFound
 
 from .db import DB
-from .insta import Insta
 
 log = logging.getLogger(__name__)
 
 DEFAULTS = {
-    "interval_min": 10,       # tur arası (dakika)
-    "account_delay": 8,       # hesaplar arası bekleme (sn)
-    "daily_limit": 40,        # 24 saatte en fazla yorum
+    "interval_min": 2,     # tur arası (dakika)
+    "gap_sec": 15,         # aynı reels'e hesaplar arası yorum boşluğu (sn)
+    "daily_limit": 40,     # hesap başına 24 saatte en fazla yorum
+    "check_delay": 4,      # bir hesabın iki hedef kontrolü arası (sn)
     "running": 1,
 }
+LIMIT_PAUSE = 60 * 60      # Instagram kısıtlarsa hesap bu kadar dinlenir
 
 
 def _utc(dt: datetime) -> datetime:
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
 
 
-class Monitor:
-    def __init__(self, db: DB, insta: Insta, notify):
-        self.db = db
-        self.ig = insta
-        self.notify = notify          # async def notify(text)
-        self.last_round: float | None = None
+def _now_str() -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())
+
+
+def _limited(e: Exception) -> bool:
+    return isinstance(e, (PleaseWaitFewMinutes, FeedbackRequired)) or "429" in str(e)
+
+
+class Worker:
+    """Havuzdaki tek bir Instagram hesabı ve çalışma durumu."""
+
+    def __init__(self, row, insta):
+        self.username = row["username"]
+        self.active = bool(row["active"])
+        self.proxy = row["proxy"] or ""
+        self.fingerprint = (row["password"], row["proxy"], row["sessionid"])
+        self.insta = insta
+        self.lock = asyncio.Lock()          # instagrapi istemcisi aynı anda tek iş yapsın
         self.paused_until = 0.0
         self.login_failures = 0
-        self.checking = False
         self.next_login_at = 0.0
-        self._wake = asyncio.Event()
+        self.logging_in = False
+        self.last_error: str | None = None
+        self.login_task: asyncio.Task | None = None
+        self.login_wake = asyncio.Event()
 
-    # ---- ayarlar ----
+    @property
+    def ready(self) -> bool:
+        return self.active and self.insta.logged_in and time.time() >= self.paused_until
+
+    def status(self) -> str:
+        if not self.active:
+            return "off"
+        if self.insta.codes.waiting:
+            return "code"
+        if self.insta.logged_in:
+            return "limited" if time.time() < self.paused_until else "ready"
+        return "login" if self.logging_in or self.next_login_at <= time.time() else "error"
+
+    async def call(self, fn, *args):
+        async with self.lock:
+            return await asyncio.to_thread(fn, *args)
+
+
+class Engine:
+    def __init__(self, db: DB, notify, make_insta: Callable):
+        self.db = db
+        self.notify = notify            # async def notify(text)
+        self.make_insta = make_insta    # row -> Insta
+        self.workers: dict[str, Worker] = {}
+        self.processing: set[str] = set()
+        self.last_round: float | None = None
+        self.checking = False
+        self._wake = asyncio.Event()
+        self._tasks: set[asyncio.Task] = set()
+
+    # ---------- yardımcılar ----------
     def setting(self, key) -> int:
         return int(self.db.get(key, DEFAULTS[key]))
 
     def wake(self):
         self._wake.set()
 
-    # ---- ana döngü ----
-    async def run_forever(self):
-        while True:
-            try:
-                if not self.ig.logged_in:
-                    if not await self._try_login():
-                        continue
-
-                if self.setting("running") and time.time() >= self.paused_until:
-                    await self.check_all()
-                    self.last_round = time.time()
-            except Exception as e:  # noqa: BLE001
-                log.exception("Döngü hatası")
-                await self.notify(f"❗ Hata: {type(e).__name__}: {e}")
-                if "login" in str(e).lower() or "challenge" in str(e).lower():
-                    self.ig.logged_in = False
-
-            # tur arası: biraz rastgelelik ekle ki bot gibi görünmesin
-            base = self.setting("interval_min") * 60
-            await self._sleep(base + random.randint(0, max(30, base // 5)))
-
-    async def _try_login(self) -> bool:
-        """Instagram'a giriş dener. Başarısızsa giderek artan sürelerle bekler
-        (art arda deneme Instagram engelini uzatır)."""
-        wait = self.next_login_at - time.time()
-        if wait > 0:
-            await self._sleep(wait)
-            if self.next_login_at - time.time() > 0:
-                return False  # /giris ile erken uyandırılmadıysa tekrar bekle
-        await self.notify("🔑 Instagram'a giriş yapılıyor...")
-        try:
-            ok = await asyncio.to_thread(self.ig.login)
-            err = None
-        except Exception as e:  # noqa: BLE001
-            log.exception("Instagram giriş hatası")
-            ok, err = False, e
-        if ok:
-            self.login_failures = 0
-            await self.notify("✅ Instagram girişi başarılı! Bot çalışıyor.")
-            return True
-
-        self.login_failures += 1
-        minutes = min(30 * 2 ** (self.login_failures - 1), 240)  # 30, 60, 120, 240 dk
-        self.next_login_at = time.time() + minutes * 60
-        if isinstance(err, PleaseWaitFewMinutes) or "429" in str(err):
-            reason = ("Instagram bu sunucudan gelen girişleri geçici olarak engelledi (çok fazla deneme / 429).\n"
-                      "👉 Bu sürede Instagram uygulamasını aç, 'Bu sen miydin?' uyarısı varsa 'Evet, bendim' de.")
-        elif err is not None and "password" in str(err).lower():
-            reason = f"Kullanıcı adı veya şifre hatalı olabilir.\nDetay: {err}"
-        else:
-            reason = f"Detay: {type(err).__name__}: {err}" if err else "Doğrulama kodu gelmedi."
-        await self.notify(
-            f"❌ Instagram girişi başarısız.\n{reason}\n\n"
-            f"⏳ {minutes} dakika sonra tekrar denenecek. Daha erken denemek için /giris"
-        )
-        return False
-
-    def force_login(self):
-        self.ig.logged_in = False
-        self.next_login_at = 0
-        self.wake()
+    def _spawn(self, coro):
+        t = asyncio.create_task(coro)
+        self._tasks.add(t)
+        t.add_done_callback(self._tasks.discard)
+        return t
 
     async def _sleep(self, seconds):
         self._wake.clear()
         try:
-            await asyncio.wait_for(self._wake.wait(), timeout=seconds)
+            await asyncio.wait_for(self._wake.wait(), timeout=max(0, seconds))
         except asyncio.TimeoutError:
             pass
 
-    async def check_all(self):
+    def ready_workers(self) -> list[Worker]:
+        return [w for w in self.workers.values() if w.ready]
+
+    # ---------- hesap havuzu ----------
+    def sync(self):
+        """Veritabanındaki hesap listesiyle çalışan hesapları eşitler."""
+        rows = {r["username"]: r for r in self.db.ig_accounts()}
+        for u in list(self.workers):
+            if u not in rows:
+                self._drop(u)
+        for u, row in rows.items():
+            w = self.workers.get(u)
+            fp = (row["password"], row["proxy"], row["sessionid"])
+            if w is None or w.fingerprint != fp:
+                if w:
+                    self._drop(u)
+                self.workers[u] = Worker(row, self.make_insta(row))
+            else:
+                w.active = bool(row["active"])
+        self.ensure_logins()
+
+    def _drop(self, username):
+        w = self.workers.pop(username, None)
+        if w and w.login_task:
+            w.login_task.cancel()
+
+    def ensure_logins(self):
+        for w in self.workers.values():
+            if w.active and not w.insta.logged_in and not (w.login_task and not w.login_task.done()):
+                w.login_task = self._spawn(self._login_loop(w))
+
+    def force_login(self, username: str | None = None):
+        for w in self.workers.values():
+            if username in (None, w.username) and w.active:
+                w.insta.logged_in = False
+                w.next_login_at = 0
+                w.paused_until = 0
+                w.login_wake.set()
+        self.ensure_logins()
+
+    def provide_code(self, username: str | None, code: str) -> str | None:
+        """Kodu bekleyen hesaba iletir; hangi hesaba gittiğini döner."""
+        waiting = [w for w in self.workers.values() if w.insta.codes.waiting]
+        if username:
+            waiting = [w for w in waiting if w.username == username]
+        if len(waiting) != 1:
+            return None
+        return waiting[0].username if waiting[0].insta.codes.provide(code) else None
+
+    def waiting_codes(self) -> list[str]:
+        return [w.username for w in self.workers.values() if w.insta.codes.waiting]
+
+    async def _login_loop(self, w: Worker):
+        while w.active and not w.insta.logged_in and self.workers.get(w.username) is w:
+            wait = w.next_login_at - time.time()
+            if wait > 0:
+                w.login_wake.clear()
+                try:
+                    await asyncio.wait_for(w.login_wake.wait(), timeout=wait)
+                except asyncio.TimeoutError:
+                    pass
+                continue
+            w.logging_in = True
+            try:
+                ok = await w.call(w.insta.login)
+                err = None
+            except Exception as e:  # noqa: BLE001
+                log.exception("@%s giriş hatası", w.username)
+                ok, err = False, e
+            finally:
+                w.logging_in = False
+            if ok:
+                w.login_failures, w.last_error = 0, None
+                await self.notify(f"✅ @{w.username} Instagram'a bağlandı.")
+                self.wake()
+                return
+            w.login_failures += 1
+            minutes = min(30 * 2 ** (w.login_failures - 1), 240)
+            w.next_login_at = time.time() + minutes * 60
+            if err is not None and _limited(err):
+                reason = "Instagram girişleri geçici olarak engelledi (429). Proxy'yi kontrol et."
+            elif err is not None and "password" in str(err).lower():
+                reason = "Kullanıcı adı veya şifre hatalı olabilir."
+            elif err is not None and ("proxy" in str(err).lower() or isinstance(err, OSError)):
+                reason = f"Proxy'ye bağlanılamadı: {err}"
+            else:
+                reason = f"{type(err).__name__}: {err}" if err else "Doğrulama kodu gelmedi."
+            w.last_error = reason[:200]
+            await self.notify(
+                f"❌ @{w.username} giriş yapamadı.\n{reason}\n"
+                f"⏳ {minutes} dk sonra tekrar denenecek (panelden hemen deneyebilirsin)."
+            )
+
+    # ---------- ana döngü ----------
+    async def run_forever(self):
+        self.sync()
+        for reel in self.db.pending_reels():
+            self._spawn(self.process_reel(dict(reel)))
+        while True:
+            try:
+                if self.setting("running"):
+                    await self.check_round()
+            except Exception as e:  # noqa: BLE001
+                log.exception("Döngü hatası")
+                await self.notify(f"❗ Hata: {type(e).__name__}: {e}")
+            base = self.setting("interval_min") * 60
+            await self._sleep(base + random.uniform(0, base * 0.15))
+
+    async def check_round(self):
+        self.ensure_logins()
+        ready = self.ready_workers()
+        targets = list(self.db.accounts(only_active=True))
+        if not ready or not targets:
+            return
+        random.shuffle(ready)
+        random.shuffle(targets)
+        buckets: dict[str, list] = {w.username: [] for w in ready}
+        for i, t in enumerate(targets):
+            buckets[ready[i % len(ready)].username].append(t)
         self.checking = True
         try:
-            await self._check_all()
+            await asyncio.gather(*(self._check_bucket(w, buckets[w.username]) for w in ready))
         finally:
             self.checking = False
+        self.last_round = time.time()
 
-    def _mark(self, username, error=None):
-        self.db.update_account(
-            username, last_checked=time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()),
-            last_error=(str(error)[:200] if error else None),
-        )
-
-    async def _check_all(self):
-        accounts = self.db.accounts(only_active=True)
-        random.shuffle(accounts)
-        for acc in accounts:
-            if time.time() < self.paused_until:
+    async def _check_bucket(self, w: Worker, targets):
+        for i, acc in enumerate(targets):
+            if not w.ready:
                 return
+            if i:
+                await asyncio.sleep(self.setting("check_delay") + random.uniform(0, 2))
+            username = acc["username"]
             try:
-                await self.check_account(acc)
-                self._mark(acc["username"])
+                await self.check_target(w, acc)
+                self.db.update_account(username, last_checked=_now_str(), last_error=None)
             except UserNotFound:
-                self._mark(acc["username"], "Hesap bulunamadı")
-                self.db.update_account(acc["username"], active=0)
-                await self.notify(f"🚫 @{acc['username']} bulunamadı, pasife alındı.")
-            except (PleaseWaitFewMinutes, FeedbackRequired) as e:
-                self.paused_until = time.time() + 60 * 60
-                await self.notify(
-                    "🛑 Instagram işlemleri kısıtladı (spam koruması). "
-                    f"Bot 1 saat duraklatıldı.\nDetay: {e}"
-                )
-                return
+                self.db.update_account(username, active=0, last_checked=_now_str(), last_error="Hesap bulunamadı")
+                await self.notify(f"🚫 @{username} bulunamadı, pasife alındı.")
             except Exception as e:  # noqa: BLE001
-                self._mark(acc["username"], f"{type(e).__name__}: {e}")
-                log.exception("Hesap kontrol hatası: %s", acc["username"])
-                await self.notify(f"⚠️ @{acc['username']} kontrol edilemedi: {type(e).__name__}: {e}")
-            await asyncio.sleep(self.setting("account_delay") + random.uniform(0, 4))
+                if _limited(e):
+                    w.paused_until = time.time() + LIMIT_PAUSE
+                    w.last_error = "Instagram kısıtladı, 1 saat mola"
+                    await self.notify(f"🛑 @{w.username} Instagram tarafından kısıtlandı, 1 saat dinlenecek. "
+                                      "Diğer hesaplar devam ediyor.")
+                    return
+                log.exception("@%s kontrol hatası (%s)", username, w.username)
+                self.db.update_account(username, last_checked=_now_str(),
+                                       last_error=f"{type(e).__name__}: {e}"[:200])
 
-    async def check_account(self, acc):
+    async def check_target(self, w: Worker, acc):
         username = acc["username"]
         user_id = acc["user_id"]
         if not user_id:
-            user_id = await asyncio.to_thread(self.ig.user_id, username)
+            user_id = await w.call(w.insta.user_id, username)
             self.db.update_account(username, user_id=user_id)
 
-        reels = await asyncio.to_thread(self.ig.latest_reels, user_id)
+        reels = await w.call(w.insta.latest_reels, user_id)
+        last_pk = acc["last_pk"]
         if not reels:
-            if acc["last_pk"] is None:
+            if last_pk is None:
                 self.db.update_account(username, last_pk="0")
             return
-
         newest_pk = str(reels[0].pk)
-        last_pk = acc["last_pk"]
 
         if last_pk is None:
-            # İlk kontrol: hesap listeye EKLENMEDEN ÖNCE atılan reels'lere yorum atma,
-            # eklendikten sonra atılanlara at (ilk kontrol gecikse bile kaçmasın).
+            # İlk kontrol: listeye eklenmeden önce atılanları atla, sonrakileri yakala
             added = datetime.strptime(acc["added_at"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-            new_reels = [m for m in reels if _utc(m.taken_at) > added]
-            log.info("@%s ilk kontrol: %d yeni reels", username, len(new_reels))
+            new = [m for m in reels if _utc(m.taken_at) > added]
         else:
-            new_reels = [m for m in reels if int(m.pk) > int(last_pk)]
-        if not new_reels:
-            if last_pk is None:
-                self.db.update_account(username, last_pk=newest_pk)
-            return
+            new = [m for m in reels if int(m.pk) > int(last_pk)]
 
-        # Eskiden yeniye sırayla yorum at
-        for media in reversed(new_reels):
-            pk = str(media.pk)
-            if self.db.was_commented(pk):
-                continue
-            if self.db.comment_count_since(24) >= self.setting("daily_limit"):
-                await self.notify("📊 Günlük yorum limitine ulaşıldı, yeni reels'ler atlanıyor.")
-                self.db.update_account(username, last_pk=newest_pk)
-                return
-            comments = self.db.comments()
-            if not comments:
-                await self.notify(
-                    f"🎬 @{username} yeni reels attı ama yorum havuzu boş!\n"
-                    f"https://www.instagram.com/reel/{media.code}/\n"
-                    "Yorum eklemek için: /yorumekle Harika olmuş 🔥"
-                )
-                self.db.update_account(username, last_pk=pk)
-                continue
-
-            text = random.choice(comments)["text"]
-            await asyncio.sleep(random.uniform(5, 20))  # anında değil, biraz bekle
-            await asyncio.to_thread(self.ig.comment, media.id, text)
-            self.db.mark_commented(pk, username, media.code, text)
-            self.db.update_account(username, last_pk=pk)
-            await self.notify(
-                f"💬 @{username} yeni reels attı, yorum yapıldı!\n"
-                f"Yorum: {text}\n"
-                f"https://www.instagram.com/reel/{media.code}/"
-            )
-
+        for m in reversed(new):  # eskiden yeniye
+            if self.db.add_reel(str(m.pk), str(m.id), username, m.code):
+                log.info("Yeni reels: @%s %s (%s buldu)", username, m.code, w.username)
+                self._spawn(self.process_reel(
+                    {"media_pk": str(m.pk), "media_id": str(m.id), "target": username, "code": m.code}))
         self.db.update_account(username, last_pk=newest_pk)
+
+    # ---------- yorum ----------
+    @staticmethod
+    def pick_comment(pool: list[str], used: set[str], last: str | None) -> str:
+        for cands in ([c for c in pool if c not in used and c != last],
+                      [c for c in pool if c not in used],
+                      [c for c in pool if c != last],
+                      pool):
+            if cands:
+                return random.choice(cands)
+        raise ValueError("Yorum havuzu boş")
+
+    async def process_reel(self, reel: dict):
+        pk, target, code = reel["media_pk"], reel["target"], reel["code"]
+        if pk in self.processing:
+            return
+        self.processing.add(pk)
+        link = f"https://www.instagram.com/reel/{code}/"
+        try:
+            pool = [c["text"] for c in self.db.comments()]
+            if not pool:
+                await self.notify(f"🎬 @{target} yeni reels attı ama yorum havuzu boş!\n{link}")
+                self.db.reel_done(pk)
+                return
+            used = set(self.db.comments_on(pk))
+            workers = [w for w in self.workers.values() if w.active and not self.db.has_commented(pk, w.username)]
+            random.shuffle(workers)
+            limit = self.setting("daily_limit")
+            results: list[tuple[str, str | None, str | None]] = []
+            first = True
+            for w in workers:
+                if not w.ready:
+                    results.append((w.username, None, "bağlı değil / molada"))
+                    continue
+                if self.db.comment_count_since(24, w.username) >= limit:
+                    results.append((w.username, None, "günlük limit doldu"))
+                    continue
+                await asyncio.sleep(random.uniform(2, 5) if first else self.setting("gap_sec") + random.uniform(0, 3))
+                first = False
+                text = self.pick_comment(pool, used, self.db.last_comment_of(w.username))
+                try:
+                    await w.call(w.insta.comment, reel["media_id"], text)
+                    self.db.log_comment(pk, target, code, text, w.username)
+                    used.add(text)
+                    results.append((w.username, text, None))
+                except Exception as e:  # noqa: BLE001
+                    if _limited(e):
+                        w.paused_until = time.time() + LIMIT_PAUSE
+                        w.last_error = "Instagram kısıtladı, 1 saat mola"
+                        results.append((w.username, None, "Instagram kısıtladı (1 saat mola)"))
+                    else:
+                        log.exception("@%s yorum hatası", w.username)
+                        results.append((w.username, None, f"{type(e).__name__}: {e}"[:120]))
+            self.db.reel_done(pk)
+            if results:
+                okc = sum(1 for _, t, _ in results if t)
+                lines = [f"✅ @{u}: {t}" if t else f"⚠️ @{u}: {err}" for u, t, err in results]
+                await self.notify(
+                    f"💬 @{target} yeni reels attı → {okc}/{len(results)} hesap yorum yaptı\n"
+                    + "\n".join(lines) + f"\n{link}"
+                )
+        finally:
+            self.processing.discard(pk)

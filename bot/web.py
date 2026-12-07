@@ -13,7 +13,7 @@ from urllib.parse import parse_qsl
 
 from aiohttp import web
 
-from .utils import clean_username
+from .utils import clean_username, mask_proxy, normalize_proxy
 
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "webapp"
@@ -42,7 +42,7 @@ def verify_init_data(init_data: str, bot_token: str) -> dict | None:
         return None
 
 
-def build_app(*, db, monitor, insta, bot_token: str, admin_ids: set[int]) -> web.Application:
+def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Application:
     @web.middleware
     async def auth(request, handler):
         if not request.path.startswith("/api/"):
@@ -69,33 +69,54 @@ def build_app(*, db, monitor, insta, bot_token: str, admin_ids: set[int]) -> web
     async def state(request):
         now = time.time()
         counts = db.comment_counts()
-        paused_left = max(0, int(monitor.paused_until - now))
-        login_left = max(0, int(monitor.next_login_at - now)) if not insta.logged_in else 0
-        if not monitor.setting("running"):
+        limit = engine.setting("daily_limit")
+        workers = list(engine.workers.values())
+        ready = [w for w in workers if w.ready]
+        if not engine.setting("running"):
             status = "stopped"
-        elif paused_left:
-            status = "limited"
-        elif not insta.logged_in:
+        elif not workers:
+            status = "noacc"
+        elif not ready:
             status = "login"
-        elif monitor.checking:
+        elif engine.checking or engine.processing:
             status = "checking"
         else:
             status = "running"
+
+        # Aktivite: reels başına grupla
+        groups: dict[str, dict] = {}
+        for r in db.recent_log(150):
+            g = groups.setdefault(r["media_pk"], {"target": r["target"], "code": r["code"], "at": r["at"], "items": []})
+            g["items"].append({"ig_user": r["ig_user"], "comment": r["comment"], "at": r["at"]})
+        activity = list(groups.values())[:30]
+        for g in activity:
+            g["items"].sort(key=lambda i: i["at"])
+
         return web.json_response({
             "status": status,
-            "paused_left": paused_left,
-            "login_left": login_left,
-            "waiting_code": insta.codes.waiting,
-            "instagram": {"username": insta.username, "logged_in": insta.logged_in},
-            "settings": {
-                "interval_min": monitor.setting("interval_min"),
-                "daily_limit": monitor.setting("daily_limit"),
-            },
+            "waiting_codes": engine.waiting_codes(),
+            "settings": {k: engine.setting(k) for k in ("interval_min", "gap_sec", "daily_limit")},
             "stats": {
                 "today": db.comment_count_since(24),
                 "total": db.total_commented(),
-                "last_round": int(now - monitor.last_round) if monitor.last_round else None,
+                "last_round": int(now - engine.last_round) if engine.last_round else None,
+                "ig_ready": len(ready),
+                "ig_total": len(workers),
             },
+            "ig_accounts": [
+                {
+                    "username": w.username,
+                    "active": w.active,
+                    "status": w.status(),
+                    "proxy": mask_proxy(w.proxy),
+                    "today": db.comment_count_since(24, w.username),
+                    "limit": limit,
+                    "error": w.last_error,
+                    "paused_left": max(0, int(w.paused_until - now)),
+                    "login_left": 0 if w.insta.logged_in else max(0, int(w.next_login_at - now)),
+                }
+                for w in workers
+            ],
             "accounts": [
                 {
                     "username": a["username"],
@@ -108,12 +129,10 @@ def build_app(*, db, monitor, insta, bot_token: str, admin_ids: set[int]) -> web
                 for a in db.accounts()
             ],
             "comments": [{"id": c["id"], "text": c["text"]} for c in db.comments()],
-            "recent": [
-                {"username": r["username"], "code": r["code"], "comment": r["comment"], "at": r["at"]}
-                for r in db.recent_commented(30)
-            ],
+            "activity": activity,
         })
 
+    # ----- takip listesi -----
     async def add_accounts(request):
         body = await request.json()
         added, invalid, exists = [], [], []
@@ -126,7 +145,7 @@ def build_app(*, db, monitor, insta, bot_token: str, admin_ids: set[int]) -> web
             else:
                 exists.append(u)
         if added:
-            monitor.wake()
+            engine.wake()
         return ok(added=added, invalid=invalid, exists=exists)
 
     async def delete_account(request):
@@ -136,6 +155,60 @@ def build_app(*, db, monitor, insta, bot_token: str, admin_ids: set[int]) -> web
         body = await request.json()
         return ok() if db.set_account_active(request.match_info["u"], bool(body.get("active"))) else bad("Hesap bulunamadı")
 
+    # ----- Instagram hesap havuzu -----
+    async def ig_add(request):
+        body = await request.json()
+        u = clean_username(str(body.get("username", "")))
+        pw = str(body.get("password", ""))
+        if not u:
+            return bad("Geçersiz kullanıcı adı")
+        if not pw:
+            return bad("Şifre gerekli")
+        try:
+            proxy = normalize_proxy(str(body.get("proxy", "")))
+        except ValueError as e:
+            return bad(str(e))
+        if not db.ig_add(u, pw, proxy):
+            return bad("Bu hesap zaten ekli")
+        engine.sync()
+        return ok(username=u)
+
+    async def ig_update(request):
+        u = request.match_info["u"]
+        body = await request.json()
+        fields = {}
+        if "active" in body:
+            fields["active"] = int(bool(body["active"]))
+        if "proxy" in body:
+            try:
+                fields["proxy"] = normalize_proxy(str(body["proxy"]))
+            except ValueError as e:
+                return bad(str(e))
+        if body.get("password"):
+            fields["password"] = str(body["password"])
+        if not db.ig_update(u, **fields):
+            return bad("Hesap bulunamadı")
+        engine.sync()
+        return ok()
+
+    async def ig_delete(request):
+        u = request.match_info["u"]
+        if not db.ig_remove(u):
+            return bad("Hesap bulunamadı")
+        engine.sync()
+        return ok()
+
+    async def ig_login(request):
+        engine.force_login(request.match_info["u"])
+        return ok()
+
+    async def ig_code(request):
+        c = str((await request.json()).get("code", "")).strip()
+        if not c.isdigit():
+            return bad("Kod sadece rakamlardan oluşmalı")
+        return ok() if engine.provide_code(request.match_info["u"], c) else bad("Bu hesap şu an kod beklemiyor")
+
+    # ----- yorumlar -----
     async def add_comments(request):
         body = await request.json()
         lines = [ln.strip() for ln in str(body.get("text", "")).splitlines() if ln.strip()]
@@ -148,42 +221,34 @@ def build_app(*, db, monitor, insta, bot_token: str, admin_ids: set[int]) -> web
     async def delete_comment(request):
         return ok() if db.remove_comment(int(request.match_info["id"])) else bad("Yorum bulunamadı")
 
+    # ----- ayarlar & kontrol -----
+    LIMITS = {"interval_min": (1, 1440), "gap_sec": (5, 600), "daily_limit": (1, 500)}
+
     async def settings(request):
         body = await request.json()
-        if "interval_min" in body:
-            v = int(body["interval_min"])
-            if not 2 <= v <= 1440:
-                return bad("Aralık 2-1440 dakika olmalı")
-            db.set("interval_min", v)
-            monitor.wake()
-        if "daily_limit" in body:
-            v = int(body["daily_limit"])
-            if not 1 <= v <= 500:
-                return bad("Limit 1-500 olmalı")
-            db.set("daily_limit", v)
+        for key, (lo, hi) in LIMITS.items():
+            if key in body:
+                v = int(body[key])
+                if not lo <= v <= hi:
+                    return bad(f"Değer {lo}-{hi} arasında olmalı")
+                db.set(key, v)
+        engine.wake()
         return ok()
 
     async def control(request):
         action = (await request.json()).get("action")
         if action == "start":
             db.set("running", 1)
-            monitor.paused_until = 0
-            monitor.wake()
+            engine.wake()
         elif action == "stop":
             db.set("running", 0)
         elif action == "check":
-            monitor.wake()
+            engine.wake()
         elif action == "login":
-            monitor.force_login()
+            engine.force_login()
         else:
             return bad("Bilinmeyen işlem")
         return ok()
-
-    async def code(request):
-        c = str((await request.json()).get("code", "")).strip()
-        if not c.isdigit():
-            return bad("Kod sadece rakamlardan oluşmalı")
-        return ok() if insta.codes.provide(c) else bad("Şu an kod beklenmiyor")
 
     async def index(request):
         return web.FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
@@ -195,11 +260,15 @@ def build_app(*, db, monitor, insta, bot_token: str, admin_ids: set[int]) -> web
         web.post("/api/accounts", add_accounts),
         web.delete("/api/accounts/{u}", delete_account),
         web.post("/api/accounts/{u}/active", toggle_account),
+        web.post("/api/ig", ig_add),
+        web.post("/api/ig/{u}", ig_update),
+        web.delete("/api/ig/{u}", ig_delete),
+        web.post("/api/ig/{u}/login", ig_login),
+        web.post("/api/ig/{u}/code", ig_code),
         web.post("/api/comments", add_comments),
         web.delete("/api/comments/{id:\\d+}", delete_comment),
         web.post("/api/settings", settings),
         web.post("/api/control", control),
-        web.post("/api/code", code),
         web.static("/static", STATIC),
     ])
     return app

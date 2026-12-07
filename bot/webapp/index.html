@@ -182,6 +182,33 @@
   @keyframes sh { to { background-position: -200% 0; } }
   .fatal { text-align: center; padding: 60px 24px; color: var(--hint); }
   .fatal b { display: block; color: var(--text); font-size: 17px; margin: 12px 0 6px; }
+  .tabs { grid-template-columns: repeat(5, 1fr); }
+  .tab { font-size: 10.5px; }
+  .form-grid { display: grid; gap: 8px; }
+  .igcard { padding: 12px 16px; position: relative; }
+  .igcard + .igcard { border-top: 1px solid var(--sep); }
+  .igcard .head { display: flex; align-items: center; gap: 12px; }
+  .igcard .more { margin-top: 12px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+  .igcard .more .row .btn { flex-shrink: 0; }
+  .igcard .btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .igcard .btns .btn { height: 40px; padding: 0 8px; font-size: 13.5px; }
+  .btn.danger { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .usage { height: 4px; border-radius: 2px; background: var(--soft); margin-top: 6px; overflow: hidden; max-width: 160px; }
+  .usage > i { display: block; height: 100%; background: var(--grad); }
+  .desc.err { color: var(--danger); }
+  .tag.err { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .tag.blue { background: color-mix(in srgb, var(--link) 15%, transparent); color: var(--link); }
+  .reelgrp { padding: 14px 16px; }
+  .reelgrp + .reelgrp { border-top: 1px solid var(--sep); }
+  .reelgrp .gh { display: flex; align-items: center; gap: 10px; }
+  .reelgrp .gh .meta .desc { white-space: normal; }
+  .cm { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; }
+  .cm .who { font-size: 12px; font-weight: 600; color: var(--hint); white-space: nowrap; padding-top: 7px; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+  .cm .bubble { margin: 0; flex: 1; }
+  .codealert { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  .codealert b { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 35%; margin: 0; }
+  .codealert .field { height: 42px; letter-spacing: 4px; font-weight: 700; text-align: center; }
+  .codealert .btn { height: 42px; }
   [hidden] { display: none !important; }
   .fade { animation: fade .25s ease; }
   @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
@@ -231,12 +258,12 @@
   </div>
 
   <div class="stats">
-    <div class="stat"><div class="label"><svg><use href="#i-users"/></svg>Takip edilen</div>
+    <div class="stat"><div class="label"><svg><use href="#i-users"/></svg>Takip listesi</div>
       <div class="value" id="sAccounts">–</div></div>
     <div class="stat"><div class="label"><svg><use href="#i-calendar"/></svg>Son 24 saat</div>
       <div class="value" id="sToday">–</div><div class="bar"><i id="sTodayBar" style="width:0"></i></div></div>
-    <div class="stat"><div class="label"><svg><use href="#i-chart"/></svg>Toplam yorum</div>
-      <div class="value" id="sTotal">–</div></div>
+    <div class="stat"><div class="label"><svg><use href="#i-user"/></svg>Bağlı hesap</div>
+      <div class="value" id="sIg">–</div></div>
     <div class="stat"><div class="label"><svg><use href="#i-clock"/></svg>Son kontrol</div>
       <div class="value" id="sLast" style="font-size:20px">–</div></div>
   </div>
@@ -244,7 +271,8 @@
   <div id="alerts"></div>
 
   <nav class="tabs">
-    <button class="tab on" data-tab="accounts"><svg><use href="#i-users"/></svg>Hesaplar</button>
+    <button class="tab on" data-tab="accounts"><svg><use href="#i-users"/></svg>Takip</button>
+    <button class="tab" data-tab="ig"><svg><use href="#i-user"/></svg>Hesaplar</button>
     <button class="tab" data-tab="comments"><svg><use href="#i-msg"/></svg>Yorumlar</button>
     <button class="tab" data-tab="activity"><svg><use href="#i-activity"/></svg>Aktivite</button>
     <button class="tab" data-tab="settings"><svg><use href="#i-settings"/></svg>Ayarlar</button>
@@ -259,12 +287,31 @@
           <input class="field" id="accInput" placeholder="kullanici_adi veya profil linki" autocapitalize="off" autocorrect="off" spellcheck="false">
           <button class="btn" id="accAdd"><svg><use href="#i-plus"/></svg>Ekle</button>
         </div>
-        <div class="hint"><svg><use href="#i-info"/></svg><span>Birden fazla hesabı boşlukla ayırarak tek seferde ekleyebilirsin. Sadece eklendikten sonra atılan reels'lere yorum yapılır.</span></div>
+        <div class="hint"><svg><use href="#i-info"/></svg><span>Birden fazla hesabı boşlukla ayırarak ekleyebilirsin. Tüm Instagram hesapların bu listeyi takip eder. Sadece eklendikten sonra atılan reels'lere yorum yapılır.</span></div>
       </div>
     </div>
     <div class="card">
       <div class="card-h"><span>Takip listesi</span><span id="accCount"></span></div>
       <div class="list" id="accList"><div class="skeleton"></div><div class="skeleton"></div></div>
+    </div>
+  </section>
+
+  <!-- Instagram hesapları -->
+  <section data-page="ig" hidden class="fade">
+    <div class="card">
+      <div class="card-h">Instagram hesabı ekle</div>
+      <div class="pad form-grid">
+        <input class="field" id="igUser" placeholder="Kullanıcı adı" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <input class="field" id="igPass" type="password" placeholder="Şifre" autocomplete="new-password">
+        <input class="field" id="igProxy" placeholder="Proxy (isteğe bağlı) — ip:port:kullanıcı:şifre" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button class="btn block" id="igAdd" style="margin-top:2px"><svg><use href="#i-plus"/></svg>Hesabı ekle</button>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-shield"/></svg><span>Her hesaba ayrı proxy önerilir. Desteklenen biçimler: ip:port:kullanıcı:şifre, kullanıcı:şifre@ip:port, http://… veya socks5://…</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><span>Hesap havuzu</span><span id="igCount"></span></div>
+      <div class="hint" style="margin:0 16px 4px"><svg><use href="#i-info"/></svg><span>Proxy, şifre veya silme için hesabın üstüne dokun.</span></div>
+      <div id="igList"></div>
     </div>
   </section>
 
@@ -275,7 +322,7 @@
       <div class="pad">
         <textarea class="field" id="cInput" style="width:100%" placeholder="Harika olmuş 🔥&#10;Çok güzel 👏&#10;(her satır ayrı bir yorum)"></textarea>
         <button class="btn block" id="cAdd"><svg><use href="#i-plus"/></svg>Yorumları ekle</button>
-        <div class="hint"><svg><use href="#i-shield"/></svg><span>Her reels'e bu listeden rastgele biri atılır. Ne kadar çok ve farklı yorum olursa spam riski o kadar azalır.</span></div>
+        <div class="hint"><svg><use href="#i-shield"/></svg><span>Yeni reels'e her hesap bu listeden FARKLI bir yorum atar. Hesap sayından fazla, çok sayıda farklı yorum ekle (20+ önerilir).</span></div>
       </div>
     </div>
     <div class="card">
@@ -298,15 +345,23 @@
       <div class="card-h">Çalışma</div>
       <div class="set">
         <div class="set-h">
-          <div><b>Kontrol aralığı</b><div class="desc">Hesaplar kaç dakikada bir kontrol edilsin</div></div>
-          <div class="stepper" data-key="interval_min" data-min="2" data-max="1440">
+          <div><b>Kontrol aralığı (dk)</b><div class="desc">Takip listesi kaç dakikada bir taransın</div></div>
+          <div class="stepper" data-key="interval_min" data-min="1" data-max="1440">
             <button data-d="-1">−</button><output>–</output><button data-d="1">+</button></div>
         </div>
-        <div class="chips" data-key="interval_min"><button class="chip" data-v="5">5 dk</button><button class="chip" data-v="10">10 dk</button><button class="chip" data-v="15">15 dk</button><button class="chip" data-v="30">30 dk</button><button class="chip" data-v="60">1 saat</button></div>
+        <div class="chips" data-key="interval_min"><button class="chip" data-v="1">1 dk</button><button class="chip" data-v="2">2 dk</button><button class="chip" data-v="3">3 dk</button><button class="chip" data-v="5">5 dk</button><button class="chip" data-v="10">10 dk</button></div>
       </div>
       <div class="set">
         <div class="set-h">
-          <div><b>Günlük yorum limiti</b><div class="desc">24 saatte en fazla atılacak yorum</div></div>
+          <div><b>Yorum boşluğu (sn)</b><div class="desc">Aynı reels'e hesaplar arası bekleme</div></div>
+          <div class="stepper" data-key="gap_sec" data-min="5" data-max="600">
+            <button data-d="-5">−</button><output>–</output><button data-d="5">+</button></div>
+        </div>
+        <div class="chips" data-key="gap_sec"><button class="chip" data-v="10">10 sn</button><button class="chip" data-v="15">15 sn</button><button class="chip" data-v="30">30 sn</button><button class="chip" data-v="60">1 dk</button></div>
+      </div>
+      <div class="set">
+        <div class="set-h">
+          <div><b>Günlük limit (hesap başı)</b><div class="desc">Her hesap 24 saatte en fazla</div></div>
           <div class="stepper" data-key="daily_limit" data-min="1" data-max="500">
             <button data-d="-1">−</button><output>–</output><button data-d="1">+</button></div>
         </div>
@@ -314,21 +369,11 @@
       </div>
     </div>
     <div class="card">
-      <div class="card-h">Instagram hesabı</div>
-      <div class="set">
-        <div class="acc-card">
-          <div class="avatar"><span id="igAvatar">?</span></div>
-          <div class="meta"><div class="name" id="igName2">–</div><div class="desc" id="igState">–</div></div>
-          <button class="btn ghost" id="reloginBtn" style="height:38px;padding:0 12px"><svg><use href="#i-key"/></svg>Giriş</button>
-        </div>
-      </div>
-    </div>
-    <div class="card">
       <div class="card-h">Güvenli kullanım</div>
       <div class="pad" style="color:var(--hint);font-size:13.5px;padding-top:6px">
-        • Kontrol aralığını 10 dakikanın altına düşürme.<br>
-        • Günlük limiti düşük tut, yorum havuzuna çok sayıda farklı yorum ekle.<br>
-        • Instagram kısıtlama uygularsa bot kendini 1 saat otomatik durdurur.
+        • Her Instagram hesabına ayrı proxy ver.<br>
+        • Takip listesi hesaplara bölünür ve paralel taranır; hesap ekledikçe tarama hızlanır.<br>
+        • Kısıtlanan hesap 1 saat dinlenir, diğerleri çalışmaya devam eder.
       </div>
     </div>
   </section>
@@ -354,6 +399,7 @@ const haptic = (t = "light") => { try { tg?.HapticFeedback?.impactOccurred(t); }
 const notify = t => { try { tg?.HapticFeedback?.notificationOccurred(t); } catch (e) {} };
 
 let S = null, busy = false;
+const openCards = new Set();
 
 async function api(path, opts = {}) {
   const res = await fetch(path, {
@@ -372,13 +418,10 @@ function toast(msg, kind = "ok") {
   t.querySelector("span").textContent = msg;
   t.querySelector("use").setAttribute("href", kind === "ok" ? "#i-check" : "#i-alert");
   t.classList.add("show"); clearTimeout(toastT);
-  toastT = setTimeout(() => t.classList.remove("show"), 2400);
+  toastT = setTimeout(() => t.classList.remove("show"), 2600);
   notify(kind === "ok" ? "success" : "error");
 }
-
-function confirmBox(msg) {
-  return new Promise(r => tg?.showConfirm ? tg.showConfirm(msg, r) : r(confirm(msg)));
-}
+const confirmBox = msg => new Promise(r => tg?.showConfirm ? tg.showConfirm(msg, r) : r(confirm(msg)));
 
 const parseUTC = s => s ? new Date(s.replace(" ", "T") + "Z") : null;
 function ago(sec) {
@@ -389,76 +432,90 @@ function ago(sec) {
   return Math.floor(sec / 86400) + " gün önce";
 }
 const agoDate = d => d ? ago((Date.now() - d.getTime()) / 1000) : "–";
-const mins = s => s >= 3600 ? `${Math.floor(s/3600)} sa ${Math.ceil((s%3600)/60)} dk` : `${Math.ceil(s/60)} dk`;
+const mins = s => s >= 3600 ? `${Math.floor(s/3600)} sa ${Math.ceil((s%3600)/60)} dk` : `${Math.max(1, Math.ceil(s/60))} dk`;
 
 const STATUS = {
   running:  { t: "Çalışıyor", d: "live" },
-  checking: { t: "Kontrol ediliyor", d: "live" },
+  checking: { t: "Taranıyor", d: "live" },
   stopped:  { t: "Durduruldu", d: "off" },
-  limited:  { t: "Beklemede", d: "warn" },
   login:    { t: "Giriş bekleniyor", d: "warn" },
+  noacc:    { t: "Hesap yok", d: "warn" },
+};
+const IGSTAT = {
+  ready:   ["ok", "Bağlı"],
+  code:    ["wait", "Kod bekliyor"],
+  login:   ["blue", "Giriş yapılıyor"],
+  limited: ["wait", "Molada"],
+  error:   ["err", "Giriş hatası"],
+  off:     ["off", "Kapalı"],
 };
 
 function render() {
   const st = STATUS[S.status] || STATUS.running;
   $("#statusPill").innerHTML = `<i class="dot ${st.d}"></i><span>${st.t}</span>`;
-  $("#igName").textContent = "@" + S.instagram.username;
+  $("#igName").textContent = S.stats.ig_total ? `${S.stats.ig_ready}/${S.stats.ig_total} hesap bağlı` : "Instagram hesabı ekle";
 
-  const stopped = S.status === "stopped";
+  const stopped = S.status === "stopped", busyNow = S.status === "checking";
   $("#toggleBtn").innerHTML = stopped ? `${icon("play")}<span>Başlat</span>` : `${icon("pause")}<span>Durdur</span>`;
-  $("#checkBtn").innerHTML = `${S.status === "checking" ? '<svg class="spin"><use href="#i-refresh"/></svg>' : icon("refresh")}<span>${S.status === "checking" ? "Kontrol ediliyor" : "Şimdi kontrol"}</span>`;
+  $("#checkBtn").innerHTML = `${busyNow ? '<svg class="spin"><use href="#i-refresh"/></svg>' : icon("refresh")}<span>${busyNow ? "Çalışıyor" : "Şimdi kontrol"}</span>`;
 
   const active = S.accounts.filter(a => a.active).length;
   $("#sAccounts").innerHTML = `${active}${active !== S.accounts.length ? ` <small>/ ${S.accounts.length}</small>` : ""}`;
-  $("#sToday").innerHTML = `${S.stats.today} <small>/ ${S.settings.daily_limit}</small>`;
-  $("#sTodayBar").style.width = Math.min(100, S.stats.today / S.settings.daily_limit * 100) + "%";
-  $("#sTotal").textContent = S.stats.total;
+  const cap = Math.max(1, S.settings.daily_limit * Math.max(1, S.stats.ig_total));
+  $("#sToday").innerHTML = `${S.stats.today} <small>yorum</small>`;
+  $("#sTodayBar").style.width = Math.min(100, S.stats.today / cap * 100) + "%";
+  $("#sIg").innerHTML = `${S.stats.ig_ready} <small>/ ${S.stats.ig_total}</small>`;
   $("#sLast").textContent = ago(S.stats.last_round);
 
-  renderAlerts(); renderAccounts(); renderComments(); renderActivity(); renderSettings();
+  renderAlerts(); renderAccounts(); renderIG(); renderComments(); renderActivity(); renderSettings();
+}
+
+function keepInputs(box, html) {
+  if (box.dataset.h === html) return;
+  const typed = {}; $$("input", box).forEach(i => { if (i.dataset.k) typed[i.dataset.k] = i.value; });
+  const focused = document.activeElement?.dataset?.k;
+  box.innerHTML = html; box.dataset.h = html;
+  $$("input", box).forEach(i => { if (typed[i.dataset.k]) i.value = typed[i.dataset.k]; if (i.dataset.k === focused) i.focus(); });
 }
 
 function renderAlerts() {
-  const box = $("#alerts"); let html = "";
-  if (S.waiting_code) {
-    html += `<div class="alert"><div class="ic">${icon("key")}</div><div style="flex:1">
+  let html = "";
+  if (S.waiting_codes.length) {
+    html += `<div class="alert"><div class="ic">${icon("key")}</div><div style="flex:1;min-width:0">
       <b>Doğrulama kodu gerekli</b><p>Instagram'ın SMS, e-posta veya uygulama ile gönderdiği kodu gir.</p>
-      <div class="codebox"><input class="field" id="codeIn" inputmode="numeric" maxlength="8" placeholder="••••••" autocomplete="one-time-code">
-      <button class="btn" id="codeBtn">Gönder</button></div></div></div>`;
-  } else if (S.status === "limited") {
-    html += `<div class="alert"><div class="ic">${icon("alert")}</div><div><b>Instagram kısıtlaması</b>
-      <p>Spam koruması devreye girdi. Bot ${mins(S.paused_left)} sonra otomatik devam edecek.</p></div></div>`;
-  } else if (!S.instagram.logged_in && S.login_left > 0) {
-    html += `<div class="alert danger"><div class="ic">${icon("lock")}</div><div style="flex:1"><b>Instagram girişi yapılamadı</b>
-      <p>${mins(S.login_left)} sonra tekrar denenecek.</p>
-      <div class="row"><button class="btn ghost" data-act="login" style="height:38px">${icon("refresh")}Şimdi dene</button></div></div></div>`;
-  } else if (!S.comments.length) {
+      ${S.waiting_codes.map(u => `<div class="codealert"><b>@${esc(u)}</b>
+        <input class="field" data-k="code-${esc(u)}" inputmode="numeric" maxlength="8" placeholder="••••••" autocomplete="one-time-code">
+        <button class="btn" data-code="${esc(u)}">Gönder</button></div>`).join("")}</div></div>`;
+  }
+  if (!S.stats.ig_total) {
+    html += `<div class="alert"><div class="ic">${icon("user")}</div><div><b>Instagram hesabı yok</b>
+      <p>Yorum atacak hesapları "Hesaplar" sekmesinden ekle.</p></div></div>`;
+  }
+  if (!S.comments.length) {
     html += `<div class="alert"><div class="ic">${icon("msg")}</div><div><b>Yorum havuzu boş</b>
       <p>Yeni reels'lere yorum atılabilmesi için Yorumlar sekmesinden yorum ekle.</p></div></div>`;
+  } else if (S.comments.length < S.stats.ig_total) {
+    html += `<div class="alert"><div class="ic">${icon("msg")}</div><div><b>Yorum sayısı az</b>
+      <p>${S.stats.ig_total} hesap var ama ${S.comments.length} yorum. Her hesap farklı yorum atabilsin diye daha fazla yorum ekle.</p></div></div>`;
   }
-  if (box.dataset.h !== html) {           // kod girerken yazılanı silme
-    const typed = $("#codeIn")?.value;
-    box.innerHTML = html; box.dataset.h = html;
-    if (typed && $("#codeIn")) $("#codeIn").value = typed;
-  }
+  keepInputs($("#alerts"), html);
 }
 
 function renderAccounts() {
   $("#accCount").textContent = S.accounts.length || "";
   const el = $("#accList");
   if (!S.accounts.length) {
-    el.innerHTML = `<div class="empty"><div class="eic">${icon("users")}</div><b>Henüz hesap yok</b>Yukarıdan takip etmek istediğin hesapları ekle.</div>`;
+    el.innerHTML = `<div class="empty"><div class="eic">${icon("users")}</div><b>Takip listesi boş</b>Yukarıdan reels'ini takip etmek istediğin hesapları ekle.</div>`;
     return;
   }
   el.innerHTML = S.accounts.map(a => {
-    let tag, desc;
-    if (!a.active) { tag = `<span class="tag off">Pasif</span>`; }
-    else if (a.last_error) { tag = `<span class="tag" style="background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)">Hata</span>`; }
-    else if (!a.ready) { tag = `<span class="tag wait">İlk kontrol bekleniyor</span>`; }
-    else { tag = `<span class="tag ok">Takipte</span>`; }
-    if (a.last_error && a.active) desc = `<div class="desc err" title="${esc(a.last_error)}">${esc(a.last_error)}</div>`;
-    else desc = `<div class="desc">${tag}${a.comments} yorum · ${a.last_checked ? agoDate(parseUTC(a.last_checked)) : "henüz kontrol edilmedi"}</div>`;
-    if (a.last_error && a.active) desc = `<div class="desc">${tag}${a.comments} yorum</div>` + desc;
+    let tag;
+    if (!a.active) tag = `<span class="tag off">Pasif</span>`;
+    else if (a.last_error) tag = `<span class="tag err">Hata</span>`;
+    else if (!a.ready) tag = `<span class="tag wait">İlk kontrol bekleniyor</span>`;
+    else tag = `<span class="tag ok">Takipte</span>`;
+    let desc = `<div class="desc">${tag}${a.comments} reels · ${a.last_checked ? agoDate(parseUTC(a.last_checked)) : "henüz kontrol edilmedi"}</div>`;
+    if (a.last_error && a.active) desc += `<div class="desc err">${esc(a.last_error)}</div>`;
     return `<div class="item">
       <div class="avatar ${a.active ? "" : "off"}"><span>${esc(a.username[0])}</span></div>
       <div class="meta"><div class="name">@${esc(a.username)}</div>${desc}</div>
@@ -466,6 +523,51 @@ function renderAccounts() {
       <button class="iconbtn del" data-delacc="${esc(a.username)}" aria-label="Sil">${icon("trash")}</button>
     </div>`;
   }).join("");
+}
+
+function renderIG() {
+  $("#igCount").textContent = S.ig_accounts.length || "";
+  const el = $("#igList");
+  if (!S.ig_accounts.length) {
+    keepInputs(el, `<div class="empty"><div class="eic">${icon("user")}</div><b>Henüz hesap yok</b>Yorum atacak Instagram hesaplarını yukarıdan ekle.</div>`);
+    return;
+  }
+  const html = S.ig_accounts.map(a => {
+    const [cls, label] = IGSTAT[a.status] || IGSTAT.error;
+    let extra = "";
+    if (a.status === "limited") extra = ` · ${mins(a.paused_left)} sonra devam`;
+    else if (a.status === "error" && a.login_left) extra = ` · ${mins(a.login_left)} sonra tekrar`;
+    const pct = Math.min(100, a.today / a.limit * 100);
+    const open = openCards.has(a.username);
+    return `<div class="igcard">
+      <div class="head" data-card="${esc(a.username)}">
+        <div class="avatar ${a.active ? "" : "off"}"><span>${esc(a.username[0])}</span></div>
+        <div class="meta">
+          <div class="name">@${esc(a.username)}</div>
+          <div class="desc"><span class="tag ${cls}">${label}</span>bugün ${a.today}/${a.limit}${extra}</div>
+          <div class="usage"><i style="width:${pct}%"></i></div>
+        </div>
+        <button class="switch ${a.active ? "on" : ""}" data-igtoggle="${esc(a.username)}" aria-label="Aktif"></button>
+      </div>
+      ${a.error && a.status !== "ready" ? `<div class="desc err" style="font-size:12.5px;margin:8px 0 0 54px">${esc(a.error)}</div>` : ""}
+      ${a.status === "code" ? `<div class="codealert" style="margin-left:54px">
+          <input class="field" data-k="code-${esc(a.username)}" inputmode="numeric" maxlength="8" placeholder="Kod" autocomplete="one-time-code">
+          <button class="btn" data-code="${esc(a.username)}">Gönder</button></div>` : ""}
+      <div class="more" ${open ? "" : "hidden"}>
+        <div class="desc" style="font-size:12.5px;color:var(--hint)">Proxy: ${a.proxy ? esc(a.proxy) : "yok (sunucu IP'si)"}</div>
+        <div class="row"><input class="field" data-k="proxy-${esc(a.username)}" placeholder="Yeni proxy (boş = kaldır)" autocapitalize="off" autocorrect="off" spellcheck="false" style="height:40px">
+          <button class="btn ghost" data-proxy="${esc(a.username)}" style="height:40px">Kaydet</button></div>
+        <div class="row"><input class="field" type="password" data-k="pass-${esc(a.username)}" placeholder="Yeni şifre" autocomplete="new-password" style="height:40px">
+          <button class="btn ghost" data-pass="${esc(a.username)}" style="height:40px">Kaydet</button></div>
+        <div class="btns">
+          <button class="btn ghost" data-login="${esc(a.username)}">${icon("key")}Giriş</button>
+          <button class="btn ghost" data-card="${esc(a.username)}">Kapat</button>
+          <button class="btn danger" data-deligu="${esc(a.username)}">${icon("trash")}Sil</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+  keepInputs(el, html);
 }
 
 function renderComments() {
@@ -477,23 +579,21 @@ function renderComments() {
 }
 
 function renderActivity() {
-  $("#actList").innerHTML = S.recent.length ? S.recent.map(r => `<div class="act">
-      <div class="avatar"><span>${esc(r.username[0])}</span></div>
-      <div class="meta" style="flex:1">
-        <div class="top"><span class="name">@${esc(r.username)}</span><span class="time">${agoDate(parseUTC(r.at))}</span></div>
-        <div class="bubble">${esc(r.comment)}</div>
-        <button class="open" data-reel="${esc(r.code)}">${icon("ext")}Reels'i aç</button>
-      </div></div>`).join("")
-    : `<div class="empty"><div class="eic">${icon("activity")}</div><b>Henüz yorum atılmadı</b>Takip ettiğin hesaplar yeni reels attığında burada görünecek.</div>`;
+  $("#actList").innerHTML = S.activity.length ? S.activity.map(g => `<div class="reelgrp">
+      <div class="gh">
+        <div class="avatar"><span>${esc(g.target[0])}</span></div>
+        <div class="meta" style="flex:1"><div class="name">@${esc(g.target)}</div>
+          <div class="desc">${agoDate(parseUTC(g.at))} · ${g.items.length} yorum</div></div>
+        <button class="open" data-reel="${esc(g.code)}" style="margin:0">${icon("ext")}Aç</button>
+      </div>
+      ${g.items.map(i => `<div class="cm"><span class="who">@${esc(i.ig_user)}</span><div class="bubble">${esc(i.comment)}</div></div>`).join("")}
+    </div>`).join("")
+    : `<div class="empty"><div class="eic">${icon("activity")}</div><b>Henüz yorum atılmadı</b>Takip listesindeki hesaplar yeni reels attığında burada görünecek.</div>`;
 }
 
 function renderSettings() {
   $$(".stepper").forEach(s => { if (!s.dataset.editing) s.querySelector("output").textContent = S.settings[s.dataset.key]; });
   $$(".chips").forEach(c => $$(".chip", c).forEach(ch => ch.classList.toggle("on", +ch.dataset.v === S.settings[c.dataset.key])));
-  $("#igAvatar").textContent = S.instagram.username[0] || "?";
-  $("#igName2").textContent = "@" + S.instagram.username;
-  $("#igState").innerHTML = S.instagram.logged_in
-    ? `<span class="tag ok">Bağlı</span>Oturum aktif` : `<span class="tag wait">Bağlı değil</span>Giriş bekleniyor`;
 }
 
 async function load() {
@@ -516,6 +616,7 @@ async function run(fn, okMsg) {
   catch (e) { toast(e.message, "err"); }
   finally { busy = false; }
 }
+const post = (path, body) => api(path, { method: "POST", body });
 
 // --- olaylar ---
 $$(".tab").forEach(t => t.onclick = () => {
@@ -526,15 +627,14 @@ $$(".tab").forEach(t => t.onclick = () => {
 
 $("#toggleBtn").onclick = () => {
   const stop = S.status !== "stopped";
-  run(() => api("/api/control", { method: "POST", body: { action: stop ? "stop" : "start" } }), stop ? "Bot durduruldu" : "Bot başlatıldı");
+  run(() => post("/api/control", { action: stop ? "stop" : "start" }), stop ? "Bot durduruldu" : "Bot başlatıldı");
 };
-$("#checkBtn").onclick = () => run(() => api("/api/control", { method: "POST", body: { action: "check" } }), "Kontrol başlatıldı");
-$("#reloginBtn").onclick = () => run(() => api("/api/control", { method: "POST", body: { action: "login" } }), "Yeniden giriş başlatıldı");
+$("#checkBtn").onclick = () => run(() => post("/api/control", { action: "check" }), "Kontrol başlatıldı");
 
 async function addAccounts() {
   const v = $("#accInput").value.trim(); if (!v) return;
   await run(async () => {
-    const r = await api("/api/accounts", { method: "POST", body: { usernames: v } });
+    const r = await post("/api/accounts", { usernames: v });
     const parts = [];
     if (r.added.length) parts.push(`${r.added.length} hesap eklendi`);
     if (r.exists.length) parts.push(`${r.exists.length} zaten listede`);
@@ -546,45 +646,74 @@ async function addAccounts() {
 $("#accAdd").onclick = addAccounts;
 $("#accInput").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addAccounts(); $("#accInput").blur(); } };
 
+$("#igAdd").onclick = () => {
+  const username = $("#igUser").value.trim(), password = $("#igPass").value, proxy = $("#igProxy").value.trim();
+  if (!username || !password) return toast("Kullanıcı adı ve şifre gerekli", "err");
+  run(async () => {
+    const r = await post("/api/ig", { username, password, proxy });
+    $("#igUser").value = $("#igPass").value = $("#igProxy").value = "";
+    toast(`@${r.username} eklendi, giriş yapılıyor…`);
+  });
+};
+
 $("#cAdd").onclick = () => {
   const v = $("#cInput").value.trim(); if (!v) return;
   run(async () => {
-    const r = await api("/api/comments", { method: "POST", body: { text: v } });
+    const r = await post("/api/comments", { text: v });
     $("#cInput").value = ""; toast(`${r.added} yorum eklendi`);
   });
 };
 
 document.addEventListener("click", async e => {
-  const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.toggle) {
-    const a = S.accounts.find(x => x.username === b.dataset.toggle);
+  const b = e.target.closest("button, [data-card]"); if (!b) return;
+  const d = b.dataset, enc = encodeURIComponent;
+  if (d.igtoggle) {
+    e.stopPropagation();
+    const a = S.ig_accounts.find(x => x.username === d.igtoggle);
     b.classList.toggle("on");
-    run(() => api(`/api/accounts/${encodeURIComponent(a.username)}/active`, { method: "POST", body: { active: !a.active } }),
-        a.active ? `@${a.username} duraklatıldı` : `@${a.username} aktif`);
-  } else if (b.dataset.delacc) {
-    if (await confirmBox(`@${b.dataset.delacc} takip listesinden silinsin mi?`))
-      run(() => api(`/api/accounts/${encodeURIComponent(b.dataset.delacc)}`, { method: "DELETE" }), "Hesap silindi");
-  } else if (b.dataset.delc) {
+    run(() => post(`/api/ig/${enc(a.username)}`, { active: !a.active }), a.active ? `@${a.username} kapatıldı` : `@${a.username} açıldı`);
+  } else if (d.card) {
+    haptic("soft");
+    openCards.has(d.card) ? openCards.delete(d.card) : openCards.add(d.card);
+    $("#igList").dataset.h = ""; renderIG();
+  } else if (d.toggle) {
+    const a = S.accounts.find(x => x.username === d.toggle);
+    b.classList.toggle("on");
+    run(() => post(`/api/accounts/${enc(a.username)}/active`, { active: !a.active }), a.active ? `@${a.username} duraklatıldı` : `@${a.username} aktif`);
+  } else if (d.delacc) {
+    if (await confirmBox(`@${d.delacc} takip listesinden silinsin mi?`))
+      run(() => api(`/api/accounts/${enc(d.delacc)}`, { method: "DELETE" }), "Silindi");
+  } else if (d.deligu) {
+    if (await confirmBox(`@${d.deligu} Instagram hesabı havuzdan silinsin mi?`))
+      run(() => api(`/api/ig/${enc(d.deligu)}`, { method: "DELETE" }), "Hesap silindi");
+  } else if (d.login) {
+    run(() => post(`/api/ig/${enc(d.login)}/login`, {}), `@${d.login} giriş deniyor`);
+  } else if (d.proxy) {
+    const v = $(`[data-k="proxy-${d.proxy}"]`).value.trim();
+    run(async () => { await post(`/api/ig/${enc(d.proxy)}`, { proxy: v }); $(`[data-k="proxy-${d.proxy}"]`).value = ""; }, v ? "Proxy kaydedildi, yeniden bağlanıyor" : "Proxy kaldırıldı");
+  } else if (d.pass) {
+    const v = $(`[data-k="pass-${d.pass}"]`).value;
+    if (!v) return;
+    run(async () => { await post(`/api/ig/${enc(d.pass)}`, { password: v }); $(`[data-k="pass-${d.pass}"]`).value = ""; }, "Şifre kaydedildi, yeniden bağlanıyor");
+  } else if (d.code) {
+    const inp = $(`[data-k="code-${d.code}"]`); const c = inp?.value.trim(); if (!c) return;
+    run(async () => { await post(`/api/ig/${enc(d.code)}/code`, { code: c }); }, "Kod gönderildi");
+  } else if (d.delc) {
     if (await confirmBox("Bu yorum silinsin mi?"))
-      run(() => api(`/api/comments/${b.dataset.delc}`, { method: "DELETE" }), "Yorum silindi");
-  } else if (b.dataset.reel) {
-    const url = `https://www.instagram.com/reel/${b.dataset.reel}/`;
+      run(() => api(`/api/comments/${d.delc}`, { method: "DELETE" }), "Yorum silindi");
+  } else if (d.reel) {
+    const url = `https://www.instagram.com/reel/${d.reel}/`;
     tg?.openLink ? tg.openLink(url) : window.open(url, "_blank");
-  } else if (b.dataset.act === "login") {
-    run(() => api("/api/control", { method: "POST", body: { action: "login" } }), "Giriş deneniyor");
-  } else if (b.id === "codeBtn") {
-    const c = $("#codeIn").value.trim(); if (!c) return;
-    run(() => api("/api/code", { method: "POST", body: { code: c } }), "Kod gönderildi");
   } else if (b.classList.contains("chip")) {
     const key = b.parentElement.dataset.key;
-    run(() => api("/api/settings", { method: "POST", body: { [key]: +b.dataset.v } }), "Kaydedildi");
-  } else if (b.dataset.d) {
+    run(() => post("/api/settings", { [key]: +d.v }), "Kaydedildi");
+  } else if (d.d) {
     const st = b.parentElement, out = st.querySelector("output");
-    const v = Math.max(+st.dataset.min, Math.min(+st.dataset.max, +out.textContent + +b.dataset.d));
+    const v = Math.max(+st.dataset.min, Math.min(+st.dataset.max, +out.textContent + +d.d));
     out.textContent = v; st.dataset.editing = "1"; haptic("soft");
     clearTimeout(st._t);
     st._t = setTimeout(async () => {
-      try { await api("/api/settings", { method: "POST", body: { [st.dataset.key]: v } }); toast("Kaydedildi"); }
+      try { await post("/api/settings", { [st.dataset.key]: v }); toast("Kaydedildi"); }
       catch (err) { toast(err.message, "err"); }
       delete st.dataset.editing; load();
     }, 700);

@@ -26,7 +26,7 @@ from telegram.ext import (
 
 from .db import DB
 from .insta import Insta
-from .monitor import Monitor
+from .monitor import Engine
 from .utils import clean_username
 from .web import build_app, start_web
 
@@ -43,12 +43,17 @@ WEB_HOST = os.getenv("WEB_HOST", "127.0.0.1")
 WEB_PORT = int(os.getenv("WEB_PORT", "8080"))
 
 db = DB(DATA_DIR / "bot.db")
-for key, env in (("interval_min", "CHECK_INTERVAL_MIN"), ("account_delay", "PER_ACCOUNT_DELAY_SEC")):
-    if db.get(key) is None and os.getenv(env):
-        db.set(key, os.getenv(env))
+# Eski tek hesaplı sürümden geçiş: .env'deki hesap havuzun ilk hesabı olur
+LEGACY_USER = os.getenv("IG_USERNAME", "").strip().lstrip("@").lower()
+db.migrate_legacy(LEGACY_USER, os.getenv("IG_PASSWORD", ""), os.getenv("IG_PROXY", ""), os.getenv("IG_SESSIONID", ""))
+SESSIONS = DATA_DIR / "sessions"
+old_session = DATA_DIR / "ig_session.json"
+if LEGACY_USER and old_session.exists() and not (SESSIONS / f"{LEGACY_USER}.json").exists():
+    SESSIONS.mkdir(parents=True, exist_ok=True)
+    old_session.rename(SESSIONS / f"{LEGACY_USER}.json")
 
 MENU = ReplyKeyboardMarkup(
-    [["📋 Liste", "📊 Durum"], ["💬 Yorumlar", "🕑 Son yorumlar"],
+    [["📋 Liste", "👤 Hesaplar", "📊 Durum"], ["💬 Yorumlar", "🕑 Son yorumlar"],
      ["▶️ Başlat", "⏸ Durdur", "🔄 Şimdi kontrol"]],
     resize_keyboard=True,
 )
@@ -57,27 +62,30 @@ HELP = """🤖 *Instagram Reels Yorum Botu*
 
 📱 /panel — kontrol panelini aç (en kolayı)
 
-*Hesaplar*
+*Takip listesi* (tüm Instagram hesapları bu listeyi kullanır)
 /ekle kullanici1 kullanici2 … — takibe ekle
 /sil kullanici — takipten çıkar
 /liste — takip edilenler
 
-*Yorumlar* (her reels'e havuzdan rastgele biri atılır)
+*Instagram hesapları* (yorum atanlar — panelden eklenir)
+/hesaplar — hesapların durumu
+
+*Yorumlar* (her hesap aynı reels'e farklı bir yorum atar)
 /yorumekle Harika olmuş 🔥 — yorum ekle (her satır ayrı yorum)
 /yorumlar — yorum havuzu
 /yorumsil 3 — 3 numaralı yorumu sil
 
 *Ayarlar*
-/aralik 10 — kaç dakikada bir kontrol edilsin
-/limit 40 — 24 saatte en fazla kaç yorum
+/aralik 2 — kaç dakikada bir kontrol edilsin
+/limit 40 — hesap başına 24 saatte en fazla yorum
 /baslat · /durdur — botu aç/kapat
 /kontrol — şimdi kontrol et
 /durum — durum bilgisi
 /son — son atılan yorumlar
 
 *Instagram girişi*
-/giris — yeniden giriş yap
-/kod 123456 — doğrulama kodu gönder"""
+/giris [kullanici] — yeniden giriş yap
+/kod [kullanici] 123456 — doğrulama kodu gönder"""
 
 
 def admin_only(fn):
@@ -143,7 +151,7 @@ async def add(update: Update, context):
         msg.append("❌ Geçersiz: " + ", ".join(bad))
     await update.message.reply_text("\n\n".join(msg))
     if added:
-        context.application.bot_data["monitor"].wake()
+        context.application.bot_data["engine"].wake()
 
 
 @admin_only
@@ -212,23 +220,21 @@ async def _set_int(update, context, key, name, lo, hi):
 
 @admin_only
 async def interval(update: Update, context):
-    if await _set_int(update, context, "interval_min", "aralik", 2, 1440):
+    if await _set_int(update, context, "interval_min", "aralik", 1, 1440):
         await update.message.reply_text(f"⏱ Kontrol aralığı: {context.args[0]} dakika")
-        context.application.bot_data["monitor"].wake()
+        context.application.bot_data["engine"].wake()
 
 
 @admin_only
 async def limit(update: Update, context):
     if await _set_int(update, context, "daily_limit", "limit", 1, 500):
-        await update.message.reply_text(f"📊 Günlük yorum limiti: {context.args[0]}")
+        await update.message.reply_text(f"📊 Hesap başına günlük yorum limiti: {context.args[0]}")
 
 
 @admin_only
 async def resume(update: Update, context):
     db.set("running", 1)
-    mon = context.application.bot_data["monitor"]
-    mon.paused_until = 0
-    mon.wake()
+    context.application.bot_data["engine"].wake()
     await update.message.reply_text("▶️ Bot çalışıyor.")
 
 
@@ -240,60 +246,84 @@ async def pause(update: Update, context):
 
 @admin_only
 async def check_now(update: Update, context):
-    context.application.bot_data["monitor"].wake()
+    context.application.bot_data["engine"].wake()
     await update.message.reply_text("🔄 Kontrol başlatıldı...")
+
+
+STATUS_TEXT = {"ready": "🟢 bağlı", "code": "🟡 kod bekliyor", "login": "🔑 giriş yapılıyor",
+               "limited": "🛑 molada", "error": "🔴 giriş hatası", "off": "⚪️ kapalı"}
 
 
 @admin_only
 async def status(update: Update, context):
-    mon: Monitor = context.application.bot_data["monitor"]
-    ig: Insta = context.application.bot_data["insta"]
-    running = "▶️ Çalışıyor" if mon.setting("running") else "⏸ Durduruldu"
-    if mon.paused_until > time.time():
-        running = f"🛑 Kısıtlama nedeniyle {int((mon.paused_until - time.time()) / 60)} dk beklemede"
-    last = (f"{int((time.time() - mon.last_round) / 60)} dk önce" if mon.last_round else "henüz yok")
+    eng: Engine = context.application.bot_data["engine"]
+    running = "▶️ Çalışıyor" if eng.setting("running") else "⏸ Durduruldu"
+    last = f"{int((time.time() - eng.last_round) / 60)} dk önce" if eng.last_round else "henüz yok"
     await update.message.reply_text(
         f"📊 Durum\n"
         f"Bot: {running}\n"
-        f"Instagram: {'✅ @' + ig.username if ig.logged_in else '❌ giriş yok'}\n"
+        f"Instagram hesapları: {len(eng.ready_workers())}/{len(eng.workers)} bağlı\n"
         f"Takip edilen: {len(db.accounts(only_active=True))} hesap\n"
         f"Yorum havuzu: {len(db.comments())}\n"
-        f"Kontrol aralığı: {mon.setting('interval_min')} dk\n"
-        f"Son 24 saat yorum: {db.comment_count_since(24)}/{mon.setting('daily_limit')}\n"
+        f"Kontrol aralığı: {eng.setting('interval_min')} dk\n"
+        f"Son 24 saat yorum: {db.comment_count_since(24)}\n"
         f"Son kontrol: {last}",
     )
 
 
 @admin_only
+async def ig_accounts(update: Update, context):
+    eng: Engine = context.application.bot_data["engine"]
+    if not eng.workers:
+        await update.message.reply_text("Henüz Instagram hesabı yok. Panelden ekle: /panel")
+        return
+    lim = eng.setting("daily_limit")
+    lines = [f"{STATUS_TEXT[w.status()]} @{w.username} — bugün {db.comment_count_since(24, w.username)}/{lim}"
+             + (f"\n   ⚠️ {w.last_error}" if w.last_error and w.status() != "ready" else "")
+             for w in eng.workers.values()]
+    await update.message.reply_text("👤 Instagram hesapları:\n" + "\n".join(lines))
+
+
+@admin_only
 async def recent(update: Update, context):
-    rows = db.recent_commented(10)
+    rows = db.recent_log(15)
     if not rows:
         await update.message.reply_text("Henüz yorum atılmadı.")
         return
-    lines = [f"• @{r['username']} — “{r['comment']}”\n  instagram.com/reel/{r['code']}/  ({r['at']} UTC)" for r in rows]
+    lines = [f"• @{r['ig_user']} → @{r['target']}: “{r['comment']}”\n  instagram.com/reel/{r['code']}/" for r in rows]
     await update.message.reply_text("🕑 Son yorumlar:\n" + "\n".join(lines), disable_web_page_preview=True)
 
 
 @admin_only
 async def code(update: Update, context):
-    ig: Insta = context.application.bot_data["insta"]
-    if not context.args:
-        await update.message.reply_text("Kullanım: /kod 123456")
+    eng: Engine = context.application.bot_data["engine"]
+    args = context.args or []
+    if not args or not args[-1].isdigit():
+        await update.message.reply_text("Kullanım: /kod 123456  ya da  /kod kullanici 123456")
         return
-    if ig.codes.provide(context.args[0]):
-        await update.message.reply_text("📨 Kod iletildi, giriş deneniyor...")
+    user = clean_username(args[0]) if len(args) > 1 else None
+    who = eng.provide_code(user, args[-1])
+    if who:
+        await update.message.reply_text(f"📨 Kod @{who} hesabına iletildi, giriş deneniyor...")
     else:
-        await update.message.reply_text("Şu an kod beklenmiyor.")
+        waiting = eng.waiting_codes()
+        if not waiting:
+            await update.message.reply_text("Şu an kod bekleyen hesap yok.")
+        else:
+            await update.message.reply_text(
+                "Birden fazla hesap kod bekliyor, hangisi olduğunu yaz:\n"
+                + "\n".join(f"/kod {u} 123456" for u in waiting))
 
 
 @admin_only
 async def relogin(update: Update, context):
-    context.application.bot_data["monitor"].force_login()
-    await update.message.reply_text("🔑 Yeniden giriş başlatıldı.")
+    user = clean_username(context.args[0]) if context.args else None
+    context.application.bot_data["engine"].force_login(user)
+    await update.message.reply_text(f"🔑 {'@' + user if user else 'Tüm hesaplar için'} yeniden giriş başlatıldı.")
 
 
 BUTTONS = {
-    "📋 Liste": list_accounts, "📊 Durum": status, "💬 Yorumlar": list_comments,
+    "📋 Liste": list_accounts, "📊 Durum": status, "👤 Hesaplar": ig_accounts, "💬 Yorumlar": list_comments,
     "🕑 Son yorumlar": recent, "▶️ Başlat": resume, "⏸ Durdur": pause, "🔄 Şimdi kontrol": check_now,
 }
 
@@ -318,40 +348,40 @@ async def post_init(app: Application):
     def notify_threadsafe(text: str):
         asyncio.run_coroutine_threadsafe(notify(text), loop)
 
-    insta = Insta(
-        os.environ["IG_USERNAME"], os.environ["IG_PASSWORD"],
-        DATA_DIR / "ig_session.json", notify_threadsafe, os.getenv("IG_PROXY", ""),
-        os.getenv("IG_SESSIONID", ""),
-    )
-    monitor = Monitor(db, insta, notify)
-    app.bot_data.update(insta=insta, monitor=monitor)
+    def make_insta(row) -> Insta:
+        return Insta(row["username"], row["password"], SESSIONS / f"{row['username']}.json",
+                     notify_threadsafe, row["proxy"] or "", row["sessionid"] or "")
+
+    engine = Engine(db, notify, make_insta)
+    app.bot_data["engine"] = engine
 
     await app.bot.set_my_commands([
         BotCommand("panel", "Kontrol paneli"), BotCommand("start", "Menü ve yardım"), BotCommand("ekle", "Hesap ekle"),
         BotCommand("sil", "Hesap sil"), BotCommand("liste", "Takip listesi"),
+        BotCommand("hesaplar", "Instagram hesapları"),
         BotCommand("yorumekle", "Yorum ekle"), BotCommand("yorumlar", "Yorum havuzu"),
         BotCommand("yorumsil", "Yorum sil"), BotCommand("aralik", "Kontrol aralığı (dk)"),
-        BotCommand("limit", "Günlük yorum limiti"), BotCommand("baslat", "Botu başlat"),
+        BotCommand("limit", "Hesap başı günlük limit"), BotCommand("baslat", "Botu başlat"),
         BotCommand("durdur", "Botu durdur"), BotCommand("kontrol", "Şimdi kontrol et"),
         BotCommand("durum", "Durum"), BotCommand("son", "Son yorumlar"),
         BotCommand("giris", "Instagram'a yeniden giriş"), BotCommand("kod", "Doğrulama kodu"),
     ])
     app.bot_data["web"] = await start_web(
-        build_app(db=db, monitor=monitor, insta=insta, bot_token=TOKEN, admin_ids=ADMIN_IDS),
+        build_app(db=db, engine=engine, bot_token=TOKEN, admin_ids=ADMIN_IDS),
         WEB_HOST, WEB_PORT,
     )
     if WEBAPP_URL:
         await app.bot.set_chat_menu_button(
             menu_button=MenuButtonWebApp("Panel", WebAppInfo(WEBAPP_URL + "/"))
         )
-    app.bot_data["task"] = asyncio.create_task(monitor.run_forever())
+    app.bot_data["task"] = asyncio.create_task(engine.run_forever())
 
 
 def main():
     app = Application.builder().token(TOKEN).post_init(post_init).build()
     for name, fn in [
         ("panel", panel), ("start", start), ("yardim", start), ("help", start),
-        ("ekle", add), ("sil", remove), ("liste", list_accounts),
+        ("ekle", add), ("sil", remove), ("liste", list_accounts), ("hesaplar", ig_accounts),
         ("yorumekle", add_comment), ("yorumlar", list_comments), ("yorumsil", remove_comment),
         ("aralik", interval), ("limit", limit), ("baslat", resume), ("durdur", pause),
         ("kontrol", check_now), ("durum", status), ("son", recent),
