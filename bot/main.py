@@ -102,7 +102,7 @@ def fmt_min(sec: int | None) -> str:
     return f"{max(1, sec // 60)} dk"
 
 
-STATUS_TEXT = {"ready": "🟢 çalışıyor", "rest": "😴 dinleniyor", "code": "🟡 kod bekliyor",
+STATUS_TEXT = {"ready": "🟢 çalışıyor", "setup": "🛠 hazırlanıyor", "rest": "😴 dinleniyor", "code": "🟡 kod bekliyor",
                "login": "🔑 giriş yapılıyor", "limited": "🛑 kısıtlı (mola)", "error": "🔴 giriş hatası",
                "off": "⚪️ kapalı"}
 
@@ -403,7 +403,7 @@ async def post_init(app: Application):
 
     await app.bot.set_my_commands([BotCommand(n, d) for n, _, d in COMMANDS])
     app.bot_data["web"] = await start_web(
-        build_app(db=db, engine=engine, bot_token=TOKEN, admin_ids=ADMIN_IDS),
+        build_app(db=db, engine=engine, bot_token=TOKEN, admin_ids=ADMIN_IDS, data_dir=DATA_DIR),
         WEB_HOST, WEB_PORT,
     )
     if WEBAPP_URL:

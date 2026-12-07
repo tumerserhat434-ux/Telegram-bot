@@ -66,6 +66,8 @@ class Worker:
         self.last_error: str | None = None
         self.login_task: asyncio.Task | None = None
         self.scan_task: asyncio.Task | None = None
+        self.setup_task: asyncio.Task | None = None
+        self.next_follow_at = 0.0
         self.login_wake = asyncio.Event()
         self.wake = asyncio.Event()
         self.next_comment_at = 0.0
@@ -166,7 +168,181 @@ class Engine:
             return "limited"
         if not self.working(w):
             return "rest"
+        if not self.comment_ready(w):
+            return "setup"
         return "ready"
+
+    # ---------- hesap hazırlama ----------
+    def comment_ready(self, w: Worker) -> bool:
+        """Hazırlıktaki hesap, takip sayısı eşiğe ulaşana kadar taramaz ve yorum atmaz."""
+        s = self.db.setup_get(w.username)
+        if not s or s["status"] in ("done", "cancelled"):
+            return True
+        if s["status"] != "follow":
+            return False
+        return self.db.fq_counts(w.username).get("done", 0) >= s["start_after"]
+
+    def ensure_setups(self):
+        for w in self.workers.values():
+            s = self.db.setup_get(w.username)
+            if s and s["status"] not in ("done", "cancelled") and not (w.setup_task and not w.setup_task.done()):
+                w.setup_task = self._spawn(self._setup_loop(w))
+                w.wake.set()
+
+    def cancel_setup(self, username: str) -> bool:
+        w = self.workers.get(username)
+        if w and w.setup_task:
+            w.setup_task.cancel()
+        ok = self.db.setup_delete(username)
+        self.wake_all()
+        return ok
+
+    async def _setup_loop(self, w: Worker):
+        while self.workers.get(w.username) is w:
+            s = self.db.setup_get(w.username)
+            if not s or s["status"] in ("done", "cancelled"):
+                return
+            if not (self.setting("running") and w.ready and self.working(w)):
+                await self._wsleep(w, 20)
+                continue
+            try:
+                if s["status"] == "profile":
+                    if await self._apply_profile(w, s):
+                        return      # kullanıcı adı değişti, yeni ad ile devam edilecek
+                elif s["status"] == "queue":
+                    await self._build_follow_queue(w, s)
+                elif s["status"] == "follow":
+                    await self._follow_step(w, s)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                if _limited(e):
+                    await self._on_limit(w, "hazırlık/takip")
+                    continue
+                log.exception("@%s hazırlık hatası", w.username)
+                w.last_error = _short(e)
+                await self._wsleep(w, 120)
+
+    async def _apply_profile(self, w: Worker, s) -> bool:
+        u, errs, done = w.username, [], []
+
+        async def step(name, fn, *args, **kw):
+            try:
+                await w.call(lambda: fn(*args, **kw))
+                done.append(name)
+            except Exception as e:  # noqa: BLE001
+                if _limited(e):
+                    raise
+                errs.append(f"{name}: {_short(e)}")
+            await asyncio.sleep(random.uniform(5, 15))
+
+        if s["photo"]:
+            await step("profil fotoğrafı", w.insta.change_picture, s["photo"])
+        fields = {k: s[k] for k in ("full_name", "bio") if s[k]}
+        if fields:
+            await step("ad soyad / biyografi", w.insta.edit_profile,
+                       **{"full_name" if k == "full_name" else "biography": v for k, v in fields.items()})
+        if s["private"]:
+            await step("gizli profil", w.insta.set_private)
+
+        new = (s["new_username"] or "").strip().lower()
+        renamed = False
+        if new and new != u:
+            if self.db.ig_get(new):
+                errs.append(f"kullanıcı adı: @{new} zaten panelde kayıtlı")
+            else:
+                try:
+                    await w.call(lambda: w.insta.edit_profile(username=new))
+                    renamed = True
+                    done.append(f"kullanıcı adı → @{new}")
+                except Exception as e:  # noqa: BLE001
+                    if _limited(e):
+                        raise
+                    errs.append(f"kullanıcı adı: {_short(e)}")
+
+        self.db.setup_update(u, status="queue", log="; ".join(errs)[:500])
+        msg = f"🛠 @{u} profil düzenlendi: " + (", ".join(done) or "değişiklik yok")
+        if errs:
+            msg += "\n⚠️ Yapılamayan: " + "; ".join(errs)
+        await self.notify(msg)
+
+        if renamed:
+            old_file = w.insta.session_file
+            new_file = old_file.with_name(f"{new}.json")
+            try:
+                w.insta.cl.dump_settings(old_file)
+                old_file.rename(new_file)
+            except OSError:
+                log.warning("Oturum dosyası taşınamadı")
+            self.db.rename_account(u, new)
+            self.sync()
+            return True
+        return False
+
+    async def _build_follow_queue(self, w: Worker, s):
+        u, source = w.username, (s["source"] or "").strip().lower()
+        if not source:
+            self.db.setup_update(u, status="done")
+            await self.notify(f"✅ @{u} hazırlığı bitti (takip kaynağı seçilmedi).")
+            return
+        rows = self.db.follows_of(source) if source in self.workers else []
+        if rows:
+            users = [(r["pk"], r["username"]) for r in rows]
+        else:
+            pk = await w.call(w.insta.user_pk, source)
+            await asyncio.sleep(random.uniform(2, 5))
+            users = await w.call(w.insta.following_of, pk)
+        await asyncio.sleep(random.uniform(2, 5))
+        mine = {pk for pk, _ in await w.call(w.insta.following)}
+        me = w.insta.my_pk()
+        todo = [(pk, un) for pk, un in users if pk not in mine and pk != me]
+        random.shuffle(todo)
+        self.db.fq_fill(u, todo)
+        for pk, un in users:            # zaten takip ettikleri de listesine girsin
+            if pk in mine:
+                self.db.add_follow(u, pk, un)
+        self.db.setup_update(u, status="follow")
+        await self.notify(
+            f"👥 @{u}: @{source} hesabının takip ettiği {len(users)} kişiden {len(todo)} kişi takip edilecek "
+            f"(~{s['follow_hours']} saate yayılarak, günde en fazla {s['daily_max']}). "
+            f"{s['start_after']} takibe ulaşınca yorum görevine başlayacak."
+        )
+
+    async def _follow_step(self, w: Worker, s):
+        u = w.username
+        counts = self.db.fq_counts(u)
+        total = sum(counts.values())
+        if not counts.get("pending"):
+            self.db.setup_update(u, status="done")
+            await self.notify(f"✅ @{u} hazırlığı bitti: {counts.get('done', 0)} kişi takip edildi.")
+            self.wake_all()
+            return
+        now = time.time()
+        if self.db.fq_done_since(u, 86400) >= s["daily_max"]:
+            await self._wsleep(w, 600)   # günlük takip sınırı doldu
+            return
+        if now < w.next_follow_at:
+            await self._wsleep(w, min(60, w.next_follow_at - now))
+            return
+        row = self.db.fq_next(u)
+        try:
+            await w.call(w.insta.follow, row["target_pk"])
+        except Exception as e:  # noqa: BLE001
+            if _limited(e):
+                raise
+            log.warning("@%s → @%s takip edilemedi: %s", u, row["target_username"], e)
+            self.db.fq_mark(u, row["target_pk"], "skipped")
+            w.next_follow_at = time.time() + 30
+            return
+        self.db.fq_mark(u, row["target_pk"], "done")
+        self.db.add_follow(u, row["target_pk"], row["target_username"])
+        interval = max(20.0, s["follow_hours"] * 3600 / max(1, total))
+        w.next_follow_at = time.time() + interval * random.uniform(0.6, 1.4)
+        done = counts.get("done", 0) + 1
+        if done == s["start_after"]:
+            await self.notify(f"💬 @{u} {done} kişiyi takip etti, artık yorum görevine de başladı "
+                              "(takip etmeye devam ediyor).")
+            self.wake_all()
 
     # ---------- hesaplar ----------
     def sync(self):
@@ -186,17 +362,19 @@ class Engine:
                     self._drop(u)
                 w = Worker(row, self.make_insta(row))
                 w.scan_task = self._spawn(self._scan_loop(w))
+                w.setup_task = None
             else:
                 w.active = bool(row["active"])
             new[u] = w
         self.workers = new
         self.ensure_logins()
+        self.ensure_setups()
         self.wake_all()
 
     def _drop(self, username):
         w = self.workers.pop(username, None)
         if w:
-            for t in (w.login_task, w.scan_task):
+            for t in (w.login_task, w.scan_task, w.setup_task):
                 if t:
                     t.cancel()
 
@@ -285,7 +463,7 @@ class Engine:
     # ---------- tarama ----------
     def _can_scan(self, w: Worker) -> bool:
         return (self.workers.get(w.username) is w and self.setting("running")
-                and w.ready and self.working(w))
+                and w.ready and self.working(w) and self.comment_ready(w))
 
     async def _scan_loop(self, w: Worker):
         while self.workers.get(w.username) is w:
@@ -390,7 +568,7 @@ class Engine:
 
     # ---------- dağıtım ----------
     def can_comment(self, w: Worker, limit: int) -> bool:
-        return (w.ready and not w.commenting and self.working(w)
+        return (w.ready and not w.commenting and self.working(w) and self.comment_ready(w)
                 and time.time() >= w.next_comment_at
                 and self.db.count_since(3600, w.username) < limit)
 

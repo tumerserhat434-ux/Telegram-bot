@@ -231,6 +231,17 @@
   .qitem { display: flex; align-items: center; gap: 12px; padding: 11px 16px; }
   .qitem + .qitem { border-top: 1px solid var(--sep); }
   .set-h .switch { margin-left: 12px; }
+  .tag.setup { background: color-mix(in srgb, #0ea5e9 16%, transparent); color: #0ea5e9; }
+  select.field { appearance: none; -webkit-appearance: none; }
+  .photo-pick { display: flex; align-items: center; gap: 12px; }
+  .photo-pick .pv { width: 56px; height: 56px; border-radius: 50%; background: var(--soft) center/cover no-repeat;
+    display: grid; place-items: center; color: var(--hint); flex-shrink: 0; }
+  .photo-pick label { flex: 1; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .grid3 label { font-size: 11.5px; color: var(--hint); font-weight: 600; display: grid; gap: 4px; }
+  .grid3 .field { height: 42px; padding: 0 10px; text-align: center; }
+  .rowsw { display: flex; justify-content: space-between; align-items: center; padding: 2px 2px; }
+  .setupbox { margin: 8px 0 0 54px; font-size: 12.5px; color: var(--hint); }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .proxyrow .field { min-width: 0; }
   .igcard .meta .desc { white-space: normal; }
@@ -319,6 +330,33 @@
       <div class="card-h"><span>Hesaplar <span id="igCount" style="opacity:.7"></span></span><button id="testAll" style="color:var(--link);font-weight:600;text-transform:none;letter-spacing:0">Tüm proxy'leri test et</button></div>
       <div class="hint" style="margin:0 16px 4px"><svg><use href="#i-info"/></svg><span>Proxy, şifre, takip yenileme veya silme için hesabın üstüne dokun.</span></div>
       <div id="igList"></div>
+    </div>
+  </section>
+
+  <!-- Hesap hazırlama -->
+  <section data-page="ig" class="fade" id="setupSection">
+    <div class="card">
+      <div class="card-h">Hesap hazırla</div>
+      <div class="pad form-grid">
+        <select class="field" id="suUser"></select>
+        <div class="photo-pick">
+          <div class="pv" id="suPv"><svg><use href="#i-user"/></svg></div>
+          <label class="btn ghost" style="margin:0">Profil fotoğrafı seç<input type="file" id="suPhoto" accept="image/*" hidden></label>
+        </div>
+        <input class="field" id="suName" placeholder="Ad soyad (boş = değiştirme)" maxlength="30">
+        <input class="field" id="suNewUser" placeholder="Yeni kullanıcı adı (boş = değiştirme)" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <textarea class="field" id="suBio" placeholder="Biyografi (boş = değiştirme)" maxlength="150" style="min-height:70px"></textarea>
+        <div class="rowsw"><b style="font-weight:600">Profili gizliye al</b><button class="switch on" id="suPrivate" type="button" aria-label="Gizli"></button></div>
+        <input class="field" id="suSource" list="suSources" placeholder="Takipleri kopyalanacak hesap (ör. eski hesabın)" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <datalist id="suSources"></datalist>
+        <div class="grid3">
+          <label>Kaç saate yay<input class="field" id="suHours" type="number" inputmode="numeric" value="24" min="1" max="240"></label>
+          <label>Günde en fazla<input class="field" id="suDaily" type="number" inputmode="numeric" value="150" min="10" max="1000"></label>
+          <label>Yoruma başla<input class="field" id="suStart" type="number" inputmode="numeric" value="150" min="0" max="7500"></label>
+        </div>
+        <button class="btn block" id="suGo" style="margin-top:2px"><svg><use href="#i-check"/></svg>Hazırlığı başlat</button>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Bot önce profili düzenler (fotoğraf, ad, biyografi, gizli, en son kullanıcı adı), sonra kaynak hesabın takip ettiklerini yavaş yavaş takip eder. "Yoruma başla" sayısına ulaşınca yorum görevine de katılır. Yeni hesapta günde 100-150 takip daha güvenli.</span></div>
+      </div>
     </div>
   </section>
 
@@ -531,6 +569,7 @@ const STATUS = {
 };
 const IGSTAT = {
   ready:   ["ok", "Çalışıyor"],
+  setup:   ["setup", "Hazırlanıyor"],
   rest:    ["rest", "Dinleniyor"],
   code:    ["wait", "Kod bekliyor"],
   login:   ["blue", "Giriş yapılıyor"],
@@ -553,7 +592,7 @@ function render() {
   $("#sQueue").innerHTML = `${S.stats.queue} <small>post</small>`;
   $("#sIg").innerHTML = `${S.stats.ig_ready} <small>/ ${S.stats.ig_total}</small>`;
 
-  renderAlerts(); renderIG(); renderQueue(); renderComments(); renderActivity(); renderSettings();
+  renderAlerts(); renderIG(); renderSetupForm(); renderQueue(); renderComments(); renderActivity(); renderSettings();
 }
 
 function keepInputs(box, html) {
@@ -614,6 +653,16 @@ function renderIG() {
       : a.scanning ? `taranıyor ${a.scan_pos}/${a.scan_total}`
       : a.last_pass != null ? `son tur ${ago(a.last_pass)}` : "";
     const open = openCards.has(a.username);
+    const su = a.setup;
+    let suHtml = "";
+    if (su && su.status !== "done") {
+      let t = su.status === "profile" ? "🛠 Profil düzenleniyor…"
+        : su.status === "queue" ? "🛠 Takip listesi hazırlanıyor…"
+        : `👥 Takip ${su.followed}/${su.total} · bugün ${su.today}/${su.daily_max}` +
+          (su.followed >= su.start_after ? " · yorum görevinde ✓" : ` · yorum ${su.start_after} takipte başlar`) +
+          (su.next_follow ? ` · sonraki takip ${mins(su.next_follow)}` : "");
+      suHtml = `<div class="setupbox">${esc(t)}${su.total && su.status === "follow" ? `<div class="scanbar"><i style="width:${Math.min(100, su.followed / su.total * 100)}%"></i></div>` : ""}${su.log ? `<div class="desc err">${esc(su.log)}</div>` : ""}</div>`;
+    }
     return `<div class="igcard">
       <div class="head" data-card="${esc(a.username)}">
         <div class="avatar ${a.active ? "" : "off"}"><span>${esc(a.username[0])}</span></div>
@@ -628,6 +677,7 @@ function renderIG() {
         <button class="switch ${a.active ? "on" : ""}" data-igtoggle="${esc(a.username)}" aria-label="Aktif"></button>
       </div>
       ${a.error && !["ready", "rest"].includes(a.status) ? `<div class="desc err" style="font-size:12.5px;margin:8px 0 0 54px">${esc(a.error)}</div>` : ""}
+      ${suHtml}
       ${testResults.has(a.username) ? `<div style="margin:10px 0 0 54px">${testHtml(testResults.get(a.username))}</div>` : ""}
       ${a.status === "code" ? `<div class="codealert" style="margin-left:54px">
           <input class="field" data-k="code-${esc(a.username)}" inputmode="numeric" maxlength="8" placeholder="Kod" autocomplete="one-time-code">
@@ -645,10 +695,25 @@ function renderIG() {
           <button class="btn ghost" data-follows="${esc(a.username)}">${icon("refresh")}Takip yenile</button>
           <button class="btn danger" data-deligu="${esc(a.username)}">${icon("trash")}Sil</button>
         </div>
+        ${su && su.status !== "done" ? `<button class="btn danger" data-cancelsetup="${esc(a.username)}" style="height:40px">Hazırlığı iptal et</button>` : ""}
       </div>
     </div>`;
   }).join("");
   keepInputs(el, html);
+}
+
+function renderSetupForm() {
+  const names = S.ig_accounts.map(a => a.username);
+  const key = names.join(",");
+  const sel = $("#suUser");
+  if (sel.dataset.k !== key) {
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">Hazırlanacak hesabı seç…</option>` + names.map(n => `<option value="${esc(n)}">@${esc(n)}</option>`).join("");
+    if (names.includes(cur)) sel.value = cur;
+    $("#suSources").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
+    sel.dataset.k = key;
+  }
+  $("#setupSection").hidden = !names.length || $("[data-tab=ig]").classList.contains("on") === false;
 }
 
 function renderQueue() {
@@ -715,7 +780,38 @@ $$(".tab").forEach(t => t.onclick = () => {
   haptic("soft");
   $$(".tab").forEach(x => x.classList.toggle("on", x === t));
   $$("section[data-page]").forEach(p => p.hidden = p.dataset.page !== t.dataset.tab);
+  if (S) renderSetupForm();
 });
+
+$("#suPrivate").onclick = () => { haptic("soft"); $("#suPrivate").classList.toggle("on"); };
+$("#suPhoto").onchange = () => {
+  const f = $("#suPhoto").files[0];
+  $("#suPv").style.backgroundImage = f ? `url(${URL.createObjectURL(f)})` : "";
+  $("#suPv").innerHTML = f ? "" : icon("user");
+};
+$("#suGo").onclick = () => {
+  const u = $("#suUser").value;
+  if (!u) return toast("Önce hazırlanacak hesabı seç", "err");
+  const fd = new FormData();
+  fd.append("username", u);
+  fd.append("full_name", $("#suName").value.trim());
+  fd.append("new_username", $("#suNewUser").value.trim());
+  fd.append("bio", $("#suBio").value.trim());
+  fd.append("private", $("#suPrivate").classList.contains("on") ? "1" : "0");
+  fd.append("source", $("#suSource").value.trim());
+  fd.append("follow_hours", $("#suHours").value);
+  fd.append("daily_max", $("#suDaily").value);
+  fd.append("start_after", $("#suStart").value);
+  const f = $("#suPhoto").files[0]; if (f) fd.append("photo", f);
+  run(async () => {
+    const res = await fetch("/api/setup", { method: "POST", headers: { "X-Init-Data": tg?.initData || "" }, body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Hata ${res.status}`);
+    ["#suName", "#suNewUser", "#suBio", "#suSource"].forEach(id => $(id).value = "");
+    $("#suPhoto").value = ""; $("#suPhoto").onchange();
+    toast(`@${u} hazırlanıyor`);
+  });
+};
 
 $("#toggleBtn").onclick = () => {
   const stop = S.status !== "stopped";
@@ -773,6 +869,9 @@ document.addEventListener("click", async e => {
   } else if (d.deligu) {
     if (await confirmBox(`@${d.deligu} hesabı silinsin mi?`))
       run(() => api(`/api/ig/${enc(d.deligu)}`, { method: "DELETE" }), "Hesap silindi");
+  } else if (d.cancelsetup) {
+    if (await confirmBox(`@${d.cancelsetup} hazırlığı iptal edilsin mi? (Yapılan takipler geri alınmaz)`))
+      run(() => api(`/api/setup/${enc(d.cancelsetup)}`, { method: "DELETE" }), "Hazırlık iptal edildi");
   } else if (d.ptest) {
     runTest(d.ptest, { username: d.ptest }, rerenderIG);
   } else if (d.ptestnew) {

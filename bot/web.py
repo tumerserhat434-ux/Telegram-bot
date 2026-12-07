@@ -5,6 +5,7 @@ ADMIN_IDS'teki kullanıcılar erişebilir.
 """
 import asyncio
 import hashlib
+import io
 import hmac
 import json
 import logging
@@ -55,7 +56,9 @@ def verify_init_data(init_data: str, bot_token: str) -> dict | None:
         return None
 
 
-def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Application:
+def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path = Path("data")) -> web.Application:
+    photos_dir = data_dir / "photos"
+
     @web.middleware
     async def auth(request, handler):
         if not request.path.startswith("/api/"):
@@ -101,6 +104,17 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
         for w in workers:
             ph, left = engine.phase(w)
             row = db.ig_get(w.username)
+            su = db.setup_get(w.username)
+            setup = None
+            if su and su["status"] != "cancelled":
+                fc = db.fq_counts(w.username)
+                setup = {
+                    "status": su["status"], "followed": fc.get("done", 0), "skipped": fc.get("skipped", 0),
+                    "total": sum(fc.values()), "start_after": su["start_after"], "daily_max": su["daily_max"],
+                    "follow_hours": su["follow_hours"], "today": db.fq_done_since(w.username, 86400),
+                    "source": su["source"], "log": su["log"],
+                    "next_follow": max(0, int(w.next_follow_at - now)) if su["status"] == "follow" else None,
+                }
             ig.append({
                 "username": w.username,
                 "active": w.active,
@@ -122,6 +136,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
                 "error": w.last_error,
                 "paused_left": max(0, int(w.paused_until - now)),
                 "login_left": 0 if w.insta.logged_in else max(0, int(w.next_login_at - now)),
+                "setup": setup,
             })
 
         max_age = engine.setting("queue_max_min") * 60
@@ -230,6 +245,69 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
         res["target"] = mask_proxy(proxy) or "sunucu IP'si"
         return web.json_response(res)
 
+    # ----- hesap hazırlama -----
+    def _int(v, lo, hi, name):
+        try:
+            v = int(v)
+        except (TypeError, ValueError):
+            raise ValueError(f"{name} sayı olmalı")
+        if not lo <= v <= hi:
+            raise ValueError(f"{name} {lo}-{hi} arasında olmalı")
+        return v
+
+    async def setup_create(request):
+        form = await request.post()
+        u = clean_username(str(form.get("username", "")))
+        if not u or not db.ig_get(u):
+            return bad("Hesap bulunamadı")
+        new_username = str(form.get("new_username", "")).strip()
+        if new_username:
+            new_username = clean_username(new_username) or ""
+            if not new_username:
+                return bad("Yeni kullanıcı adı geçersiz (harf, rakam, nokta, alt çizgi)")
+            if new_username != u and db.ig_get(new_username):
+                return bad("Bu kullanıcı adı panelde başka hesapta kayıtlı")
+        source = str(form.get("source", "")).strip()
+        if source:
+            source = clean_username(source) or ""
+            if not source:
+                return bad("Kaynak hesap geçersiz")
+            if source == u:
+                return bad("Kaynak hesap, hazırlanan hesapla aynı olamaz")
+        full_name = str(form.get("full_name", "")).strip()[:30]
+        bio = str(form.get("bio", "")).strip()[:150]
+        try:
+            follow_hours = _int(form.get("follow_hours", 24), 1, 240, "Takip süresi")
+            daily_max = _int(form.get("daily_max", 150), 10, 1000, "Günlük takip")
+            start_after = _int(form.get("start_after", 150), 0, 7500, "Yoruma başlama")
+        except ValueError as e:
+            return bad(str(e))
+
+        photo_path = ""
+        photo = form.get("photo")
+        if photo is not None and hasattr(photo, "file"):
+            data = photo.file.read()
+            if data:
+                try:
+                    from PIL import Image
+                    img = Image.open(io.BytesIO(data)).convert("RGB")
+                    img.thumbnail((1080, 1080))
+                    photos_dir.mkdir(parents=True, exist_ok=True)
+                    path = photos_dir / f"{u}_{int(time.time())}.jpg"
+                    img.save(path, "JPEG", quality=92)
+                    photo_path = str(path.resolve())
+                except Exception:  # noqa: BLE001
+                    return bad("Fotoğraf okunamadı (JPG veya PNG yükle)")
+
+        db.setup_save(u, photo=photo_path, full_name=full_name, new_username=new_username, bio=bio,
+                      private=int(str(form.get("private", "1")) in ("1", "true", "on")), source=source,
+                      follow_hours=follow_hours, daily_max=daily_max, start_after=start_after)
+        engine.ensure_setups()
+        return ok()
+
+    async def setup_cancel(request):
+        return ok() if engine.cancel_setup(request.match_info["u"]) else bad("Hazırlık bulunamadı")
+
     # ----- yorumlar -----
     async def add_comments(request):
         body = await request.json()
@@ -277,7 +355,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
     async def index(request):
         return web.FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
-    app = web.Application(middlewares=[auth])
+    app = web.Application(middlewares=[auth], client_max_size=20 * 1024 * 1024)
     app.add_routes([
         web.get("/", index),
         web.get("/api/state", state),
@@ -288,6 +366,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
         web.post("/api/ig/{u}/follows", ig_follows),
         web.post("/api/ig/{u}/code", ig_code),
         web.post("/api/proxy/test", proxy_test),
+        web.post("/api/setup", setup_create),
+        web.delete("/api/setup/{u}", setup_cancel),
         web.post("/api/comments", add_comments),
         web.post("/api/comments/clear", clear_comments),
         web.delete("/api/comments/{id:\\d+}", delete_comment),

@@ -78,6 +78,29 @@ class DB:
                     at         TEXT DEFAULT CURRENT_TIMESTAMP
                 );
                 CREATE INDEX IF NOT EXISTS log_user_ts ON comment_log(ig_user, ts);
+                CREATE TABLE IF NOT EXISTS setups (
+                    username      TEXT PRIMARY KEY,
+                    photo         TEXT DEFAULT '',
+                    full_name     TEXT DEFAULT '',
+                    new_username  TEXT DEFAULT '',
+                    bio           TEXT DEFAULT '',
+                    private       INTEGER DEFAULT 1,
+                    source        TEXT DEFAULT '',
+                    follow_hours  INTEGER DEFAULT 24,
+                    daily_max     INTEGER DEFAULT 150,
+                    start_after   INTEGER DEFAULT 150,
+                    status        TEXT DEFAULT 'profile',
+                    log           TEXT DEFAULT '',
+                    created_at    INTEGER
+                );
+                CREATE TABLE IF NOT EXISTS follow_queue (
+                    username         TEXT NOT NULL,
+                    target_pk        TEXT NOT NULL,
+                    target_username  TEXT,
+                    status           TEXT DEFAULT 'pending',
+                    at               INTEGER,
+                    PRIMARY KEY (username, target_pk)
+                );
                 CREATE TABLE IF NOT EXISTS settings (
                     key   TEXT PRIMARY KEY,
                     value TEXT
@@ -122,6 +145,7 @@ class DB:
         existed = self._exists("ig_accounts", "username", username)
         self._q("DELETE FROM ig_accounts WHERE username=?", (username,))
         self._q("DELETE FROM follows WHERE ig_user=?", (username,))
+        self.setup_delete(username)
         return existed
 
     # ---------- takip listeleri ----------
@@ -247,6 +271,74 @@ class DB:
 
     def recent_log(self, limit=50):
         return self._q("SELECT * FROM comment_log ORDER BY id DESC LIMIT ?", (limit,))
+
+    # ---------- hesap hazırlama ----------
+    SETUP_FIELDS = ("photo", "full_name", "new_username", "bio", "private", "source",
+                    "follow_hours", "daily_max", "start_after")
+
+    def setup_save(self, username, **fields):
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM setups WHERE username=?", (username,))
+            self._conn.execute("DELETE FROM follow_queue WHERE username=?", (username,))
+            cols = ["username", "created_at", *fields]
+            self._conn.execute(
+                f"INSERT INTO setups({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                (username, int(time.time()), *fields.values()),
+            )
+
+    def setup_get(self, username):
+        return self._q("SELECT * FROM setups WHERE username=?", (username,), one=True)
+
+    def setup_update(self, username, **fields):
+        cols = ", ".join(f"{k}=?" for k in fields)
+        self._q(f"UPDATE setups SET {cols} WHERE username=?", (*fields.values(), username))
+
+    def setup_delete(self, username) -> bool:
+        existed = self._exists("setups", "username", username)
+        self._q("DELETE FROM setups WHERE username=?", (username,))
+        self._q("DELETE FROM follow_queue WHERE username=?", (username,))
+        return existed
+
+    def fq_fill(self, username, users: list[tuple[str, str]]):
+        with self._lock, self._conn:
+            self._conn.executemany(
+                "INSERT OR IGNORE INTO follow_queue(username, target_pk, target_username) VALUES (?,?,?)",
+                [(username, pk, un) for pk, un in users])
+
+    def fq_next(self, username):
+        return self._q("SELECT * FROM follow_queue WHERE username=? AND status='pending' LIMIT 1",
+                       (username,), one=True)
+
+    def fq_mark(self, username, target_pk, status):
+        self._q("UPDATE follow_queue SET status=?, at=? WHERE username=? AND target_pk=?",
+                (status, int(time.time()), username, target_pk))
+
+    def fq_counts(self, username) -> dict[str, int]:
+        return {r["status"]: r["c"] for r in self._q(
+            "SELECT status, COUNT(*) c FROM follow_queue WHERE username=? GROUP BY status", (username,))}
+
+    def fq_done_since(self, username, seconds) -> int:
+        return self._q("SELECT COUNT(*) c FROM follow_queue WHERE username=? AND status='done' AND at >= ?",
+                       (username, int(time.time()) - seconds), one=True)["c"]
+
+    def add_follow(self, ig_user, target_pk, target_username):
+        with self._lock, self._conn:
+            self._conn.execute("INSERT OR IGNORE INTO follows(ig_user, target_pk) VALUES (?,?)", (ig_user, target_pk))
+            self._conn.execute("INSERT INTO targets(pk, username) VALUES (?,?) ON CONFLICT(pk) DO NOTHING",
+                               (target_pk, target_username))
+
+    def rename_account(self, old, new):
+        """Instagram kullanıcı adı değişince tüm kayıtları yeni ada taşır."""
+        with self._lock, self._conn:
+            c = self._conn
+            c.execute("UPDATE ig_accounts SET username=? WHERE username=?", (new, old))
+            c.execute("UPDATE follows SET ig_user=? WHERE ig_user=?", (new, old))
+            c.execute("UPDATE comment_log SET ig_user=? WHERE ig_user=?", (new, old))
+            c.execute("UPDATE posts SET ig_user=? WHERE ig_user=?", (new, old))
+            c.execute("UPDATE posts SET found_by=? WHERE found_by=?", (new, old))
+            c.execute("UPDATE targets SET last_commenter=? WHERE last_commenter=?", (new, old))
+            c.execute("UPDATE setups SET username=? WHERE username=?", (new, old))
+            c.execute("UPDATE follow_queue SET username=? WHERE username=?", (new, old))
 
     # ---------- ayarlar ----------
     def get(self, key, default=None):

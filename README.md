@@ -18,6 +18,13 @@ yorum yapar. Her şeyi telefondan Telegram botu ve butonlu panel ile yönetirsin
 
 Bu sürelerin hepsi panelin **Ayarlar** sekmesinden değiştirilebilir.
 
+## Hesap hazırlama (yeni hesaplar için)
+Kendi açtığın hesabı panele ekle, **Hesaplar → Hesap hazırla** bölümünden:
+- Profil fotoğrafı, ad soyad, biyografi, gizli profil ve yeni kullanıcı adı (boş bırakılan değişmez)
+- **Takipleri kopyalanacak hesap**: bot o hesabın takip ettiği herkesi yavaş yavaş takip eder
+- **Kaç saate yay / Günde en fazla**: takip hızı (yeni hesapta günde 100-150 önerilir)
+- **Yoruma başla**: bu kadar kişiyi takip edince hesap yorum görevine de katılır, takip etmeye devam eder
+
 ## Kurulum (VPS — Ubuntu 22.04 / 24.04)
 
 ### 1) Telegram botu oluştur

@@ -156,6 +156,30 @@ class Insta:
         users = self._call(self.cl.user_following_v1, str(self.cl.user_id), 0)
         return [(str(u.pk), u.username.lower()) for u in users]
 
+    def following_of(self, user_pk: str) -> list[tuple[str, str]]:
+        users = self._call(self.cl.user_following_v1, str(user_pk), 0)
+        return [(str(u.pk), u.username.lower()) for u in users]
+
+    def user_pk(self, username: str) -> str:
+        return str(self._call(self.cl.user_id_from_username, username))
+
+    def my_pk(self) -> str:
+        return str(self.cl.user_id)
+
+    def follow(self, user_pk: str):
+        return self._call(self.cl.user_follow, str(user_pk))
+
+    def change_picture(self, path: str):
+        return self._call(self.cl.account_change_picture, Path(path))
+
+    def edit_profile(self, **fields):
+        res = self._call(self.cl.account_edit, **fields)
+        self.cl.dump_settings(self.session_file)
+        return res
+
+    def set_private(self):
+        return self._call(self.cl.account_set_private)
+
     def user_posts(self, user_pk: str, amount: int = 12) -> list[dict]:
         """Kişinin profilindeki en yeni medyalar (tek istek)."""
         def fetch():
