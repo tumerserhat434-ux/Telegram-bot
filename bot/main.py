@@ -147,7 +147,7 @@ async def list_accounts(update: Update, context):
     lines = []
     for a in accs:
         icon = "🟢" if a["active"] else "⚪️"
-        state = "bekliyor" if a["last_pk"] is None else "takipte"
+        state = "ilk kontrol bekleniyor" if a["last_pk"] is None else "takipte"
         lines.append(f"{icon} @{a['username']} — {state}")
     await update.message.reply_text(f"👥 Takip edilen hesaplar ({len(accs)}):\n" + "\n".join(lines))
 

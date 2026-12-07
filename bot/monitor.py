@@ -3,6 +3,7 @@ import asyncio
 import logging
 import random
 import time
+from datetime import datetime, timezone
 
 from instagrapi.exceptions import (
     FeedbackRequired,
@@ -21,6 +22,10 @@ DEFAULTS = {
     "daily_limit": 40,        # 24 saatte en fazla yorum
     "running": 1,
 }
+
+
+def _utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
 
 
 class Monitor:
@@ -149,14 +154,17 @@ class Monitor:
         newest_pk = str(reels[0].pk)
         last_pk = acc["last_pk"]
 
-        # İlk kontrol: mevcut reels'leri "görüldü" say, eskilere yorum atma
         if last_pk is None:
-            self.db.update_account(username, last_pk=newest_pk)
-            log.info("@%s için başlangıç noktası ayarlandı (%s)", username, newest_pk)
-            return
-
-        new_reels = [m for m in reels if int(m.pk) > int(last_pk)]
+            # İlk kontrol: hesap listeye EKLENMEDEN ÖNCE atılan reels'lere yorum atma,
+            # eklendikten sonra atılanlara at (ilk kontrol gecikse bile kaçmasın).
+            added = datetime.strptime(acc["added_at"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+            new_reels = [m for m in reels if _utc(m.taken_at) > added]
+            log.info("@%s ilk kontrol: %d yeni reels", username, len(new_reels))
+        else:
+            new_reels = [m for m in reels if int(m.pk) > int(last_pk)]
         if not new_reels:
+            if last_pk is None:
+                self.db.update_account(username, last_pk=newest_pk)
             return
 
         # Eskiden yeniye sırayla yorum at
