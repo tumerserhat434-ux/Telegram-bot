@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Reels Yorum Botu</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, #f2f2f7);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
+    --text: var(--tg-theme-text-color, #111114);
+    --hint: var(--tg-theme-hint-color, #8e8e93);
+    --link: var(--tg-theme-link-color, #2f80ed);
+    --accent: var(--tg-theme-button-color, #7c4dff);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --sep: color-mix(in srgb, var(--hint) 22%, transparent);
+    --soft: color-mix(in srgb, var(--hint) 12%, transparent);
+    --danger: var(--tg-theme-destructive-text-color, #ff3b30);
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --grad: linear-gradient(135deg, #6d28d9 0%, #c026d3 45%, #f43f5e 75%, #f59e0b 100%);
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  body { padding: 12px 12px calc(28px + env(safe-area-inset-bottom)); }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  input, textarea { font: inherit; color: var(--text); }
+  svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+  /* Hero */
+  .hero { position: relative; overflow: hidden; border-radius: 24px; padding: 18px; color: #fff;
+    background: var(--grad); box-shadow: 0 10px 30px -12px rgba(192, 38, 211, .55); }
+  .hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px;
+    border-radius: 50%; background: rgba(255,255,255,.12); }
+  .hero::before { content: ""; position: absolute; right: 40px; bottom: -90px; width: 160px; height: 160px;
+    border-radius: 50%; background: rgba(255,255,255,.08); }
+  .hero-top { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+  .logo { width: 44px; height: 44px; border-radius: 14px; background: rgba(255,255,255,.2);
+    display: grid; place-items: center; backdrop-filter: blur(6px); }
+  .logo svg { width: 24px; height: 24px; }
+  .hero h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.2px; }
+  .hero .sub { font-size: 13px; opacity: .85; display: flex; align-items: center; gap: 5px; }
+  .hero .sub svg { width: 14px; height: 14px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; background: rgba(255,255,255,.22); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+  .dot.live { background: #4ade80; box-shadow: 0 0 0 0 rgba(74,222,128,.7); animation: pulse 1.8s infinite; }
+  .dot.warn { background: #fde047; } .dot.off { background: rgba(255,255,255,.55); }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(74,222,128,0); } 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); } }
+  .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; position: relative; z-index: 1; }
+  .hbtn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 14px;
+    font-weight: 600; background: rgba(255,255,255,.2); color: #fff; transition: transform .12s, background .2s; }
+  .hbtn.primary { background: #fff; color: #9d174d; }
+  .hbtn:active { transform: scale(.97); }
+  .hbtn .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+  .stat { background: var(--card); border-radius: var(--radius); padding: 14px; }
+  .stat .label { display: flex; align-items: center; gap: 6px; color: var(--hint); font-size: 12.5px; font-weight: 500; }
+  .stat .label svg { width: 16px; height: 16px; }
+  .stat .value { font-size: 24px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+  .stat .value small { font-size: 14px; color: var(--hint); font-weight: 600; }
+  .bar { height: 6px; border-radius: 3px; background: var(--soft); margin-top: 8px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 3px; background: var(--grad); transition: width .4s; }
+
+  /* Alerts */
+  .alert { display: flex; gap: 12px; align-items: flex-start; border-radius: var(--radius); padding: 14px;
+    margin-bottom: 12px; background: var(--card); border: 1.5px solid var(--warn); }
+  .alert.danger { border-color: var(--danger); }
+  .alert .ic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .alert.danger .ic { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+  .alert b { display: block; margin-bottom: 2px; }
+  .alert p { margin: 0; color: var(--hint); font-size: 13.5px; }
+  .alert .row { margin-top: 10px; }
+
+  /* Tabs */
+  .tabs { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    padding: 4px; border-radius: 14px; background: var(--card); margin-bottom: 12px;
+    box-shadow: 0 4px 16px -10px rgba(0,0,0,.25); }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 10px;
+    font-size: 11.5px; font-weight: 600; color: var(--hint); transition: background .2s, color .2s; }
+  .tab svg { width: 19px; height: 19px; }
+  .tab.on { background: var(--soft); color: var(--text); }
+  .tab.on svg { color: #c026d3; }
+
+  /* Sections */
+  .card { background: var(--card); border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
+  .card-h { padding: 14px 16px 6px; font-size: 13px; font-weight: 600; color: var(--hint);
+    text-transform: uppercase; letter-spacing: .4px; display: flex; justify-content: space-between; }
+  .pad { padding: 12px 16px 16px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .field { flex: 1; min-width: 0; height: 46px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--sep);
+    background: var(--bg); outline: none; transition: border-color .2s; }
+  textarea.field { height: auto; min-height: 92px; padding: 12px 14px; resize: none; line-height: 1.45; }
+  .field:focus { border-color: #c026d3; }
+  .btn { height: 46px; padding: 0 18px; border-radius: 12px; font-weight: 600; display: inline-flex; align-items: center;
+    justify-content: center; gap: 6px; background: var(--grad); color: #fff; transition: transform .12s, opacity .2s; }
+  .btn:active { transform: scale(.97); } .btn:disabled { opacity: .5; }
+  .btn.block { width: 100%; margin-top: 10px; }
+  .btn.ghost { background: var(--soft); color: var(--text); }
+  .hint { color: var(--hint); font-size: 12.5px; margin-top: 8px; display: flex; gap: 6px; }
+  .hint svg { width: 15px; height: 15px; margin-top: 1px; }
+
+  .list > .item { display: flex; align-items: center; gap: 12px; padding: 11px 16px; position: relative; }
+  .list > .item + .item::before { content: ""; position: absolute; top: 0; left: 68px; right: 0; height: 1px; background: var(--sep); }
+  .avatar { width: 42px; height: 42px; border-radius: 50%; padding: 2px; background: var(--grad); flex-shrink: 0; }
+  .avatar span { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center;
+    background: var(--card); font-weight: 700; font-size: 16px; text-transform: uppercase; border: 2px solid var(--card); }
+  .avatar.off { background: var(--sep); }
+  .meta { flex: 1; min-width: 0; }
+  .meta .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .desc { font-size: 12.5px; color: var(--hint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .desc.err { color: var(--danger); }
+  .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 7px;
+    border-radius: 6px; margin-right: 4px; vertical-align: 1px; }
+  .tag.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+  .tag.wait { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .tag.off { background: var(--soft); color: var(--hint); }
+  .iconbtn { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--hint); }
+  .iconbtn:active { background: var(--soft); }
+  .iconbtn.del:active { color: var(--danger); }
+
+  .switch { position: relative; width: 46px; height: 28px; border-radius: 14px; background: var(--sep);
+    transition: background .2s; flex-shrink: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: transform .2s; }
+  .switch.on { background: var(--ok); } .switch.on::after { transform: translateX(18px); }
+
+  .num { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0;
+    background: var(--soft); font-size: 13px; font-weight: 700; color: var(--hint); }
+  .ctext { flex: 1; min-width: 0; word-break: break-word; }
+
+  .act { display: flex; gap: 12px; padding: 12px 16px; position: relative; }
+  .act + .act::before { content: ""; position: absolute; top: 0; left: 68px; right: 0; height: 1px; background: var(--sep); }
+  .bubble { margin-top: 5px; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: var(--soft);
+    font-size: 14px; word-break: break-word; }
+  .act .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .act .time { font-size: 12px; color: var(--hint); white-space: nowrap; }
+  .open { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; color: var(--link);
+    font-size: 13px; font-weight: 600; }
+  .open svg { width: 14px; height: 14px; }
+
+  .empty { text-align: center; padding: 30px 20px 34px; color: var(--hint); }
+  .empty .eic { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 20px; display: grid; place-items: center;
+    background: var(--soft); color: #c026d3; }
+  .empty .eic svg { width: 30px; height: 30px; }
+  .empty b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
+
+  .set { padding: 14px 16px; }
+  .set + .set { border-top: 1px solid var(--sep); }
+  .set-h { display: flex; justify-content: space-between; align-items: center; }
+  .set-h b { font-weight: 600; } .set-h .desc { font-size: 12.5px; color: var(--hint); }
+  .stepper { display: flex; align-items: center; gap: 2px; background: var(--soft); border-radius: 12px; padding: 3px; }
+  .stepper button { width: 34px; height: 32px; border-radius: 9px; font-size: 20px; font-weight: 500; }
+  .stepper button:active { background: var(--card); }
+  .stepper output { min-width: 46px; text-align: center; font-weight: 700; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { padding: 6px 12px; border-radius: 999px; background: var(--soft); font-size: 13px; font-weight: 600; }
+  .chip.on { background: var(--grad); color: #fff; }
+
+  .acc-card { display: flex; align-items: center; gap: 12px; }
+  .codebox { display: flex; gap: 8px; margin-top: 10px; }
+  .codebox .field { letter-spacing: 6px; font-size: 20px; font-weight: 700; text-align: center; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 30px);
+    background: rgba(28,28,30,.94); color: #fff; padding: 11px 16px; border-radius: 14px; font-size: 14px; font-weight: 500;
+    display: flex; align-items: center; gap: 8px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 50;
+    max-width: calc(100% - 32px); box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast svg { width: 18px; height: 18px; }
+
+  .skeleton { height: 64px; margin: 8px 16px; border-radius: 12px;
+    background: linear-gradient(90deg, var(--soft) 25%, color-mix(in srgb, var(--hint) 20%, transparent) 50%, var(--soft) 75%);
+    background-size: 200% 100%; animation: sh 1.2s infinite; }
+  @keyframes sh { to { background-position: -200% 0; } }
+  .fatal { text-align: center; padding: 60px 24px; color: var(--hint); }
+  .fatal b { display: block; color: var(--text); font-size: 17px; margin: 12px 0 6px; }
+  [hidden] { display: none !important; }
+  .fade { animation: fade .25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+</style>
+</head>
+<body>
+
+<!-- İkonlar (Lucide, ISC lisansı) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-reel" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M2 8h20M8.5 2l3 6M15 2l3 6"/><path d="m10 12 5 3-5 3z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m6 3 14 9-14 9z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+</svg>
+
+<div id="app">
+  <div class="hero">
+    <div class="hero-top">
+      <div class="logo"><svg><use href="#i-reel"/></svg></div>
+      <div style="flex:1;min-width:0">
+        <h1>Reels Yorum Botu</h1>
+        <div class="sub"><svg><use href="#i-user"/></svg><span id="igName">yükleniyor…</span></div>
+      </div>
+      <div class="pill" id="statusPill"><i class="dot off"></i><span>…</span></div>
+    </div>
+    <div class="hero-actions">
+      <button class="hbtn primary" id="toggleBtn"><svg><use href="#i-pause"/></svg><span>Durdur</span></button>
+      <button class="hbtn" id="checkBtn"><svg><use href="#i-refresh"/></svg><span>Şimdi kontrol</span></button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="label"><svg><use href="#i-users"/></svg>Takip edilen</div>
+      <div class="value" id="sAccounts">–</div></div>
+    <div class="stat"><div class="label"><svg><use href="#i-calendar"/></svg>Son 24 saat</div>
+      <div class="value" id="sToday">–</div><div class="bar"><i id="sTodayBar" style="width:0"></i></div></div>
+    <div class="stat"><div class="label"><svg><use href="#i-chart"/></svg>Toplam yorum</div>
+      <div class="value" id="sTotal">–</div></div>
+    <div class="stat"><div class="label"><svg><use href="#i-clock"/></svg>Son kontrol</div>
+      <div class="value" id="sLast" style="font-size:20px">–</div></div>
+  </div>
+
+  <div id="alerts"></div>
+
+  <nav class="tabs">
+    <button class="tab on" data-tab="accounts"><svg><use href="#i-users"/></svg>Hesaplar</button>
+    <button class="tab" data-tab="comments"><svg><use href="#i-msg"/></svg>Yorumlar</button>
+    <button class="tab" data-tab="activity"><svg><use href="#i-activity"/></svg>Aktivite</button>
+    <button class="tab" data-tab="settings"><svg><use href="#i-settings"/></svg>Ayarlar</button>
+  </nav>
+
+  <!-- Hesaplar -->
+  <section data-page="accounts" class="fade">
+    <div class="card">
+      <div class="card-h">Hesap ekle</div>
+      <div class="pad">
+        <div class="row">
+          <input class="field" id="accInput" placeholder="kullanici_adi veya profil linki" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button class="btn" id="accAdd"><svg><use href="#i-plus"/></svg>Ekle</button>
+        </div>
+        <div class="hint"><svg><use href="#i-info"/></svg><span>Birden fazla hesabı boşlukla ayırarak tek seferde ekleyebilirsin. Sadece eklendikten sonra atılan reels'lere yorum yapılır.</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><span>Takip listesi</span><span id="accCount"></span></div>
+      <div class="list" id="accList"><div class="skeleton"></div><div class="skeleton"></div></div>
+    </div>
+  </section>
+
+  <!-- Yorumlar -->
+  <section data-page="comments" hidden class="fade">
+    <div class="card">
+      <div class="card-h">Yorum ekle</div>
+      <div class="pad">
+        <textarea class="field" id="cInput" style="width:100%" placeholder="Harika olmuş 🔥&#10;Çok güzel 👏&#10;(her satır ayrı bir yorum)"></textarea>
+        <button class="btn block" id="cAdd"><svg><use href="#i-plus"/></svg>Yorumları ekle</button>
+        <div class="hint"><svg><use href="#i-shield"/></svg><span>Her reels'e bu listeden rastgele biri atılır. Ne kadar çok ve farklı yorum olursa spam riski o kadar azalır.</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><span>Yorum havuzu</span><span id="cCount"></span></div>
+      <div class="list" id="cList"></div>
+    </div>
+  </section>
+
+  <!-- Aktivite -->
+  <section data-page="activity" hidden class="fade">
+    <div class="card">
+      <div class="card-h">Son atılan yorumlar</div>
+      <div id="actList"></div>
+    </div>
+  </section>
+
+  <!-- Ayarlar -->
+  <section data-page="settings" hidden class="fade">
+    <div class="card">
+      <div class="card-h">Çalışma</div>
+      <div class="set">
+        <div class="set-h">
+          <div><b>Kontrol aralığı</b><div class="desc">Hesaplar kaç dakikada bir kontrol edilsin</div></div>
+          <div class="stepper" data-key="interval_min" data-min="2" data-max="1440">
+            <button data-d="-1">−</button><output>–</output><button data-d="1">+</button></div>
+        </div>
+        <div class="chips" data-key="interval_min"><button class="chip" data-v="5">5 dk</button><button class="chip" data-v="10">10 dk</button><button class="chip" data-v="15">15 dk</button><button class="chip" data-v="30">30 dk</button><button class="chip" data-v="60">1 saat</button></div>
+      </div>
+      <div class="set">
+        <div class="set-h">
+          <div><b>Günlük yorum limiti</b><div class="desc">24 saatte en fazla atılacak yorum</div></div>
+          <div class="stepper" data-key="daily_limit" data-min="1" data-max="500">
+            <button data-d="-1">−</button><output>–</output><button data-d="1">+</button></div>
+        </div>
+        <div class="chips" data-key="daily_limit"><button class="chip" data-v="20">20</button><button class="chip" data-v="40">40</button><button class="chip" data-v="60">60</button><button class="chip" data-v="100">100</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h">Instagram hesabı</div>
+      <div class="set">
+        <div class="acc-card">
+          <div class="avatar"><span id="igAvatar">?</span></div>
+          <div class="meta"><div class="name" id="igName2">–</div><div class="desc" id="igState">–</div></div>
+          <button class="btn ghost" id="reloginBtn" style="height:38px;padding:0 12px"><svg><use href="#i-key"/></svg>Giriş</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h">Güvenli kullanım</div>
+      <div class="pad" style="color:var(--hint);font-size:13.5px;padding-top:6px">
+        • Kontrol aralığını 10 dakikanın altına düşürme.<br>
+        • Günlük limiti düşük tut, yorum havuzuna çok sayıda farklı yorum ekle.<br>
+        • Instagram kısıtlama uygularsa bot kendini 1 saat otomatik durdurur.
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="fatal" id="fatal" hidden>
+  <div class="empty"><div class="eic"><svg><use href="#i-lock"/></svg></div></div>
+  <b id="fatalTitle">Erişim yok</b><span id="fatalMsg"></span>
+</div>
+
+<div class="toast" id="toast"><svg><use href="#i-check"/></svg><span></span></div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+tg?.ready(); tg?.expand();
+try { tg?.setHeaderColor("secondary_bg_color"); tg?.setBackgroundColor("secondary_bg_color"); } catch (e) {}
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const icon = n => `<svg><use href="#i-${n}"/></svg>`;
+const haptic = (t = "light") => { try { tg?.HapticFeedback?.impactOccurred(t); } catch (e) {} };
+const notify = t => { try { tg?.HapticFeedback?.notificationOccurred(t); } catch (e) {} };
+
+let S = null, busy = false;
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    method: opts.method || "GET",
+    headers: { "Content-Type": "application/json", "X-Init-Data": tg?.initData || "" },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || `Hata ${res.status}`); e.status = res.status; throw e; }
+  return data;
+}
+
+let toastT;
+function toast(msg, kind = "ok") {
+  const t = $("#toast");
+  t.querySelector("span").textContent = msg;
+  t.querySelector("use").setAttribute("href", kind === "ok" ? "#i-check" : "#i-alert");
+  t.classList.add("show"); clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove("show"), 2400);
+  notify(kind === "ok" ? "success" : "error");
+}
+
+function confirmBox(msg) {
+  return new Promise(r => tg?.showConfirm ? tg.showConfirm(msg, r) : r(confirm(msg)));
+}
+
+const parseUTC = s => s ? new Date(s.replace(" ", "T") + "Z") : null;
+function ago(sec) {
+  if (sec == null) return "–";
+  if (sec < 60) return "az önce";
+  if (sec < 3600) return Math.floor(sec / 60) + " dk önce";
+  if (sec < 86400) return Math.floor(sec / 3600) + " sa önce";
+  return Math.floor(sec / 86400) + " gün önce";
+}
+const agoDate = d => d ? ago((Date.now() - d.getTime()) / 1000) : "–";
+const mins = s => s >= 3600 ? `${Math.floor(s/3600)} sa ${Math.ceil((s%3600)/60)} dk` : `${Math.ceil(s/60)} dk`;
+
+const STATUS = {
+  running:  { t: "Çalışıyor", d: "live" },
+  checking: { t: "Kontrol ediliyor", d: "live" },
+  stopped:  { t: "Durduruldu", d: "off" },
+  limited:  { t: "Beklemede", d: "warn" },
+  login:    { t: "Giriş bekleniyor", d: "warn" },
+};
+
+function render() {
+  const st = STATUS[S.status] || STATUS.running;
+  $("#statusPill").innerHTML = `<i class="dot ${st.d}"></i><span>${st.t}</span>`;
+  $("#igName").textContent = "@" + S.instagram.username;
+
+  const stopped = S.status === "stopped";
+  $("#toggleBtn").innerHTML = stopped ? `${icon("play")}<span>Başlat</span>` : `${icon("pause")}<span>Durdur</span>`;
+  $("#checkBtn").innerHTML = `${S.status === "checking" ? '<svg class="spin"><use href="#i-refresh"/></svg>' : icon("refresh")}<span>${S.status === "checking" ? "Kontrol ediliyor" : "Şimdi kontrol"}</span>`;
+
+  const active = S.accounts.filter(a => a.active).length;
+  $("#sAccounts").innerHTML = `${active}${active !== S.accounts.length ? ` <small>/ ${S.accounts.length}</small>` : ""}`;
+  $("#sToday").innerHTML = `${S.stats.today} <small>/ ${S.settings.daily_limit}</small>`;
+  $("#sTodayBar").style.width = Math.min(100, S.stats.today / S.settings.daily_limit * 100) + "%";
+  $("#sTotal").textContent = S.stats.total;
+  $("#sLast").textContent = ago(S.stats.last_round);
+
+  renderAlerts(); renderAccounts(); renderComments(); renderActivity(); renderSettings();
+}
+
+function renderAlerts() {
+  const box = $("#alerts"); let html = "";
+  if (S.waiting_code) {
+    html += `<div class="alert"><div class="ic">${icon("key")}</div><div style="flex:1">
+      <b>Doğrulama kodu gerekli</b><p>Instagram'ın SMS, e-posta veya uygulama ile gönderdiği kodu gir.</p>
+      <div class="codebox"><input class="field" id="codeIn" inputmode="numeric" maxlength="8" placeholder="••••••" autocomplete="one-time-code">
+      <button class="btn" id="codeBtn">Gönder</button></div></div></div>`;
+  } else if (S.status === "limited") {
+    html += `<div class="alert"><div class="ic">${icon("alert")}</div><div><b>Instagram kısıtlaması</b>
+      <p>Spam koruması devreye girdi. Bot ${mins(S.paused_left)} sonra otomatik devam edecek.</p></div></div>`;
+  } else if (!S.instagram.logged_in && S.login_left > 0) {
+    html += `<div class="alert danger"><div class="ic">${icon("lock")}</div><div style="flex:1"><b>Instagram girişi yapılamadı</b>
+      <p>${mins(S.login_left)} sonra tekrar denenecek.</p>
+      <div class="row"><button class="btn ghost" data-act="login" style="height:38px">${icon("refresh")}Şimdi dene</button></div></div></div>`;
+  } else if (!S.comments.length) {
+    html += `<div class="alert"><div class="ic">${icon("msg")}</div><div><b>Yorum havuzu boş</b>
+      <p>Yeni reels'lere yorum atılabilmesi için Yorumlar sekmesinden yorum ekle.</p></div></div>`;
+  }
+  if (box.dataset.h !== html) {           // kod girerken yazılanı silme
+    const typed = $("#codeIn")?.value;
+    box.innerHTML = html; box.dataset.h = html;
+    if (typed && $("#codeIn")) $("#codeIn").value = typed;
+  }
+}
+
+function renderAccounts() {
+  $("#accCount").textContent = S.accounts.length || "";
+  const el = $("#accList");
+  if (!S.accounts.length) {
+    el.innerHTML = `<div class="empty"><div class="eic">${icon("users")}</div><b>Henüz hesap yok</b>Yukarıdan takip etmek istediğin hesapları ekle.</div>`;
+    return;
+  }
+  el.innerHTML = S.accounts.map(a => {
+    let tag, desc;
+    if (!a.active) { tag = `<span class="tag off">Pasif</span>`; }
+    else if (a.last_error) { tag = `<span class="tag" style="background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)">Hata</span>`; }
+    else if (!a.ready) { tag = `<span class="tag wait">İlk kontrol bekleniyor</span>`; }
+    else { tag = `<span class="tag ok">Takipte</span>`; }
+    if (a.last_error && a.active) desc = `<div class="desc err" title="${esc(a.last_error)}">${esc(a.last_error)}</div>`;
+    else desc = `<div class="desc">${tag}${a.comments} yorum · ${a.last_checked ? agoDate(parseUTC(a.last_checked)) : "henüz kontrol edilmedi"}</div>`;
+    if (a.last_error && a.active) desc = `<div class="desc">${tag}${a.comments} yorum</div>` + desc;
+    return `<div class="item">
+      <div class="avatar ${a.active ? "" : "off"}"><span>${esc(a.username[0])}</span></div>
+      <div class="meta"><div class="name">@${esc(a.username)}</div>${desc}</div>
+      <button class="switch ${a.active ? "on" : ""}" data-toggle="${esc(a.username)}" aria-label="Aktif"></button>
+      <button class="iconbtn del" data-delacc="${esc(a.username)}" aria-label="Sil">${icon("trash")}</button>
+    </div>`;
+  }).join("");
+}
+
+function renderComments() {
+  $("#cCount").textContent = S.comments.length || "";
+  $("#cList").innerHTML = S.comments.length ? S.comments.map((c, i) => `<div class="item">
+      <div class="num">${i + 1}</div><div class="ctext">${esc(c.text)}</div>
+      <button class="iconbtn del" data-delc="${c.id}" aria-label="Sil">${icon("trash")}</button></div>`).join("")
+    : `<div class="empty"><div class="eic">${icon("msg")}</div><b>Yorum havuzu boş</b>Yukarıdan birkaç farklı yorum ekle.</div>`;
+}
+
+function renderActivity() {
+  $("#actList").innerHTML = S.recent.length ? S.recent.map(r => `<div class="act">
+      <div class="avatar"><span>${esc(r.username[0])}</span></div>
+      <div class="meta" style="flex:1">
+        <div class="top"><span class="name">@${esc(r.username)}</span><span class="time">${agoDate(parseUTC(r.at))}</span></div>
+        <div class="bubble">${esc(r.comment)}</div>
+        <button class="open" data-reel="${esc(r.code)}">${icon("ext")}Reels'i aç</button>
+      </div></div>`).join("")
+    : `<div class="empty"><div class="eic">${icon("activity")}</div><b>Henüz yorum atılmadı</b>Takip ettiğin hesaplar yeni reels attığında burada görünecek.</div>`;
+}
+
+function renderSettings() {
+  $$(".stepper").forEach(s => { if (!s.dataset.editing) s.querySelector("output").textContent = S.settings[s.dataset.key]; });
+  $$(".chips").forEach(c => $$(".chip", c).forEach(ch => ch.classList.toggle("on", +ch.dataset.v === S.settings[c.dataset.key])));
+  $("#igAvatar").textContent = S.instagram.username[0] || "?";
+  $("#igName2").textContent = "@" + S.instagram.username;
+  $("#igState").innerHTML = S.instagram.logged_in
+    ? `<span class="tag ok">Bağlı</span>Oturum aktif` : `<span class="tag wait">Bağlı değil</span>Giriş bekleniyor`;
+}
+
+async function load() {
+  try {
+    S = await api("/api/state");
+    $("#fatal").hidden = true; $("#app").hidden = false;
+    render();
+  } catch (e) {
+    if (e.status === 401 || e.status === 403) {
+      $("#app").hidden = true; $("#fatal").hidden = false;
+      $("#fatalTitle").textContent = e.status === 403 ? "Yetkin yok" : "Paneli Telegram'dan aç";
+      $("#fatalMsg").textContent = e.message;
+    }
+  }
+}
+
+async function run(fn, okMsg) {
+  if (busy) return; busy = true; haptic();
+  try { await fn(); if (okMsg) toast(okMsg); await load(); }
+  catch (e) { toast(e.message, "err"); }
+  finally { busy = false; }
+}
+
+// --- olaylar ---
+$$(".tab").forEach(t => t.onclick = () => {
+  haptic("soft");
+  $$(".tab").forEach(x => x.classList.toggle("on", x === t));
+  $$("section[data-page]").forEach(p => p.hidden = p.dataset.page !== t.dataset.tab);
+});
+
+$("#toggleBtn").onclick = () => {
+  const stop = S.status !== "stopped";
+  run(() => api("/api/control", { method: "POST", body: { action: stop ? "stop" : "start" } }), stop ? "Bot durduruldu" : "Bot başlatıldı");
+};
+$("#checkBtn").onclick = () => run(() => api("/api/control", { method: "POST", body: { action: "check" } }), "Kontrol başlatıldı");
+$("#reloginBtn").onclick = () => run(() => api("/api/control", { method: "POST", body: { action: "login" } }), "Yeniden giriş başlatıldı");
+
+async function addAccounts() {
+  const v = $("#accInput").value.trim(); if (!v) return;
+  await run(async () => {
+    const r = await api("/api/accounts", { method: "POST", body: { usernames: v } });
+    const parts = [];
+    if (r.added.length) parts.push(`${r.added.length} hesap eklendi`);
+    if (r.exists.length) parts.push(`${r.exists.length} zaten listede`);
+    if (r.invalid.length) parts.push(`${r.invalid.length} geçersiz`);
+    toast(parts.join(" · ") || "Değişiklik yok", r.added.length ? "ok" : "err");
+    $("#accInput").value = "";
+  });
+}
+$("#accAdd").onclick = addAccounts;
+$("#accInput").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addAccounts(); $("#accInput").blur(); } };
+
+$("#cAdd").onclick = () => {
+  const v = $("#cInput").value.trim(); if (!v) return;
+  run(async () => {
+    const r = await api("/api/comments", { method: "POST", body: { text: v } });
+    $("#cInput").value = ""; toast(`${r.added} yorum eklendi`);
+  });
+};
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.toggle) {
+    const a = S.accounts.find(x => x.username === b.dataset.toggle);
+    b.classList.toggle("on");
+    run(() => api(`/api/accounts/${encodeURIComponent(a.username)}/active`, { method: "POST", body: { active: !a.active } }),
+        a.active ? `@${a.username} duraklatıldı` : `@${a.username} aktif`);
+  } else if (b.dataset.delacc) {
+    if (await confirmBox(`@${b.dataset.delacc} takip listesinden silinsin mi?`))
+      run(() => api(`/api/accounts/${encodeURIComponent(b.dataset.delacc)}`, { method: "DELETE" }), "Hesap silindi");
+  } else if (b.dataset.delc) {
+    if (await confirmBox("Bu yorum silinsin mi?"))
+      run(() => api(`/api/comments/${b.dataset.delc}`, { method: "DELETE" }), "Yorum silindi");
+  } else if (b.dataset.reel) {
+    const url = `https://www.instagram.com/reel/${b.dataset.reel}/`;
+    tg?.openLink ? tg.openLink(url) : window.open(url, "_blank");
+  } else if (b.dataset.act === "login") {
+    run(() => api("/api/control", { method: "POST", body: { action: "login" } }), "Giriş deneniyor");
+  } else if (b.id === "codeBtn") {
+    const c = $("#codeIn").value.trim(); if (!c) return;
+    run(() => api("/api/code", { method: "POST", body: { code: c } }), "Kod gönderildi");
+  } else if (b.classList.contains("chip")) {
+    const key = b.parentElement.dataset.key;
+    run(() => api("/api/settings", { method: "POST", body: { [key]: +b.dataset.v } }), "Kaydedildi");
+  } else if (b.dataset.d) {
+    const st = b.parentElement, out = st.querySelector("output");
+    const v = Math.max(+st.dataset.min, Math.min(+st.dataset.max, +out.textContent + +b.dataset.d));
+    out.textContent = v; st.dataset.editing = "1"; haptic("soft");
+    clearTimeout(st._t);
+    st._t = setTimeout(async () => {
+      try { await api("/api/settings", { method: "POST", body: { [st.dataset.key]: v } }); toast("Kaydedildi"); }
+      catch (err) { toast(err.message, "err"); }
+      delete st.dataset.editing; load();
+    }, 700);
+  }
+});
+
+if (!tg?.initData) {
+  $("#app").hidden = true; $("#fatal").hidden = false;
+  $("#fatalTitle").textContent = "Paneli Telegram'dan aç";
+  $("#fatalMsg").textContent = "Bu panel sadece bot içindeki Panel butonuyla açılabilir.";
+} else {
+  load();
+  setInterval(() => { if (!document.hidden && !busy) load(); }, 5000);
+}
+</script>
+</body>
+</html>

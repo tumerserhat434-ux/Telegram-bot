@@ -37,6 +37,10 @@ class DB:
                 );
                 """
             )
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(accounts)")}
+            for col in ("last_checked", "last_error"):
+                if col not in cols:
+                    self._conn.execute(f"ALTER TABLE accounts ADD COLUMN {col} TEXT")
 
     def _q(self, sql, args=(), one=False):
         with self._lock, self._conn:
@@ -88,6 +92,18 @@ class DB:
             "INSERT OR IGNORE INTO commented(media_pk, username, code, comment) VALUES (?,?,?,?)",
             (media_pk, username, code, comment),
         )
+
+    def comment_counts(self) -> dict:
+        return {r["username"]: r["c"] for r in
+                self._q("SELECT username, COUNT(*) c FROM commented GROUP BY username")}
+
+    def total_commented(self) -> int:
+        return self._q("SELECT COUNT(*) c FROM commented", one=True)["c"]
+
+    def set_account_active(self, username: str, active: bool) -> bool:
+        before = self._q("SELECT 1 FROM accounts WHERE username=?", (username,), one=True)
+        self._q("UPDATE accounts SET active=? WHERE username=?", (int(active), username))
+        return before is not None
 
     def recent_commented(self, limit=10):
         return self._q("SELECT * FROM commented ORDER BY at DESC LIMIT ?", (limit,))

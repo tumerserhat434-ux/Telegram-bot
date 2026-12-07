@@ -36,6 +36,7 @@ class Monitor:
         self.last_round: float | None = None
         self.paused_until = 0.0
         self.login_failures = 0
+        self.checking = False
         self.next_login_at = 0.0
         self._wake = asyncio.Event()
 
@@ -116,6 +117,19 @@ class Monitor:
             pass
 
     async def check_all(self):
+        self.checking = True
+        try:
+            await self._check_all()
+        finally:
+            self.checking = False
+
+    def _mark(self, username, error=None):
+        self.db.update_account(
+            username, last_checked=time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()),
+            last_error=(str(error)[:200] if error else None),
+        )
+
+    async def _check_all(self):
         accounts = self.db.accounts(only_active=True)
         random.shuffle(accounts)
         for acc in accounts:
@@ -123,7 +137,9 @@ class Monitor:
                 return
             try:
                 await self.check_account(acc)
+                self._mark(acc["username"])
             except UserNotFound:
+                self._mark(acc["username"], "Hesap bulunamadı")
                 self.db.update_account(acc["username"], active=0)
                 await self.notify(f"🚫 @{acc['username']} bulunamadı, pasife alındı.")
             except (PleaseWaitFewMinutes, FeedbackRequired) as e:
@@ -134,6 +150,7 @@ class Monitor:
                 )
                 return
             except Exception as e:  # noqa: BLE001
+                self._mark(acc["username"], f"{type(e).__name__}: {e}")
                 log.exception("Hesap kontrol hatası: %s", acc["username"])
                 await self.notify(f"⚠️ @{acc['username']} kontrol edilemedi: {type(e).__name__}: {e}")
             await asyncio.sleep(self.setting("account_delay") + random.uniform(0, 4))

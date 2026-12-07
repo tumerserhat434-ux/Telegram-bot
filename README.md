@@ -53,6 +53,15 @@ Bota `/start` yaz, menü butonları gelir.
 
 İlk girişte Instagram SMS/e-posta kodu veya 2FA kodu isterse bot sana Telegram'dan yazar, `/kod 123456` ile gönderirsin. Oturum `data/ig_session.json`'a kaydedilir, her seferinde tekrar giriş yapmaz.
 
+## 📱 Mini App paneli
+Bot'u komut yazmadan, butonlu bir panelden yönetebilirsin (hesaplar, yorumlar, aktivite, ayarlar).
+Sunucuda bir kere şunu çalıştır:
+```bash
+cd ~/Telegram-bot && git pull && bash deploy/setup_webapp.sh
+```
+Betik ücretsiz bir `<ip>.sslip.io` adresi ve otomatik HTTPS sertifikası (Caddy) kurar, `.env`'ye `WEBAPP_URL` ekler.
+Sonra Telegram'da botun sol altındaki **Panel** butonuna veya `/panel` komutuna dokun. Panele sadece `ADMIN_IDS`'teki kişiler erişebilir.
+
 ## ⚠️ Önemli uyarılar
 - Bu bot Instagram'ın resmi olmayan API'sini (instagrapi) kullanır. Otomatik yorum Instagram kurallarına aykırıdır; **hesabın kısıtlanabilir veya kapanabilir**. Mümkünse ana hesabın yerine yedek bir hesap kullan.
 - Riski azaltmak için: aralığı çok düşük tutma (≥10 dk), çok hesap ekleme, günlük limiti düşük tut, yorum havuzuna **birbirinden farklı birçok yorum** ekle (aynı yorumu tekrar tekrar atmak spam algılanır).

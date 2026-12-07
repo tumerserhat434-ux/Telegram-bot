@@ -2,13 +2,20 @@
 import asyncio
 import logging
 import os
-import re
 import time
 from functools import wraps
 from pathlib import Path
 
 from dotenv import load_dotenv
-from telegram import BotCommand, ReplyKeyboardMarkup, Update
+from telegram import (
+    BotCommand,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    MenuButtonWebApp,
+    ReplyKeyboardMarkup,
+    Update,
+    WebAppInfo,
+)
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -20,6 +27,8 @@ from telegram.ext import (
 from .db import DB
 from .insta import Insta
 from .monitor import Monitor
+from .utils import clean_username
+from .web import build_app, start_web
 
 load_dotenv()
 logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s", level=logging.INFO)
@@ -29,6 +38,9 @@ log = logging.getLogger("bot")
 DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 ADMIN_IDS = {int(x) for x in os.environ["ADMIN_IDS"].replace(" ", "").split(",") if x}
+WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip().rstrip("/")
+WEB_HOST = os.getenv("WEB_HOST", "127.0.0.1")
+WEB_PORT = int(os.getenv("WEB_PORT", "8080"))
 
 db = DB(DATA_DIR / "bot.db")
 for key, env in (("interval_min", "CHECK_INTERVAL_MIN"), ("account_delay", "PER_ACCOUNT_DELAY_SEC")):
@@ -42,6 +54,8 @@ MENU = ReplyKeyboardMarkup(
 )
 
 HELP = """🤖 *Instagram Reels Yorum Botu*
+
+📱 /panel — kontrol panelini aç (en kolayı)
 
 *Hesaplar*
 /ekle kullanici1 kullanici2 … — takibe ekle
@@ -81,19 +95,25 @@ def admin_only(fn):
     return wrapper
 
 
-def clean_username(raw: str) -> str | None:
-    raw = raw.strip()
-    m = re.search(r"instagram\.com/([A-Za-z0-9._]+)", raw)
-    if m:
-        raw = m.group(1)
-    raw = raw.lstrip("@").lower().strip("/")
-    return raw if re.fullmatch(r"[a-z0-9._]{1,30}", raw) else None
-
-
 # ---------------- komutlar ----------------
 @admin_only
 async def start(update: Update, context):
     await update.message.reply_text(HELP, parse_mode="Markdown", reply_markup=MENU)
+
+
+@admin_only
+async def panel(update: Update, context):
+    if not WEBAPP_URL:
+        await update.message.reply_text(
+            "Panel henüz kurulmadı. Sunucuda şu komutu çalıştır:\nbash deploy/setup_webapp.sh"
+        )
+        return
+    await update.message.reply_text(
+        "📱 Kontrol panelini açmak için butona dokun:",
+        reply_markup=InlineKeyboardMarkup(
+            [[InlineKeyboardButton("📱 Paneli Aç", web_app=WebAppInfo(WEBAPP_URL + "/"))]]
+        ),
+    )
 
 
 @admin_only
@@ -307,7 +327,7 @@ async def post_init(app: Application):
     app.bot_data.update(insta=insta, monitor=monitor)
 
     await app.bot.set_my_commands([
-        BotCommand("start", "Menü ve yardım"), BotCommand("ekle", "Hesap ekle"),
+        BotCommand("panel", "Kontrol paneli"), BotCommand("start", "Menü ve yardım"), BotCommand("ekle", "Hesap ekle"),
         BotCommand("sil", "Hesap sil"), BotCommand("liste", "Takip listesi"),
         BotCommand("yorumekle", "Yorum ekle"), BotCommand("yorumlar", "Yorum havuzu"),
         BotCommand("yorumsil", "Yorum sil"), BotCommand("aralik", "Kontrol aralığı (dk)"),
@@ -316,13 +336,21 @@ async def post_init(app: Application):
         BotCommand("durum", "Durum"), BotCommand("son", "Son yorumlar"),
         BotCommand("giris", "Instagram'a yeniden giriş"), BotCommand("kod", "Doğrulama kodu"),
     ])
+    app.bot_data["web"] = await start_web(
+        build_app(db=db, monitor=monitor, insta=insta, bot_token=TOKEN, admin_ids=ADMIN_IDS),
+        WEB_HOST, WEB_PORT,
+    )
+    if WEBAPP_URL:
+        await app.bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp("Panel", WebAppInfo(WEBAPP_URL + "/"))
+        )
     app.bot_data["task"] = asyncio.create_task(monitor.run_forever())
 
 
 def main():
     app = Application.builder().token(TOKEN).post_init(post_init).build()
     for name, fn in [
-        ("start", start), ("yardim", start), ("help", start),
+        ("panel", panel), ("start", start), ("yardim", start), ("help", start),
         ("ekle", add), ("sil", remove), ("liste", list_accounts),
         ("yorumekle", add_comment), ("yorumlar", list_comments), ("yorumsil", remove_comment),
         ("aralik", interval), ("limit", limit), ("baslat", resume), ("durdur", pause),
