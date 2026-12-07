@@ -9,6 +9,7 @@ from instagrapi import Client
 from instagrapi.exceptions import (
     ChallengeRequired,
     LoginRequired,
+    PleaseWaitFewMinutes,
     TwoFactorRequired,
 )
 from instagrapi.mixins.challenge import ChallengeChoice
@@ -81,6 +82,8 @@ class Insta:
                 self._after_login()
                 return True
             except Exception as e:  # noqa: BLE001
+                if isinstance(e, PleaseWaitFewMinutes) or "429" in str(e) or isinstance(e, OSError):
+                    raise  # geçici hata: oturumu silme, sonra tekrar dene
                 log.warning("Kayıtlı oturum geçersiz, yeniden giriş: %s", e)
                 old_uuids = self.cl.get_settings().get("uuids")
                 self.cl.set_settings({})
