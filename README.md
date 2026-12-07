@@ -1,2 +1,60 @@
-# Telegram-bot
-Telegram bot
+# 📸 Instagram Reels Yorum Botu (Telegram ile Yönetim)
+
+Listeye eklediğin Instagram hesaplarını sürekli kontrol eder, **yeni bir Reels atıldığı anda kendi hesabından yorum yapar** ve sana Telegram'dan haber verir. Her şeyi telefondan Telegram botu üzerinden yönetirsin.
+
+## Nasıl çalışır?
+1. `/ekle` ile hesapları eklersin.
+2. Bot ilk kontrolde o hesabın mevcut reels'lerini "görüldü" olarak kaydeder (**eski reels'lere yorum atmaz**).
+3. Her X dakikada bir (varsayılan 10) hesapları kontrol eder.
+4. Yeni reels bulunca yorum havuzundan rastgele bir yorum seçip atar ve sana linkiyle bildirir.
+
+## Kurulum
+
+### 1) Telegram botu oluştur
+- Telegram'da **@BotFather** → `/newbot` → token'ı kopyala.
+- **@userinfobot**'a yazıp kendi Telegram ID'ni öğren.
+
+### 2) Kodu çalıştır (bilgisayar / VPS / sunucu)
+```bash
+git clone <bu repo>
+cd Telegram-bot
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env      # sonra .env'yi düzenle
+python -m bot.main
+```
+
+`.env` içine şunları yaz:
+| Değişken | Açıklama |
+|---|---|
+| `TELEGRAM_TOKEN` | BotFather'dan aldığın token |
+| `ADMIN_IDS` | Senin Telegram ID'n (sadece sen yönetebilirsin) |
+| `IG_USERNAME` / `IG_PASSWORD` | Yorum atacak Instagram hesabı |
+| `IG_PROXY` | (İsteğe bağlı) proxy |
+
+> Bot 7/24 çalışsın istiyorsan bir VPS'te (ör. Hetzner, DigitalOcean, Oracle Free) `screen`/`tmux` veya systemd ile çalıştır. Telefonun kapalıyken de çalışmaya devam eder.
+
+### 3) Telegram'dan kullan
+Bota `/start` yaz, menü butonları gelir.
+
+| Komut | Ne yapar |
+|---|---|
+| `/ekle ali veli ayse` | Hesapları takibe ekler (`@ali` veya profil linki de olur) |
+| `/sil ali` | Takipten çıkarır |
+| `/liste` | Takip edilenler |
+| `/yorumekle Harika 🔥` | Yorum havuzuna ekler (her satır ayrı yorum) |
+| `/yorumlar` · `/yorumsil 2` | Havuzu gör / sil |
+| `/aralik 10` | Kontrol aralığı (dakika) |
+| `/limit 40` | 24 saatte maksimum yorum |
+| `/baslat` · `/durdur` | Botu aç / kapat |
+| `/kontrol` | Hemen kontrol et |
+| `/durum` · `/son` | Durum / son atılan yorumlar |
+| `/giris` · `/kod 123456` | Instagram'a yeniden giriş / doğrulama kodu |
+
+İlk girişte Instagram SMS/e-posta kodu veya 2FA kodu isterse bot sana Telegram'dan yazar, `/kod 123456` ile gönderirsin. Oturum `data/ig_session.json`'a kaydedilir, her seferinde tekrar giriş yapmaz.
+
+## ⚠️ Önemli uyarılar
+- Bu bot Instagram'ın resmi olmayan API'sini (instagrapi) kullanır. Otomatik yorum Instagram kurallarına aykırıdır; **hesabın kısıtlanabilir veya kapanabilir**. Mümkünse ana hesabın yerine yedek bir hesap kullan.
+- Riski azaltmak için: aralığı çok düşük tutma (≥10 dk), çok hesap ekleme, günlük limiti düşük tut, yorum havuzuna **birbirinden farklı birçok yorum** ekle (aynı yorumu tekrar tekrar atmak spam algılanır).
+- Instagram "Lütfen bekle / işlem engellendi" derse bot kendini 1 saat otomatik durdurur ve sana haber verir.
+- Bot gerçek zamanlı değil; "anında" demek, kontrol aralığına göre birkaç dakika içinde demek.
