@@ -4,6 +4,7 @@
 # Caddy ile otomatik Let's Encrypt sertifikası kullanılır.
 # Kullanım (repo klasöründe, root olarak):  bash deploy/setup_webapp.sh
 set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a  # kurulumda soru sorma
 cd "$(dirname "$0")/.."
 REPO_DIR="$(pwd)"
 
