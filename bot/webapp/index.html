@@ -246,9 +246,49 @@
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .proxyrow .field { min-width: 0; }
   .igcard .meta .desc { white-space: normal; }
+  /* ---------- canlı arka plan ---------- */
+  body { background: transparent; }
+  body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(38% 32% at 18% 18%, rgba(192, 38, 211, .30), transparent 70%),
+      radial-gradient(34% 30% at 82% 28%, rgba(244, 63, 94, .24), transparent 70%),
+      radial-gradient(40% 36% at 30% 78%, rgba(109, 40, 217, .30), transparent 70%),
+      radial-gradient(30% 28% at 85% 85%, rgba(245, 158, 11, .18), transparent 70%);
+    filter: blur(28px); animation: aurora 20s ease-in-out infinite alternate; }
+  @keyframes aurora {
+    0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+    50% { transform: translate(5%, -4%) rotate(10deg) scale(1.08); }
+    100% { transform: translate(-5%, 4%) rotate(-8deg) scale(1); } }
+  #fx, #fx2 { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  #fx2 { z-index: 60; }
+  #app, .fatal { position: relative; z-index: 1; }
+  .card, .stat, .tabs, .alert {
+    background: color-mix(in srgb, var(--card) 70%, transparent);
+    backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
+  .alert { border: 1.5px solid var(--warn); }
+  .stat { transition: transform .2s; }
+  .stat:active { transform: scale(.98); }
+  .stat .value { background: linear-gradient(90deg, var(--text), color-mix(in srgb, var(--text) 70%, #c026d3));
+    -webkit-background-clip: text; background-clip: text; }
+  .hero { background-size: 220% 220%; animation: heroFlow 12s ease infinite; }
+  @keyframes heroFlow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+  .hero .logo { cursor: pointer; transition: transform .2s; }
+  .hero .logo:active { transform: scale(.9) rotate(-8deg); }
+  .hero-shine { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+  .hero-shine::after { content: ""; position: absolute; top: -50%; left: -60%; width: 40%; height: 200%;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,.22), transparent);
+    transform: rotate(18deg); animation: shine 6s ease-in-out infinite; }
+  @keyframes shine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+  .fxpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .fxpick button { height: 44px; border-radius: 12px; background: var(--soft); font-weight: 600; }
+  .fxpick button.on { background: var(--grad); color: #fff; }
+  @media (prefers-reduced-motion: reduce) {
+    body::before, .hero, .hero-shine::after { animation: none; } }
 </style>
 </head>
 <body>
+<canvas id="fx"></canvas><canvas id="fx2"></canvas>
 
 <!-- İkonlar (Lucide, ISC lisansı) -->
 <svg width="0" height="0" style="position:absolute">
@@ -276,6 +316,7 @@
 
 <div id="app">
   <div class="hero">
+    <div class="hero-shine"></div>
     <div class="hero-top">
       <div class="logo"><svg><use href="#i-cam"/></svg></div>
       <div style="flex:1;min-width:0">
@@ -466,6 +507,15 @@
             <button data-d="-1">−</button><output>–</output><button data-d="1">+</button></div>
         </div>
         <div class="chips" data-key="pass_rest_min"><button class="chip" data-v="0">Hemen</button><button class="chip" data-v="1">1 dk</button><button class="chip" data-v="5">5 dk</button><button class="chip" data-v="10">10 dk</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h">Görünüm</div>
+      <div class="pad" style="padding-top:6px">
+        <div class="fxpick">
+          <button data-fx="snow">❄️ Kar</button><button data-fx="emoji">🔥 Emoji</button><button data-fx="off">Kapalı</button>
+        </div>
+        <div class="hint"><svg><use href="#i-info"/></svg><span>Yeni yorum atıldığında ekranda 💬 patlaması olur. Logoya dokunmayı da dene 😉</span></div>
       </div>
     </div>
     <div class="card">
@@ -930,6 +980,102 @@ document.addEventListener("click", async e => {
     }, 700);
   }
 });
+
+// ---------- düşen kar / emoji efekti ----------
+const FX = (() => {
+  const c = $("#fx"), c2 = $("#fx2"), bg = c.getContext("2d"), fg = c2.getContext("2d");
+  const EMO = ["🔥", "💬", "❤️", "✨", "📸", "😍", "👏", "💜", "⭐"];
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let W = 0, H = 0, parts = [], bursts = [], raf = null;
+  let mode = localStorage.getItem("fx") || (reduce ? "off" : "snow");
+  const dark = () => (tg?.colorScheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+  function size() {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    W = innerWidth; H = innerHeight;
+    for (const [cv, cx] of [[c, bg], [c2, fg]]) { cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  }
+  function make(y) {
+    const emoji = mode === "emoji";
+    return {
+      x: Math.random() * W, y: y ?? Math.random() * H,
+      r: emoji ? 14 + Math.random() * 12 : 1 + Math.random() * 2.6,
+      vy: emoji ? 0.5 + Math.random() * 1.1 : 0.35 + Math.random() * 1,
+      vx: (Math.random() - .5) * .35, sw: Math.random() * 6.3,
+      rot: Math.random() * 6.3, vr: (Math.random() - .5) * .03,
+      ch: emoji ? EMO[Math.random() * EMO.length | 0] : (Math.random() < .14 ? "❄" : null),
+      a: emoji ? .55 + Math.random() * .35 : .35 + Math.random() * .6,
+    };
+  }
+  function reset() {
+    parts = [];
+    if (mode === "off") return;
+    const n = mode === "emoji" ? Math.round(W / 22) : Math.round(W / 6);
+    for (let i = 0; i < n; i++) parts.push(make());
+  }
+  function draw(p, ctx, col) {
+    ctx.globalAlpha = p.a;
+    if (p.ch) {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.font = `${p.ch === "❄" ? p.r * 5 + 6 : p.r}px serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = col;
+      ctx.fillText(p.ch, 0, 0); ctx.restore();
+    } else {
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.3); ctx.fillStyle = col; ctx.fill();
+    }
+  }
+  function tick() {
+    bg.clearRect(0, 0, W, H); fg.clearRect(0, 0, W, H);
+    const col = dark() ? "#ffffff" : "#a78bfa";
+    for (const p of parts) {
+      p.sw += .02; p.x += p.vx + Math.sin(p.sw) * .35; p.y += p.vy; p.rot += p.vr;
+      if (p.y > H + 30) Object.assign(p, make(-30));
+      if (p.x < -30) p.x = W + 20; else if (p.x > W + 30) p.x = -20;
+      draw(p, bg, col);
+    }
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const b = bursts[i];
+      b.vy += .14; b.x += b.vx; b.y += b.vy; b.rot += b.vr; b.life--;
+      b.a = Math.min(1, b.life / 40); draw(b, fg, col);
+      if (b.life <= 0) bursts.splice(i, 1);
+    }
+    bg.globalAlpha = fg.globalAlpha = 1;
+    raf = (parts.length || bursts.length) && !document.hidden ? requestAnimationFrame(tick) : null;
+    if (!raf) { bg.clearRect(0, 0, W, H); fg.clearRect(0, 0, W, H); }
+  }
+  const start = () => { if (!raf && !document.hidden && (parts.length || bursts.length)) raf = requestAnimationFrame(tick); };
+  function burst(x, y, list = EMO, n = 26) {
+    for (let i = 0; i < n; i++) {
+      const ang = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 6;
+      bursts.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 4, r: 16 + Math.random() * 14,
+        rot: Math.random() * 6.3, vr: (Math.random() - .5) * .3, ch: list[Math.random() * list.length | 0], a: 1, life: 70 + Math.random() * 30 });
+    }
+    start();
+  }
+  function setMode(m) {
+    mode = m; localStorage.setItem("fx", m); reset(); start();
+    $$("[data-fx]").forEach(b => b.classList.toggle("on", b.dataset.fx === m));
+  }
+  size(); setMode(mode);
+  addEventListener("resize", () => { size(); reset(); start(); });
+  document.addEventListener("visibilitychange", start);
+  return { burst, setMode };
+})();
+
+$$("[data-fx]").forEach(b => b.onclick = () => { haptic("soft"); FX.setMode(b.dataset.fx); });
+$(".hero .logo").onclick = e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  haptic("medium"); FX.burst(r.left + r.width / 2, r.top + r.height / 2);
+};
+let lastTotal = null;
+const _render = render;
+render = function () {
+  _render();
+  if (lastTotal != null && S.stats.total > lastTotal) {
+    FX.burst(innerWidth / 2, 140, ["💬", "🔥", "✨", "💜"], 30);
+    notify("success");
+  }
+  lastTotal = S.stats.total;
+};
 
 if (!tg?.initData) {
   $("#app").hidden = true; $("#fatal").hidden = false;
