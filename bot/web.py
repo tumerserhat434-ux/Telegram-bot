@@ -3,6 +3,7 @@
 Her API isteği Telegram'ın imzaladığı initData ile doğrulanır; sadece
 ADMIN_IDS'teki kullanıcılar erişebilir.
 """
+import asyncio
 import hashlib
 import hmac
 import json
@@ -13,6 +14,7 @@ from urllib.parse import parse_qsl
 
 from aiohttp import web
 
+from .proxycheck import test_proxy
 from .utils import clean_username, mask_proxy, normalize_proxy
 
 log = logging.getLogger(__name__)
@@ -208,6 +210,24 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
             return bad("Kod sadece rakamlardan oluşmalı")
         return ok() if engine.provide_code(request.match_info["u"], c) else bad("Bu hesap şu an kod beklemiyor")
 
+    async def proxy_test(request):
+        body = await request.json()
+        if "proxy" in body:
+            try:
+                proxy = normalize_proxy(str(body["proxy"]))
+            except ValueError as e:
+                return web.json_response({"ok": False, "error": str(e)})
+        elif body.get("username"):
+            row = db.ig_get(str(body["username"]))
+            if not row:
+                return bad("Hesap bulunamadı")
+            proxy = row["proxy"] or ""
+        else:
+            proxy = ""
+        res = await asyncio.to_thread(test_proxy, proxy)
+        res["target"] = mask_proxy(proxy) or "sunucu IP'si"
+        return web.json_response(res)
+
     # ----- yorumlar -----
     async def add_comments(request):
         body = await request.json()
@@ -265,6 +285,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
         web.delete("/api/ig/{u}", ig_delete),
         web.post("/api/ig/{u}/login", ig_login),
         web.post("/api/ig/{u}/code", ig_code),
+        web.post("/api/proxy/test", proxy_test),
         web.post("/api/comments", add_comments),
         web.delete("/api/comments/{id:\\d+}", delete_comment),
         web.post("/api/settings", settings),

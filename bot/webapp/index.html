@@ -209,6 +209,18 @@
   .codealert b { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 35%; margin: 0; }
   .codealert .field { height: 42px; letter-spacing: 4px; font-weight: 700; text-align: center; }
   .codealert .btn { height: 42px; }
+  .ptest { border-radius: 12px; padding: 10px 12px; font-size: 13px; background: var(--soft); line-height: 1.5; }
+  .ptest.ok { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+  .ptest.bad { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+  .ptest b { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  .ptest b svg { width: 17px; height: 17px; }
+  .ptest .k { color: var(--hint); }
+  .ptest .warn { color: var(--warn); font-weight: 600; }
+  .ptest .okc { color: var(--ok); font-weight: 600; }
+  .ptest .badc { color: var(--danger); font-weight: 600; }
+  .proxyrow { display: flex; gap: 8px; }
+  .proxyrow .field { flex: 1; }
+  .proxyrow .btn { flex-shrink: 0; padding: 0 14px; }
   [hidden] { display: none !important; }
   .fade { animation: fade .25s ease; }
   @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
@@ -303,13 +315,17 @@
       <div class="pad form-grid">
         <input class="field" id="igUser" placeholder="Kullanıcı adı" autocapitalize="off" autocorrect="off" spellcheck="false">
         <input class="field" id="igPass" type="password" placeholder="Şifre" autocomplete="new-password">
-        <input class="field" id="igProxy" placeholder="Proxy (isteğe bağlı) — ip:port:kullanıcı:şifre" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <div class="proxyrow">
+          <input class="field" id="igProxy" placeholder="Proxy — ip:port:kullanıcı:şifre" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button class="btn ghost" id="igProxyTest"><svg><use href="#i-activity"/></svg>Test</button>
+        </div>
+        <div id="igProxyResult" hidden></div>
         <button class="btn block" id="igAdd" style="margin-top:2px"><svg><use href="#i-plus"/></svg>Hesabı ekle</button>
         <div class="hint" style="margin-top:0"><svg><use href="#i-shield"/></svg><span>Her hesaba ayrı proxy önerilir. Desteklenen biçimler: ip:port:kullanıcı:şifre, kullanıcı:şifre@ip:port, http://… veya socks5://…</span></div>
       </div>
     </div>
     <div class="card">
-      <div class="card-h"><span>Hesap havuzu</span><span id="igCount"></span></div>
+      <div class="card-h"><span>Hesap havuzu <span id="igCount" style="opacity:.7"></span></span><button id="testAll" style="color:var(--link);font-weight:600;text-transform:none;letter-spacing:0">Tüm proxy'leri test et</button></div>
       <div class="hint" style="margin:0 16px 4px"><svg><use href="#i-info"/></svg><span>Proxy, şifre veya silme için hesabın üstüne dokun.</span></div>
       <div id="igList"></div>
     </div>
@@ -400,6 +416,30 @@ const notify = t => { try { tg?.HapticFeedback?.notificationOccurred(t); } catch
 
 let S = null, busy = false;
 const openCards = new Set();
+const testResults = new Map();   // kullanıcı adı -> proxy test sonucu
+
+function testHtml(r) {
+  if (r === "loading") return `<div class="ptest"><b><svg class="spin"><use href="#i-refresh"/></svg>Test ediliyor…</b><span class="k">10 saniye kadar sürebilir</span></div>`;
+  if (!r.ok) return `<div class="ptest bad"><b>${icon("alert")}Çalışmıyor</b>${esc(r.error || "Bilinmeyen hata")}</div>`;
+  const ig = r.instagram === "ok" ? `<span class="okc">erişiyor ✓</span>`
+    : r.instagram === "limited" ? `<span class="warn">bu IP'yi sınırlıyor (429)</span>`
+    : `<span class="badc">erişemiyor</span>${r.instagram_error ? " — " + esc(r.instagram_error) : ""}`;
+  const speed = r.latency_ms < 1500 ? "hızlı" : r.latency_ms < 4000 ? "orta" : "yavaş";
+  return `<div class="ptest ${r.instagram === "ok" ? "ok" : ""}">
+    <b>${icon(r.instagram === "ok" ? "check" : "alert")}${r.proxy ? "Proxy çalışıyor" : "Proxy yok — sunucu IP'si"}</b>
+    <span class="k">IP:</span> ${esc(r.ip || "?")} ${r.flag} ${esc([r.city, r.country].filter(Boolean).join(", "))}<br>
+    <span class="k">Hız:</span> ${r.latency_ms} ms (${speed})${r.org ? ` · <span class="k">${esc(r.org)}</span>` : ""}<br>
+    <span class="k">Instagram:</span> ${ig}</div>`;
+}
+
+async function runTest(key, body, after) {
+  testResults.set(key, "loading"); after();
+  try { testResults.set(key, await post("/api/proxy/test", body)); }
+  catch (e) { testResults.set(key, { ok: false, error: e.message }); }
+  after();
+  const r = testResults.get(key); notify(r.ok && r.instagram === "ok" ? "success" : "error");
+}
+const rerenderIG = () => { $("#igList").dataset.h = ""; if (S) renderIG(); };
 
 async function api(path, opts = {}) {
   const res = await fetch(path, {
@@ -550,18 +590,20 @@ function renderIG() {
         <button class="switch ${a.active ? "on" : ""}" data-igtoggle="${esc(a.username)}" aria-label="Aktif"></button>
       </div>
       ${a.error && a.status !== "ready" ? `<div class="desc err" style="font-size:12.5px;margin:8px 0 0 54px">${esc(a.error)}</div>` : ""}
+      ${testResults.has(a.username) ? `<div style="margin:10px 0 0 54px">${testHtml(testResults.get(a.username))}</div>` : ""}
       ${a.status === "code" ? `<div class="codealert" style="margin-left:54px">
           <input class="field" data-k="code-${esc(a.username)}" inputmode="numeric" maxlength="8" placeholder="Kod" autocomplete="one-time-code">
           <button class="btn" data-code="${esc(a.username)}">Gönder</button></div>` : ""}
       <div class="more" ${open ? "" : "hidden"}>
         <div class="desc" style="font-size:12.5px;color:var(--hint)">Proxy: ${a.proxy ? esc(a.proxy) : "yok (sunucu IP'si)"}</div>
         <div class="row"><input class="field" data-k="proxy-${esc(a.username)}" placeholder="Yeni proxy (boş = kaldır)" autocapitalize="off" autocorrect="off" spellcheck="false" style="height:40px">
+          <button class="iconbtn" data-ptestnew="${esc(a.username)}" aria-label="Yeni proxy'yi test et" style="background:var(--soft);height:40px;width:40px">${icon("activity")}</button>
           <button class="btn ghost" data-proxy="${esc(a.username)}" style="height:40px">Kaydet</button></div>
         <div class="row"><input class="field" type="password" data-k="pass-${esc(a.username)}" placeholder="Yeni şifre" autocomplete="new-password" style="height:40px">
           <button class="btn ghost" data-pass="${esc(a.username)}" style="height:40px">Kaydet</button></div>
         <div class="btns">
           <button class="btn ghost" data-login="${esc(a.username)}">${icon("key")}Giriş</button>
-          <button class="btn ghost" data-card="${esc(a.username)}">Kapat</button>
+          <button class="btn ghost" data-ptest="${esc(a.username)}">${icon("activity")}Test</button>
           <button class="btn danger" data-deligu="${esc(a.username)}">${icon("trash")}Sil</button>
         </div>
       </div>
@@ -652,8 +694,21 @@ $("#igAdd").onclick = () => {
   run(async () => {
     const r = await post("/api/ig", { username, password, proxy });
     $("#igUser").value = $("#igPass").value = $("#igProxy").value = "";
+    $("#igProxyResult").hidden = true;
     toast(`@${r.username} eklendi, giriş yapılıyor…`);
   });
+};
+
+$("#igProxyTest").onclick = () => {
+  const v = $("#igProxy").value.trim();
+  if (!v) return toast("Önce proxy'yi yaz", "err");
+  const box = $("#igProxyResult"); box.hidden = false;
+  runTest("__new__", { proxy: v }, () => { box.innerHTML = testHtml(testResults.get("__new__")); });
+};
+$("#testAll").onclick = () => {
+  if (!S?.ig_accounts.length) return toast("Önce hesap ekle", "err");
+  haptic();
+  S.ig_accounts.forEach(a => runTest(a.username, { username: a.username }, rerenderIG));
 };
 
 $("#cAdd").onclick = () => {
@@ -686,6 +741,12 @@ document.addEventListener("click", async e => {
   } else if (d.deligu) {
     if (await confirmBox(`@${d.deligu} Instagram hesabı havuzdan silinsin mi?`))
       run(() => api(`/api/ig/${enc(d.deligu)}`, { method: "DELETE" }), "Hesap silindi");
+  } else if (d.ptest) {
+    runTest(d.ptest, { username: d.ptest }, rerenderIG);
+  } else if (d.ptestnew) {
+    const v = $(`[data-k="proxy-${d.ptestnew}"]`).value.trim();
+    if (!v) return toast("Önce yeni proxy'yi yaz", "err");
+    runTest(d.ptestnew, { proxy: v }, rerenderIG);
   } else if (d.login) {
     run(() => post(`/api/ig/${enc(d.login)}/login`, {}), `@${d.login} giriş deniyor`);
   } else if (d.proxy) {
