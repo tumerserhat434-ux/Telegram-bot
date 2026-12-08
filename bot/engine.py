@@ -552,6 +552,20 @@ class Engine:
             w.force_follows = False
             users = await w.call(w.insta.following)
             first = not row["follows_synced"]
+            old = len(self.db.follows_of(w.username))
+            if not first and old and len(users) < old * 0.9:
+                # Liste yarım gelmiş olabilir: bir kez daha çek, büyük olanı al
+                log.warning("@%s takip listesi %d -> %d düştü, tekrar çekiliyor", w.username, old, len(users))
+                await asyncio.sleep(random.uniform(20, 40))
+                again = await w.call(w.insta.following)
+                if len(again) > len(users):
+                    users = again
+                if len(users) < old * 0.9:
+                    await self.notify(
+                        f"⚠️ @{w.username} takip sayısı {old} → {len(users)} düştü.\n"
+                        "Instagram uygulamasında bu hesabın takip sayısına bak. Orada da düştüyse "
+                        "Instagram takipleri geri almış demektir (genelde hesap şüpheli bulununca olur). "
+                        "Limiti düşürmen iyi olur.")
             self.db.set_follows(w.username, users)
             if first:
                 await self.notify(f"👥 @{w.username} takip listesi alındı: {len(users)} hesap. Tarama başlıyor.")
