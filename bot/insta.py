@@ -62,6 +62,10 @@ class CodeWaiter:
             self.waiting = False
 
 
+LOGIN_DELAY = [0.2, 0.6]   # giriş adımları arası (sorunsuz giren diğer botla aynı)
+WORK_DELAY = [1, 3]        # yorum vb. işlemler arası
+
+
 class Insta:
     def __init__(self, username: str, password: str, session_file: Path,
                  notify: Callable[[str], None], proxy: str = "", sessionid: str = ""):
@@ -72,7 +76,7 @@ class Insta:
         self.sessionid = sessionid.strip()
         self.codes = CodeWaiter()
         self.cl = Client()
-        self.cl.delay_range = [1, 3]  # her istek arasına insan benzeri gecikme
+        self.cl.delay_range = WORK_DELAY  # her istek arasına insan benzeri gecikme
         if proxy:
             self.cl.set_proxy(proxy)
         if not session_file.exists():
@@ -99,6 +103,23 @@ class Insta:
     def login(self) -> bool:
         """Diğer (sorunsuz giren) botla aynı giriş akışı: kayıtlı oturum denenir; geçersizse
         aynı cihaz kimliği ve aynı telefonla temiz bir girişe geçilir."""
+        self.cl.delay_range = LOGIN_DELAY
+        try:
+            return self._login()
+        finally:
+            self.cl.delay_range = WORK_DELAY
+
+    def _clean_state(self):
+        """Önceki (başarısız) denemeden kalan çerez/yetki bilgilerini siler; telefon ve cihaz kimliği aynı kalır."""
+        old_uuids = self.cl.get_settings().get("uuids")
+        device = dict(self.cl.device_settings or {})
+        self.cl.set_settings({})
+        if device:
+            self.cl.set_device(device)      # aynı telefon
+        if old_uuids:
+            self.cl.set_uuids(old_uuids)    # aynı cihaz kimliği
+
+    def _login(self) -> bool:
         if self.session_file.exists():
             try:
                 self.cl.load_settings(self.session_file)
@@ -110,13 +131,6 @@ class Insta:
                 if isinstance(e, (PleaseWaitFewMinutes, TwoFactorRequired)) or "429" in str(e) or isinstance(e, OSError):
                     raise  # geçici hata: oturumu silme, sonra tekrar dene
                 log.warning("@%s kayıtlı oturum geçersiz, yeniden giriş: %s", self.username, e)
-                old_uuids = self.cl.get_settings().get("uuids")
-                device = dict(self.cl.device_settings or {})
-                self.cl.set_settings({})
-                if device:
-                    self.cl.set_device(device)      # aynı telefon
-                if old_uuids:
-                    self.cl.set_uuids(old_uuids)    # aynı cihaz kimliği
 
         if self.sessionid:
             # Tarayıcıdan alınan sessionid çerezi ile şifresiz giriş
@@ -124,6 +138,7 @@ class Insta:
             self._after_login()
             return True
 
+        self._clean_state()   # her şifreli giriş temiz bir oturumla başlasın
         try:
             self.cl.login(self.username, self.password)
         except TwoFactorRequired:
@@ -147,7 +162,7 @@ class Insta:
         avoid = used_models(self.session_file.parent, self.username) | {current}
         proxy = self.cl.proxy
         self.cl = Client()
-        self.cl.delay_range = [1, 3]
+        self.cl.delay_range = WORK_DELAY
         if proxy:
             self.cl.set_proxy(proxy)
         self.cl.challenge_code_handler = self._challenge_code_handler
