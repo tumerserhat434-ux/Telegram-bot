@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>X Yanıt Botu</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, #f2f2f7);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #fff));
+    --text: var(--tg-theme-text-color, #0f1419);
+    --hint: var(--tg-theme-hint-color, #8b98a5);
+    --accent: #1d9bf0;
+    --sep: color-mix(in srgb, var(--hint) 22%, transparent);
+    --soft: color-mix(in srgb, var(--hint) 12%, transparent);
+    --danger: var(--tg-theme-destructive-text-color, #f4212e);
+    --ok: #00ba7c; --warn: #f5a623;
+    --grad: linear-gradient(135deg, #0f1419 0%, #1c2733 55%, #1d9bf0 130%);
+    --r: 18px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  body { padding: 12px 12px calc(28px + env(safe-area-inset-bottom)); }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  input, textarea, select { font: inherit; color: var(--text); }
+  svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+  .hero { position: relative; overflow: hidden; border-radius: 24px; padding: 18px; color: #fff; background: var(--grad);
+    box-shadow: 0 10px 30px -14px rgba(29,155,240,.6); }
+  .hero::after { content: ""; position: absolute; right: -50px; top: -70px; width: 190px; height: 190px; border-radius: 50%; background: rgba(29,155,240,.18); }
+  .hero-top { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+  .logo { width: 44px; height: 44px; border-radius: 14px; background: rgba(255,255,255,.12); display: grid; place-items: center; font-weight: 800; font-size: 22px; }
+  .hero h1 { margin: 0; font-size: 18px; font-weight: 700; }
+  .hero .sub { font-size: 13px; opacity: .8; }
+  .pill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(255,255,255,.14); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.55); }
+  .dot.live { background: #4ade80; animation: pulse 1.8s infinite; } .dot.warn { background: #fde047; } .dot.bad { background: #f87171; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(74,222,128,.7); } 70% { box-shadow: 0 0 0 8px rgba(74,222,128,0); } 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); } }
+  .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; position: relative; z-index: 1; }
+  .hbtn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 14px; font-weight: 600; background: rgba(255,255,255,.14); color: #fff; }
+  .hbtn.primary { background: #fff; color: #0f1419; }
+  .hbtn:active, .btn:active { transform: scale(.97); }
+
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+  .stat { background: var(--card); border-radius: var(--r); padding: 14px; }
+  .stat .label { color: var(--hint); font-size: 12.5px; font-weight: 500; }
+  .stat .value { font-size: 24px; font-weight: 700; margin-top: 4px; }
+  .stat .value small { font-size: 14px; color: var(--hint); }
+  .bar { height: 6px; border-radius: 3px; background: var(--soft); margin-top: 8px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+
+  .alert { display: flex; gap: 12px; border-radius: var(--r); padding: 14px; margin-bottom: 12px; background: var(--card); border: 1.5px solid var(--warn); }
+  .alert.danger { border-color: var(--danger); }
+  .alert b { display: block; margin-bottom: 2px; }
+  .alert p { margin: 0; color: var(--hint); font-size: 13.5px; white-space: pre-line; }
+
+  .tabs { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--card); margin-bottom: 12px; box-shadow: 0 4px 16px -10px rgba(0,0,0,.25); }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 10px; font-size: 11.5px; font-weight: 600; color: var(--hint); }
+  .tab.on { background: var(--soft); color: var(--text); } .tab.on svg { color: var(--accent); }
+
+  .card { background: var(--card); border-radius: var(--r); overflow: hidden; margin-bottom: 12px; }
+  .card-h { padding: 14px 16px 6px; font-size: 13px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: .4px; display: flex; justify-content: space-between; }
+  .pad { padding: 12px 16px 16px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .field { flex: 1; min-width: 0; width: 100%; height: 46px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--sep); background: var(--bg); outline: none; }
+  textarea.field { height: auto; min-height: 92px; padding: 12px 14px; resize: none; }
+  .field:focus { border-color: var(--accent); }
+  .btn { height: 46px; padding: 0 18px; border-radius: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--accent); color: #fff; }
+  .btn:disabled { opacity: .5; } .btn.block { width: 100%; margin-top: 10px; } .btn.ghost { background: var(--soft); color: var(--text); }
+  .btn.danger { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .hint { color: var(--hint); font-size: 12.5px; margin-top: 8px; line-height: 1.45; }
+  .hint code { background: var(--soft); padding: 1px 5px; border-radius: 5px; }
+  label.lbl { display: block; font-size: 13px; color: var(--hint); margin: 12px 0 6px; font-weight: 500; }
+
+  .list > .item { display: flex; align-items: center; gap: 12px; padding: 11px 16px; position: relative; }
+  .list > .item + .item::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--sep); }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; text-transform: uppercase; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); flex-shrink: 0; }
+  .avatar.off { background: var(--soft); color: var(--hint); }
+  .meta { flex: 1; min-width: 0; }
+  .meta .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .desc { font-size: 12.5px; color: var(--hint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .desc.err { color: var(--danger); white-space: normal; }
+  .icon-btn { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--hint); }
+  .icon-btn.del { color: var(--danger); }
+  .empty { padding: 22px 16px; text-align: center; color: var(--hint); font-size: 14px; }
+
+  .switch { position: relative; width: 46px; height: 28px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; border-radius: 14px; background: var(--sep); transition: .2s; }
+  .switch span::after { content: ""; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px; border-radius: 50%; background: #fff; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .switch input:checked + span { background: var(--ok); } .switch input:checked + span::after { transform: translateX(18px); }
+
+  .act { padding: 12px 16px; }
+  .act + .act { border-top: 1px solid var(--sep); }
+  .act .top { display: flex; justify-content: space-between; font-size: 13px; color: var(--hint); }
+  .act .top b { color: var(--text); }
+  .act .tw { margin: 6px 0; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .act .rep { font-size: 14px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .act .rep.fail { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+  .act a { color: var(--accent); text-decoration: none; font-size: 12.5px; }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--soft); }
+  .seg button { height: 38px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--hint); }
+  .seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .set { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+  .set + .set { border-top: 1px solid var(--sep); }
+  .set .meta .desc { white-space: normal; }
+  .set input.num { width: 76px; height: 40px; text-align: center; border-radius: 10px; border: 1.5px solid var(--sep); background: var(--bg); outline: none; }
+  .proxy-res { margin-top: 10px; font-size: 13.5px; line-height: 1.6; }
+  .hidden { display: none !important; }
+  #toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; transition: .25s; background: #0f1419; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 50; max-width: 90vw; }
+  #toast.show { opacity: 1; transform: translateX(-50%); }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-top">
+    <div class="logo">𝕏</div>
+    <div>
+      <h1>X Yanıt Botu</h1>
+      <div class="sub" id="me">Yükleniyor…</div>
+    </div>
+    <div class="pill"><i class="dot" id="dot"></i><span id="status">…</span></div>
+  </div>
+  <div class="hero-actions">
+    <button class="hbtn primary" id="runBtn" onclick="toggleRun()">…</button>
+    <button class="hbtn" onclick="post('check').then(()=>toast('Kontrol başlatıldı'))">
+      <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Şimdi kontrol</button>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="label">Bugün (24 saat)</div><div class="value" id="today">–</div><div class="bar"><i id="todayBar" style="width:0"></i></div></div>
+  <div class="stat"><div class="label">Toplam yanıt</div><div class="value" id="total">–</div><div class="hint" style="margin-top:4px" id="lastRound"></div></div>
+</div>
+
+<div id="alerts"></div>
+
+<div class="tabs">
+  <button class="tab on" data-t="home"><svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Akış</button>
+  <button class="tab" data-t="targets"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/></svg>Takip</button>
+  <button class="tab" data-t="replies"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Yanıtlar</button>
+  <button class="tab" data-t="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ayarlar</button>
+</div>
+
+<!-- AKIŞ -->
+<section id="t-home">
+  <div class="card"><div class="card-h">Son tweetler ve yanıtlar</div><div id="activity"></div></div>
+</section>
+
+<!-- TAKİP -->
+<section id="t-targets" class="hidden">
+  <div class="card">
+    <div class="card-h">Hesap ekle</div>
+    <div class="pad">
+      <div class="row"><input class="field" id="newTargets" placeholder="kullanici1 kullanici2 veya x.com/link" autocapitalize="off" autocorrect="off">
+        <button class="btn" onclick="addTargets()">Ekle</button></div>
+      <div class="hint">Sadece eklendikten SONRA atılan tweetlere yanıt verilir. Birden fazla hesabı boşlukla ayır.</div>
+    </div>
+  </div>
+  <div class="card"><div class="card-h"><span>Takip edilenler</span><span id="tCount"></span></div><div class="list" id="targets"></div></div>
+</section>
+
+<!-- YANITLAR -->
+<section id="t-replies" class="hidden">
+  <div class="card">
+    <div class="card-h">Yanıt ekle</div>
+    <div class="pad">
+      <textarea class="field" id="newReplies" placeholder="Her satır ayrı bir yanıt&#10;Çok iyi tespit {ad} 👏&#10;Katılıyorum 💯"></textarea>
+      <button class="btn block" onclick="addReplies()">Ekle</button>
+      <div class="hint"><code>{ad}</code> tweet sahibinin adı, <code>{kullanici}</code> @kullanıcı adı ile değişir.
+        Aynı yanıtı tekrar tekrar atmak spam sayılır: en az 15-20 farklı yanıt ekle.</div>
+    </div>
+  </div>
+  <div class="card"><div class="card-h"><span>Yanıt havuzu</span><span id="rCount"></span></div><div class="list" id="replies"></div></div>
+</section>
+
+<!-- AYARLAR -->
+<section id="t-settings" class="hidden">
+  <div class="card" id="accCard">
+    <div class="card-h">X hesabı</div>
+    <div class="pad">
+      <div id="accInfo"></div>
+      <div id="accForm">
+        <div class="seg"><button id="mCookie" class="on" onclick="setMethod('cookie')">Çerezle (önerilen)</button><button id="mPass" onclick="setMethod('password')">Şifreyle</button></div>
+        <div id="fCookie">
+          <label class="lbl">auth_token</label><input class="field" id="authToken" autocapitalize="off" autocorrect="off" placeholder="40 karakterlik kod">
+          <label class="lbl">ct0</label><input class="field" id="ct0" autocapitalize="off" autocorrect="off" placeholder="uzun kod (isteğe bağlı ama önerilir)">
+          <div class="hint">Bilgisayarda Chrome ile x.com'a giriş yap → F12 → <b>Application</b> → <b>Cookies</b> → https://x.com →
+            <code>auth_token</code> ve <code>ct0</code> değerlerini kopyala. Telefondan: Kiwi Browser + "Cookie Editor" eklentisi.
+            Sonra tarayıcıda X'ten <b>çıkış yapma</b>, yoksa çerez geçersiz olur.</div>
+        </div>
+        <div id="fPass" class="hidden">
+          <label class="lbl">Kullanıcı adı</label><input class="field" id="xUser" autocapitalize="off" autocorrect="off" placeholder="kullaniciadi">
+          <label class="lbl">E-posta (önerilir)</label><input class="field" id="xEmail" type="email" autocapitalize="off" placeholder="ornek@mail.com">
+          <label class="lbl">Şifre</label><input class="field" id="xPass" type="password">
+          <label class="lbl">2FA anahtarı (varsa)</label><input class="field" id="xTotp" autocapitalize="off" placeholder="Authenticator kurulumundaki gizli anahtar">
+          <div class="hint">X sunucu IP'lerinden şifreli girişi sık engeller. Olmazsa çerezle giriş yap.</div>
+        </div>
+        <button class="btn block" onclick="saveAccount()">Kaydet ve giriş yap</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h">Çalışma ayarları</div>
+    <div class="set"><div class="meta"><div class="name">Kontrol aralığı</div><div class="desc">Kaç dakikada bir yeni tweet aransın</div></div><input class="num" type="number" data-k="interval_min"> <span class="hint">dk</span></div>
+    <div class="set"><div class="meta"><div class="name">Günlük yanıt limiti</div><div class="desc">24 saatte en fazla. Yeni hesapta 15-20 ile başla.</div></div><input class="num" type="number" data-k="daily_limit"></div>
+    <div class="set"><div class="meta"><div class="name">Yanıt öncesi bekleme</div><div class="desc">Tweet görüldükten sonra rastgele (sn): en az / en çok</div></div><input class="num" type="number" data-k="delay_min"><input class="num" type="number" data-k="delay_max"></div>
+    <div class="set"><div class="meta"><div class="name">İki yanıt arası en az</div><div class="desc">Art arda yanıt atmayı engeller</div></div><input class="num" type="number" data-k="min_gap_sec"> <span class="hint">sn</span></div>
+    <div class="set"><div class="meta"><div class="name">En eski tweet</div><div class="desc">Bundan eski tweetlere yanıt atılmaz</div></div><input class="num" type="number" data-k="max_age_min"> <span class="hint">dk</span></div>
+    <div class="set"><div class="meta"><div class="name">Yanıttan önce beğen</div></div><label class="switch"><input type="checkbox" data-k="like"><span></span></label></div>
+    <div class="set"><div class="meta"><div class="name">Yanıt tweetlerini atla</div><div class="desc">Hedefin başkasına yazdığı yanıtlara cevap verme</div></div><label class="switch"><input type="checkbox" data-k="skip_replies"><span></span></label></div>
+    <div class="set"><div class="meta"><div class="name">Alıntı tweetleri atla</div></div><label class="switch"><input type="checkbox" data-k="skip_quotes"><span></span></label></div>
+    <div class="pad"><button class="btn block" onclick="saveSettings()">Ayarları kaydet</button></div>
+  </div>
+
+  <div class="card">
+    <div class="card-h">Proxy</div>
+    <div class="pad">
+      <input class="field" id="proxy" placeholder="ip:port:kullanici:sifre  (boş = sunucu IP'si)" autocapitalize="off" autocorrect="off">
+      <div class="row" style="margin-top:10px"><button class="btn ghost" style="flex:1" onclick="testProxy()">Test et</button><button class="btn" style="flex:1" onclick="saveProxy()">Kaydet</button></div>
+      <div class="hint" id="proxyNow"></div>
+      <div class="proxy-res" id="proxyRes"></div>
+    </div>
+  </div>
+</section>
+
+<div id="toast"></div>
+
+<script>
+const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+let S = null, method = 'cookie', settingsDirty = false;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2600); }
+async function api(path, body) {
+  const r = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'X-Init-Data': tg?.initData || '' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({ error: 'Sunucu cevap vermedi' }));
+  if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+async function post(path, body = {}) { try { const j = await api(path, body); load(); return j; } catch (e) { toast('⚠️ ' + e.message); throw e; } }
+function ago(s) { if (!s) return ''; const d = (Date.now() - new Date(s.replace(' ', 'T') + 'Z')) / 1000;
+  if (d < 60) return 'az önce'; if (d < 3600) return Math.floor(d / 60) + ' dk önce'; if (d < 86400) return Math.floor(d / 3600) + ' sa önce'; return Math.floor(d / 86400) + ' gün önce'; }
+function mins(s) { return s < 60 ? s + ' sn' : Math.ceil(s / 60) + ' dk'; }
+
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('hidden', s.id !== 't-' + b.dataset.t));
+});
+document.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => settingsDirty = true));
+
+const ST = { running: ['Çalışıyor', 'live'], checking: ['Tarıyor', 'live'], replying: ['Yanıt yazıyor', 'live'], stopped: ['Durduruldu', ''],
+  limited: ['Molada', 'warn'], login: ['Giriş yapılıyor', 'warn'], error: ['Giriş hatası', 'bad'], noacc: ['Hesap yok', 'bad'] };
+
+function render() {
+  const a = S.account;
+  const [label, cls] = ST[S.status] || [S.status, ''];
+  $('status').textContent = label; $('dot').className = 'dot ' + cls;
+  $('me').textContent = a.me ? '@' + a.me.username + ' · ' + a.me.followers + ' takipçi' : (a.configured ? 'Bağlanıyor…' : 'X hesabı eklenmedi');
+  $('runBtn').innerHTML = S.running ? '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>Durdur'
+                                    : '<svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Başlat';
+  const lim = S.settings.daily_limit;
+  $('today').innerHTML = S.stats.today + ' <small>/ ' + lim + '</small>';
+  $('todayBar').style.width = Math.min(100, S.stats.today / lim * 100) + '%';
+  $('total').textContent = S.stats.total;
+  $('lastRound').textContent = S.stats.last_round != null ? 'Son kontrol: ' + mins(S.stats.last_round) + ' önce' : '';
+
+  // uyarılar
+  const al = [];
+  if (!a.configured) al.push(['danger', 'X hesabı ekle', 'Ayarlar sekmesinden X hesabını bağla.']);
+  else if (!a.logged_in && a.error) al.push(['danger', 'X bağlantısı yok', a.error + (a.login_left > 0 && a.login_left < 86400 ? '\nTekrar deneme: ' + mins(a.login_left) + ' sonra' : '')]);
+  if (a.pause_left > 0) al.push(['', 'Mola: ' + mins(a.pause_left), a.pause_reason || '']);
+  if (!S.replies.length) al.push(['', 'Yanıt havuzu boş', 'Yanıtlar sekmesinden yanıt ekle.']);
+  if (!S.targets.length) al.push(['', 'Takip listesi boş', 'Takip sekmesinden hesap ekle.']);
+  $('alerts').innerHTML = al.map(([c, t, p]) => `<div class="alert ${c}"><div><b>${esc(t)}</b><p>${esc(p)}</p>${c === 'danger' && a.configured ? '<button class="btn ghost" style="margin-top:10px;height:38px" onclick="post(\'account/login\').then(()=>toast(\'Giriş deneniyor\'))">Tekrar giriş yap</button>' : ''}</div></div>`).join('');
+
+  // akış
+  $('activity').innerHTML = S.activity.length ? S.activity.map(t => {
+    const rep = t.status === 'done' ? `<div class="rep">↪ ${esc(t.reply)}</div>`
+      : t.status === 'pending' ? `<div class="rep">⏳ Yanıt sırada…</div>` : `<div class="rep fail">⚠️ ${esc(t.error || 'atlandı')}</div>`;
+    return `<div class="act"><div class="top"><b>@${esc(t.target)}</b><span>${ago(t.at)}</span></div><div class="tw">${esc(t.text)}</div>${rep}
+      <a href="https://x.com/${esc(t.target)}/status/${esc(t.tweet_id)}" onclick="tg?.openLink(this.href);return false">Tweeti aç ↗</a></div>`;
+  }).join('') : '<div class="empty">Henüz yeni tweet yok. Takip listesine hesap ekle, yeni tweet atınca burada görünür.</div>';
+
+  // hedefler
+  $('tCount').textContent = S.targets.length || '';
+  $('targets').innerHTML = S.targets.length ? S.targets.map(t => `<div class="item">
+      <div class="avatar ${t.active ? '' : 'off'}">${esc(t.username[0])}</div>
+      <div class="meta"><div class="name">@${esc(t.username)} ${t.name ? '<span style="color:var(--hint);font-weight:400">' + esc(t.name) + '</span>' : ''}</div>
+        <div class="desc ${t.error ? 'err' : ''}">${t.error ? esc(t.error) : (t.ready ? t.replies + ' yanıt' + (t.last_checked ? ' · ' + ago(t.last_checked) + ' kontrol' : '') : 'ilk kontrol bekleniyor')}</div></div>
+      <label class="switch"><input type="checkbox" ${t.active ? 'checked' : ''} onchange="post('targets/toggle',{username:'${esc(t.username)}',active:this.checked})"><span></span></label>
+      <button class="icon-btn del" onclick="delTarget('${esc(t.username)}')"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button></div>`).join('')
+    : '<div class="empty">Liste boş</div>';
+
+  // yanıtlar
+  $('rCount').textContent = S.replies.length || '';
+  $('replies').innerHTML = S.replies.length ? S.replies.map(r => `<div class="item"><div class="meta"><div style="white-space:pre-wrap">${esc(r.text)}</div></div>
+      <button class="icon-btn del" onclick="post('replies/remove',{id:${r.id}})"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button></div>`).join('')
+    : '<div class="empty">Havuz boş</div>';
+
+  // hesap
+  $('accInfo').innerHTML = a.configured ? `<div class="row" style="margin-bottom:12px"><div class="avatar">${esc((a.me?.username || a.user || 'x')[0])}</div>
+      <div class="meta"><div class="name">${a.me ? '@' + esc(a.me.username) : (a.user ? '@' + esc(a.user) : 'Çerezle giriş')}</div>
+      <div class="desc">${a.logged_in ? '🟢 Bağlı' : '🔴 Bağlı değil'} · ${a.method === 'cookie' ? 'çerez' : 'şifre'}${a.list_mode ? ' · gizli liste ile tarama' : ''}</div></div></div>
+      <div class="row"><button class="btn ghost" style="flex:1" onclick="post('account/login',{fresh:true}).then(()=>toast('Giriş deneniyor'))">Yeniden giriş</button>
+      <button class="btn danger" style="flex:1" onclick="logout()">Hesabı kaldır</button></div>
+      <div class="hint">Bilgileri değiştirmek için aşağıdan yeniden gir.</div><div style="height:12px"></div>` : '';
+  if (a.method && !$('xUser').value) { $('xUser').value = a.user || ''; $('xEmail').value = a.email || ''; }
+
+  if (!settingsDirty) document.querySelectorAll('[data-k]').forEach(el => {
+    const v = S.settings[el.dataset.k]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
+  $('proxyNow').textContent = a.proxy ? 'Kayıtlı proxy: ' + a.proxy : 'Proxy yok (sunucunun kendi IP\'si kullanılıyor)';
+}
+
+async function load() { try { S = await api('state'); render(); } catch (e) { $('status').textContent = 'Hata'; $('me').textContent = e.message; } }
+async function toggleRun() { await post('run', { running: !S.running }); toast(S.running ? 'Durduruldu' : 'Başlatıldı'); }
+async function addTargets() {
+  const v = $('newTargets').value.trim(); if (!v) return;
+  const j = await post('targets', { usernames: v }); $('newTargets').value = '';
+  toast((j.added.length ? '✅ ' + j.added.length + ' eklendi ' : '') + (j.exists.length ? 'ℹ️ ' + j.exists.length + ' zaten var ' : '') + (j.invalid.length ? '❌ geçersiz: ' + j.invalid.join(', ') : ''));
+}
+function delTarget(u) { tg?.showConfirm ? tg.showConfirm('@' + u + ' takipten çıkarılsın mı?', ok => ok && post('targets/remove', { username: u })) : post('targets/remove', { username: u }); }
+async function addReplies() { const v = $('newReplies').value.trim(); if (!v) return; const j = await post('replies', { text: v }); $('newReplies').value = ''; toast('✅ ' + j.added + ' yanıt eklendi'); }
+function setMethod(m) { method = m; $('mCookie').classList.toggle('on', m === 'cookie'); $('mPass').classList.toggle('on', m === 'password');
+  $('fCookie').classList.toggle('hidden', m !== 'cookie'); $('fPass').classList.toggle('hidden', m !== 'password'); }
+async function saveAccount() {
+  if (method === 'cookie') await post('account/cookie', { auth_token: $('authToken').value, ct0: $('ct0').value });
+  else await post('account/password', { user: $('xUser').value, email: $('xEmail').value, password: $('xPass').value, totp: $('xTotp').value });
+  $('authToken').value = $('ct0').value = $('xPass').value = $('xTotp').value = '';
+  toast('🔑 Kaydedildi, giriş deneniyor. Sonuç Telegram\'a gelir.');
+}
+function logout() { const go = () => post('account/logout').then(() => toast('Hesap kaldırıldı'));
+  tg?.showConfirm ? tg.showConfirm('X hesabı ve kayıtlı oturum silinsin mi?', ok => ok && go()) : go(); }
+async function saveSettings() {
+  const b = {}; document.querySelectorAll('[data-k]').forEach(el => b[el.dataset.k] = el.type === 'checkbox' ? (el.checked ? 1 : 0) : Number(el.value));
+  if (b.delay_min > b.delay_max) return toast('⚠️ Bekleme: en az, en çoktan büyük olamaz');
+  await post('settings', b); settingsDirty = false; toast('✅ Kaydedildi');
+}
+async function testProxy() {
+  $('proxyRes').textContent = 'Test ediliyor…';
+  try { const { result: r } = await api('proxy/test', { proxy: $('proxy').value });
+    if (!r.ok) { $('proxyRes').innerHTML = '❌ ' + esc(r.error); return; }
+    $('proxyRes').innerHTML = `${r.proxy ? '' : 'ℹ️ Proxy yok, sunucu IP\'si test edildi<br>'}🌐 IP: <b>${esc(r.ip)}</b> ${r.flag} ${esc(r.city)} ${esc(r.country)}<br>🏢 ${esc(r.org)}<br>⚡ ${r.latency_ms} ms<br>`
+      + (r.rotating ? '⚠️ IP her istekte değişiyor (rotating). Sabit IP\'li proxy kullan.<br>' : '✅ IP sabit<br>')
+      + (r.x === 'ok' ? '✅ X erişimi var' : '❌ X erişimi: ' + esc(r.x_error || r.x));
+  } catch (e) { $('proxyRes').textContent = '⚠️ ' + e.message; }
+}
+async function saveProxy() { const j = await post('proxy', { proxy: $('proxy').value }); $('proxy').value = ''; toast(j.proxy ? '✅ Proxy kaydedildi: ' + j.proxy : '✅ Proxy kaldırıldı'); }
+
+load(); setInterval(() => { if (!document.hidden) load(); }, 5000);
+</script>
+</body>
+</html>
