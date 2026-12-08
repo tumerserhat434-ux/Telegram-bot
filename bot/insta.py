@@ -2,6 +2,8 @@
 Telegram tarafı bunları asyncio.to_thread ile çağırır."""
 import logging
 import threading
+
+import requests
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -14,6 +16,20 @@ from instagrapi.exceptions import (
 from instagrapi.mixins.challenge import ChallengeChoice
 
 log = logging.getLogger(__name__)
+
+# instagrapi isteklerde ağ zaman aşımı kullanmıyor: proxy bağlantıyı yarıda bırakırsa
+# istek sonsuza kadar bekler ve tüm bot takılır. Tüm isteklere varsayılan zaman aşımı ekle.
+DEFAULT_TIMEOUT = (15, 45)  # (bağlanma, okuma) saniye
+_orig_request = requests.Session.request
+
+
+def _request_with_timeout(self, method, url, **kwargs):
+    if kwargs.get("timeout") is None:
+        kwargs["timeout"] = DEFAULT_TIMEOUT
+    return _orig_request(self, method, url, **kwargs)
+
+
+requests.Session.request = _request_with_timeout
 
 
 class CodeWaiter:

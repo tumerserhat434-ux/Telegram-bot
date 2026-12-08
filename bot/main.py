@@ -85,7 +85,10 @@ HELP = """🤖 *Instagram Reels Yorum Botu*
 
 *Instagram girişi*
 /giris [kullanici] — yeniden giriş yap
-/kod [kullanici] 123456 — doğrulama kodu gönder"""
+/kod [kullanici] 123456 — doğrulama kodu gönder
+
+*Sorun giderme*
+/log — sunucudaki son kayıtlar"""
 
 
 def admin_only(fn):
@@ -316,6 +319,31 @@ async def code(update: Update, context):
 
 
 @admin_only
+async def logs(update: Update, context):
+    """Sunucudaki son bot kayıtlarını Telegram'a gönderir (Termius açmadan hata ayıklamak için)."""
+    n = int(context.args[0]) if context.args and context.args[0].isdigit() else 40
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "journalctl", "-u", "reelsbot", "-n", str(min(n, 200)), "--no-pager", "-o", "short-iso",
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+        )
+        out, _ = await asyncio.wait_for(proc.communicate(), 15)
+        text = out.decode(errors="replace").strip() or "Kayıt yok."
+    except Exception as e:  # noqa: BLE001
+        text = f"Kayıtlar okunamadı: {e}"
+    lines = [ln[:300] for ln in text.splitlines()]
+    chunk = ""
+    for ln in lines[-n:]:
+        ln = ln.split("python[", 1)[-1] if "python[" in ln else ln  # satır başındaki gereksiz kısmı kısalt
+        if len(chunk) + len(ln) > 3800:
+            await update.message.reply_text(chunk)
+            chunk = ""
+        chunk += ln + "\n"
+    if chunk:
+        await update.message.reply_text(chunk)
+
+
+@admin_only
 async def relogin(update: Update, context):
     user = clean_username(context.args[0]) if context.args else None
     context.application.bot_data["engine"].force_login(user)
@@ -365,6 +393,7 @@ async def post_init(app: Application):
         BotCommand("durdur", "Botu durdur"), BotCommand("kontrol", "Şimdi kontrol et"),
         BotCommand("durum", "Durum"), BotCommand("son", "Son yorumlar"),
         BotCommand("giris", "Instagram'a yeniden giriş"), BotCommand("kod", "Doğrulama kodu"),
+        BotCommand("log", "Son sistem kayıtları"),
     ])
     app.bot_data["web"] = await start_web(
         build_app(db=db, engine=engine, bot_token=TOKEN, admin_ids=ADMIN_IDS),
@@ -385,7 +414,7 @@ def main():
         ("yorumekle", add_comment), ("yorumlar", list_comments), ("yorumsil", remove_comment),
         ("aralik", interval), ("limit", limit), ("baslat", resume), ("durdur", pause),
         ("kontrol", check_now), ("durum", status), ("son", recent),
-        ("kod", code), ("giris", relogin),
+        ("kod", code), ("giris", relogin), ("log", logs),
     ]:
         app.add_handler(CommandHandler(name, fn))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, admin_only(on_button)))

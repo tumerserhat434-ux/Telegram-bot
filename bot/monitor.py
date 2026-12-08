@@ -8,6 +8,7 @@
 """
 import asyncio
 import logging
+import os
 import random
 import time
 from datetime import datetime, timedelta, timezone
@@ -28,6 +29,8 @@ DEFAULTS = {
 }
 LIMIT_PAUSE = 60 * 60      # Instagram kısıtlarsa hesap bu kadar dinlenir
 MAX_AGE = timedelta(hours=24)  # bundan eski reels'e asla yorum atılmaz
+CALL_TIMEOUT = 150         # tek bir Instagram işlemi en fazla (sn)
+ROUND_TIMEOUT = 15 * 60    # bir tarama turu en fazla (sn)
 MAX_NEW_AT_ONCE = 3        # bir hedefte aynı anda bundan fazla "yeni" reels = anormallik
 
 
@@ -74,9 +77,13 @@ class Worker:
             return "limited" if time.time() < self.paused_until else "ready"
         return "login" if self.logging_in or self.next_login_at <= time.time() else "error"
 
-    async def call(self, fn, *args):
+    async def call(self, fn, *args, timeout: float | None = None):
+        timeout = timeout or CALL_TIMEOUT
         async with self.lock:
-            return await asyncio.to_thread(fn, *args)
+            try:
+                return await asyncio.wait_for(asyncio.to_thread(fn, *args), timeout)
+            except asyncio.TimeoutError:
+                raise TimeoutError(f"Instagram {int(timeout)} sn içinde cevap vermedi (proxy yavaş/kopuk olabilir)")
 
 
 class Engine:
@@ -175,7 +182,7 @@ class Engine:
                 continue
             w.logging_in = True
             try:
-                ok = await w.call(w.insta.login)
+                ok = await w.call(w.insta.login, timeout=10 * 60)
                 err = None
             except Exception as e:  # noqa: BLE001
                 log.exception("@%s giriş hatası", w.username)
@@ -216,7 +223,23 @@ class Engine:
             await self.notify(f"❌ @{w.username} giriş yapamadı.\n{reason}\n{wait_text}")
 
     # ---------- ana döngü ----------
+    async def watchdog(self):
+        """Her şeye rağmen döngü takılırsa süreci kapatır; systemd botu 10 sn'de yeniden başlatır."""
+        started = time.time()
+        while True:
+            await asyncio.sleep(60)
+            if not self.setting("running") or not self.ready_workers() or not self.db.accounts(only_active=True):
+                continue
+            last = self.last_round or started
+            limit = self.setting("interval_min") * 60 + ROUND_TIMEOUT + 10 * 60
+            if time.time() - last > limit:
+                log.error("Watchdog: %d sn'dir tarama yok, yeniden başlatılıyor", int(time.time() - last))
+                await self.notify("🔁 Sistem takıldı, otomatik olarak yeniden başlatılıyor...")
+                await asyncio.sleep(2)
+                os._exit(1)
+
     async def run_forever(self):
+        self._spawn(self.watchdog())
         self.sync()
         for reel in self.db.pending_reels():
             self._spawn(self.process_reel(dict(reel)))
@@ -243,7 +266,12 @@ class Engine:
             buckets[ready[i % len(ready)].username].append(t)
         self.checking = True
         try:
-            await asyncio.gather(*(self._check_bucket(w, buckets[w.username]) for w in ready))
+            await asyncio.wait_for(
+                asyncio.gather(*(self._check_bucket(w, buckets[w.username]) for w in ready)),
+                ROUND_TIMEOUT,
+            )
+        except asyncio.TimeoutError:
+            log.warning("Tarama turu %d sn'de bitmedi, yarıda kesildi", ROUND_TIMEOUT)
         finally:
             self.checking = False
         self.last_round = time.time()
