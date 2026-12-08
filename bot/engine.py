@@ -525,6 +525,14 @@ class Engine:
     async def _scan_loop(self, w: Worker):
         while self.workers.get(w.username) is w:
             if not self._can_scan(w):
+                if w.force_follows and w.ready and self.workers.get(w.username) is w:
+                    row = self.db.ig_get(w.username)
+                    try:
+                        if row is not None:
+                            await self._refresh_follows(w, row)
+                    except Exception as e:  # noqa: BLE001
+                        log.warning("@%s takip yenilenemedi: %s", w.username, e)
+                        w.force_follows = False
                 await self._wsleep(w, 20)
                 continue
             try:
@@ -541,34 +549,41 @@ class Engine:
                 continue
             finally:
                 w.scanning = False
+            if w.force_follows:
+                continue
             rest = self.setting("pass_rest_min") * 60 * w.slow
             await self._wsleep(w, rest + random.uniform(5, 20))
+
+    async def _refresh_follows(self, w: Worker, row):
+        manual, w.force_follows = w.force_follows, False
+        users = await w.call(w.insta.following)
+        first = not row["follows_synced"]
+        old = len(self.db.follows_of(w.username))
+        if not first and old and len(users) < old * 0.9:
+            # Liste yarım gelmiş olabilir: bir kez daha çek, büyük olanı al
+            log.warning("@%s takip listesi %d -> %d düştü, tekrar çekiliyor", w.username, old, len(users))
+            await asyncio.sleep(random.uniform(20, 40))
+            again = await w.call(w.insta.following)
+            if len(again) > len(users):
+                users = again
+            if len(users) < old * 0.9:
+                await self.notify(
+                    f"⚠️ @{w.username} takip sayısı {old} → {len(users)} düştü.\n"
+                    "Instagram uygulamasında bu hesabın takip sayısına bak. Orada da düştüyse "
+                    "Instagram takipleri geri almış demektir (genelde hesap şüpheli bulununca olur). "
+                    "Limiti düşürmen iyi olur.")
+        self.db.set_follows(w.username, users)
+        if first:
+            await self.notify(f"👥 @{w.username} takip listesi alındı: {len(users)} hesap. Tarama başlıyor.")
+        elif manual:
+            await self.notify(f"👥 @{w.username} takip listesi yenilendi: {len(users)} hesap (önce {old}).")
 
     async def _scan_pass(self, w: Worker):
         row = self.db.ig_get(w.username)
         if row is None:
             return
         if w.force_follows or not row["follows_synced"] or time.time() - row["follows_synced"] > FOLLOW_REFRESH:
-            w.force_follows = False
-            users = await w.call(w.insta.following)
-            first = not row["follows_synced"]
-            old = len(self.db.follows_of(w.username))
-            if not first and old and len(users) < old * 0.9:
-                # Liste yarım gelmiş olabilir: bir kez daha çek, büyük olanı al
-                log.warning("@%s takip listesi %d -> %d düştü, tekrar çekiliyor", w.username, old, len(users))
-                await asyncio.sleep(random.uniform(20, 40))
-                again = await w.call(w.insta.following)
-                if len(again) > len(users):
-                    users = again
-                if len(users) < old * 0.9:
-                    await self.notify(
-                        f"⚠️ @{w.username} takip sayısı {old} → {len(users)} düştü.\n"
-                        "Instagram uygulamasında bu hesabın takip sayısına bak. Orada da düştüyse "
-                        "Instagram takipleri geri almış demektir (genelde hesap şüpheli bulununca olur). "
-                        "Limiti düşürmen iyi olur.")
-            self.db.set_follows(w.username, users)
-            if first:
-                await self.notify(f"👥 @{w.username} takip listesi alındı: {len(users)} hesap. Tarama başlıyor.")
+            await self._refresh_follows(w, row)
             await asyncio.sleep(random.uniform(2, 5))
 
         w.scanning = True
@@ -578,7 +593,7 @@ class Engine:
         random.shuffle(targets)
         w.scan_total, w.scan_pos = len(targets), 0
         for t in targets:
-            if not self._can_scan(w):
+            if not self._can_scan(w) or w.force_follows:
                 return
             w.scan_pos += 1
             fresh = self.db.target(t["pk"])
