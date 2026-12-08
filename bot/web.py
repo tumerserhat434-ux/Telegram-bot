@@ -284,7 +284,72 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
                     fields[part.name] = path
             else:
                 fields[part.name] = (await part.text()).strip()
+        # Parça parça yüklenmiş dosyalar (büyük videolar): "file_upload" / "cover_upload" = yükleme no
+        for name in ("file", "cover"):
+            uid = str(fields.pop(f"{name}_upload", "") or "")
+            if uid:
+                src = uploaded_path(uid)
+                if not src:
+                    raise ValueError("Yüklenen dosya bulunamadı, tekrar seç")
+                dst = job / f"{name}{src.suffix}"
+                src.replace(dst)
+                if name == "file":
+                    file = dst
+                else:
+                    fields[name] = dst
         return fields, file
+
+    # ----- parça parça yükleme: bağlantı kopsa bile sadece o parça tekrar gönderilir -----
+    UPLOADS = tmp_dir / "uploads"
+
+    def uploaded_path(uid: str) -> Path | None:
+        if not re.fullmatch(r"[a-f0-9]{16}", uid):
+            return None
+        found = [p for p in UPLOADS.glob(f"{uid}.*") if not p.name.endswith(".part")] if UPLOADS.exists() else []
+        return found[0] if found else None
+
+    async def upload_start(request):
+        body = await request.json()
+        size = int(body.get("size", 0))
+        if size <= 0:
+            return bad("Dosya boş")
+        if size > MAX_UPLOAD:
+            return bad("Dosya çok büyük (en fazla 300 MB)")
+        ext = Path(str(body.get("name", ""))).suffix.lower()[:6] or ".bin"
+        if not re.fullmatch(r"\.[a-z0-9]{1,5}", ext):
+            ext = ".bin"
+        UPLOADS.mkdir(parents=True, exist_ok=True)
+        now = time.time()
+        for old in UPLOADS.iterdir():       # 3 saatten eski yarım yüklemeleri temizle
+            if now - old.stat().st_mtime > 3 * 3600:
+                old.unlink(missing_ok=True)
+        uid = uuid.uuid4().hex[:16]
+        (UPLOADS / f"{uid}{ext}.part").write_bytes(b"")
+        (UPLOADS / f"{uid}.meta").write_text(json.dumps({"size": size, "ext": ext}))
+        return ok(id=uid)
+
+    async def upload_chunk(request):
+        uid = request.match_info["id"]
+        meta_f = UPLOADS / f"{uid}.meta"
+        if not re.fullmatch(r"[a-f0-9]{16}", uid) or not meta_f.exists():
+            return bad("Yükleme bulunamadı")
+        meta = json.loads(meta_f.read_text())
+        part = UPLOADS / f"{uid}{meta['ext']}.part"
+        offset = int(request.query.get("offset", "0"))
+        have = part.stat().st_size if part.exists() else 0
+        if offset > have:
+            return web.json_response({"error": "Eksik parça", "have": have}, status=409)
+        data = await request.read()
+        with open(part, "r+b") as f:        # aynı parça tekrar gelirse üzerine yaz (idempotent)
+            f.seek(offset)
+            f.write(data)
+            f.truncate(offset + len(data))
+        have = offset + len(data)
+        if have >= meta["size"]:
+            part.replace(UPLOADS / f"{uid}{meta['ext']}")
+            meta_f.unlink(missing_ok=True)
+            return ok(have=have, done=True)
+        return ok(have=have)
 
     JOBS: dict[str, dict] = {}   # arka plandaki paylaşım işleri (panel durumunu buradan sorar)
 
@@ -481,10 +546,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
 
     async def ig_picture(request):
         u = request.match_info["u"]
-        w = worker_for(u)
         job = new_job()
         try:
             _, file = await read_form(request, job)
+            w = worker_for(u)
             if not file:
                 return bad("Fotoğraf seç")
             pic = await asyncio.to_thread(media.profile_picture, file, job / "pp.jpg")
@@ -502,10 +567,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
     async def ig_post(request):
         """Reels (video) ya da fotoğraf gönderisi."""
         u = request.match_info["u"]
-        w = worker_for(u)
         job = new_job()
         try:
             fields, file = await read_form(request, job)
+            w = worker_for(u)
             if not file:
                 return bad("Video ya da fotoğraf seç")
             caption = str(fields.get("caption", ""))[:2200]
@@ -538,10 +603,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
 
     async def ig_story(request):
         u = request.match_info["u"]
-        w = worker_for(u)
         job = new_job()
         try:
             fields, file = await read_form(request, job)
+            w = worker_for(u)
             if not file:
                 return bad("Hikaye için fotoğraf ya da video seç")
             text = str(fields.get("text", ""))[:300]
@@ -645,6 +710,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
         web.post("/api/ig/{u}/profile", ig_profile_edit),
         web.post("/api/ig/{u}/picture", ig_picture),
         web.get("/api/jobs/{id}", job_status),
+        web.post("/api/upload", upload_start),
+        web.post("/api/upload/{id}", upload_chunk),
         web.post("/api/ig/{u}/contact/send", ig_contact_send),
         web.post("/api/ig/{u}/contact/confirm", ig_contact_confirm),
         web.post("/api/ig/{u}/post", ig_post),

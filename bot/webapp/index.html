@@ -1018,6 +1018,42 @@ function upload(path, fd, onProg) {
   });
 }
 
+// Büyük dosyayı 4 MB'lık parçalarla yükler; kopan parça tekrar denenir
+const CHUNK = 4 * 1024 * 1024;
+async function chunkUpload(file, onProg) {
+  const { id } = await post("/api/upload", { name: file.name || "video.mp4", size: file.size });
+  let offset = 0;
+  while (offset < file.size) {
+    const blob = file.slice(offset, offset + CHUNK);
+    let done = false;
+    for (let attempt = 0; attempt < 6 && !done; attempt++) {
+      try {
+        const res = await fetch(`/api/upload/${id}?offset=${offset}`, {
+          method: "POST", body: blob,
+          headers: { "Content-Type": "application/octet-stream", "X-Init-Data": tg?.initData || "" },
+        });
+        const d = await res.json().catch(() => ({}));
+        if (res.status === 409 && d.have != null) { offset = d.have; done = true; break; }
+        if (!res.ok) throw new Error(d.error || `Hata ${res.status}`);
+        offset = d.have; done = true;
+      } catch (e) {
+        if (attempt === 5) throw new Error("Yükleme koptu (internet bağlantısı). Tekrar dene.");
+        await new Promise(ok => setTimeout(ok, 1500 * (attempt + 1)));
+      }
+    }
+    onProg(Math.min(0.999, offset / file.size));
+  }
+  return id;
+}
+
+// Hesap şu an bağlı mı? (bağlı değilken yükleme boşa gider)
+function accountReady() {
+  const a = S?.ig_accounts.find(x => x.username === M.user);
+  if (!a) return "Hesap bulunamadı";
+  if (a.status === "ready" || a.status === "limited") return "";
+  return a.status === "login" ? "Hesap şu an Instagram'a bağlanıyor, 1 dk sonra tekrar dene" : "Hesap bağlı değil. Önce Hesaplar'dan giriş yap.";
+}
+
 // Sunucu uzun işi arka planda yürütür; panel bitene kadar durumunu sorar
 async function waitJob(r, onTick) {
   if (!r || !r.job) return r;
@@ -1233,9 +1269,19 @@ async function removeItem(path, question, okMsg) {
 
 async function send(kind, fd, file, okMsg, after) {
   if (M.sending) return;
+  const notReady = accountReady(); if (notReady) return toast(notReady, "err");
   const box = $(`#${kind}Prog`);
   setBusy(true); haptic("medium");
   try {
+    // dosyaları önce parça parça yükle, sonra forma sadece yükleme numarasını koy
+    const parts = [["file", fd.get("file")], ["cover", fd.get("cover")]].filter(([, f]) => f instanceof File);
+    const total = parts.reduce((n, [, f]) => n + f.size, 0) || 1;
+    let sent = 0;
+    for (const [name, f] of parts) {
+      const id = await chunkUpload(f, p => progress(box, Math.min(0.999, (sent + p * f.size) / total), isVid(file)));
+      sent += f.size; fd.delete(name); fd.append(`${name}_upload`, id);
+    }
+    progress(box, 1, isVid(file));
     let r = await upload(`/api/ig/${encodeURIComponent(M.user)}/${{ st: "story", rl: "post", po: "post" }[kind]}`, fd,
       p => progress(box, p, isVid(file)));
     const t0 = Date.now();
