@@ -123,7 +123,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
                 {
                     "username": a["username"],
                     "active": bool(a["active"]),
-                    "ready": a["last_pk"] is not None,
+                    "ready": a["last_pk"] is not None or a["last_checked"] is not None,
                     "last_checked": a["last_checked"],
                     "last_error": a["last_error"],
                     "comments": counts.get(a["username"], 0),

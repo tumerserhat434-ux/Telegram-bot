@@ -10,7 +10,7 @@ import asyncio
 import logging
 import random
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from instagrapi.exceptions import BadPassword, ChallengeRequired, FeedbackRequired, PleaseWaitFewMinutes, UserNotFound
@@ -27,6 +27,8 @@ DEFAULTS = {
     "running": 1,
 }
 LIMIT_PAUSE = 60 * 60      # Instagram kısıtlarsa hesap bu kadar dinlenir
+MAX_AGE = timedelta(hours=24)  # bundan eski reels'e asla yorum atılmaz
+MAX_NEW_AT_ONCE = 3        # bir hedefte aynı anda bundan fazla "yeni" reels = anormallik
 
 
 def _utc(dt: datetime) -> datetime:
@@ -278,19 +280,20 @@ class Engine:
             self.db.update_account(username, user_id=user_id)
 
         reels = await w.call(w.insta.latest_reels, user_id)
-        last_pk = acc["last_pk"]
         if not reels:
-            if last_pk is None:
-                self.db.update_account(username, last_pk="0")
-            return
+            return  # boş cevap: başlangıç noktası ayarlama (sonra eski reels'ler "yeni" sanılmasın)
         newest_pk = str(reels[0].pk)
+        last_pk = acc["last_pk"]
 
-        if last_pk is None:
-            # İlk kontrol: listeye eklenmeden önce atılanları atla, sonrakileri yakala
-            added = datetime.strptime(acc["added_at"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-            new = [m for m in reels if _utc(m.taken_at) > added]
-        else:
-            new = [m for m in reels if int(m.pk) > int(last_pk)]
+        # Güvenlik: sadece listeye eklendikten SONRA ve son MAX_AGE içinde atılan reels'ler
+        added = datetime.strptime(acc["added_at"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+        cutoff = max(added, datetime.now(timezone.utc) - MAX_AGE)
+        new = [m for m in reels if _utc(m.taken_at) > cutoff]
+        if last_pk not in (None, "0"):
+            new = [m for m in new if int(m.pk) > int(last_pk)]
+        if len(new) > MAX_NEW_AT_ONCE:
+            log.warning("@%s: aynı anda %d yeni reels görüldü, sadece en yenisi alınıyor", username, len(new))
+            new = new[:1]
 
         for m in reversed(new):  # eskiden yeniye
             if self.db.add_reel(str(m.pk), str(m.id), username, m.code):
