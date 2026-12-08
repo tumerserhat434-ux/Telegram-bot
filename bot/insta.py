@@ -290,30 +290,51 @@ class Insta:
         Instagram tek seferde en fazla ~200 istek döner. Devamı için next_max_id
         gelmezse son kişinin kimliğiyle bir sonraki sayfa istenir; yeni kişi gelmezse durulur.
         """
+        def as_int(v):
+            if isinstance(v, bool):
+                return None
+            if isinstance(v, int):
+                return v
+            if isinstance(v, str) and v.strip().isdigit():
+                return int(v.strip())
+            if isinstance(v, dict):  # {"count": N} gibi
+                for k in ("count", "total", "total_count", "num"):
+                    n = as_int(v.get(k))
+                    if n is not None:
+                        return n
+            return None
+
         def fetch():
             seen: set[str] = set()
-            max_id, truncated = None, False
+            max_id, truncated, total = None, False, None
             for _ in range(max_pages):
                 params = {"max_id": max_id} if max_id else {}
                 res = self.cl.private_request("friendships/pending/", params=params)
                 users = res.get("users", []) or []
                 pks = [str(u.get("pk") or u.get("pk_id") or u.get("id") or "") for u in users]
                 new = [pk for pk in pks if pk and pk not in seen]
-                if not new:
-                    # devamı alınamadı; Instagram listenin uzun olduğunu söylediyse "fazlası var"
-                    return len(seen), truncated
-                seen.update(new)
+                page_size = as_int(res.get("page_size")) or 200
                 if max_id is None:
-                    log.info("@%s takip istekleri: ilk sayfa %d kişi, anahtarlar=%s, big_list=%s, next_max_id=%s",
-                             self.username, len(users), sorted(res.keys()), res.get("big_list"),
-                             bool(res.get("next_max_id")))
-                truncated = bool(res.get("big_list")) or bool(res.get("next_max_id"))
+                    total = as_int(res.get("friend_requests"))
+                    log.info("@%s takip istekleri: ilk sayfa %d kişi, friend_requests=%r, "
+                             "truncate_at=%r, page_size=%r, big_list=%s, next_max_id=%s",
+                             self.username, len(users), str(res.get("friend_requests"))[:80],
+                             res.get("truncate_follow_requests_at_index"), res.get("page_size"),
+                             res.get("big_list"), bool(res.get("next_max_id")))
+                if not new:
+                    return len(seen), truncated, total
+                seen.update(new)
+                # Sayfa tam doluysa (200) Instagram devamını haber vermese de liste kesilmiş olabilir
+                truncated = (bool(res.get("big_list")) or bool(res.get("next_max_id"))
+                             or len(users) >= page_size)
                 if not truncated:
-                    return len(seen), False
+                    return len(seen), False, total
                 max_id = res.get("next_max_id") or new[-1]
-            return len(seen), True
+            return len(seen), True, total
 
-        count, more = self._call(fetch)
+        count, more, total = self._call(fetch)
+        if total is not None and total >= count:
+            return total, False
         if more:
             # Liste 200'de kesildiyse bildirim kutusundaki sayacı dene
             try:
