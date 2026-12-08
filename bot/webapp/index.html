@@ -1013,9 +1013,24 @@ function upload(path, fd, onProg) {
       let d = {}; try { d = JSON.parse(x.responseText); } catch (e) {}
       x.status < 300 ? resolve(d) : reject(new Error(d.error || `Hata ${x.status}`));
     };
-    x.onerror = () => reject(new Error("Bağlantı koptu. İşlem sunucuda sürüyor olabilir, Telegram bildirimini bekle."));
+    x.onerror = () => reject(new Error("Bağlantı koptu, dosya sunucuya tam gidemedi. İnternetini kontrol edip tekrar dene (Telegram'dan ✅ bildirimi geldiyse paylaşılmıştır)."));
     x.send(fd);
   });
+}
+
+// Sunucu uzun işi arka planda yürütür; panel bitene kadar durumunu sorar
+async function waitJob(r, onTick) {
+  if (!r || !r.job) return r;
+  for (let i = 0; i < 400; i++) {             // en fazla ~20 dk
+    await new Promise(ok => setTimeout(ok, 3000));
+    onTick?.(i);
+    let s;
+    try { s = await api(`/api/jobs/${r.job}`); }
+    catch (e) { if (e.status === 400) throw e; continue; }   // ağ kesintisi: tekrar sor
+    if (s.state === "done") return s.result || {};
+    if (s.state === "error") throw new Error(s.error || "İşlem başarısız");
+  }
+  throw new Error("Çok uzun sürdü. Sonucu Telegram bildiriminden takip et.");
 }
 
 function progress(box, p, video) {
@@ -1158,7 +1173,7 @@ $("#ppFile").onchange = async e => {
   if (!await confirmBox("Profil fotoğrafı bununla değiştirilsin mi?")) return;
   const fd = new FormData(); fd.append("file", f);
   setBusy(true); toast("Profil fotoğrafı yükleniyor…");
-  try { await upload(`/api/ig/${encodeURIComponent(M.user)}/picture`, fd, () => {}); toast("Profil fotoğrafı değişti"); loadProfile(); }
+  try { await waitJob(await upload(`/api/ig/${encodeURIComponent(M.user)}/picture`, fd, () => {})); toast("Profil fotoğrafı değişti"); loadProfile(); }
   catch (err) { toast(err.message, "err"); }
   finally { setBusy(false); }
 };
@@ -1221,8 +1236,14 @@ async function send(kind, fd, file, okMsg, after) {
   const box = $(`#${kind}Prog`);
   setBusy(true); haptic("medium");
   try {
-    const r = await upload(`/api/ig/${encodeURIComponent(M.user)}/${{ st: "story", rl: "post", po: "post" }[kind]}`, fd,
+    let r = await upload(`/api/ig/${encodeURIComponent(M.user)}/${{ st: "story", rl: "post", po: "post" }[kind]}`, fd,
       p => progress(box, p, isVid(file)));
+    const t0 = Date.now();
+    r = await waitJob(r, () => {
+      const sec = Math.round((Date.now() - t0) / 1000) + 15;
+      box.innerHTML = `<div class="bar"><i style="width:100%"></i></div><div class="k"><svg class="spin"><use href="#i-refresh"/></svg>`
+        + `Instagram'a gönderiliyor… ${sec} sn${isVid(file) ? " (video 1-3 dk sürebilir, paneli kapatsan da devam eder)" : ""}</div>`;
+    });
     box.hidden = true;
     toast(okMsg(r)); after?.(r);
   } catch (e) {

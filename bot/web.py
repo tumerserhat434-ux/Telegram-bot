@@ -286,10 +286,23 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
                 fields[part.name] = (await part.text()).strip()
         return fields, file
 
+    JOBS: dict[str, dict] = {}   # arka plandaki paylaşım işleri (panel durumunu buradan sorar)
+
+    class Pending(Exception):
+        def __init__(self, jid):
+            super().__init__(jid)
+            self.jid = jid
+
     async def run_job(u, label, work, job: Path):
-        """Uzun işi arka planda yürütür: panel kapansa bile tamamlanır ve Telegram'a bildirilir.
-        Geçici dosyalar iş bitince silinir."""
+        """Uzun işi arka planda yürütür: panel kapansa / bağlantı kopsa bile tamamlanır ve Telegram'a
+        bildirilir. 15 sn içinde biterse sonucu döner; bitmezse Pending(iş no) fırlatır ve panel
+        /api/jobs/<no> ile durumu sorar (uzun bekleyen bağlantı Telegram içinde kopuyordu)."""
         job.joinpath(".started").touch()
+        now = time.time()
+        for k in [k for k, v in JOBS.items() if now - v["t"] > 3600]:
+            JOBS.pop(k, None)
+        jid = uuid.uuid4().hex[:12]
+        JOBS[jid] = {"state": "running", "label": label, "user": u, "t": now}
 
         async def runner():
             try:
@@ -306,7 +319,30 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
         task = asyncio.create_task(runner())
         engine._tasks.add(task)
         task.add_done_callback(engine._tasks.discard)
-        return await asyncio.shield(task)
+
+        def finished(t: asyncio.Task):
+            rec = JOBS.get(jid)
+            if rec is None:
+                return
+            if t.cancelled():
+                rec.update(state="error", error="İptal edildi")
+            elif t.exception() is not None:
+                rec.update(state="error", error=str(t.exception())[:400])
+            else:
+                res = t.result()
+                rec.update(state="done", result=res if isinstance(res, dict) else ({"url": res} if res else {}))
+        task.add_done_callback(finished)
+
+        done, _ = await asyncio.wait({task}, timeout=15)
+        if task in done:
+            return task.result()
+        raise Pending(jid)
+
+    async def job_status(request):
+        rec = JOBS.get(request.match_info["id"])
+        if not rec:
+            return bad("İş bulunamadı (sunucu yeniden başlamış olabilir). Telegram bildirimine bak.")
+        return web.json_response({k: rec.get(k) for k in ("state", "result", "error", "label")})
 
     def cleanup(job: Path):
         if not job.joinpath(".started").exists():  # iş başladıysa kendi siler
@@ -455,7 +491,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
 
             async def work():
                 await w.call(w.insta.change_picture, pic, timeout=UPLOAD_TIMEOUT)
-            await run_job(u, "profil fotoğrafı", work, job)
+            try:
+                await run_job(u, "profil fotoğrafı", work, job)
+            except Pending as p:
+                return ok(job=p.jid)
             return ok()
         finally:
             cleanup(job)
@@ -473,7 +512,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
 
             async def work():
                 if media.is_video(file):
-                    vid = await asyncio.to_thread(media.convert_video, file, job / "reel.mp4", story=False)
+                    vid = job / "reel.mp4"
+                    await asyncio.to_thread(media.convert_video, file, vid, story=False)
                     cover = fields.get("cover")
                     if isinstance(cover, Path):
                         thumb = await asyncio.to_thread(media.cover_image, cover, job / "cover.jpg")
@@ -488,7 +528,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
                 url = f"https://www.instagram.com/{path}/{code}/"
                 await engine.notify(f"✅ @{u}: {kind} paylaşıldı\n{url}")
                 return url
-            url = await run_job(u, "paylaşım", work, job)
+            try:
+                url = await run_job(u, "paylaşım", work, job)
+            except Pending as p:
+                return ok(job=p.jid)
             return ok(url=url)
         finally:
             cleanup(job)
@@ -531,7 +574,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
                     msg += f"\n⚠️ Öne çıkana eklenemedi: {res['highlight_error']}"
                 await engine.notify(msg)
                 return res
-            res = await run_job(u, "hikaye", work, job)
+            try:
+                res = await run_job(u, "hikaye", work, job)
+            except Pending as p:
+                return ok(job=p.jid)
             return ok(**res)
         finally:
             cleanup(job)
@@ -598,6 +644,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
         web.get("/api/ig/{u}/profile", ig_profile),
         web.post("/api/ig/{u}/profile", ig_profile_edit),
         web.post("/api/ig/{u}/picture", ig_picture),
+        web.get("/api/jobs/{id}", job_status),
         web.post("/api/ig/{u}/contact/send", ig_contact_send),
         web.post("/api/ig/{u}/contact/confirm", ig_contact_confirm),
         web.post("/api/ig/{u}/post", ig_post),
