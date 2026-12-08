@@ -13,7 +13,7 @@ import time
 from datetime import datetime, timezone
 from typing import Callable
 
-from instagrapi.exceptions import FeedbackRequired, PleaseWaitFewMinutes, UserNotFound
+from instagrapi.exceptions import BadPassword, FeedbackRequired, PleaseWaitFewMinutes, UserNotFound
 
 from .db import DB
 
@@ -188,15 +188,22 @@ class Engine:
             w.login_failures += 1
             minutes = min(30 * 2 ** (w.login_failures - 1), 240)
             w.next_login_at = time.time() + minutes * 60
+            detail = f"{type(err).__name__}: {str(err)[:150]}" if err else ""
             if err is not None and _limited(err):
-                reason = "Instagram girişleri geçici olarak engelledi (429). Proxy'yi kontrol et."
-            elif err is not None and "password" in str(err).lower():
-                reason = "Kullanıcı adı veya şifre hatalı olabilir."
+                reason = "Instagram girişleri geçici olarak engelledi (429). Proxy'yi değiştir veya bekle."
+            elif isinstance(err, BadPassword) or (err is not None and "password" in str(err).lower()):
+                reason = ("Instagram 'şifre hatalı' dedi. Şifre doğruysa Instagram bu IP'den (proxy) gelen girişe "
+                          "güvenmiyor: Instagram uygulamasında 'Bendim' onayı ver, proxy'yi test et "
+                          "(IP sabit olmalı) veya değiştir.")
             elif err is not None and ("proxy" in str(err).lower() or isinstance(err, OSError)):
-                reason = f"Proxy'ye bağlanılamadı: {err}"
+                reason = "Proxy'ye bağlanılamadı. Panelden proxy'yi test et."
+            elif err is not None and "challenge" in str(err).lower():
+                reason = "Instagram güvenlik doğrulaması istiyor. Instagram uygulamasını açıp onay ver."
             else:
-                reason = f"{type(err).__name__}: {err}" if err else "Doğrulama kodu gelmedi."
-            w.last_error = reason[:200]
+                reason = "Giriş yapılamadı." if err else "Doğrulama kodu gelmedi."
+            if detail:
+                reason += f"\nInstagram: {detail}"
+            w.last_error = reason[:400]
             await self.notify(
                 f"❌ @{w.username} giriş yapamadı.\n{reason}\n"
                 f"⏳ {minutes} dk sonra tekrar denenecek (panelden hemen deneyebilirsin)."

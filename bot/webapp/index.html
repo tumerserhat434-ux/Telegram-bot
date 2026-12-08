@@ -425,11 +425,13 @@ function testHtml(r) {
     : r.instagram === "limited" ? `<span class="warn">bu IP'yi sınırlıyor (429)</span>`
     : `<span class="badc">erişemiyor</span>${r.instagram_error ? " — " + esc(r.instagram_error) : ""}`;
   const speed = r.latency_ms < 1500 ? "hızlı" : r.latency_ms < 4000 ? "orta" : "yavaş";
-  return `<div class="ptest ${r.instagram === "ok" ? "ok" : ""}">
-    <b>${icon(r.instagram === "ok" ? "check" : "alert")}${r.proxy ? "Proxy çalışıyor" : "Proxy yok — sunucu IP'si"}</b>
+  return `<div class="ptest ${r.instagram === "ok" && !r.rotating ? "ok" : ""}">
+    <b>${icon(r.instagram === "ok" && !r.rotating ? "check" : "alert")}${r.proxy ? "Proxy çalışıyor" : "Proxy yok — sunucu IP'si"}</b>
     <span class="k">IP:</span> ${esc(r.ip || "?")} ${r.flag} ${esc([r.city, r.country].filter(Boolean).join(", "))}<br>
     <span class="k">Hız:</span> ${r.latency_ms} ms (${speed})${r.org ? ` · <span class="k">${esc(r.org)}</span>` : ""}<br>
-    <span class="k">Instagram:</span> ${ig}</div>`;
+    <span class="k">Instagram:</span> ${ig}
+    ${r.rotating ? `<br><span class="warn">⚠️ IP her istekte değişiyor (${esc(r.ip)} → ${esc(r.ip2)}). Instagram oturumları düşer; sabit (sticky/static) IP kullan.</span>`
+      : r.proxy ? `<br><span class="k">IP:</span> <span class="okc">sabit ✓</span>` : ""}</div>`;
 }
 
 async function runTest(key, body, after) {

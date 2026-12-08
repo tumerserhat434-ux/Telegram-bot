@@ -59,6 +59,16 @@ def test_proxy(proxy: str) -> dict:
         org=info.get("org", ""),
     )
 
+    # IP sabit mi? (her istekte değişen "rotating" proxy Instagram oturumlarını düşürür)
+    try:
+        r = s.get("https://api.ipify.org?format=json", timeout=TIMEOUT)
+        ip2 = r.json().get("ip")
+        if ip2 and result["ip"] and ip2 != result["ip"]:
+            result["rotating"] = True
+            result["ip2"] = ip2
+    except Exception:  # noqa: BLE001
+        pass
+
     try:
         r = s.get("https://www.instagram.com/", timeout=TIMEOUT, allow_redirects=True)
         if r.status_code == 429:

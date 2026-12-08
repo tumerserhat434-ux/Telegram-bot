@@ -9,7 +9,6 @@ from instagrapi import Client
 from instagrapi.exceptions import (
     ChallengeRequired,
     LoginRequired,
-    PleaseWaitFewMinutes,
     TwoFactorRequired,
 )
 from instagrapi.mixins.challenge import ChallengeChoice
@@ -74,29 +73,22 @@ class Insta:
         return code
 
     def login(self) -> bool:
+        """Giriş yapar. Kayıtlı oturum ve cihaz kimliği korunur: oturum düşmüşse
+        aynı "telefon" gibi tekrar girilir (yeni cihaz gibi görünmek şüphe çeker)."""
         if self.session_file.exists():
             try:
                 self.cl.load_settings(self.session_file)
-                self.cl.login(self.username, self.password)
-                self.cl.account_info()  # oturum gerçekten çalışıyor mu?
-                self._after_login()
-                return True
             except Exception as e:  # noqa: BLE001
-                if isinstance(e, PleaseWaitFewMinutes) or "429" in str(e) or isinstance(e, OSError):
-                    raise  # geçici hata: oturumu silme, sonra tekrar dene
-                log.warning("Kayıtlı oturum geçersiz, yeniden giriş: %s", e)
-                old_uuids = self.cl.get_settings().get("uuids")
-                self.cl.set_settings({})
-                if old_uuids:
-                    self.cl.set_uuids(old_uuids)  # aynı "cihaz" gibi görünmek için
-
-        if self.sessionid:
-            # Tarayıcıdan alınan sessionid çerezi ile şifresiz giriş (engel riskini azaltır)
+                log.warning("@%s oturum dosyası okunamadı: %s", self.username, e)
+        elif self.sessionid:
+            # Tarayıcıdan alınan sessionid çerezi ile şifresiz giriş
             self.cl.login_by_sessionid(self.sessionid)
             self._after_login()
             return True
 
+        self.cl.relogin_attempt = 0
         try:
+            # Kayıtlı oturum varsa önce onu doğrular; geçersizse aynı cihazla yeniden girer
             self.cl.login(self.username, self.password)
         except TwoFactorRequired:
             self.notify(
