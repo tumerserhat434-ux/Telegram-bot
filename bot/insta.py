@@ -366,8 +366,14 @@ class Insta:
                 self._save()
                 if failed:
                     phone = raw.get("phone_number") or "yok"
+                    # Instagram'ın hesapta onay / güven ile ilgili alanları (neden reddettiğini anlamak için)
+                    flags = {k: v for k, v in raw.items()
+                             if any(t in k for t in ("confirm", "trust", "verif", "contact", "can_", "allowed"))
+                             and isinstance(v, (bool, int, str)) and v not in ("", None)}
+                    log.warning("@%s profil işaretleri: %s", self.username, flags)
                     msg = (f"{' ve '.join(failed).capitalize()} değiştirilemedi. Instagram'ın cevabı: {str(e)[:150]} "
-                           f"(Instagram'ın gördüğü telefon: {phone}, e-posta: {raw.get('email') or 'yok'})")
+                           f"(Instagram'ın gördüğü telefon: {phone}, e-posta: {raw.get('email') or 'yok'})"
+                           + (f" Hesap işaretleri: {flags}" if flags else ""))
                     if done:
                         msg = f"{', '.join(done).capitalize()} kaydedildi. " + msg
                     raise RuntimeError(msg) from e
