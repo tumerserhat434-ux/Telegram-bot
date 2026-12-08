@@ -1,2 +1,74 @@
-# Telegram-bot
-Telegram bot
+# 🎬 Reels Zamanlayıcı (Telegram botu + Mini App)
+
+Reels videolarını ve açıklamalarını **sen eklersin**. Bot, hesabının en iyi
+saatlerini analiz eder ve videoyu o saatte, yoğunluk başlamadan birkaç dakika
+önce **kendisi paylaşır**. Her şey telefondan, Telegram paneliyle yönetilir.
+
+## Özellikler
+- **Otomatik paylaşım:** İlk 7 gün günde 3 Reels, sonra günde 4 (panelden değişir)
+- **Saat analizi:** Her video 1., 3., 6., 24. ve 48. saatte ölçülür. Bot hangi saatin daha iyi
+  gittiğini öğrenir ve paylaşımları oraya kaydırır (ayrıntı aşağıda).
+- **Hesap yönetimi:** profil resmi, ad, biyografi, bağlantı, hikaye paylaşma,
+  profesyonel hesaba geçiş (içerik üreticisi / işletme), gizli hesabı açma
+- **Tek proxy:** bütün hesaplar için tek bir Türkiye proxy'si. Test butonu IP'yi, ülkeyi,
+  hızı, IP'nin sabit olup olmadığını ve Instagram erişimini gösterir.
+- **Birden çok hesap:** hesaplar aynı anda işlem yapmaz, paylaşımlar arasında en az 25 dk olur.
+- Video Telegram'dan (20 MB'a kadar) ya da panelden (1 GB'a kadar) eklenir.
+- Doğrulama kodu (SMS, e-posta, 2FA) gerekirse bot Telegram'dan haber verir, kodu panelden girersin.
+- Şifreler sunucuda şifreli saklanır, oturum kaydedilir (her seferinde baştan giriş yapmaz).
+
+## Analiz nasıl çalışıyor?
+1. **Puan:** `ln(1 + izlenme) + 4 × etkileşim oranı`. Etkileşim oranı = (beğeni + 2×yorum + 3×kaydetme + 4×paylaşım) / izlenme.
+2. **Adil karşılaştırma:** Hesap büyüdükçe bütün videolar daha çok izlenir. Bu yüzden her video,
+   aynı dönemdeki komşu videolarının ortancasıyla karşılaştırılır.
+3. **Saat dilimleri:** Gün 24 dilime bölünür, hafta içi ve hafta sonu ayrı tutulur.
+   Başlangıçta Türkiye'nin Reels yoğunluk eğrisi kullanılır. Veri geldikçe hesabın kendi
+   sonuçları ağır basar. Yakın saatler (±2 saat) birbirine bilgi verir.
+4. **Keşif ve kullanım (Thompson örneklemesi):** Az denenmiş saatler ara ara denenir (panelde 🧪 ile işaretli).
+   Yaklaşık 30 videodan sonra bot en iyi saatlere yerleşir.
+5. **Dakika:** Video yoğun saatin başından 6-20 dakika önce atılır. Böylece ilk saat, yani
+   algoritmanın en çok baktığı zaman, tam yoğunluğa denk gelir.
+
+## Kurulum (VPS, Ubuntu)
+1. Telegram'da **@BotFather** ile `/newbot` yap ve **yeni** bir bot oluştur. Token'ı kopyala.
+2. **@userinfobot**'a yazıp Telegram ID'ni öğren.
+3. Sunucuda şu komutları çalıştır:
+```bash
+git clone -b claude/eager-darwin-jq31d5 https://github.com/tumerserhat434-ux/Telegram-bot.git reelsplanner
+cd reelsplanner
+bash deploy/install.sh     # token ve ID'yi sorar, gerisini kendisi kurar
+```
+Kurulum ffmpeg, Python ortamı, `reelsplanner` servisi ve HTTPS panelini kurar.
+Eski botlarla aynı sunucuda çalışabilir: ayrı port (8090), ayrı adres, eski Caddy ayarlarına dokunmaz.
+
+4. Telegram'da yeni bota `/start` yaz, **Panel** butonuna dokun.
+
+**Güncelleme:** `cd ~/reelsplanner && git pull && systemctl restart reelsplanner`
+**Loglar:** `journalctl -u reelsplanner -f`
+
+## İlk kullanım
+1. **Ayarlar → Proxy:** Türkiye proxy'sini yaz, **Test** et (🇹🇷 Türkiye ✓ ve IP sabit ✓ görmelisin), kaydet.
+2. **Hesaplar → Hesap ekle:** kullanıcı adı, şifre ve "ilk paylaşım kaç saat sonra" (yeni hesapta 24).
+3. Hesaba dokun: profil resmi, biyografi, **İçerik üreticisi** hesabına geçiş. Hesap gizliyse herkese açık yap.
+4. **Videolar:** videoları ve açıklamaları ekle. Bot saatlerini kendisi verir.
+
+> 💡 Yeni açılmış hesapları ilk gün **telefonundan kendin** normal kullan: birkaç Reels izle, birkaç kişiyi takip et, profili doldur.
+> Botu ondan sonra bağla. Proxy'yi sık değiştirme, aynı videoyu birden fazla hesaba atma.
+
+## Komutlar
+| Komut | Ne yapar |
+|---|---|
+| `/panel` | Kontrol paneli |
+| `/sira` | Sıradaki videolar ve saatleri |
+| `/durum` | Hesapların durumu |
+| `/baslat` · `/durdur` | Otomatik paylaşımı aç/kapat |
+| `/kod kullanici 123456` | Instagram doğrulama kodu |
+| *video gönder* | Açıklamasıyla (video altı yazısı) sıraya ekler |
+
+## Dosyalar
+- `bot/main.py`: Telegram botu
+- `bot/engine.py`: zamanlayıcı (giriş, plan, paylaşım, istatistik)
+- `bot/analysis.py`: saat analizi
+- `bot/insta.py`: Instagram işlemleri (instagrapi)
+- `bot/web.py` + `bot/webapp/index.html`: Mini App paneli
+- `data/`: veritabanı, oturumlar, videolar (git'e girmez)

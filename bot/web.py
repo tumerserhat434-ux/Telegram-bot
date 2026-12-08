@@ -1,0 +1,460 @@
+"""Telegram Mini App paneli için web sunucusu (aiohttp).
+
+Her API isteği Telegram'ın imzaladığı initData ile doğrulanır; sadece
+ADMIN_IDS'teki kullanıcılar erişebilir.
+"""
+import asyncio
+import hashlib
+import hmac
+import json
+import logging
+import re
+import time
+import uuid
+from pathlib import Path
+from urllib.parse import parse_qsl
+
+from aiohttp import web
+
+from .analysis import score_from_metrics
+from .insta import explain
+from .media import MediaError, check_reel, ensure_mp4, make_thumb, probe
+from .proxycheck import test_proxy
+from .utils import clean_username, local, mask_proxy, normalize_proxy
+
+log = logging.getLogger(__name__)
+STATIC = Path(__file__).parent / "webapp"
+MAX_AGE = 24 * 3600
+MAX_UPLOAD = 1024 * 1024 * 1024  # 1 GB
+SETTING_LIMITS = {
+    "per_day_start": (1, 10), "per_day_after": (1, 10), "ramp_days": (0, 60),
+    "min_gap_hours": (1, 8), "quiet_start": (0, 23), "quiet_end": (0, 23),
+}
+
+
+def verify_init_data(init_data: str, bot_token: str) -> dict | None:
+    try:
+        data = dict(parse_qsl(init_data, strict_parsing=True))
+    except ValueError:
+        return None
+    received = data.pop("hash", None)
+    if not received:
+        return None
+    check = "\n".join(f"{k}={v}" for k, v in sorted(data.items()))
+    secret = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
+    expected = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, received):
+        return None
+    if time.time() - int(data.get("auth_date", 0)) > MAX_AGE:
+        return None
+    try:
+        return json.loads(data.get("user", "{}"))
+    except json.JSONDecodeError:
+        return None
+
+
+def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: set[int]) -> web.Application:
+    media_dir.mkdir(parents=True, exist_ok=True)
+
+    @web.middleware
+    async def auth(request, handler):
+        if not request.path.startswith("/api/"):
+            return await handler(request)
+        user = verify_init_data(request.headers.get("X-Init-Data", ""), bot_token)
+        if not user:
+            return web.json_response({"error": "Telegram doğrulaması başarısız. Paneli bottan aç."}, status=401)
+        if int(user.get("id", 0)) not in admin_ids:
+            return web.json_response({"error": f"Yetkin yok (ID: {user.get('id')})."}, status=403)
+        try:
+            return await handler(request)
+        except web.HTTPException:
+            raise
+        except MediaError as e:
+            return web.json_response({"error": str(e)}, status=400)
+        except Exception as e:  # noqa: BLE001
+            log.exception("API hatası")
+            return web.json_response({"error": explain(e)}, status=500)
+
+    def ok(**extra):
+        return web.json_response({"ok": True, **extra})
+
+    def bad(msg, status=400):
+        return web.json_response({"error": msg}, status=status)
+
+    def worker(u):
+        w = engine.workers.get(u)
+        if not w:
+            raise web.HTTPNotFound(text=json.dumps({"error": "Hesap bulunamadı"}), content_type="application/json")
+        if not w.ready:
+            raise web.HTTPBadRequest(text=json.dumps({"error": "Hesap giriş yapmamış"}), content_type="application/json")
+        return w
+
+    def thumb_url(path):
+        return f"/thumb/{Path(path).name}" if path else None
+
+    def post_json(p, metrics=None):
+        d = {
+            "id": p["id"], "username": p["username"], "caption": p["caption"], "status": p["status"],
+            "planned_at": p["planned_at"], "posted_at": p["posted_at"], "hour": p["slot_hour"],
+            "explore": bool(p["explore"]), "pinned": p["slot_hour"] == -1, "code": p["code"],
+            "error": p["error"], "thumb": thumb_url(p["thumb"]),
+        }
+        if metrics is not None:
+            latest = metrics[max(metrics)] if metrics else None
+            d["metrics"] = {k: latest[k] for k in ("views", "likes", "comments", "saves", "shares", "reach")} if latest else None
+            d["metrics_cp"] = max(metrics) if metrics else None
+            s = score_from_metrics(metrics)
+            d["score"] = round(s, 2) if s is not None else None
+        return d
+
+    async def save_upload(request, allowed: tuple[str, ...]) -> tuple[dict, Path | None]:
+        """multipart formu okur, dosyayı diske akıtır."""
+        fields, path = {}, None
+        reader = await request.multipart()
+        async for part in reader:
+            if part.name == "file" and part.filename:
+                ext = Path(part.filename).suffix.lower() or ".bin"
+                if ext not in allowed:
+                    raise MediaError(f"Desteklenmeyen dosya türü: {ext}")
+                path = media_dir / f"{uuid.uuid4().hex}{ext}"
+                with path.open("wb") as f:
+                    while chunk := await part.read_chunk(1 << 20):
+                        f.write(chunk)
+            else:
+                fields[part.name] = (await part.text()).strip()
+        return fields, path
+
+    # ---------- durum ----------
+    async def state(request):
+        now = time.time()
+        accounts = []
+        for a in db.accounts():
+            u = a["username"]
+            w = engine.workers.get(u)
+            queue = [p for p in db.queue(u)]
+            nxt = min((p["planned_at"] for p in queue if p["status"] == "queued" and p["planned_at"]), default=None)
+            today_start = local(now).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+            accounts.append({
+                "username": u,
+                "active": bool(a["active"]),
+                "status": w.status() if w else "wait",
+                "error": w.last_error if w else "",
+                "blocked": w.blocked if w else False,
+                "login_left": max(0, int(w.next_login_at - now)) if w and not w.ready else 0,
+                "info": json.loads(a["info"] or "{}"),
+                "start_at": a["start_at"],
+                "queued": sum(1 for p in queue if p["status"] == "queued"),
+                "failed": sum(1 for p in queue if p["status"] == "failed"),
+                "next_at": nxt,
+                "today": len(db.posted_since(u, today_start)),
+                "per_day": engine.per_day(u, local(now).date()),
+                "posted_total": len(db.posted(u, 10000)),
+            })
+        all_metrics = db.all_metrics()
+        return web.json_response({
+            "now": now,
+            "running": bool(db.get("running")),
+            "busy": engine.busy,
+            "waiting_codes": engine.waiting_codes(),
+            "proxy": mask_proxy(db.get("proxy")),
+            "settings": {k: db.get(k) for k in SETTING_LIMITS},
+            "accounts": accounts,
+            "queue": [post_json(p) for p in db.queue()],
+            "posted": [post_json(p, all_metrics.get(p["id"], {})) for p in db.posted(limit=60)],
+        })
+
+    async def analysis(request):
+        u = request.query.get("u") or None
+        if engine.model is None:
+            await asyncio.to_thread(engine.rebuild_model)
+        rep = engine.model.report(u)
+        all_metrics = db.all_metrics()
+        rows = [post_json(p, all_metrics.get(p["id"], {})) for p in db.posted(u, 300)]
+        # saat bazında gerçek ortalamalar (izlenme)
+        by_hour: dict[int, list] = {}
+        for r in rows:
+            if r["metrics"] and r["posted_at"]:
+                by_hour.setdefault(local(r["posted_at"] + 25 * 60).hour, []).append(r["metrics"]["views"] or 0)
+        rep["real"] = {h: {"n": len(v), "avg_views": round(sum(v) / len(v))} for h, v in by_hour.items()}
+        rep["posts"] = rows
+        return web.json_response(rep)
+
+    # ---------- hesaplar ----------
+    async def acc_add(request):
+        body = await request.json()
+        u = clean_username(str(body.get("username", "")))
+        pw = str(body.get("password", ""))
+        if not u:
+            return bad("Geçersiz kullanıcı adı")
+        if not pw:
+            return bad("Şifre gerekli")
+        start_h = max(0, min(24 * 14, float(body.get("start_hours") or 0)))
+        if not db.add_account(u, vault.enc(pw), time.time() + start_h * 3600):
+            return bad("Bu hesap zaten ekli")
+        engine.sync()
+        return ok(username=u)
+
+    async def acc_update(request):
+        u = request.match_info["u"]
+        body = await request.json()
+        fields = {}
+        if "active" in body:
+            fields["active"] = int(bool(body["active"]))
+        if body.get("password"):
+            fields["password"] = vault.enc(str(body["password"]))
+        if "start_hours" in body:
+            fields["start_at"] = time.time() + max(0, float(body["start_hours"] or 0)) * 3600
+        if not db.update_account(u, **fields):
+            return bad("Hesap bulunamadı")
+        if "password" in fields:
+            engine.reload_password(u)
+        engine.wake()
+        return ok()
+
+    async def acc_delete(request):
+        u = request.match_info["u"]
+        if not db.remove_account(u):
+            return bad("Hesap bulunamadı")
+        (engine.sessions / f"{u}.json").unlink(missing_ok=True)
+        engine.sync()
+        return ok()
+
+    async def acc_login(request):
+        u = request.match_info["u"]
+        if u not in engine.workers:
+            return bad("Hesap bulunamadı")
+        asyncio.create_task(engine.login(u, force=True))
+        return ok()
+
+    async def acc_code(request):
+        c = str((await request.json()).get("code", "")).strip()
+        if not c.isdigit():
+            return bad("Kod sadece rakamlardan oluşmalı")
+        return ok() if engine.provide_code(request.match_info["u"], c) else bad("Bu hesap şu an kod beklemiyor")
+
+    async def acc_refresh(request):
+        u = request.match_info["u"]
+        worker(u)
+        info = await engine.refresh_profile(u)
+        return ok(info=info)
+
+    async def acc_profile(request):
+        u = request.match_info["u"]
+        w = worker(u)
+        body = await request.json()
+        args = {k: str(body[k]).strip() for k in ("full_name", "biography", "external_url") if k in body}
+        if len(args.get("biography", "")) > 150:
+            return bad("Biyografi en fazla 150 karakter olabilir")
+        await engine.ig(f"@{u} profil düzenleniyor", w.insta.edit_profile, **args)
+        await engine.refresh_profile(u, quiet=True)
+        return ok()
+
+    async def acc_avatar(request):
+        u = request.match_info["u"]
+        w = worker(u)
+        _, path = await save_upload(request, (".jpg", ".jpeg", ".png", ".webp"))
+        if not path:
+            return bad("Fotoğraf seçilmedi")
+        try:
+            if path.suffix != ".jpg":
+                jpg = path.with_suffix(".jpg")
+                await asyncio.to_thread(_to_jpg, path, jpg)
+                path.unlink(missing_ok=True)
+                path = jpg
+            await engine.ig(f"@{u} profil resmi değiştiriyor", w.insta.change_picture, path)
+        finally:
+            path.unlink(missing_ok=True)
+        await engine.refresh_profile(u, quiet=True)
+        return ok()
+
+    async def acc_pro(request):
+        u = request.match_info["u"]
+        w = worker(u)
+        kind = (await request.json()).get("kind", "creator")
+        if kind not in ("creator", "business"):
+            return bad("Geçersiz hesap türü")
+        await engine.ig(f"@{u} profesyonel hesaba geçiyor", w.insta.make_professional, kind)
+        await engine.refresh_profile(u, quiet=True)
+        return ok()
+
+    async def acc_public(request):
+        u = request.match_info["u"]
+        w = worker(u)
+        await engine.ig(f"@{u} herkese açık yapılıyor", w.insta.set_public)
+        await engine.refresh_profile(u, quiet=True)
+        return ok()
+
+    async def acc_story(request):
+        u = request.match_info["u"]
+        worker(u)
+        _, path = await save_upload(request, (".jpg", ".jpeg", ".png", ".webp", ".mp4", ".mov", ".m4v"))
+        if not path:
+            return bad("Dosya seçilmedi")
+        thumb = None
+        try:
+            if path.suffix in (".mp4", ".mov", ".m4v"):
+                path = await asyncio.to_thread(ensure_mp4, path)
+                thumb = await asyncio.to_thread(make_thumb, path, 0.5)
+                kind = "video"
+            else:
+                if path.suffix != ".jpg":
+                    jpg = path.with_suffix(".jpg")
+                    await asyncio.to_thread(_to_jpg, path, jpg)
+                    path.unlink(missing_ok=True)
+                    path = jpg
+                kind = "photo"
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+        await engine.post_story(u, path, kind, thumb)
+        return ok()
+
+    # ---------- videolar ----------
+    async def post_add(request):
+        fields, path = await save_upload(request, (".mp4", ".mov", ".m4v", ".webm", ".mkv"))
+        u = clean_username(fields.get("username", ""))
+        if not path:
+            return bad("Video seçilmedi")
+        if not u or not db.account(u):
+            path.unlink(missing_ok=True)
+            return bad("Hesap seç")
+        try:
+            path = await asyncio.to_thread(ensure_mp4, path)
+            info = await asyncio.to_thread(probe, path)
+            cover = float(fields.get("cover_sec") or 1.0)
+            thumb = await asyncio.to_thread(make_thumb, path, min(cover, max(info["duration"] - 0.2, 0)))
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+        caption = fields.get("caption", "")[:2200]
+        pid = db.add_post(u, str(path), str(thumb), caption)
+        await asyncio.to_thread(engine.plan)
+        p = db.post(pid)
+        return ok(id=pid, planned_at=p["planned_at"], warnings=check_reel(info))
+
+    async def post_update(request):
+        pid = int(request.match_info["id"])
+        p = db.post(pid)
+        if not p:
+            return bad("Video bulunamadı")
+        body = await request.json()
+        action = body.get("action")
+        if "caption" in body:
+            db.update_post(pid, caption=str(body["caption"])[:2200])
+        if action == "top":
+            db.move_to_top(pid)
+            db.update_post(pid, slot_hour=None, planned_at=None)
+        elif action == "now":
+            if p["status"] == "posted":
+                return bad("Bu video zaten paylaşıldı")
+            db.update_post(pid, status="queued", planned_at=time.time(), slot_hour=-1, tries=0)
+        elif action == "retry":
+            db.update_post(pid, status="queued", planned_at=None, slot_hour=None, tries=0, error=None)
+        elif action == "auto":
+            db.update_post(pid, slot_hour=None, planned_at=None)
+        engine.wake()
+        return ok()
+
+    async def post_delete(request):
+        pid = int(request.match_info["id"])
+        p = db.post(pid)
+        if not p:
+            return bad("Video bulunamadı")
+        if p["status"] == "posting":
+            return bad("Şu an paylaşılıyor, bekle")
+        if p["status"] != "posted":
+            for f in (p["video"], p["thumb"]):
+                if f:
+                    Path(f).unlink(missing_ok=True)
+        db.delete_post(pid)
+        engine.wake()
+        return ok()
+
+    # ---------- ayarlar ----------
+    async def settings(request):
+        body = await request.json()
+        for key, (lo, hi) in SETTING_LIMITS.items():
+            if key in body:
+                v = int(body[key])
+                if not lo <= v <= hi:
+                    return bad(f"Değer {lo}-{hi} arasında olmalı")
+                db.set(key, v)
+        engine.wake()
+        return ok()
+
+    async def proxy_save(request):
+        try:
+            p = normalize_proxy(str((await request.json()).get("proxy", "")))
+        except ValueError as e:
+            return bad(str(e))
+        db.set("proxy", p)
+        engine.apply_proxy()
+        return ok(proxy=mask_proxy(p))
+
+    async def proxy_test(request):
+        body = await request.json()
+        try:
+            p = normalize_proxy(str(body["proxy"])) if body.get("proxy") else (db.get("proxy") or "")
+        except ValueError as e:
+            return web.json_response({"ok": False, "error": str(e)})
+        res = await asyncio.to_thread(test_proxy, p)
+        res["target"] = mask_proxy(p) or "sunucu IP'si"
+        return web.json_response(res)
+
+    async def control(request):
+        action = (await request.json()).get("action")
+        if action in ("start", "stop"):
+            db.set("running", int(action == "start"))
+            engine.wake()
+            return ok()
+        return bad("Bilinmeyen işlem")
+
+    async def index(request):
+        return web.FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+
+    async def thumb(request):
+        name = request.match_info["name"]
+        if not re.fullmatch(r"[0-9a-f]{32}\.jpg", name) or not (media_dir / name).exists():
+            raise web.HTTPNotFound()
+        return web.FileResponse(media_dir / name, headers={"Cache-Control": "max-age=86400"})
+
+    app = web.Application(middlewares=[auth], client_max_size=MAX_UPLOAD)
+    app.add_routes([
+        web.get("/", index),
+        web.get("/thumb/{name}", thumb),
+        web.get("/api/state", state),
+        web.get("/api/analysis", analysis),
+        web.post("/api/accounts", acc_add),
+        web.post("/api/accounts/{u}", acc_update),
+        web.delete("/api/accounts/{u}", acc_delete),
+        web.post("/api/accounts/{u}/login", acc_login),
+        web.post("/api/accounts/{u}/code", acc_code),
+        web.post("/api/accounts/{u}/refresh", acc_refresh),
+        web.post("/api/accounts/{u}/profile", acc_profile),
+        web.post("/api/accounts/{u}/avatar", acc_avatar),
+        web.post("/api/accounts/{u}/pro", acc_pro),
+        web.post("/api/accounts/{u}/public", acc_public),
+        web.post("/api/accounts/{u}/story", acc_story),
+        web.post("/api/posts", post_add),
+        web.post("/api/posts/{id:\\d+}", post_update),
+        web.delete("/api/posts/{id:\\d+}", post_delete),
+        web.post("/api/settings", settings),
+        web.post("/api/proxy", proxy_save),
+        web.post("/api/proxy/test", proxy_test),
+        web.post("/api/control", control),
+    ])
+    return app
+
+
+def _to_jpg(src: Path, dst: Path):
+    from PIL import Image
+    with Image.open(src) as im:
+        im.convert("RGB").save(dst, "JPEG", quality=92)
+
+
+async def start_web(app: web.Application, host: str, port: int) -> web.AppRunner:
+    runner = web.AppRunner(app, access_log=None)
+    await runner.setup()
+    await web.TCPSite(runner, host, port).start()
+    log.info("Mini App paneli http://%s:%s adresinde", host, port)
+    return runner

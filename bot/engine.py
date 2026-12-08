@@ -1,0 +1,388 @@
+"""Zamanlayıcı motoru: giriş, paylaşım planı, otomatik paylaşım, istatistik toplama.
+
+Bütün Instagram işlemleri tek kilitle sırayla yapılır: hesaplar aynı anda
+işlem yapmaz, aynı IP'den iki hesap aynı dakikada paylaşım atmaz.
+"""
+import asyncio
+import logging
+import time
+from datetime import timedelta
+from pathlib import Path
+
+from .analysis import CHECKPOINTS, Model
+from .insta import Insta, explain
+from .utils import fmt_time, local
+
+log = logging.getLogger(__name__)
+
+TICK = 30                 # saniye
+LOCK_AHEAD = 30 * 60      # 30 dk içindeki planlar sabit kalır
+ACCOUNT_SPACING = 25 * 60  # iki farklı hesabın paylaşımı arasında en az
+MAX_TRIES = 3
+
+
+class Worker:
+    def __init__(self, insta: Insta):
+        self.insta = insta
+        self.username = insta.username
+        self.logging_in = False
+        self.last_error = ""
+        self.next_login_at = 0.0
+        self.fail_count = 0
+        self.blocked = False  # şifre yanlış gibi kullanıcı müdahalesi gereken durum
+
+    @property
+    def ready(self):
+        return self.insta.logged_in
+
+    def status(self) -> str:
+        if self.insta.codes.waiting:
+            return "code"
+        if self.logging_in:
+            return "login"
+        if self.ready:
+            return "ready"
+        return "error" if self.last_error else "wait"
+
+
+class Engine:
+    def __init__(self, db, vault, data_dir: Path, send):
+        self.db = db
+        self.vault = vault
+        self.data_dir = data_dir
+        self.sessions = data_dir / "sessions"
+        self._send = send          # async def send(text)
+        self.loop: asyncio.AbstractEventLoop | None = None
+        self.workers: dict[str, Worker] = {}
+        self.ig_lock = asyncio.Lock()
+        self._wake = asyncio.Event()
+        self.model: Model | None = None
+        self.last_ig_post = 0.0
+        self.busy = ""  # panelde gösterilen o anki işlem
+        self._dirty = True
+
+    # ---------- yardımcılar ----------
+    def notify(self, text: str):
+        """Thread içinden de çağrılabilir."""
+        if self.loop:
+            asyncio.run_coroutine_threadsafe(self._send(text), self.loop)
+
+    def wake(self):
+        """Planı yenilet ve döngüyü hemen çalıştır."""
+        self._dirty = True
+        if self.loop:
+            self.loop.call_soon_threadsafe(self._wake.set)
+
+    def proxy(self) -> str:
+        return self.db.get("proxy") or ""
+
+    def sync(self):
+        """Veritabanındaki hesaplarla worker listesini eşitler."""
+        rows = {r["username"]: r for r in self.db.accounts()}
+        for u in list(self.workers):
+            if u not in rows:
+                self.workers.pop(u)
+        for u, r in rows.items():
+            if u not in self.workers:
+                insta = Insta(u, self.vault.dec(r["password"]), self.sessions / f"{u}.json",
+                              self.notify, self.proxy())
+                self.workers[u] = Worker(insta)
+        self.wake()
+
+    def reload_password(self, u):
+        w, r = self.workers.get(u), self.db.account(u)
+        if w and r:
+            w.insta.password = self.vault.dec(r["password"])
+            w.blocked = False
+            w.fail_count = 0
+            w.next_login_at = 0
+            w.last_error = ""
+
+    def apply_proxy(self):
+        p = self.proxy()
+        for w in self.workers.values():
+            w.insta.set_proxy(p)
+
+    def provide_code(self, u, code) -> bool:
+        w = self.workers.get(u)
+        return bool(w and w.insta.codes.provide(code))
+
+    def waiting_codes(self):
+        return [u for u, w in self.workers.items() if w.insta.codes.waiting]
+
+    async def ig(self, label: str, fn, *args, **kwargs):
+        """Instagram işlemini sırayla (kilitle) ve ayrı thread'de çalıştırır."""
+        async with self.ig_lock:
+            self.busy = label
+            try:
+                return await asyncio.to_thread(fn, *args, **kwargs)
+            finally:
+                self.busy = ""
+
+    # ---------- giriş ----------
+    async def login(self, u, force=False):
+        w = self.workers.get(u)
+        if not w or w.logging_in:
+            return
+        if force:
+            w.blocked = False
+            w.fail_count = 0
+        w.logging_in = True
+        try:
+            ok = await self.ig(f"@{u} giriş yapıyor", w.insta.login)
+            if ok:
+                w.last_error, w.fail_count = "", 0
+                self.notify(f"✅ @{u} giriş yaptı.")
+                await self.refresh_profile(u, quiet=True)
+            else:
+                w.last_error = "Doğrulama kodu girilmedi"
+                w.next_login_at = time.time() + 1800
+        except Exception as e:  # noqa: BLE001
+            msg = explain(e)
+            w.last_error = msg
+            w.fail_count += 1
+            if "Şifre yanlış" in msg or "doğrulama istiyor" in msg:
+                w.blocked = True
+            w.next_login_at = time.time() + min(6 * 3600, 1800 * 2 ** (w.fail_count - 1))
+            log.warning("@%s giriş hatası: %s", u, e)
+            self.notify(f"❌ @{u} giriş yapamadı: {msg}")
+        finally:
+            w.logging_in = False
+
+    async def refresh_profile(self, u, quiet=False):
+        import json
+        w = self.workers.get(u)
+        if not w or not w.ready:
+            return None
+        try:
+            info = await self.ig(f"@{u} profil okunuyor", w.insta.profile)
+            self.db.update_account(u, info=json.dumps(info))
+            return info
+        except Exception as e:  # noqa: BLE001
+            if not quiet:
+                raise
+            log.warning("@%s profil okunamadı: %s", u, e)
+            return None
+
+    # ---------- plan ----------
+    def per_day(self, u, day) -> int:
+        first = self.db.first_post_at(u)
+        if not first:
+            return self.db.get("per_day_start")
+        days = (day - local(first).date()).days
+        return self.db.get("per_day_start") if days < self.db.get("ramp_days") else self.db.get("per_day_after")
+
+    def rebuild_model(self):
+        self.model = Model(self.db.posted(limit=5000), self.db.all_metrics())
+
+    def plan(self):
+        """Sıradaki bütün videolara paylaşım zamanı atar."""
+        self.rebuild_model()
+        now = time.time()
+        min_gap = self.db.get("min_gap_hours")
+        quiet = (self.db.get("quiet_start"), self.db.get("quiet_end"))
+        global_times: list[float] = []  # tüm hesapların planlı zamanları (aralık için)
+
+        accounts = [a for a in self.db.accounts() if a["active"]]
+        # Önce sabit (yakın veya elle belirlenmiş) olanları topla
+        fixed: dict[str, list] = {}
+        movable: dict[str, list] = {}
+        for a in accounts:
+            u = a["username"]
+            fixed[u], movable[u] = [], []
+            for p in self.db.queue(u):
+                if p["status"] != "queued":
+                    continue
+                pinned = p["slot_hour"] == -1
+                # Yakında atılacaklar sabit; 15 dk'dan fazla gecikmiş olan (hesap girişte
+                # takıldıysa) yeni bir iyi saate taşınır
+                near = p["planned_at"] and -15 * 60 < p["planned_at"] - now < LOCK_AHEAD
+                (fixed if (pinned or near) else movable)[u].append(p)
+                if pinned or near:
+                    global_times.append(p["planned_at"])
+
+        for a in accounts:
+            u = a["username"]
+            queue = movable[u]
+            if not queue:
+                continue
+            start = max(now + 10 * 60, a["start_at"] or 0)
+            start_dt = local(start)
+            day = start_dt.date()
+            taken_by_day: dict = {}
+            day_start_ts = start_dt.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+            for p in self.db.posted_since(u, day_start_ts - 86400):
+                taken_by_day.setdefault(local(p["posted_at"]).date(), []).append(local(p["posted_at"]))
+            for p in fixed[u]:
+                taken_by_day.setdefault(local(p["planned_at"]).date(), []).append(local(p["planned_at"]))
+
+            i = 0
+            for _ in range(60):  # en fazla 60 gün ileri
+                if i >= len(queue):
+                    break
+                taken = taken_by_day.get(day, [])
+                near_days = (taken_by_day.get(day - timedelta(days=1), []) + taken
+                             + taken_by_day.get(day + timedelta(days=1), []))
+                n = min(self.per_day(u, day) - len(taken), len(queue) - i)
+                slots = self.model.pick_hours(u, day, n, not_before=start_dt, taken=near_days,
+                                              min_gap=min_gap, quiet=quiet) if n > 0 else []
+                for s in slots:
+                    ts = s["at"].timestamp()
+                    # Başka hesabın paylaşımına çok yakınsa biraz öne al
+                    for _ in range(6):
+                        if all(abs(ts - g) >= ACCOUNT_SPACING for g in global_times):
+                            break
+                        ts -= ACCOUNT_SPACING
+                    ts = max(ts, now + 5 * 60)
+                    global_times.append(ts)
+                    taken_by_day.setdefault(day, []).append(local(ts))
+                    p = queue[i]
+                    self.db.update_post(p["id"], planned_at=ts, slot_hour=s["hour"], explore=int(s["explore"]))
+                    i += 1
+                day = day + timedelta(days=1)
+
+    # ---------- paylaşım ----------
+    async def publish(self, p) -> bool:
+        u = p["username"]
+        w = self.workers.get(u)
+        if not w or not w.ready:
+            return False
+        self.db.update_post(p["id"], status="posting")
+        try:
+            media = await self.ig(f"@{u} reels paylaşıyor", w.insta.upload_reel,
+                                  Path(p["video"]), p["caption"] or "", Path(p["thumb"]) if p["thumb"] else None)
+        except Exception as e:  # noqa: BLE001
+            msg = explain(e)
+            tries = (p["tries"] or 0) + 1
+            log.warning("@%s paylaşım hatası: %s", u, e)
+            if "Oturum düştü" in msg or "doğrulama" in msg:
+                w.insta.logged_in = False
+                w.last_error = msg
+            if tries < MAX_TRIES:
+                self.db.update_post(p["id"], status="queued", tries=tries, error=msg,
+                                    planned_at=time.time() + 20 * 60 * tries, slot_hour=-1)
+                self.notify(f"⚠️ @{u} paylaşım olmadı ({msg}). {20 * tries} dk sonra tekrar denenecek.")
+            else:
+                self.db.update_post(p["id"], status="failed", tries=tries, error=msg)
+                self.notify(f"❌ @{u} video {MAX_TRIES} denemede paylaşılamadı: {msg}\nPanelden tekrar deneyebilirsin.")
+            return False
+
+        now = time.time()
+        self.last_ig_post = now
+        code = getattr(media, "code", "") or ""
+        self.db.update_post(p["id"], status="posted", posted_at=now, media_pk=str(media.pk), code=code, error=None)
+        try:  # video dosyası artık gerekmez, kapak resmi panel için kalır
+            Path(p["video"]).unlink(missing_ok=True)
+        except OSError:
+            pass
+        left = len([q for q in self.db.queue(u) if q["status"] == "queued"])
+        self.notify(
+            f"🎬 @{u} reels paylaşıldı ({local(now):%H:%M}).\n"
+            f"https://www.instagram.com/reel/{code}/\n"
+            f"📦 Sırada {left} video kaldı." + ("\n⚠️ Sıra boşaldı, yeni video ekle!" if left == 0 else "")
+        )
+        return True
+
+    async def post_story(self, u, path: Path, kind: str, thumb: Path | None):
+        w = self.workers.get(u)
+        if not w or not w.ready:
+            raise RuntimeError("Hesap giriş yapmamış")
+        try:
+            await self.ig(f"@{u} hikaye paylaşıyor", w.insta.upload_story, path, kind, thumb)
+        finally:
+            for f in (path, thumb):
+                if f:
+                    Path(f).unlink(missing_ok=True)
+
+    # ---------- istatistik ----------
+    async def collect_metrics(self, limit=3):
+        now = time.time()
+        done = 0
+        recent = self.db.posted(limit=200)
+        for p in recent:
+            if not p["posted_at"] or not p["media_pk"]:
+                continue
+            have = self.db.metrics(p["id"])
+            due = [cp for cp in CHECKPOINTS if cp not in have and now >= p["posted_at"] + cp * 3600]
+            if not due:
+                continue
+            w = self.workers.get(p["username"])
+            if not w or not w.ready:
+                continue
+            try:
+                stats = await self.ig(f"@{p['username']} istatistik okunuyor", w.insta.media_stats, p["media_pk"])
+            except Exception as e:  # noqa: BLE001
+                log.warning("İstatistik alınamadı (%s): %s", p["id"], e)
+                continue
+            # Bot kapalı kaldıysa kaçırılan ölçümlerden sadece en büyüğü kaydedilir
+            self.db.save_metric(p["id"], max(due), stats)
+            done += 1
+            self._dirty = True  # yeni veri: plan yeniden hesaplanır
+            if 24 in due:
+                self.notify(
+                    f"📊 @{p['username']} {fmt_time(p['posted_at'])} reels'i 24 saatte: "
+                    f"👁 {stats['views']}  ❤️ {stats['likes']}  💬 {stats['comments']}"
+                    + (f"  🔖 {stats['saves']}" if stats.get("saves") is not None else "")
+                    + (f"  ↗️ {stats['shares']}" if stats.get("shares") is not None else "")
+                )
+            if done >= limit:
+                break
+        return done
+
+    # ---------- ana döngü ----------
+    async def run(self):
+        self.loop = asyncio.get_running_loop()
+        # Yarıda kalmış paylaşım: Instagram'a gitmiş olabilir, tekrar atıp çift paylaşım yapma
+        for p in self.db.queue():
+            if p["status"] == "posting":
+                self.db.update_post(p["id"], status="failed",
+                                    error="Bot paylaşım sırasında yeniden başladı. Instagram'da paylaşılmış olabilir, kontrol et.")
+        self.sync()
+        last_plan = 0.0
+        while True:
+            replan = self._dirty or time.time() - last_plan > 300
+            if replan:
+                self._dirty = False
+                last_plan = time.time()
+            try:
+                await self.tick(replan)
+            except Exception:  # noqa: BLE001
+                log.exception("Döngü hatası")
+            self._wake.clear()
+            try:
+                await asyncio.wait_for(self._wake.wait(), TICK)
+            except asyncio.TimeoutError:
+                pass
+
+    async def tick(self, replan: bool):
+        now = time.time()
+        # 1) giriş
+        for u, w in list(self.workers.items()):
+            acc = self.db.account(u)
+            if not acc or not acc["active"] or w.ready or w.logging_in or w.blocked:
+                continue
+            if now >= w.next_login_at:
+                await self.login(u)
+                await asyncio.sleep(5)
+
+        # 2) plan
+        if replan:
+            await asyncio.to_thread(self.plan)
+
+        if not self.db.get("running"):
+            return
+
+        # 3) zamanı gelen paylaşım (turda bir tane)
+        if now - self.last_ig_post >= 10 * 60 or self.last_ig_post == 0:
+            for p in self.db.queue():
+                if p["status"] != "queued" or not p["planned_at"] or p["planned_at"] > now:
+                    continue
+                acc = self.db.account(p["username"])
+                if not acc or not acc["active"]:
+                    continue
+                if await self.publish(p):
+                    self.wake()
+                    break
+
+        # 4) istatistik
+        await self.collect_metrics()

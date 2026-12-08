@@ -1,0 +1,235 @@
+"""Instagram tarafı (instagrapi, şifreyle giriş). Metodlar senkron çalışır;
+engine bunları asyncio.to_thread ile ve tek tek (aynı anda tek işlem) çağırır."""
+import logging
+import threading
+from pathlib import Path
+from typing import Callable, Optional
+
+from instagrapi import Client
+from instagrapi.exceptions import (
+    BadPassword,
+    ChallengeRequired,
+    LoginRequired,
+    PleaseWaitFewMinutes,
+    TwoFactorRequired,
+)
+from instagrapi.mixins.challenge import ChallengeChoice
+
+log = logging.getLogger(__name__)
+
+
+class CodeWaiter:
+    """Panelden ya da /kod ile gelecek doğrulama kodunu bekler."""
+
+    def __init__(self):
+        self._event = threading.Event()
+        self._code: Optional[str] = None
+        self.waiting = False
+
+    def provide(self, code: str) -> bool:
+        if not self.waiting:
+            return False
+        self._code = code.strip()
+        self._event.set()
+        return True
+
+    def wait(self, timeout=300) -> Optional[str]:
+        self._event.clear()
+        self._code = None
+        self.waiting = True
+        try:
+            self._event.wait(timeout)
+            return self._code
+        finally:
+            self.waiting = False
+
+
+def explain(e: Exception) -> str:
+    """Instagram hatalarını anlaşılır Türkçeye çevirir."""
+    s = str(e)
+    if isinstance(e, BadPassword) or "password" in s.lower() and "incorrect" in s.lower():
+        return "Şifre yanlış"
+    if isinstance(e, PleaseWaitFewMinutes) or "wait a few minutes" in s.lower():
+        return "Instagram 'birkaç dakika bekle' dedi, çok sık işlem"
+    if isinstance(e, ChallengeRequired) or "challenge" in s.lower() or "checkpoint" in s.lower():
+        return "Instagram doğrulama istiyor: uygulamadan 'Bu bendim' de, sonra tekrar giriş yap"
+    if isinstance(e, LoginRequired):
+        return "Oturum düştü, tekrar giriş gerekiyor"
+    if "feedback_required" in s:
+        return "Instagram işlemi geçici olarak engelledi (feedback_required), bir süre bekle"
+    if "ProxyError" in s or "407" in s:
+        return "Proxy'ye bağlanılamadı"
+    return f"{type(e).__name__}: {s[:160]}"
+
+
+class Insta:
+    def __init__(self, username: str, password: str, session_file: Path,
+                 notify: Callable[[str], None], proxy: str = ""):
+        self.username = username
+        self.password = password
+        self.session_file = session_file
+        self.notify = notify
+        self.codes = CodeWaiter()
+        self.cl = Client()
+        self.cl.delay_range = [1, 3]
+        # Türkiye'den kullanılan bir telefon gibi: dil, ülke, saat dilimi
+        self.cl.set_locale("tr_TR")
+        self.cl.set_country("TR")
+        self.cl.set_country_code(90)
+        self.cl.set_timezone_offset(3 * 3600)
+        if proxy:
+            self.cl.set_proxy(proxy)
+        self.cl.challenge_code_handler = self._challenge_code_handler
+        self.logged_in = False
+
+    def set_proxy(self, proxy: str):
+        self.cl.set_proxy(proxy or None)
+        if not proxy:
+            self.cl.proxy = None
+
+    # ---------- giriş ----------
+    def _challenge_code_handler(self, username, choice):
+        where = "e-posta" if choice == ChallengeChoice.EMAIL else "SMS"
+        self.notify(
+            f"⚠️ @{self.username}: Instagram güvenlik kodu istiyor ({where}).\n"
+            f"Gelen kodu 5 dakika içinde panelden gir ya da yaz: /kod {self.username} 123456"
+        )
+        code = self.codes.wait()
+        if not code:
+            self.notify(f"⏰ @{self.username}: kod gelmedi, giriş iptal edildi.")
+            return False
+        return code
+
+    def login(self) -> bool:
+        """Kayıtlı oturum ve cihaz bilgisi korunur: hep aynı telefondan giriyormuş gibi görünür."""
+        if self.session_file.exists():
+            try:
+                self.cl.load_settings(self.session_file)
+            except Exception as e:  # noqa: BLE001
+                log.warning("@%s oturum dosyası okunamadı: %s", self.username, e)
+        self.cl.relogin_attempt = 0
+        try:
+            self.cl.login(self.username, self.password)
+        except TwoFactorRequired:
+            self.notify(
+                f"🔐 @{self.username}: iki adımlı doğrulama kodu gerekli.\n"
+                f"Kodu panelden gir ya da yaz: /kod {self.username} 123456"
+            )
+            code = self.codes.wait()
+            if not code:
+                self.notify(f"⏰ @{self.username}: kod gelmedi, giriş iptal edildi.")
+                return False
+            self.cl.login(self.username, self.password, verification_code=code)
+        self._save()
+        self.logged_in = True
+        return True
+
+    def _save(self):
+        self.session_file.parent.mkdir(parents=True, exist_ok=True)
+        self.cl.dump_settings(self.session_file)
+
+    def _call(self, fn, *args, **kwargs):
+        """Oturum düşmüşse bir kez yeniden girip tekrar dener."""
+        try:
+            result = fn(*args, **kwargs)
+        except LoginRequired:
+            log.info("@%s oturum düştü, tekrar giriliyor", self.username)
+            self.logged_in = False
+            self.login()
+            result = fn(*args, **kwargs)
+        self._save()
+        return result
+
+    # ---------- paylaşım ----------
+    def upload_reel(self, video: Path, caption: str, thumb: Optional[Path]):
+        return self._call(self.cl.clip_upload, Path(video), caption, thumbnail=Path(thumb) if thumb else None)
+
+    def upload_story(self, path: Path, kind: str, thumb: Optional[Path] = None):
+        if kind == "video":
+            return self._call(self.cl.video_upload_to_story, Path(path), thumbnail=Path(thumb) if thumb else None)
+        return self._call(self.cl.photo_upload_to_story, Path(path))
+
+    # ---------- profil ----------
+    def profile(self) -> dict:
+        u = self._call(self.cl.user_info, self.cl.user_id)
+        acc = self._call(self.cl.account_info)
+        return {
+            "full_name": acc.full_name,
+            "biography": acc.biography or "",
+            "external_url": acc.external_url or "",
+            "pic": str(acc.profile_pic_url),
+            "is_private": acc.is_private,
+            "is_business": bool(u.is_business),
+            "account_type": u.account_type,  # 1 kişisel, 2 işletme, 3 içerik üreticisi
+            "followers": u.follower_count,
+            "following": u.following_count,
+            "posts": u.media_count,
+        }
+
+    def edit_profile(self, full_name=None, biography=None, external_url=None):
+        data = {}
+        if full_name is not None:
+            data["full_name"] = full_name
+        if external_url is not None:
+            data["external_url"] = external_url
+        if data:
+            self._call(self.cl.account_edit, **data)
+        if biography is not None:
+            self._call(self.cl.account_set_biography, biography)
+
+    def change_picture(self, path: Path):
+        return self._call(self.cl.account_change_picture, Path(path))
+
+    def make_professional(self, kind: str):
+        if kind == "business":
+            return self._call(self.cl.account_convert_to_business)
+        return self._call(self.cl.account_convert_to_creator)
+
+    def set_public(self):
+        return self._call(self.cl.account_set_public)
+
+    # ---------- istatistik ----------
+    def media_stats(self, media_pk: str) -> dict:
+        m = self._call(self.cl.media_info, media_pk, use_cache=False)
+        stats = {
+            "views": int(m.play_count or m.view_count or 0),
+            "likes": int(m.like_count or 0),
+            "comments": int(m.comment_count or 0),
+        }
+        # Profesyonel hesapta kaydetme / paylaşım / erişim de gelir
+        try:
+            ins = self.cl.insights_media(media_pk)
+            found = _find_counts(ins)
+            for key in ("saves", "shares", "reach"):
+                if key in found:
+                    stats[key] = found[key]
+            if found.get("plays"):
+                stats["views"] = max(stats["views"], found["plays"])
+        except Exception as e:  # noqa: BLE001
+            log.debug("@%s insights alınamadı: %s", self.username, e)
+        return stats
+
+
+_KEYS = {
+    "saves": ("save_count", "saves", "saved_count"),
+    "shares": ("share_count", "shares", "shares_count"),
+    "reach": ("reach_count", "reach", "accounts_reached"),
+    "plays": ("play_count", "plays", "video_view_count", "ig_reels_aggregated_all_plays_count"),
+}
+
+
+def _find_counts(obj, out=None) -> dict:
+    """Instagram'ın iç içe insights cevabında sayıları bulur (yapısı sık değişiyor)."""
+    out = {} if out is None else out
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                for name, keys in _KEYS.items():
+                    if k in keys and name not in out:
+                        out[name] = int(v)
+            else:
+                _find_counts(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _find_counts(v, out)
+    return out

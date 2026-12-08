@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Reels Zamanlayıcı</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, #f2f2f7);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
+    --text: var(--tg-theme-text-color, #111114);
+    --hint: var(--tg-theme-hint-color, #8e8e93);
+    --link: var(--tg-theme-link-color, #2f80ed);
+    --accent: var(--tg-theme-button-color, #7c4dff);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --sep: color-mix(in srgb, var(--hint) 22%, transparent);
+    --soft: color-mix(in srgb, var(--hint) 12%, transparent);
+    --danger: var(--tg-theme-destructive-text-color, #ff3b30);
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --grad: linear-gradient(135deg, #6d28d9 0%, #c026d3 45%, #f43f5e 75%, #f59e0b 100%);
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  body { padding: 12px 12px calc(28px + env(safe-area-inset-bottom)); }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  input, textarea { font: inherit; color: var(--text); }
+  svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+  /* Hero */
+  .hero { position: relative; overflow: hidden; border-radius: 24px; padding: 18px; color: #fff;
+    background: var(--grad); box-shadow: 0 10px 30px -12px rgba(192, 38, 211, .55); }
+  .hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px;
+    border-radius: 50%; background: rgba(255,255,255,.12); }
+  .hero::before { content: ""; position: absolute; right: 40px; bottom: -90px; width: 160px; height: 160px;
+    border-radius: 50%; background: rgba(255,255,255,.08); }
+  .hero-top { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+  .logo { width: 44px; height: 44px; border-radius: 14px; background: rgba(255,255,255,.2);
+    display: grid; place-items: center; backdrop-filter: blur(6px); }
+  .logo svg { width: 24px; height: 24px; }
+  .hero h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.2px; }
+  .hero .sub { font-size: 13px; opacity: .85; display: flex; align-items: center; gap: 5px; }
+  .hero .sub svg { width: 14px; height: 14px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; background: rgba(255,255,255,.22); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+  .dot.live { background: #4ade80; box-shadow: 0 0 0 0 rgba(74,222,128,.7); animation: pulse 1.8s infinite; }
+  .dot.warn { background: #fde047; } .dot.off { background: rgba(255,255,255,.55); }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(74,222,128,0); } 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); } }
+  .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; position: relative; z-index: 1; }
+  .hbtn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 14px;
+    font-weight: 600; background: rgba(255,255,255,.2); color: #fff; transition: transform .12s, background .2s; }
+  .hbtn.primary { background: #fff; color: #9d174d; }
+  .hbtn:active { transform: scale(.97); }
+  .hbtn .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+  .stat { background: var(--card); border-radius: var(--radius); padding: 14px; }
+  .stat .label { display: flex; align-items: center; gap: 6px; color: var(--hint); font-size: 12.5px; font-weight: 500; }
+  .stat .label svg { width: 16px; height: 16px; }
+  .stat .value { font-size: 24px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+  .stat .value small { font-size: 14px; color: var(--hint); font-weight: 600; }
+  .bar { height: 6px; border-radius: 3px; background: var(--soft); margin-top: 8px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 3px; background: var(--grad); transition: width .4s; }
+
+  /* Alerts */
+  .alert { display: flex; gap: 12px; align-items: flex-start; border-radius: var(--radius); padding: 14px;
+    margin-bottom: 12px; background: var(--card); border: 1.5px solid var(--warn); }
+  .alert.danger { border-color: var(--danger); }
+  .alert .ic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .alert.danger .ic { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+  .alert b { display: block; margin-bottom: 2px; }
+  .alert p { margin: 0; color: var(--hint); font-size: 13.5px; }
+  .alert .row { margin-top: 10px; }
+
+  /* Tabs */
+  .tabs { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    padding: 4px; border-radius: 14px; background: var(--card); margin-bottom: 12px;
+    box-shadow: 0 4px 16px -10px rgba(0,0,0,.25); }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 10px;
+    font-size: 11.5px; font-weight: 600; color: var(--hint); transition: background .2s, color .2s; }
+  .tab svg { width: 19px; height: 19px; }
+  .tab.on { background: var(--soft); color: var(--text); }
+  .tab.on svg { color: #c026d3; }
+
+  /* Sections */
+  .card { background: var(--card); border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
+  .card-h { padding: 14px 16px 6px; font-size: 13px; font-weight: 600; color: var(--hint);
+    text-transform: uppercase; letter-spacing: .4px; display: flex; justify-content: space-between; }
+  .pad { padding: 12px 16px 16px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .field { flex: 1; min-width: 0; height: 46px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--sep);
+    background: var(--bg); outline: none; transition: border-color .2s; }
+  textarea.field { height: auto; min-height: 92px; padding: 12px 14px; resize: none; line-height: 1.45; }
+  .field:focus { border-color: #c026d3; }
+  .btn { height: 46px; padding: 0 18px; border-radius: 12px; font-weight: 600; display: inline-flex; align-items: center;
+    justify-content: center; gap: 6px; background: var(--grad); color: #fff; transition: transform .12s, opacity .2s; }
+  .btn:active { transform: scale(.97); } .btn:disabled { opacity: .5; }
+  .btn.block { width: 100%; margin-top: 10px; }
+  .btn.ghost { background: var(--soft); color: var(--text); }
+  .hint { color: var(--hint); font-size: 12.5px; margin-top: 8px; display: flex; gap: 6px; }
+  .hint svg { width: 15px; height: 15px; margin-top: 1px; }
+
+  .list > .item { display: flex; align-items: center; gap: 12px; padding: 11px 16px; position: relative; }
+  .list > .item + .item::before { content: ""; position: absolute; top: 0; left: 68px; right: 0; height: 1px; background: var(--sep); }
+  .avatar { width: 42px; height: 42px; border-radius: 50%; padding: 2px; background: var(--grad); flex-shrink: 0; }
+  .avatar span { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center;
+    background: var(--card); font-weight: 700; font-size: 16px; text-transform: uppercase; border: 2px solid var(--card); }
+  .avatar.off { background: var(--sep); }
+  .meta { flex: 1; min-width: 0; }
+  .meta .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .desc { font-size: 12.5px; color: var(--hint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .desc.err { color: var(--danger); }
+  .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 7px;
+    border-radius: 6px; margin-right: 4px; vertical-align: 1px; }
+  .tag.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+  .tag.wait { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .tag.off { background: var(--soft); color: var(--hint); }
+  .iconbtn { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--hint); }
+  .iconbtn:active { background: var(--soft); }
+  .iconbtn.del:active { color: var(--danger); }
+
+  .switch { position: relative; width: 46px; height: 28px; border-radius: 14px; background: var(--sep);
+    transition: background .2s; flex-shrink: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: transform .2s; }
+  .switch.on { background: var(--ok); } .switch.on::after { transform: translateX(18px); }
+
+  .num { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0;
+    background: var(--soft); font-size: 13px; font-weight: 700; color: var(--hint); }
+  .ctext { flex: 1; min-width: 0; word-break: break-word; }
+
+  .act { display: flex; gap: 12px; padding: 12px 16px; position: relative; }
+  .act + .act::before { content: ""; position: absolute; top: 0; left: 68px; right: 0; height: 1px; background: var(--sep); }
+  .bubble { margin-top: 5px; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: var(--soft);
+    font-size: 14px; word-break: break-word; }
+  .act .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .act .time { font-size: 12px; color: var(--hint); white-space: nowrap; }
+  .open { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; color: var(--link);
+    font-size: 13px; font-weight: 600; }
+  .open svg { width: 14px; height: 14px; }
+
+  .empty { text-align: center; padding: 30px 20px 34px; color: var(--hint); }
+  .empty .eic { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 20px; display: grid; place-items: center;
+    background: var(--soft); color: #c026d3; }
+  .empty .eic svg { width: 30px; height: 30px; }
+  .empty b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
+
+  .set { padding: 14px 16px; }
+  .set + .set { border-top: 1px solid var(--sep); }
+  .set-h { display: flex; justify-content: space-between; align-items: center; }
+  .set-h b { font-weight: 600; } .set-h .desc { font-size: 12.5px; color: var(--hint); }
+  .stepper { display: flex; align-items: center; gap: 2px; background: var(--soft); border-radius: 12px; padding: 3px; }
+  .stepper button { width: 34px; height: 32px; border-radius: 9px; font-size: 20px; font-weight: 500; }
+  .stepper button:active { background: var(--card); }
+  .stepper output { min-width: 46px; text-align: center; font-weight: 700; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { padding: 6px 12px; border-radius: 999px; background: var(--soft); font-size: 13px; font-weight: 600; }
+  .chip.on { background: var(--grad); color: #fff; }
+
+  .acc-card { display: flex; align-items: center; gap: 12px; }
+  .codebox { display: flex; gap: 8px; margin-top: 10px; }
+  .codebox .field { letter-spacing: 6px; font-size: 20px; font-weight: 700; text-align: center; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 30px);
+    background: rgba(28,28,30,.94); color: #fff; padding: 11px 16px; border-radius: 14px; font-size: 14px; font-weight: 500;
+    display: flex; align-items: center; gap: 8px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 50;
+    max-width: calc(100% - 32px); box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast svg { width: 18px; height: 18px; }
+
+  .skeleton { height: 64px; margin: 8px 16px; border-radius: 12px;
+    background: linear-gradient(90deg, var(--soft) 25%, color-mix(in srgb, var(--hint) 20%, transparent) 50%, var(--soft) 75%);
+    background-size: 200% 100%; animation: sh 1.2s infinite; }
+  @keyframes sh { to { background-position: -200% 0; } }
+  .fatal { text-align: center; padding: 60px 24px; color: var(--hint); }
+  .fatal b { display: block; color: var(--text); font-size: 17px; margin: 12px 0 6px; }
+  .tabs { grid-template-columns: repeat(5, 1fr); }
+  .tab { font-size: 10.5px; }
+  .form-grid { display: grid; gap: 8px; }
+  .igcard { padding: 12px 16px; position: relative; }
+  .igcard + .igcard { border-top: 1px solid var(--sep); }
+  .igcard .head { display: flex; align-items: center; gap: 12px; }
+  .igcard .more { margin-top: 12px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+  .igcard .more .row .btn { flex-shrink: 0; }
+  .igcard .btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .igcard .btns .btn { height: 40px; padding: 0 8px; font-size: 13.5px; }
+  .btn.danger { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .usage { height: 4px; border-radius: 2px; background: var(--soft); margin-top: 6px; overflow: hidden; max-width: 160px; }
+  .usage > i { display: block; height: 100%; background: var(--grad); }
+  .desc.err { color: var(--danger); }
+  .tag.err { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .tag.blue { background: color-mix(in srgb, var(--link) 15%, transparent); color: var(--link); }
+  .reelgrp { padding: 14px 16px; }
+  .reelgrp + .reelgrp { border-top: 1px solid var(--sep); }
+  .reelgrp .gh { display: flex; align-items: center; gap: 10px; }
+  .reelgrp .gh .meta .desc { white-space: normal; }
+  .cm { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; }
+  .cm .who { font-size: 12px; font-weight: 600; color: var(--hint); white-space: nowrap; padding-top: 7px; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+  .cm .bubble { margin: 0; flex: 1; }
+  .codealert { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  .codealert b { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 35%; margin: 0; }
+  .codealert .field { height: 42px; letter-spacing: 4px; font-weight: 700; text-align: center; }
+  .codealert .btn { height: 42px; }
+  .ptest { border-radius: 12px; padding: 10px 12px; font-size: 13px; background: var(--soft); line-height: 1.5; }
+  .ptest.ok { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+  .ptest.bad { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+  .ptest b { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  .ptest b svg { width: 17px; height: 17px; }
+  .ptest .k { color: var(--hint); }
+  .ptest .warn { color: var(--warn); font-weight: 600; }
+  .ptest .okc { color: var(--ok); font-weight: 600; }
+  .ptest .badc { color: var(--danger); font-weight: 600; }
+  .proxyrow { display: flex; gap: 8px; }
+  .proxyrow .field { flex: 1; }
+  .proxyrow .btn { flex-shrink: 0; padding: 0 14px; }
+  [hidden] { display: none !important; }
+  .fade { animation: fade .25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+  /* --- Reels Zamanlayıcı ek stiller --- */
+  .stat .value.sm { font-size: 18px; }
+  .post { display: flex; gap: 12px; padding: 12px 16px; position: relative; align-items: flex-start; }
+  .post + .post::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--sep); }
+  .post .th { width: 54px; height: 86px; border-radius: 10px; object-fit: cover; background: var(--soft); flex-shrink: 0; }
+  .post .meta .cap { font-size: 13px; color: var(--hint); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; word-break: break-word; }
+  .post .when { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .post .acts { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .post .acts button { font-size: 12.5px; font-weight: 600; padding: 5px 10px; border-radius: 8px; background: var(--soft); }
+  .post .acts button.red { color: var(--danger); }
+  .mrow { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; margin-top: 6px; color: var(--text); }
+  .mrow span { white-space: nowrap; }
+  .daysep { padding: 10px 16px 2px; font-size: 12px; font-weight: 700; color: var(--hint); text-transform: uppercase; letter-spacing: .4px; }
+
+  .upl { border: 2px dashed var(--sep); border-radius: 14px; padding: 18px; text-align: center; color: var(--hint); position: relative; }
+  .upl input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upl.has { border-style: solid; border-color: #c026d3; color: var(--text); }
+  .upl svg { width: 28px; height: 28px; color: #c026d3; }
+  .prog { height: 8px; border-radius: 4px; background: var(--soft); overflow: hidden; margin-top: 10px; }
+  .prog > i { display: block; height: 100%; width: 0; background: var(--grad); transition: width .2s; }
+  select.field { appearance: none; -webkit-appearance: none; }
+  .counter { text-align: right; font-size: 11.5px; color: var(--hint); margin-top: -4px; }
+
+  .heat { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; align-items: end; height: 120px; margin-top: 10px; }
+  .heat > div { border-radius: 4px 4px 2px 2px; background: var(--grad); min-height: 3px; position: relative; opacity: .35; transition: height .4s; }
+  .heat > div.best { opacity: 1; }
+  .heat > div.quiet { background: var(--sep); opacity: 1; }
+  .hlabels { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; font-size: 9.5px; color: var(--hint); text-align: center; margin-top: 4px; }
+  .best-hours { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .best-hours .bh { padding: 8px 12px; border-radius: 12px; background: var(--soft); font-weight: 700; }
+  .best-hours .bh small { display: block; font-size: 11px; color: var(--hint); font-weight: 600; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; background: var(--soft); border-radius: 11px; }
+  .seg button { padding: 7px; border-radius: 9px; font-weight: 600; font-size: 13px; color: var(--hint); }
+  .seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  table.pt { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.pt th { text-align: left; color: var(--hint); font-weight: 600; padding: 6px 4px; border-bottom: 1px solid var(--sep); }
+  table.pt td { padding: 7px 4px; border-bottom: 1px solid var(--sep); white-space: nowrap; }
+  table.pt td.num2 { text-align: right; } table.pt th.num2 { text-align: right; }
+  .tw { overflow-x: auto; padding: 0 12px 12px; }
+
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .sheet-bg.show { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: var(--bg); border-radius: 22px 22px 0 0;
+    max-height: 92vh; overflow-y: auto; transform: translateY(calc(100% + 40px)); visibility: hidden; transition: transform .25s ease, visibility .25s; padding: 8px 12px calc(20px + env(safe-area-inset-bottom)); }
+  .sheet.show { transform: translateY(0); visibility: visible; }
+  .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--sep); margin: 4px auto 10px; }
+  .sheet h2 { font-size: 18px; margin: 4px 4px 12px; display: flex; align-items: center; gap: 10px; }
+  .prof { display: flex; gap: 14px; align-items: center; padding: 14px 16px; }
+  .prof img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: var(--soft); }
+  .prof .nums { display: flex; gap: 14px; margin-top: 4px; font-size: 13px; }
+  .prof .nums b { display: block; font-size: 16px; }
+  .btn.sm { height: 40px; font-size: 14px; padding: 0 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .note { font-size: 12.5px; color: var(--hint); line-height: 1.45; }
+  .note b { color: var(--text); }
+  .warnbox { border-radius: 12px; padding: 10px 12px; font-size: 13px; background: color-mix(in srgb, var(--warn) 14%, transparent); }
+</style>
+</head>
+<body>
+
+<!-- İkonlar (Lucide, ISC lisansı) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-reel" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M2 8h20M8.5 2l3 6M15 2l3 6"/><path d="m10 12 5 3-5 3z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m6 3 14 9-14 9z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+</svg>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+  <symbol id="i-story" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="4 2.5"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="i-brief" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</svg>
+
+<div id="app">
+  <div class="hero">
+    <div class="hero-top">
+      <div class="logo"><svg><use href="#i-reel"/></svg></div>
+      <div style="flex:1;min-width:0">
+        <h1>Reels Zamanlayıcı</h1>
+        <div class="sub"><svg><use href="#i-clock"/></svg><span id="heroSub">yükleniyor…</span></div>
+      </div>
+      <div class="pill" id="statusPill"><i class="dot off"></i><span>…</span></div>
+    </div>
+    <div class="hero-actions">
+      <button class="hbtn primary" id="toggleBtn"><svg><use href="#i-pause"/></svg><span>Durdur</span></button>
+      <button class="hbtn" id="goUpload"><svg><use href="#i-upload"/></svg><span>Video ekle</span></button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="label"><svg><use href="#i-calendar"/></svg>Bugün paylaşılan</div>
+      <div class="value" id="sToday">–</div><div class="bar"><i id="sTodayBar" style="width:0"></i></div></div>
+    <div class="stat"><div class="label"><svg><use href="#i-reel"/></svg>Sırada</div>
+      <div class="value" id="sQueue">–</div></div>
+    <div class="stat"><div class="label"><svg><use href="#i-clock"/></svg>Sonraki paylaşım</div>
+      <div class="value sm" id="sNext">–</div></div>
+    <div class="stat"><div class="label"><svg><use href="#i-chart"/></svg>Analiz öğrenme</div>
+      <div class="value" id="sLearn">–</div><div class="bar"><i id="sLearnBar" style="width:0"></i></div></div>
+  </div>
+
+  <div id="alerts"></div>
+
+  <nav class="tabs">
+    <button class="tab on" data-tab="home"><svg><use href="#i-home"/></svg>Plan</button>
+    <button class="tab" data-tab="videos"><svg><use href="#i-reel"/></svg>Videolar</button>
+    <button class="tab" data-tab="accounts"><svg><use href="#i-user"/></svg>Hesaplar</button>
+    <button class="tab" data-tab="analysis"><svg><use href="#i-chart"/></svg>Analiz</button>
+    <button class="tab" data-tab="settings"><svg><use href="#i-settings"/></svg>Ayarlar</button>
+  </nav>
+
+  <!-- PLAN -->
+  <section data-page="home" class="fade">
+    <div class="card">
+      <div class="card-h"><span>Paylaşım planı</span><span id="planCount"></span></div>
+      <div id="planList"><div class="skeleton"></div><div class="skeleton"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-h">Son paylaşılanlar</div>
+      <div id="doneList"></div>
+    </div>
+  </section>
+
+  <!-- VİDEOLAR -->
+  <section data-page="videos" hidden class="fade">
+    <div class="card">
+      <div class="card-h">Yeni reels ekle</div>
+      <div class="pad form-grid">
+        <select class="field" id="upAcc"></select>
+        <label class="upl" id="upBox">
+          <input type="file" id="upFile" accept="video/*">
+          <svg><use href="#i-upload"/></svg>
+          <div id="upName"><b>Video seç</b><br><span style="font-size:12.5px">MP4 / MOV, dikey 9:16 önerilir</span></div>
+        </label>
+        <textarea class="field" id="upCap" maxlength="2200" placeholder="Açıklama ve hashtag'ler…"></textarea>
+        <div class="counter"><span id="upCapN">0</span>/2200</div>
+        <div class="row">
+          <span class="note" style="flex:1">Kapak karesi (saniye)</span>
+          <input class="field" id="upCover" type="number" min="0" step="0.5" value="1" style="max-width:90px;flex:none">
+        </div>
+        <button class="btn block" id="upBtn" style="margin-top:2px"><svg><use href="#i-plus"/></svg>Sıraya ekle</button>
+        <div class="prog" id="upProg" hidden><i></i></div>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Saatini bot seçer: hesabın en iyi saatine, yoğunluk başlamadan birkaç dakika önceye koyar. İstersen "Şimdi paylaş" ile beklemeden de atabilirsin.</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><span>Sıra</span><span id="queueCount"></span></div>
+      <div id="queueList"></div>
+    </div>
+  </section>
+
+  <!-- HESAPLAR -->
+  <section data-page="accounts" hidden class="fade">
+    <div class="card">
+      <div class="card-h"><span>Instagram hesapları</span><span id="accCount"></span></div>
+      <div class="list" id="accList"></div>
+    </div>
+    <div class="card">
+      <div class="card-h">Hesap ekle</div>
+      <div class="pad form-grid">
+        <input class="field" id="addUser" placeholder="Kullanıcı adı" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <input class="field" id="addPass" type="password" placeholder="Şifre" autocomplete="new-password">
+        <div class="row">
+          <span class="note" style="flex:1">İlk paylaşımı kaç saat sonra başlat?</span>
+          <input class="field" id="addStart" type="number" min="0" max="336" value="24" style="max-width:90px;flex:none">
+        </div>
+        <button class="btn block" id="addBtn" style="margin-top:2px"><svg><use href="#i-plus"/></svg>Hesabı ekle</button>
+        <div class="note">💡 <b>Yeni hesapsa:</b> eklemeden önce ve ilk gün hesabı <b>telefonundan kendin</b> normal kullan: profil resmi, biyografi, birkaç Reels izle, birkaç kişiyi takip et. Bot ilk paylaşımı yukarıdaki süre dolunca yapar. Şifre sunucuda şifreli saklanır.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ANALİZ -->
+  <section data-page="analysis" hidden class="fade">
+    <div class="card">
+      <div class="pad">
+        <div class="chips" id="anAcc" style="margin-top:0"></div>
+        <div style="margin-top:12px"><b id="anPhase">…</b></div>
+        <div class="bar" style="height:8px"><i id="anBar" style="width:0"></i></div>
+        <div class="note" style="margin-top:6px" id="anNote"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><span>Saat puanları</span></div>
+      <div class="pad">
+        <div class="seg" id="anSeg"><button class="on" data-k="weekday">Hafta içi</button><button data-k="weekend">Hafta sonu</button></div>
+        <div class="heat" id="anHeat"></div>
+        <div class="hlabels" id="anLabels"></div>
+        <div class="best-hours" id="anBest"></div>
+        <div class="note" style="margin-top:12px">Her video 1, 3, 6, 24 ve 48. saatte ölçülür. Puan = izlenme + etkileşim (kaydetme ve paylaşım en ağır). Hesap büyüdükçe izlenmeler artacağı için her video, aynı dönemdeki diğer videolarınla karşılaştırılır. Böylece "hangi saat daha iyi" sorusu adil ölçülür. Gri çubuklar: paylaşım yapılmayan gece saatleri.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h">Video performansı</div>
+      <div class="tw"><table class="pt" id="anTable"></table></div>
+    </div>
+  </section>
+
+  <!-- AYARLAR -->
+  <section data-page="settings" hidden class="fade">
+    <div class="card">
+      <div class="card-h">Proxy (tüm hesaplar için tek)</div>
+      <div class="pad form-grid">
+        <div class="note">Şu an: <b id="pxNow">–</b></div>
+        <div class="proxyrow">
+          <input class="field" id="pxInput" placeholder="ip:port:kullanıcı:şifre" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button class="btn ghost" id="pxTest"><svg><use href="#i-activity"/></svg>Test</button>
+        </div>
+        <div id="pxResult" hidden></div>
+        <div class="grid2">
+          <button class="btn" id="pxSave"><svg><use href="#i-check"/></svg>Kaydet</button>
+          <button class="btn ghost" id="pxClear"><svg><use href="#i-x"/></svg>Kaldır</button>
+        </div>
+        <div class="note">Türkiye'den <b>sabit IP'li</b> (statik / sticky) bir proxy kullan. Bütün hesaplar bu proxy ile çalışır. Proxy'yi sık değiştirme, Instagram her değişimde yeni konumdan giriş görür. Biçimler: ip:port:kullanıcı:şifre, kullanıcı:şifre@ip:port, http://… veya socks5://…</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h">Paylaşım ayarları</div>
+      <div id="setList"></div>
+    </div>
+  </section>
+</div>
+
+<!-- Alt sayfa (hesap detayı / video düzenleme) -->
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+
+<div class="toast" id="toast"><svg><use href="#i-check"/></svg><span></span></div>
+<script>
+const tg = window.Telegram?.WebApp;
+tg?.ready(); tg?.expand();
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const haptic = (k = "light") => tg?.HapticFeedback?.impactOccurred?.(k);
+const notify = k => tg?.HapticFeedback?.notificationOccurred?.(k);
+let S = null, AN = null, anAcc = "", anKey = "weekday", sheetFor = null;
+
+// ---------- API ----------
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    method: opts.method || "GET",
+    headers: { "Content-Type": "application/json", "X-Init-Data": tg?.initData || "" },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || `Hata ${res.status}`); e.status = res.status; throw e; }
+  return data;
+}
+const post = (p, b = {}) => api(p, { method: "POST", body: b });
+const del = p => api(p, { method: "DELETE" });
+
+function upload(path, form, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", path);
+    x.setRequestHeader("X-Init-Data", tg?.initData || "");
+    x.upload.onprogress = e => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    x.onload = () => {
+      let d = {}; try { d = JSON.parse(x.responseText); } catch {}
+      x.status < 300 ? resolve(d) : reject(new Error(d.error || `Hata ${x.status}`));
+    };
+    x.onerror = () => reject(new Error("Bağlantı hatası"));
+    x.send(form);
+  });
+}
+
+let toastT;
+function toast(msg, kind = "ok") {
+  const t = $("#toast");
+  t.querySelector("span").textContent = msg;
+  t.querySelector("use").setAttribute("href", kind === "ok" ? "#i-check" : "#i-alert");
+  t.classList.add("show"); clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove("show"), 2800);
+  notify(kind === "ok" ? "success" : "error");
+}
+const confirmBox = msg => new Promise(r => tg?.showConfirm ? tg.showConfirm(msg, r) : r(confirm(msg)));
+async function act(btn, fn, okMsg) {
+  if (btn) btn.disabled = true;
+  try { const r = await fn(); if (okMsg) toast(okMsg); await load(); return r; }
+  catch (e) { toast(e.message, "err"); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+// ---------- zaman ----------
+const DAYS = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+const pad = n => String(n).padStart(2, "0");
+// Saatler her zaman Türkiye saatiyle gösterilir (telefonun saat dilimi farklı olsa da)
+const IST = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" });
+const WD = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+function ist(ts) {
+  const o = Object.fromEntries(IST.formatToParts(new Date(ts * 1000)).map(x => [x.type, x.value]));
+  return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour % 24, mi: +o.minute, wd: WD[o.weekday] };
+}
+function dayName(ts) {
+  const a = ist(ts), t = ist(Date.now() / 1000);
+  const diff = Math.round((Date.UTC(a.y, a.m - 1, a.d) - Date.UTC(t.y, t.m - 1, t.d)) / 864e5);
+  return diff === 0 ? "Bugün" : diff === 1 ? "Yarın" : diff === -1 ? "Dün" : `${pad(a.d)}.${pad(a.m)} ${DAYS[a.wd]}`;
+}
+const hm = ts => { const a = ist(ts); return `${pad(a.h)}:${pad(a.mi)}`; };
+const fmtTs = ts => ts ? `${dayName(ts)} ${hm(ts)}` : "–";
+function left(sec) {
+  if (sec <= 0) return "şimdi";
+  if (sec < 3600) return `${Math.ceil(sec / 60)} dk`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)} sa ${Math.round((sec % 3600) / 60)} dk`;
+  return `${Math.floor(sec / 86400)} gün`;
+}
+const n = v => v == null ? "–" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e4 ? Math.round(v / 1e3) + "B" : v >= 1e3 ? (v / 1e3).toFixed(1) + "B" : v;
+
+// ---------- sekmeler ----------
+$$(".tab").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(name) {
+  haptic("soft");
+  $$(".tab").forEach(x => x.classList.toggle("on", x.dataset.tab === name));
+  $$("section[data-page]").forEach(s => s.hidden = s.dataset.page !== name);
+  if (name === "analysis") loadAnalysis();
+}
+$("#goUpload").onclick = () => showTab("videos");
+
+// ---------- yükle & çiz ----------
+async function load() {
+  try { S = await api("/api/state"); render(); }
+  catch (e) {
+    if (e.status === 401 || e.status === 403) {
+      $("#app").innerHTML = `<div class="fatal"><svg style="width:48px;height:48px"><use href="#i-lock"/></svg><b>Erişim yok</b>${esc(e.message)}</div>`;
+    }
+  }
+}
+
+function render() {
+  const accs = S.accounts;
+  const ready = accs.filter(a => a.status === "ready").length;
+  const queued = S.queue.filter(p => p.status === "queued");
+  $("#heroSub").textContent = accs.length ? `${accs.length} hesap · ${ready} bağlı` : "henüz hesap yok";
+  const pill = $("#statusPill");
+  const st = !S.running ? ["Durduruldu", "off"] : S.busy ? ["İşlem yapıyor", "warn"] : !accs.length ? ["Hesap yok", "warn"]
+    : !ready ? ["Giriş bekleniyor", "warn"] : ["Çalışıyor", "live"];
+  pill.innerHTML = `<i class="dot ${st[1]}"></i><span>${st[0]}</span>`;
+  $("#toggleBtn").innerHTML = S.running ? `<svg><use href="#i-pause"/></svg><span>Durdur</span>` : `<svg><use href="#i-play"/></svg><span>Başlat</span>`;
+
+  const today = accs.reduce((s, a) => s + a.today, 0), target = accs.filter(a => a.active).reduce((s, a) => s + a.per_day, 0);
+  $("#sToday").innerHTML = `${today}<small> / ${target}</small>`;
+  $("#sTodayBar").style.width = target ? Math.min(100, today / target * 100) + "%" : 0;
+  $("#sQueue").innerHTML = `${queued.length}<small> video</small>`;
+  const next = queued.filter(p => p.planned_at).sort((a, b) => a.planned_at - b.planned_at)[0];
+  $("#sNext").textContent = next ? `${hm(next.planned_at)} · ${left(next.planned_at - Date.now() / 1000)}` : "–";
+
+  renderAlerts(); renderPlan(); renderDone(); renderQueue(); renderAccounts(); renderSettings();
+  if (sheetFor?.type === "acc") { const a = S.accounts.find(x => x.username === sheetFor.u); if (a) updateAccSheetHead(a); }
+  if (!AN) loadAnalysis(true);
+}
+
+function renderAlerts() {
+  const out = [];
+  for (const u of S.waiting_codes) {
+    out.push(`<div class="alert"><div class="ic"><svg><use href="#i-key"/></svg></div><div style="flex:1;min-width:0">
+      <b>@${esc(u)} doğrulama kodu bekliyor</b><p>Instagram'ın SMS / e-posta ile gönderdiği kodu gir.</p>
+      <div class="codealert"><input class="field" inputmode="numeric" maxlength="8" placeholder="123456" data-code="${esc(u)}">
+      <button class="btn" data-sendcode="${esc(u)}">Gönder</button></div></div></div>`);
+  }
+  for (const a of S.accounts) {
+    if (a.status === "error" && !S.waiting_codes.includes(a.username)) {
+      out.push(`<div class="alert danger"><div class="ic"><svg><use href="#i-alert"/></svg></div><div style="flex:1;min-width:0">
+        <b>@${esc(a.username)} bağlı değil</b><p>${esc(a.error)}${a.login_left && !a.blocked ? ` · ${left(a.login_left)} sonra tekrar denenecek` : ""}</p>
+        <div class="row"><button class="btn sm" data-login="${esc(a.username)}">Tekrar giriş yap</button></div></div></div>`);
+    }
+    if (a.active && a.status === "ready" && a.queued === 0) {
+      out.push(`<div class="alert"><div class="ic"><svg><use href="#i-reel"/></svg></div><div><b>@${esc(a.username)} sırası boş</b>
+        <p>Paylaşım yapılamıyor, yeni video ekle.</p></div></div>`);
+    }
+  }
+  if (S.accounts.length && !S.proxy) {
+    out.push(`<div class="alert"><div class="ic"><svg><use href="#i-globe"/></svg></div><div><b>Proxy eklenmedi</b>
+      <p>Hesaplar sunucunun IP'siyle bağlanıyor. Türkiye proxy'si eklemek için Ayarlar sekmesine git.</p></div></div>`);
+  }
+  const html = out.join("");
+  const box = $("#alerts");
+  if (box.dataset.h !== html && !box.contains(document.activeElement)) { box.innerHTML = html; box.dataset.h = html; }
+}
+
+function postCard(p, opts = {}) {
+  const d = p.planned_at || null;
+  let when;
+  if (p.status === "posted") when = `✅ ${fmtTs(p.posted_at)}`;
+  else if (p.status === "failed") when = `<span style="color:var(--danger)">❌ Paylaşılamadı</span>`;
+  else if (p.status === "posting") when = `⏳ Paylaşılıyor…`;
+  else when = d ? (opts.actions ? fmtTs(d) : hm(d)) : "Plan bekleniyor";
+  const tags = [];
+  if (opts.showUser) tags.push(`<span class="tag blue">@${esc(p.username)}</span>`);
+  if (p.status === "queued" && p.pinned) tags.push(`<span class="tag wait">elle</span>`);
+  else if (p.status === "queued" && p.explore) tags.push(`<span class="tag wait">🧪 deneme saati</span>`);
+  else if (p.status === "queued" && p.hour != null && p.hour >= 0) tags.push(`<span class="tag ok">en iyi saat ${pad(p.hour)}:00</span>`);
+  const m = p.metrics;
+  const metrics = m ? `<div class="mrow"><span>👁 ${n(m.views)}</span><span>❤️ ${n(m.likes)}</span><span>💬 ${n(m.comments)}</span>
+    ${m.saves != null ? `<span>🔖 ${n(m.saves)}</span>` : ""}${m.shares != null ? `<span>↗️ ${n(m.shares)}</span>` : ""}
+    <span style="color:var(--hint)">${p.metrics_cp}. saat</span></div>` : p.status === "posted" ? `<div class="mrow" style="color:var(--hint)">İstatistik 1. saatte gelir</div>` : "";
+  const acts = [];
+  if (opts.actions && p.status !== "posted" && p.status !== "posting") {
+    acts.push(`<button data-edit="${p.id}">✏️ Düzenle</button>`);
+    if (p.status === "failed") acts.push(`<button data-pact="retry" data-id="${p.id}">🔁 Tekrar dene</button>`);
+    acts.push(`<button data-pact="now" data-id="${p.id}">🚀 Şimdi paylaş</button>`);
+    if (p.pinned) acts.push(`<button data-pact="auto" data-id="${p.id}">🤖 Saati bot seçsin</button>`);
+    else acts.push(`<button data-pact="top" data-id="${p.id}">⬆️ Öne al</button>`);
+    acts.push(`<button class="red" data-pdel="${p.id}">Sil</button>`);
+  }
+  if (p.code) acts.push(`<button onclick="tg?.openLink ? tg.openLink('https://www.instagram.com/reel/${esc(p.code)}/') : open('https://www.instagram.com/reel/${esc(p.code)}/')">↗ Instagram'da aç</button>`);
+  return `<div class="post">${p.thumb ? `<img class="th" src="${p.thumb}" loading="lazy">` : `<div class="th"></div>`}
+    <div class="meta"><div class="when">${when} ${tags.join("")}</div>
+    <div class="cap">${esc(p.caption) || "<i>açıklama yok</i>"}</div>
+    ${p.error && p.status !== "posted" ? `<div class="desc err" style="white-space:normal;font-size:12px;margin-top:4px">${esc(p.error)}</div>` : ""}
+    ${metrics}${acts.length ? `<div class="acts">${acts.join("")}</div>` : ""}</div></div>`;
+}
+
+function renderPlan() {
+  const items = S.queue.filter(p => p.status === "queued" && p.planned_at).sort((a, b) => a.planned_at - b.planned_at);
+  $("#planCount").textContent = items.length || "";
+  if (!items.length) {
+    setHTML("#planList", `<div class="empty"><div class="eic"><svg><use href="#i-calendar"/></svg></div><b>Plan boş</b>Video ekle, bot en iyi saatlere yerleştirsin.</div>`);
+    return;
+  }
+  let html = "", last = "";
+  for (const p of items.slice(0, 40)) {
+    const day = dayName(p.planned_at);
+    if (day !== last) { html += `<div class="daysep">${day}</div>`; last = day; }
+    html += postCard(p, { showUser: S.accounts.length > 1 });
+  }
+  setHTML("#planList", html);
+}
+
+function renderDone() {
+  setHTML("#doneList", S.posted.length ? S.posted.slice(0, 15).map(p => postCard(p, { showUser: S.accounts.length > 1 })).join("")
+    : `<div class="empty" style="padding:20px">Henüz paylaşım yok.</div>`);
+}
+
+function renderQueue() {
+  const items = S.queue;
+  $("#queueCount").textContent = items.length || "";
+  setHTML("#queueList", items.length ? items.map(p => postCard(p, { actions: true, showUser: S.accounts.length > 1 })).join("")
+    : `<div class="empty"><div class="eic"><svg><use href="#i-reel"/></svg></div><b>Sıra boş</b>Yukarıdan video ekle ya da bota video gönder.</div>`);
+  const sel = $("#upAcc"), cur = sel.value;
+  const opts = S.accounts.map(a => `<option value="${esc(a.username)}">@${esc(a.username)} (sırada ${a.queued})</option>`).join("");
+  if (sel.dataset.h !== opts) { sel.innerHTML = opts || `<option value="">Önce hesap ekle</option>`; sel.dataset.h = opts; if (cur) sel.value = cur; }
+}
+
+const ST_NAME = { ready: ["ok", "bağlı"], login: ["wait", "giriş yapıyor"], code: ["wait", "kod bekliyor"], error: ["err", "hata"], wait: ["off", "bekliyor"] };
+function renderAccounts() {
+  $("#accCount").textContent = S.accounts.length || "";
+  setHTML("#accList", S.accounts.length ? S.accounts.map(a => {
+    const s = ST_NAME[a.status] || ["off", a.status];
+    const i = a.info || {};
+    const pro = i.account_type === 3 ? "İçerik üreticisi" : i.account_type === 2 ? "İşletme" : i.account_type === 1 ? "Kişisel" : "";
+    const start = a.start_at > S.now ? ` · ilk paylaşım ${fmtTs(a.start_at)}` : "";
+    return `<div class="item" data-openacc="${esc(a.username)}" style="cursor:pointer">
+      ${i.pic ? `<img src="${esc(i.pic)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover" referrerpolicy="no-referrer">`
+        : `<div class="avatar ${a.active ? "" : "off"}"><span>${esc(a.username[0])}</span></div>`}
+      <div class="meta"><div class="name">@${esc(a.username)}</div>
+      <div class="desc"><span class="tag ${s[0]}">${s[1]}</span>${a.active ? "" : `<span class="tag off">kapalı</span>`}
+      ${i.followers != null ? `${n(i.followers)} takipçi · ` : ""}${pro ? pro + " · " : ""}bugün ${a.today}/${a.per_day}${start}</div></div>
+      <svg style="color:var(--hint)"><use href="#i-edit"/></svg></div>`;
+  }).join("") : `<div class="empty"><div class="eic"><svg><use href="#i-user"/></svg></div><b>Hesap yok</b>Aşağıdan Instagram hesabını ekle.</div>`);
+}
+
+function renderSettings() {
+  $("#pxNow").textContent = S.proxy || "yok (sunucu IP'si)";
+  const s = S.settings;
+  const rows = [
+    ["per_day_start", "İlk günler günlük reels", "Hesap yeniyken", 1, 10, ""],
+    ["ramp_days", "Kaç gün sonra artsın", "İlk paylaşımdan itibaren", 0, 60, " gün"],
+    ["per_day_after", "Sonrasında günlük reels", "Isınma bittikten sonra", 1, 10, ""],
+    ["min_gap_hours", "İki paylaşım arası en az", "Aynı hesapta", 1, 8, " sa"],
+    ["quiet_start", "Gece sessiz saat başlangıcı", "Bu saatte paylaşma", 0, 23, ":00"],
+    ["quiet_end", "Gece sessiz saat bitişi", "Bu saatten sonra başla", 0, 23, ":00"],
+  ];
+  const html = rows.map(([k, t, d, lo, hi, suf]) => `<div class="set"><div class="set-h"><div><b>${t}</b><div class="desc">${d}</div></div>
+    <div class="stepper"><button data-step="${k}" data-d="-1" data-lo="${lo}" data-hi="${hi}">−</button><output data-out="${k}">${s[k]}${suf}</output>
+    <button data-step="${k}" data-d="1" data-lo="${lo}" data-hi="${hi}">+</button></div></div></div>`).join("");
+  setHTML("#setList", html);
+}
+
+function setHTML(sel, html) {
+  const el = $(sel);
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+}
+
+// ---------- olaylar ----------
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button, [data-openacc]");
+  if (!t) return;
+  const d = t.dataset;
+  if (d.sendcode) {
+    const inp = document.querySelector(`[data-code="${CSS.escape(d.sendcode)}"]`);
+    return act(t, () => post(`/api/accounts/${d.sendcode}/code`, { code: inp.value }), "Kod gönderildi");
+  }
+  if (d.login) return act(t, () => post(`/api/accounts/${d.login}/login`), "Giriş deneniyor…");
+  if (d.pact) {
+    if (d.pact === "now" && !await confirmBox("Bu video beklemeden şimdi paylaşılsın mı? (En iyi saat atlanır)")) return;
+    return act(t, () => post(`/api/posts/${d.id}`, { action: d.pact }),
+      { now: "Birkaç dakika içinde paylaşılacak", top: "Öne alındı", retry: "Tekrar sıraya alındı", auto: "Saati bot seçecek" }[d.pact]);
+  }
+  if (d.pdel) {
+    if (!await confirmBox("Video sıradan silinsin mi?")) return;
+    return act(t, () => del(`/api/posts/${d.pdel}`), "Silindi");
+  }
+  if (d.edit) return openPostSheet(+d.edit);
+  if (d.openacc) return openAccSheet(d.openacc);
+  if (d.step) {
+    const k = d.step, cur = S.settings[k], v = Math.max(+d.lo, Math.min(+d.hi, cur + +d.d));
+    if (v === cur) return;
+    S.settings[k] = v; haptic("soft");
+    return act(null, () => post("/api/settings", { [k]: v }));
+  }
+});
+
+$("#toggleBtn").onclick = e => act(e.currentTarget, () => post("/api/control", { action: S.running ? "stop" : "start" }),
+  S?.running ? "Otomatik paylaşım durduruldu" : "Otomatik paylaşım açıldı");
+
+// video yükleme
+$("#upFile").onchange = () => {
+  const f = $("#upFile").files[0];
+  $("#upBox").classList.toggle("has", !!f);
+  $("#upName").innerHTML = f ? `<b>${esc(f.name)}</b><br><span style="font-size:12.5px">${(f.size / 1048576).toFixed(1)} MB</span>`
+    : `<b>Video seç</b><br><span style="font-size:12.5px">MP4 / MOV, dikey 9:16 önerilir</span>`;
+};
+$("#upCap").oninput = () => $("#upCapN").textContent = $("#upCap").value.length;
+$("#upBtn").onclick = async () => {
+  const f = $("#upFile").files[0], u = $("#upAcc").value;
+  if (!u) return toast("Önce hesap ekle", "err");
+  if (!f) return toast("Video seç", "err");
+  const fd = new FormData();
+  fd.append("username", u); fd.append("caption", $("#upCap").value); fd.append("cover_sec", $("#upCover").value || "1");
+  fd.append("file", f);
+  const btn = $("#upBtn"), prog = $("#upProg");
+  btn.disabled = true; prog.hidden = false;
+  try {
+    const r = await upload("/api/posts", fd, x => {
+      prog.firstElementChild.style.width = (x * 100).toFixed(0) + "%";
+      btn.innerHTML = x < 1 ? `Yükleniyor %${(x * 100).toFixed(0)}` : "Video hazırlanıyor…";
+    });
+    toast(`Sıraya eklendi · ${fmtTs(r.planned_at)}`);
+    if (r.warnings?.length) setTimeout(() => toast("⚠️ " + r.warnings.join(", "), "err"), 2900);
+    $("#upFile").value = ""; $("#upFile").onchange(); $("#upCap").value = ""; $("#upCapN").textContent = "0";
+    await load();
+  } catch (e) { toast(e.message, "err"); }
+  finally { btn.disabled = false; btn.innerHTML = `<svg><use href="#i-plus"/></svg>Sıraya ekle`; prog.hidden = true; prog.firstElementChild.style.width = 0; }
+};
+
+// hesap ekleme
+$("#addBtn").onclick = e => act(e.currentTarget, async () => {
+  const r = await post("/api/accounts", { username: $("#addUser").value, password: $("#addPass").value, start_hours: +$("#addStart").value || 0 });
+  $("#addUser").value = ""; $("#addPass").value = "";
+  return r;
+}, "Hesap eklendi, giriş yapılıyor…");
+
+// proxy
+function proxyHTML(r) {
+  if (r === "loading") return `<div class="ptest">Test ediliyor…</div>`;
+  if (!r.ok) return `<div class="ptest bad"><b><svg><use href="#i-alert"/></svg>Çalışmıyor</b>${esc(r.error)}</div>`;
+  const speed = r.latency_ms < 800 ? "hızlı" : r.latency_ms < 2000 ? "orta" : "yavaş";
+  const ig = r.instagram === "ok" ? `<span class="okc">erişiyor ✓</span>` : r.instagram === "limited" ? `<span class="warn">sınırlı (429)</span>` : `<span class="badc">erişemiyor</span>`;
+  return `<div class="ptest ${r.instagram === "ok" && r.turkey && !r.rotating ? "ok" : ""}"><b><svg><use href="#i-check"/></svg>${esc(r.target)}</b>
+    <span class="k">IP:</span> ${esc(r.ip || "?")} ${r.flag || ""} ${esc([r.city, r.country].filter(Boolean).join(", "))}
+    ${r.turkey ? `<span class="okc">Türkiye ✓</span>` : `<span class="warn">Türkiye değil!</span>`}<br>
+    <span class="k">Hız:</span> ${r.latency_ms} ms (${speed})${r.org ? ` · <span class="k">${esc(r.org)}</span>` : ""}<br>
+    <span class="k">Instagram:</span> ${ig}
+    ${r.rotating ? `<br><span class="warn">⚠️ IP her istekte değişiyor (${esc(r.ip)} → ${esc(r.ip2)}). Oturumlar düşer, sabit IP'li proxy kullan.</span>`
+      : r.proxy ? `<br><span class="k">IP:</span> <span class="okc">sabit ✓</span>` : ""}</div>`;
+}
+$("#pxTest").onclick = async e => {
+  const box = $("#pxResult"); box.hidden = false; box.innerHTML = proxyHTML("loading");
+  e.currentTarget.disabled = true;
+  try { box.innerHTML = proxyHTML(await post("/api/proxy/test", { proxy: $("#pxInput").value })); }
+  catch (err) { box.innerHTML = proxyHTML({ ok: false, error: err.message }); }
+  e.currentTarget.disabled = false;
+};
+$("#pxSave").onclick = async e => {
+  if (!$("#pxInput").value.trim()) return toast("Proxy yaz", "err");
+  if (!await confirmBox("Proxy kaydedilsin mi? Bütün hesaplar bundan sonra bu IP ile bağlanacak.")) return;
+  act(e.currentTarget, async () => { await post("/api/proxy", { proxy: $("#pxInput").value }); $("#pxInput").value = ""; }, "Proxy kaydedildi");
+};
+$("#pxClear").onclick = async e => {
+  if (!await confirmBox("Proxy kaldırılsın mı? Hesaplar sunucu IP'siyle bağlanır.")) return;
+  act(e.currentTarget, () => post("/api/proxy", { proxy: "" }), "Proxy kaldırıldı");
+};
+
+// ---------- alt sayfa ----------
+function openSheet(html, ctx) {
+  sheetFor = ctx; $("#sheetBody").innerHTML = html;
+  $("#sheetBg").classList.add("show"); $("#sheet").classList.add("show"); haptic();
+}
+function closeSheet() { sheetFor = null; $("#sheetBg").classList.remove("show"); $("#sheet").classList.remove("show"); }
+$("#sheetBg").onclick = closeSheet;
+
+function openPostSheet(id) {
+  const p = S.queue.find(x => x.id === id);
+  if (!p) return;
+  openSheet(`<h2><svg><use href="#i-edit"/></svg>Videoyu düzenle</h2>
+    <div class="card"><div class="pad form-grid">
+      <textarea class="field" id="edCap" maxlength="2200" style="min-height:160px">${esc(p.caption)}</textarea>
+      <button class="btn block" id="edSave">Kaydet</button>
+      <button class="btn ghost block" style="margin-top:0" id="edClose">Vazgeç</button>
+    </div></div>`, { type: "post", id });
+  $("#edClose").onclick = closeSheet;
+  $("#edSave").onclick = e => act(e.currentTarget, async () => { await post(`/api/posts/${id}`, { caption: $("#edCap").value }); closeSheet(); }, "Kaydedildi");
+}
+
+function openAccSheet(u) {
+  const a = S.accounts.find(x => x.username === u);
+  if (!a) return;
+  const i = a.info || {};
+  openSheet(`<h2>@${esc(u)} <span id="ashStatus"></span></h2>
+    <div class="card"><div class="prof"><img id="ashPic" src="${esc(i.pic || "")}" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'">
+      <div style="flex:1;min-width:0"><b id="ashName">${esc(i.full_name || "")}</b>
+      <div class="nums" id="ashNums"></div></div>
+      <button class="iconbtn" id="ashRefresh"><svg><use href="#i-refresh"/></svg></button></div></div>
+
+    <div class="card"><div class="card-h">Profil</div><div class="pad form-grid">
+      <input class="field" id="pfName" placeholder="Ad Soyad" value="${esc(i.full_name || "")}">
+      <textarea class="field" id="pfBio" maxlength="150" placeholder="Biyografi">${esc(i.biography || "")}</textarea>
+      <div class="counter"><span id="pfBioN">${(i.biography || "").length}</span>/150</div>
+      <input class="field" id="pfUrl" placeholder="Bağlantı (https://…)" value="${esc(i.external_url || "")}" autocapitalize="off">
+      <button class="btn block" style="margin-top:0" id="pfSave"><svg><use href="#i-check"/></svg>Profili kaydet</button>
+    </div></div>
+
+    <div class="card"><div class="card-h">Profil resmi & hikaye</div><div class="pad form-grid">
+      <label class="btn ghost" style="position:relative"><svg><use href="#i-image"/></svg>Profil resmi değiştir
+        <input type="file" id="pfPic" accept="image/*" style="position:absolute;inset:0;opacity:0"></label>
+      <label class="btn ghost" style="position:relative"><svg><use href="#i-story"/></svg>Hikaye paylaş (foto / video)
+        <input type="file" id="pfStory" accept="image/*,video/*" style="position:absolute;inset:0;opacity:0"></label>
+      <div class="note">Hikaye seçtiğin anda hemen paylaşılır.</div>
+    </div></div>
+
+    <div class="card"><div class="card-h">Hesap türü</div><div class="pad form-grid">
+      <div class="note" id="ashType"></div>
+      <div class="grid2">
+        <button class="btn ghost sm" id="proCreator"><svg><use href="#i-star"/></svg>İçerik üreticisi</button>
+        <button class="btn ghost sm" id="proBusiness"><svg><use href="#i-brief"/></svg>İşletme</button>
+      </div>
+      <button class="btn ghost sm" id="setPublic" hidden><svg><use href="#i-globe"/></svg>Hesabı herkese açık yap</button>
+      <div class="note">Reels için <b>İçerik üreticisi</b> önerilir. Profesyonel hesapta kaydetme, paylaşım ve erişim verileri de gelir, analiz daha isabetli olur.</div>
+    </div></div>
+
+    <div class="card"><div class="card-h">Bot ayarları</div>
+      <div class="set"><div class="set-h"><div><b>Otomatik paylaşım</b><div class="desc">Bu hesap için</div></div>
+        <button class="switch ${a.active ? "on" : ""}" id="accActive"></button></div></div>
+      <div class="pad form-grid">
+        <div class="row"><span class="note" style="flex:1">İlk paylaşımı ertele (saat)</span>
+          <input class="field" id="accStart" type="number" min="0" value="0" style="max-width:80px;flex:none">
+          <button class="btn ghost sm" id="accStartSave">Ayarla</button></div>
+        <div class="row"><input class="field" id="accPass" type="password" placeholder="Yeni şifre" autocomplete="new-password">
+          <button class="btn ghost sm" id="accPassSave">Değiştir</button></div>
+        <div class="grid2">
+          <button class="btn ghost sm" id="accLogin"><svg><use href="#i-refresh"/></svg>Tekrar giriş</button>
+          <button class="btn danger sm" id="accDel"><svg><use href="#i-trash"/></svg>Hesabı sil</button>
+        </div>
+      </div></div>`, { type: "acc", u });
+  updateAccSheetHead(a);
+  const A = `/api/accounts/${u}`;
+  $("#pfBio").oninput = () => $("#pfBioN").textContent = $("#pfBio").value.length;
+  $("#ashRefresh").onclick = e => act(e.currentTarget, () => post(`${A}/refresh`), "Güncellendi");
+  $("#pfSave").onclick = e => act(e.currentTarget, () => post(`${A}/profile`,
+    { full_name: $("#pfName").value, biography: $("#pfBio").value, external_url: $("#pfUrl").value }), "Profil kaydedildi");
+  $("#pfPic").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const fd = new FormData(); fd.append("file", f);
+    toast("Profil resmi yükleniyor…");
+    try { await upload(`${A}/avatar`, fd); toast("Profil resmi değişti"); await load(); updateAccSheetHead(S.accounts.find(x => x.username === u)); }
+    catch (err) { toast(err.message, "err"); }
+    e.target.value = "";
+  };
+  $("#pfStory").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (!await confirmBox("Hikaye şimdi paylaşılsın mı?")) { e.target.value = ""; return; }
+    const fd = new FormData(); fd.append("file", f);
+    toast("Hikaye yükleniyor…");
+    try { await upload(`${A}/story`, fd, x => x >= 1 && toast("Instagram'a gönderiliyor…")); toast("Hikaye paylaşıldı"); }
+    catch (err) { toast(err.message, "err"); }
+    e.target.value = "";
+  };
+  const pro = kind => async e => {
+    if (!await confirmBox(kind === "creator" ? "İçerik üreticisi hesabına geçilsin mi?" : "İşletme hesabına geçilsin mi?")) return;
+    act(e.currentTarget, () => post(`${A}/pro`, { kind }), "Hesap türü değişti").then(() => updateAccSheetHead(S.accounts.find(x => x.username === u)));
+  };
+  $("#proCreator").onclick = pro("creator");
+  $("#proBusiness").onclick = pro("business");
+  $("#setPublic").onclick = e => act(e.currentTarget, () => post(`${A}/public`), "Hesap herkese açık");
+  $("#accActive").onclick = e => { const on = !e.currentTarget.classList.contains("on"); e.currentTarget.classList.toggle("on", on);
+    act(null, () => post(A, { active: on }), on ? "Otomatik paylaşım açık" : "Bu hesap için kapatıldı"); };
+  $("#accStartSave").onclick = e => act(e.currentTarget, () => post(A, { start_hours: +$("#accStart").value || 0 }), "Ayarlandı");
+  $("#accPassSave").onclick = e => { if (!$("#accPass").value) return toast("Şifre yaz", "err");
+    act(e.currentTarget, async () => { await post(A, { password: $("#accPass").value }); await post(`${A}/login`); $("#accPass").value = ""; }, "Şifre değişti, giriş deneniyor"); };
+  $("#accLogin").onclick = e => act(e.currentTarget, () => post(`${A}/login`), "Giriş deneniyor…");
+  $("#accDel").onclick = async e => {
+    if (!await confirmBox(`@${u} ve sıradaki tüm videoları silinsin mi?`)) return;
+    act(e.currentTarget, async () => { await del(A); closeSheet(); }, "Hesap silindi");
+  };
+}
+
+function updateAccSheetHead(a) {
+  if (!a || !$("#ashStatus")) return;
+  const s = ST_NAME[a.status] || ["off", a.status], i = a.info || {};
+  $("#ashStatus").innerHTML = `<span class="tag ${s[0]}">${s[1]}</span>`;
+  if (i.pic) $("#ashPic").src = i.pic;
+  $("#ashName").textContent = i.full_name || "";
+  $("#ashNums").innerHTML = i.followers != null ? `<span><b>${n(i.posts)}</b>gönderi</span><span><b>${n(i.followers)}</b>takipçi</span><span><b>${n(i.following)}</b>takip</span>`
+    : `<span class="note">${a.status === "ready" ? "Bilgi için yenile" : "Giriş yapınca görünür"}</span>`;
+  const type = i.account_type === 3 ? "İçerik üreticisi ✓" : i.account_type === 2 ? "İşletme ✓" : i.account_type === 1 ? "Kişisel hesap" : "bilinmiyor";
+  $("#ashType").innerHTML = `Şu an: <b>${type}</b>${i.is_private ? " · <b>gizli hesap</b> (keşfete düşmez!)" : ""}`;
+  $("#setPublic").hidden = !i.is_private;
+}
+
+// ---------- analiz ----------
+async function loadAnalysis(silent) {
+  try {
+    AN = await api("/api/analysis" + (anAcc ? `?u=${encodeURIComponent(anAcc)}` : ""));
+    renderAnalysis();
+  } catch (e) { if (!silent) toast(e.message, "err"); }
+}
+$("#anSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; anKey = b.dataset.k;
+  $$("#anSeg button").forEach(x => x.classList.toggle("on", x === b)); renderAnalysis(); };
+
+function renderAnalysis() {
+  if (!AN || !S) return;
+  $("#sLearn").innerHTML = `%${AN.learning}`;
+  $("#sLearnBar").style.width = AN.learning + "%";
+  const chips = [["", "Tümü"], ...S.accounts.map(a => [a.username, "@" + a.username])];
+  setHTML("#anAcc", chips.map(([v, t]) => `<button class="chip ${v === anAcc ? "on" : ""}" data-an="${esc(v)}">${esc(t)}</button>`).join(""));
+  $$("#anAcc .chip").forEach(c => c.onclick = () => { anAcc = c.dataset.an; loadAnalysis(); });
+  $("#anPhase").textContent = AN.phase;
+  $("#anBar").style.width = AN.learning + "%";
+  $("#anNote").textContent = `${AN.scored} video ölçüldü (24 saati dolanlar). Yaklaşık 30 videoda saatler netleşir.`;
+  const hours = AN[anKey], best = AN[anKey + "_best"];
+  const qs = S.settings.quiet_start, qe = S.settings.quiet_end;
+  const quiet = h => qs < qe ? h >= qs && h < qe : h >= qs || h < qe;
+  $("#anHeat").innerHTML = hours.map(h => `<div class="${quiet(h.hour) ? "quiet" : best.includes(h.hour) ? "best" : ""}" style="height:${Math.max(3, h.score)}%" title="${pad(h.hour)}:00 · ${h.score}"></div>`).join("");
+  $("#anLabels").innerHTML = hours.map(h => `<span>${h.hour % 3 === 0 ? h.hour : ""}</span>`).join("");
+  $("#anBest").innerHTML = best.filter(h => !quiet(h)).map((h, i) => {
+    const real = AN.real?.[h];
+    return `<div class="bh">${["🥇", "🥈", "🥉", "4."][i] || ""} ${pad(h)}:00<small>${real ? `${real.n} video · ort. ${n(real.avg_views)} izlenme` : "henüz veri yok"}</small></div>`;
+  }).join("");
+  const rows = AN.posts.filter(p => p.posted_at);
+  $("#anTable").innerHTML = rows.length ? `<tr><th>Zaman</th>${S.accounts.length > 1 && !anAcc ? "<th>Hesap</th>" : ""}<th class="num2">👁</th><th class="num2">❤️</th><th class="num2">🔖</th><th class="num2">↗️</th><th class="num2">Puan</th></tr>` +
+    rows.map(p => `<tr><td>${fmtTs(p.posted_at)}${p.explore ? " 🧪" : ""}</td>${S.accounts.length > 1 && !anAcc ? `<td>@${esc(p.username)}</td>` : ""}
+      <td class="num2">${n(p.metrics?.views)}</td><td class="num2">${n(p.metrics?.likes)}</td><td class="num2">${n(p.metrics?.saves)}</td>
+      <td class="num2">${n(p.metrics?.shares)}</td><td class="num2">${p.score ?? "–"}</td></tr>`).join("")
+    : `<tr><td class="note" style="white-space:normal;border:0">Paylaşım yapıldıkça burada her videonun sonuçları görünecek.</td></tr>`;
+}
+
+// ---------- başlat ----------
+load();
+setInterval(() => { if (!document.hidden) load(); }, 10000);
+setInterval(() => { if (!document.hidden && !$("section[data-page=analysis]").hidden) loadAnalysis(true); }, 60000);
+</script>
+</body>
+</html>
