@@ -298,21 +298,86 @@ class Insta:
         self._save()
         return self._check_ok(res, "kodu")
 
+    @staticmethod
+    def _needs_contact(e: Exception) -> bool:
+        return "ContactPoint" in type(e).__name__ or "email or confirmed phone" in str(e)
+
+    def _raw_profile(self) -> dict:
+        """Instagram'ın düzenleme ekranına verdiği ham hesap bilgisi (telefon/e-posta dahil)."""
+        return self._relogin_on_fail(lambda: self.cl.private_request("accounts/current_user/?edit=true"))["user"]
+
+    def _edit_request(self, raw: dict, changes: dict):
+        """Uygulamanın gönderdiği gibi profil düzenleme isteği.
+
+        instagrapi'nin account_edit'i hesapta e-posta yoksa e-posta alanını BOŞ gönderiyor; Instagram
+        bu yüzden telefon onaylı olsa bile "e-posta veya onaylı telefon gerekli" diyor. Burada sadece
+        dolu alanlar gönderilir; kayıtlı telefon olduğu gibi kalır.
+        """
+        data = {
+            "external_url": raw.get("external_url") or "",
+            "username": raw.get("username") or self.username,
+            "first_name": raw.get("full_name") or "",
+            "biography": raw.get("biography") or "",
+        }
+        for key in ("phone_number", "email"):
+            if raw.get(key):
+                data[key] = raw[key]
+        if raw.get("gender") not in (None, ""):
+            data["gender"] = str(raw["gender"])
+        data.update(changes)
+        return self._relogin_on_fail(lambda: self.cl.private_request(
+            "accounts/edit_profile/", self.cl.with_default_data(data)))
+
     def edit_profile(self, full_name=None, biography=None, external_url=None, username=None):
-        data = {}
-        if username is not None:
-            data["username"] = username
-        if full_name is not None:
-            data["full_name"] = full_name
-        if biography is not None:
-            data["biography"] = biography
-        if external_url is not None:
-            data["external_url"] = external_url
-        if data:
-            self._relogin_on_fail(self.cl.account_edit, **data)
-        if username and username != self.username:
-            self._renamed(username)
+        """Sadece değişen alanları gönderir. Dönen değer: değişen alanların listesi."""
+        raw = self._raw_profile()
+        done = []
+
+        if biography is not None and biography != (raw.get("biography") or ""):
+            self._relogin_on_fail(self.cl.account_set_biography, biography)
+            raw["biography"] = biography
+            done.append("biyografi")
+
+        changes = {}
+        if full_name is not None and full_name != (raw.get("full_name") or ""):
+            changes["first_name"] = full_name
+        if username is not None and username != (raw.get("username") or self.username):
+            changes["username"] = username
+        if external_url is not None and external_url != (raw.get("external_url") or ""):
+            changes["external_url"] = external_url
+
+        if changes:
+            try:
+                self._edit_request(raw, changes)
+            except Exception as e:  # noqa: BLE001
+                if not self._needs_contact(e):
+                    raise
+                log.warning("@%s edit_profile reddedildi (telefon=%r, e-posta=%r): %s", self.username,
+                            raw.get("phone_number"), raw.get("email"), e)
+                failed = []
+                if "first_name" in changes:
+                    # Sadece ismi güncelleyen istek onaylı iletişim bilgisi istemez
+                    self._relogin_on_fail(lambda: self.cl.private_request(
+                        "accounts/update_profile_name/",
+                        self.cl.with_default_data({"first_name": changes["first_name"]})))
+                    done.append("ad soyad")
+                failed = ["kullanıcı adı" if k == "username" else "bağlantı"
+                          for k in changes if k in ("username", "external_url")]
+                self._save()
+                if failed:
+                    phone = raw.get("phone_number") or "yok"
+                    msg = (f"{' ve '.join(failed).capitalize()} değiştirilemedi. Instagram'ın cevabı: {str(e)[:150]} "
+                           f"(Instagram'ın gördüğü telefon: {phone}, e-posta: {raw.get('email') or 'yok'})")
+                    if done:
+                        msg = f"{', '.join(done).capitalize()} kaydedildi. " + msg
+                    raise RuntimeError(msg) from e
+                return done
+            if "username" in changes:
+                self._renamed(username)
+            done += [{"first_name": "ad soyad", "username": "kullanıcı adı", "external_url": "bağlantı"}[k]
+                     for k in changes]
         self._save()
+        return done
 
     def _renamed(self, new: str):
         """Kullanıcı adı değişti: istemciyi ve oturum dosyasını yeni ada taşı."""

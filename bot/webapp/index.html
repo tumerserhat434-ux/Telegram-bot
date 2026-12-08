@@ -1143,12 +1143,14 @@ $("#pfSave").onclick = async () => {
   run(async () => {
     const r = await post(`/api/ig/${encodeURIComponent(M.user)}/profile`,
       { username: nu, full_name: $("#pfFull").value, biography: $("#pfBio").value, external_url: $("#pfUrl").value });
+    if (r.nothing) toast("Değişiklik yok");
     if (r.username && r.username !== M.user) {
       openCards.delete(M.user); openCards.add(r.username);
       M.user = r.username; $("#shTitle").textContent = "@" + r.username;
     }
+    if (!r.nothing) toast(nu !== M.user && r.username === nu ? `Kullanıcı adı @${nu} oldu` : "Profil güncellendi");
     loadProfile();
-  }, nu !== M.user ? `Kullanıcı adı @${nu} oldu` : "Profil güncellendi");
+  });
 };
 
 $("#ppFile").onchange = async e => {
