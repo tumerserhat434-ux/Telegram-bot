@@ -11,13 +11,13 @@ from instagrapi import Client
 from instagrapi.extractors import extract_media_v1
 from instagrapi.exceptions import (
     ChallengeRequired,
-    ClientNeedsUpgradeError,
     LoginRequired,
+    PleaseWaitFewMinutes,
     TwoFactorRequired,
 )
 from instagrapi.mixins.challenge import ChallengeChoice
 
-from .devices import LIBRARY_DEFAULT_MODEL, device_name, pick_device, used_models
+from .devices import device_name, pick_device, used_models
 
 log = logging.getLogger(__name__)
 
@@ -97,31 +97,35 @@ class Insta:
         return code
 
     def login(self) -> bool:
-        """Giriş yapar. Kayıtlı oturum ve cihaz kimliği korunur: oturum düşmüşse
-        aynı "telefon" gibi tekrar girilir (yeni cihaz gibi görünmek şüphe çeker)."""
+        """Diğer (sorunsuz giren) botla aynı giriş akışı: kayıtlı oturum denenir; geçersizse
+        aynı cihaz kimliği ve aynı telefonla temiz bir girişe geçilir."""
         if self.session_file.exists():
             try:
-                # Cihaz kimliği korunur ama uygulama sürümü güncel sürüme yükseltilir
-                # (eski sürümle gelen girişleri Instagram "uygulaman eski" diye reddediyor)
-                self.cl.load_settings(self.session_file, override_app_version=True)
+                self.cl.load_settings(self.session_file)
+                self.cl.login(self.username, self.password)
+                self.cl.account_info()  # oturum gerçekten çalışıyor mu?
+                self._after_login()
+                return True
             except Exception as e:  # noqa: BLE001
-                log.warning("@%s oturum dosyası okunamadı: %s", self.username, e)
-        elif self.sessionid:
+                if isinstance(e, (PleaseWaitFewMinutes, TwoFactorRequired)) or "429" in str(e) or isinstance(e, OSError):
+                    raise  # geçici hata: oturumu silme, sonra tekrar dene
+                log.warning("@%s kayıtlı oturum geçersiz, yeniden giriş: %s", self.username, e)
+                old_uuids = self.cl.get_settings().get("uuids")
+                device = dict(self.cl.device_settings or {})
+                self.cl.set_settings({})
+                if device:
+                    self.cl.set_device(device)      # aynı telefon
+                if old_uuids:
+                    self.cl.set_uuids(old_uuids)    # aynı cihaz kimliği
+
+        if self.sessionid:
             # Tarayıcıdan alınan sessionid çerezi ile şifresiz giriş
             self.cl.login_by_sessionid(self.sessionid)
             self._after_login()
             return True
 
-        self.cl.relogin_attempt = 0
         try:
-            try:
-                # Kayıtlı oturum varsa önce onu doğrular; geçersizse aynı cihazla yeniden girer
-                self.cl.login(self.username, self.password)
-            except ClientNeedsUpgradeError:
-                # Eski oturum çerezleri sürüm hatasına yol açabiliyor: temiz oturumla bir kez daha dene
-                log.info("@%s: ClientNeedsUpgrade, eski oturum temizlenip tekrar deneniyor", self.username)
-                self._reset_session()
-                self.cl.login(self.username, self.password)
+            self.cl.login(self.username, self.password)
         except TwoFactorRequired:
             self.notify(
                 f"🔐 @{self.username}: iki adımlı doğrulama kodu gerekli.\n"
@@ -134,23 +138,6 @@ class Insta:
             self.cl.login(self.username, self.password, verification_code=code)
         self._after_login()
         return True
-
-    def _reset_session(self):
-        """Çerezleri ve yetkiyi siler; cihaz kimliği (uuid) aynı kalır, sürüm güncel olur."""
-        uuids = self.cl.get_settings().get("uuids", {})
-        try:
-            self.cl.private.cookies.clear()
-        except Exception:  # noqa: BLE001
-            pass
-        self.cl.authorization_data = {}
-        self.cl.set_uuids(uuids)
-        self.cl.override_app_version = True
-        if self.cl.device_settings.get("model") == LIBRARY_DEFAULT_MODEL:
-            # Herkesle aynı varsayılan telefon: bu hesaba kendine ait bir telefon ver
-            self.cl.set_device(pick_device(self.username, used_models(self.session_file.parent, self.username)))
-        else:
-            self.cl.set_device(self.cl.device_settings)  # uygulama sürümünü güncel profile çeker
-        self.cl.relogin_attempt = 0
 
     def new_device(self):
         """Hesabı tamamen yeni bir telefona taşır: eski oturum silinir, yeni cihaz kimliği ve

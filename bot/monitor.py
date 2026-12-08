@@ -17,7 +17,6 @@ from typing import Callable
 from instagrapi.exceptions import (
     BadPassword,
     ChallengeRequired,
-    ClientNeedsUpgradeError,
     ClientThrottledError,
     FeedbackRequired,
     PleaseWaitFewMinutes,
@@ -275,10 +274,6 @@ class Engine:
                       "yenileme), sonra panelden Giriş'e bas.")
         elif err is not None and _limited(err):
             reason = "Instagram girişleri geçici olarak engelledi (429). Proxy'yi değiştir veya bekle."
-        elif isinstance(err, ClientNeedsUpgradeError):
-            reason = ("Instagram 'uygulaman eski' dedi. Bu genelde hesaba ya da IP'ye (proxy) güvenmediğinde "
-                      "çıkar. Önce hesaba telefondan Instagram uygulamasıyla gir, açık uyarı varsa onayla; "
-                      "olmazsa bu hesabın proxy'sini değiştir, sonra panelden Giriş'e bas.")
         elif isinstance(err, BadPassword):
             reason = ("Instagram 'şifre hatalı' dedi. Şifre doğruysa Instagram bu IP'den (proxy) gelen girişe "
                       "güvenmiyor: uygulamada 'Bendim' onayı ver, proxy'yi test et (IP sabit olmalı) veya değiştir.")
