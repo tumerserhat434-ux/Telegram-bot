@@ -118,6 +118,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
                     "active": w.active,
                     "status": w.status(),
                     "proxy": mask_proxy(w.proxy),
+                    "device": w.insta.device_name(),
                     "today": db.comment_count_since(24, w.username),
                     "limit": limit,
                     "error": w.last_error,
@@ -210,6 +211,17 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
     async def ig_login(request):
         engine.force_login(request.match_info["u"])
         return ok()
+
+    async def ig_new_device(request):
+        u = request.match_info["u"]
+        w = engine.workers.get(u)
+        if not w:
+            return bad("Hesap bulunamadı")
+        if w.lock.locked():
+            return bad("Hesap şu an bir işlem yapıyor, biraz sonra dene")
+        name = engine.new_device(u)
+        await engine.notify(f"📱 @{u} yeni telefona taşındı: {name}. Giriş yapılıyor…")
+        return ok(device=name)
 
     async def ig_code(request):
         c = str((await request.json()).get("code", "")).strip()
@@ -508,6 +520,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
         web.delete("/api/ig/{u}", ig_delete),
         web.post("/api/ig/{u}/login", ig_login),
         web.post("/api/ig/{u}/code", ig_code),
+        web.post("/api/ig/{u}/device", ig_new_device),
         web.post("/api/proxy/test", proxy_test),
         web.get("/api/ig/{u}/profile", ig_profile),
         web.post("/api/ig/{u}/profile", ig_profile_edit),

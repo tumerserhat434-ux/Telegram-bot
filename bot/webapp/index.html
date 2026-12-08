@@ -780,12 +780,13 @@ function renderIG() {
           <button class="btn" data-code="${esc(a.username)}">Gönder</button></div>` : ""}
       <div class="more" ${open ? "" : "hidden"}>
         ${a.status === "ready" || a.status === "limited" ? `<button class="btn manage-btn" data-manage="${esc(a.username)}">${icon("edit")}Profili ve paylaşımları yönet</button>` : ""}
-        <div class="desc" style="font-size:12.5px;color:var(--hint)">Proxy: ${a.proxy ? esc(a.proxy) : "yok (sunucu IP'si)"}</div>
+        <div class="desc" style="font-size:12.5px;color:var(--hint)">Proxy: ${a.proxy ? esc(a.proxy) : "yok (sunucu IP'si)"} · Cihaz: 📱 ${esc(a.device || "?")}</div>
         <div class="row"><input class="field" data-k="proxy-${esc(a.username)}" placeholder="Yeni proxy (boş = kaldır)" autocapitalize="off" autocorrect="off" spellcheck="false" style="height:40px">
           <button class="iconbtn" data-ptestnew="${esc(a.username)}" aria-label="Yeni proxy'yi test et" style="background:var(--soft);height:40px;width:40px">${icon("activity")}</button>
           <button class="btn ghost" data-proxy="${esc(a.username)}" style="height:40px">Kaydet</button></div>
         <div class="row"><input class="field" type="password" data-k="pass-${esc(a.username)}" placeholder="Yeni şifre" autocomplete="new-password" style="height:40px">
           <button class="btn ghost" data-pass="${esc(a.username)}" style="height:40px">Kaydet</button></div>
+        <button class="btn ghost" data-newdev="${esc(a.username)}" style="height:40px">📱 Yeni telefon ver ve tekrar giriş yap</button>
         <div class="btns">
           <button class="btn ghost" data-login="${esc(a.username)}">${icon("key")}Giriş</button>
           <button class="btn ghost" data-ptest="${esc(a.username)}">${icon("activity")}Test</button>
@@ -938,6 +939,9 @@ document.addEventListener("click", async e => {
     const v = $(`[data-k="proxy-${d.ptestnew}"]`).value.trim();
     if (!v) return toast("Önce yeni proxy'yi yaz", "err");
     runTest(d.ptestnew, { proxy: v }, rerenderIG);
+  } else if (d.newdev) {
+    if (await confirmBox(`@${d.newdev} için yeni bir telefon seçilip baştan giriş yapılsın mı? (Eski oturum silinir, Instagram kod isteyebilir.)`))
+      run(async () => { const r = await post(`/api/ig/${enc(d.newdev)}/device`, {}); toast(`Yeni telefon: ${r.device}`); });
   } else if (d.login) {
     run(() => post(`/api/ig/${enc(d.login)}/login`, {}), `@${d.login} giriş deniyor`);
   } else if (d.proxy) {

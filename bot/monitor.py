@@ -184,6 +184,18 @@ class Engine:
             if w.active and not w.insta.logged_in and not (w.login_task and not w.login_task.done()):
                 w.login_task = self._spawn(self._login_loop(w))
 
+    def new_device(self, username: str) -> str | None:
+        """Hesaba yeni telefon verip tekrar giriş yaptırır; yeni cihazın adını döner."""
+        w = self.workers.get(username)
+        if not w:
+            return None
+        if w.login_task and not w.login_task.done():
+            w.login_task.cancel()
+        w.insta.new_device()
+        w.login_failures, w.last_error = 0, None
+        self.force_login(username)
+        return w.insta.device_name()
+
     def force_login(self, username: str | None = None):
         for w in self.workers.values():
             if username in (None, w.username) and w.active:

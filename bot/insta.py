@@ -17,6 +17,8 @@ from instagrapi.exceptions import (
 )
 from instagrapi.mixins.challenge import ChallengeChoice
 
+from .devices import LIBRARY_DEFAULT_MODEL, device_name, pick_device, used_models
+
 log = logging.getLogger(__name__)
 
 # instagrapi isteklerde ağ zaman aşımı kullanmıyor: proxy bağlantıyı yarıda bırakırsa
@@ -73,6 +75,10 @@ class Insta:
         self.cl.delay_range = [1, 3]  # her istek arasına insan benzeri gecikme
         if proxy:
             self.cl.set_proxy(proxy)
+        if not session_file.exists():
+            # Yeni giriş: her hesaba farklı bir telefon. Kayıtlı oturumu olan (çalışan) hesabın
+            # cihazı değiştirilmez; Instagram'a "yeni cihazdan giriş" gibi görünmesin.
+            self.cl.set_device(pick_device(username, used_models(session_file.parent, username)))
         self.cl.challenge_code_handler = self._challenge_code_handler
         self.logged_in = False
         self._user_id_cache: dict[str, str] = {}
@@ -139,8 +145,31 @@ class Insta:
         self.cl.authorization_data = {}
         self.cl.set_uuids(uuids)
         self.cl.override_app_version = True
-        self.cl.set_device(self.cl.device_settings)  # uygulama sürümünü güncel profile çeker
+        if self.cl.device_settings.get("model") == LIBRARY_DEFAULT_MODEL:
+            # Herkesle aynı varsayılan telefon: bu hesaba kendine ait bir telefon ver
+            self.cl.set_device(pick_device(self.username, used_models(self.session_file.parent, self.username)))
+        else:
+            self.cl.set_device(self.cl.device_settings)  # uygulama sürümünü güncel profile çeker
         self.cl.relogin_attempt = 0
+
+    def new_device(self):
+        """Hesabı tamamen yeni bir telefona taşır: eski oturum silinir, yeni cihaz kimliği ve
+        havuzdan (diğer hesapların ve şu anki telefonun dışında) yeni bir model seçilir."""
+        import time as _t
+        current = self.cl.device_settings.get("model", "")
+        avoid = used_models(self.session_file.parent, self.username) | {current}
+        proxy = self.cl.proxy
+        self.cl = Client()
+        self.cl.delay_range = [1, 3]
+        if proxy:
+            self.cl.set_proxy(proxy)
+        self.cl.challenge_code_handler = self._challenge_code_handler
+        self.cl.set_device(pick_device(self.username, avoid, salt=str(_t.time())))
+        self.session_file.unlink(missing_ok=True)
+        self.logged_in = False
+
+    def device_name(self) -> str:
+        return device_name(self.cl.device_settings)
 
     def _after_login(self):
         self.session_file.parent.mkdir(parents=True, exist_ok=True)
