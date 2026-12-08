@@ -578,6 +578,7 @@ function renderIG() {
     const [cls, label] = IGSTAT[a.status] || IGSTAT.error;
     let extra = "";
     if (a.status === "limited") extra = ` · ${mins(a.paused_left)} sonra devam`;
+    else if (a.status === "error" && a.login_left > 86400) extra = ` · elle doğrulama bekleniyor`;
     else if (a.status === "error" && a.login_left) extra = ` · ${mins(a.login_left)} sonra tekrar`;
     const pct = Math.min(100, a.today / a.limit * 100);
     const open = openCards.has(a.username);

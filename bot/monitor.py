@@ -13,7 +13,7 @@ import time
 from datetime import datetime, timezone
 from typing import Callable
 
-from instagrapi.exceptions import BadPassword, FeedbackRequired, PleaseWaitFewMinutes, UserNotFound
+from instagrapi.exceptions import BadPassword, ChallengeRequired, FeedbackRequired, PleaseWaitFewMinutes, UserNotFound
 
 from .db import DB
 
@@ -187,27 +187,31 @@ class Engine:
                 return
             w.login_failures += 1
             minutes = min(30 * 2 ** (w.login_failures - 1), 240)
-            w.next_login_at = time.time() + minutes * 60
             detail = f"{type(err).__name__}: {str(err)[:150]}" if err else ""
-            if err is not None and _limited(err):
+            text = str(err).lower() if err else ""
+            checkpoint = isinstance(err, ChallengeRequired) or "challenge" in text or "checkpoint" in text
+            if checkpoint:
+                # Elle doğrulama bitmeden tekrar denemek hesabı daha şüpheli gösterir: otomatik deneme yok
+                minutes = None
+                reason = ("Instagram bu hesap için ELLE DOĞRULAMA istiyor. Instagram uygulamasında (veya "
+                          "instagram.com'da) bu hesaba gir, çıkan doğrulamayı tamamla (kod / 'Bendim' / şifre "
+                          "yenileme), sonra panelden Giriş'e bas.")
+            elif err is not None and _limited(err):
                 reason = "Instagram girişleri geçici olarak engelledi (429). Proxy'yi değiştir veya bekle."
-            elif isinstance(err, BadPassword) or (err is not None and "password" in str(err).lower()):
+            elif isinstance(err, BadPassword):
                 reason = ("Instagram 'şifre hatalı' dedi. Şifre doğruysa Instagram bu IP'den (proxy) gelen girişe "
-                          "güvenmiyor: Instagram uygulamasında 'Bendim' onayı ver, proxy'yi test et "
-                          "(IP sabit olmalı) veya değiştir.")
-            elif err is not None and ("proxy" in str(err).lower() or isinstance(err, OSError)):
+                          "güvenmiyor: uygulamada 'Bendim' onayı ver, proxy'yi test et (IP sabit olmalı) veya değiştir.")
+            elif err is not None and ("proxy" in text or isinstance(err, OSError)):
                 reason = "Proxy'ye bağlanılamadı. Panelden proxy'yi test et."
-            elif err is not None and "challenge" in str(err).lower():
-                reason = "Instagram güvenlik doğrulaması istiyor. Instagram uygulamasını açıp onay ver."
             else:
                 reason = "Giriş yapılamadı." if err else "Doğrulama kodu gelmedi."
             if detail:
                 reason += f"\nInstagram: {detail}"
+            w.next_login_at = time.time() + (minutes * 60 if minutes else 7 * 24 * 3600)
             w.last_error = reason[:400]
-            await self.notify(
-                f"❌ @{w.username} giriş yapamadı.\n{reason}\n"
-                f"⏳ {minutes} dk sonra tekrar denenecek (panelden hemen deneyebilirsin)."
-            )
+            wait_text = (f"⏳ {minutes} dk sonra tekrar denenecek (panelden hemen deneyebilirsin)." if minutes
+                         else "⏸ Otomatik deneme yapılmayacak. Doğrulamayı tamamlayınca panelden Giriş'e bas.")
+            await self.notify(f"❌ @{w.username} giriş yapamadı.\n{reason}\n{wait_text}")
 
     # ---------- ana döngü ----------
     async def run_forever(self):
