@@ -36,6 +36,7 @@ DEFAULTS = {
     "running": 1,
 }
 MAX_AGE = timedelta(hours=24)  # bundan eski reels'e asla yorum atılmaz
+LOGIN_TIMEOUT = 5 * 60  # tek giriş denemesi için üst sınır (sn)
 CALL_TIMEOUT = 150         # tek bir Instagram işlemi en fazla (sn)
 ROUND_EXTRA = 10 * 60      # tahmini tur süresine eklenen pay (sn)
 MAX_NEW_AT_ONCE = 3        # bir hedefte aynı anda bundan fazla "yeni" reels = anormallik
@@ -71,6 +72,7 @@ class Worker:
         self.login_failures = 0
         self.next_login_at = 0.0
         self.logging_in = False
+        self.login_started = 0.0
         self.last_error: str | None = None
         self.login_task: asyncio.Task | None = None
         self.login_wake = asyncio.Event()
@@ -217,61 +219,83 @@ class Engine:
     def waiting_codes(self) -> list[str]:
         return [w.username for w in self.workers.values() if w.insta.codes.waiting]
 
+    async def _safe_notify(self, text: str):
+        try:
+            await self.notify(text)
+        except Exception as e:  # noqa: BLE001  (Telegram'a ulaşılamasa bile giriş döngüsü sürsün)
+            log.warning("Bildirim gönderilemedi: %s", e)
+
     async def _login_loop(self, w: Worker):
+        """Hesabın giriş döngüsü. Beklenmedik bir hata olsa bile ölmez; ölürse watchdog yeniden başlatır."""
         while w.active and not w.insta.logged_in and self.workers.get(w.username) is w:
-            wait = w.next_login_at - time.time()
-            if wait > 0:
-                w.login_wake.clear()
-                try:
-                    await asyncio.wait_for(w.login_wake.wait(), timeout=wait)
-                except asyncio.TimeoutError:
-                    pass
-                continue
-            w.logging_in = True
             try:
-                ok = await w.call(w.insta.login, timeout=10 * 60)
-                err = None
+                await self._login_attempt(w)
+            except asyncio.CancelledError:
+                raise
             except Exception as e:  # noqa: BLE001
-                log.exception("@%s giriş hatası", w.username)
-                ok, err = False, e
-            finally:
+                log.exception("@%s giriş döngüsü hatası", w.username)
                 w.logging_in = False
-            if ok:
-                w.login_failures, w.last_error = 0, None
-                await self.notify(f"✅ @{w.username} Instagram'a bağlandı.")
-                self.wake()
-                return
-            w.login_failures += 1
-            minutes = min(30 * 2 ** (w.login_failures - 1), 240)
-            detail = f"{type(err).__name__}: {str(err)[:150]}" if err else ""
-            text = str(err).lower() if err else ""
-            checkpoint = isinstance(err, ChallengeRequired) or "challenge" in text or "checkpoint" in text
-            if checkpoint:
-                # Elle doğrulama bitmeden tekrar denemek hesabı daha şüpheli gösterir: otomatik deneme yok
-                minutes = None
-                reason = ("Instagram bu hesap için ELLE DOĞRULAMA istiyor. Instagram uygulamasında (veya "
-                          "instagram.com'da) bu hesaba gir, çıkan doğrulamayı tamamla (kod / 'Bendim' / şifre "
-                          "yenileme), sonra panelden Giriş'e bas.")
-            elif err is not None and _limited(err):
-                reason = "Instagram girişleri geçici olarak engelledi (429). Proxy'yi değiştir veya bekle."
-            elif isinstance(err, ClientNeedsUpgradeError):
-                reason = ("Instagram 'uygulaman eski' dedi. Bu genelde hesaba ya da IP'ye (proxy) güvenmediğinde "
-                          "çıkar. Önce hesaba telefondan Instagram uygulamasıyla gir, açık uyarı varsa onayla; "
-                          "olmazsa bu hesabın proxy'sini değiştir, sonra panelden Giriş'e bas.")
-            elif isinstance(err, BadPassword):
-                reason = ("Instagram 'şifre hatalı' dedi. Şifre doğruysa Instagram bu IP'den (proxy) gelen girişe "
-                          "güvenmiyor: uygulamada 'Bendim' onayı ver, proxy'yi test et (IP sabit olmalı) veya değiştir.")
-            elif err is not None and ("proxy" in text or isinstance(err, OSError)):
-                reason = "Proxy'ye bağlanılamadı. Panelden proxy'yi test et."
-            else:
-                reason = "Giriş yapılamadı." if err else "Doğrulama kodu gelmedi."
-            if detail:
-                reason += f"\nInstagram: {detail}"
-            w.next_login_at = time.time() + (minutes * 60 if minutes else 7 * 24 * 3600)
-            w.last_error = reason[:400]
-            wait_text = (f"⏳ {minutes} dk sonra tekrar denenecek (panelden hemen deneyebilirsin)." if minutes
-                         else "⏸ Otomatik deneme yapılmayacak. Doğrulamayı tamamlayınca panelden Giriş'e bas.")
-            await self.notify(f"❌ @{w.username} giriş yapamadı.\n{reason}\n{wait_text}")
+                w.last_error = f"Giriş döngüsü hatası: {e}"[:400]
+                w.next_login_at = time.time() + 300
+
+    async def _login_attempt(self, w: Worker):
+        wait = w.next_login_at - time.time()
+        if wait > 0:
+            w.login_wake.clear()
+            try:
+                await asyncio.wait_for(w.login_wake.wait(), timeout=wait)
+            except asyncio.TimeoutError:
+                pass
+            return
+        w.logging_in = True
+        w.login_started = time.time()
+        try:
+            ok = await w.call(w.insta.login, timeout=LOGIN_TIMEOUT)
+            err = None
+        except Exception as e:  # noqa: BLE001
+            log.exception("@%s giriş hatası", w.username)
+            ok, err = False, e
+        finally:
+            w.logging_in = False
+        if ok:
+            w.login_failures, w.last_error = 0, None
+            await self._safe_notify(f"✅ @{w.username} Instagram'a bağlandı.")
+            self.wake()
+            return
+        w.login_failures += 1
+        minutes = min(30 * 2 ** (w.login_failures - 1), 240)
+        detail = f"{type(err).__name__}: {str(err)[:150]}" if err else ""
+        text = str(err).lower() if err else ""
+        checkpoint = isinstance(err, ChallengeRequired) or "challenge" in text or "checkpoint" in text
+        if checkpoint:
+            # Elle doğrulama bitmeden tekrar denemek hesabı daha şüpheli gösterir: otomatik deneme yok
+            minutes = None
+            reason = ("Instagram bu hesap için ELLE DOĞRULAMA istiyor. Instagram uygulamasında (veya "
+                      "instagram.com'da) bu hesaba gir, çıkan doğrulamayı tamamla (kod / 'Bendim' / şifre "
+                      "yenileme), sonra panelden Giriş'e bas.")
+        elif err is not None and _limited(err):
+            reason = "Instagram girişleri geçici olarak engelledi (429). Proxy'yi değiştir veya bekle."
+        elif isinstance(err, ClientNeedsUpgradeError):
+            reason = ("Instagram 'uygulaman eski' dedi. Bu genelde hesaba ya da IP'ye (proxy) güvenmediğinde "
+                      "çıkar. Önce hesaba telefondan Instagram uygulamasıyla gir, açık uyarı varsa onayla; "
+                      "olmazsa bu hesabın proxy'sini değiştir, sonra panelden Giriş'e bas.")
+        elif isinstance(err, BadPassword):
+            reason = ("Instagram 'şifre hatalı' dedi. Şifre doğruysa Instagram bu IP'den (proxy) gelen girişe "
+                      "güvenmiyor: uygulamada 'Bendim' onayı ver, proxy'yi test et (IP sabit olmalı) veya değiştir.")
+        elif isinstance(err, TimeoutError):
+            reason = (f"Giriş {LOGIN_TIMEOUT // 60} dakikada bitmedi: proxy çok yavaş/kopuk ya da Instagram "
+                      "cevap vermiyor. Panelden proxy'yi test et.")
+        elif err is not None and ("proxy" in text or isinstance(err, OSError)):
+            reason = "Proxy'ye bağlanılamadı. Panelden proxy'yi test et."
+        else:
+            reason = "Giriş yapılamadı." if err else "Doğrulama kodu gelmedi."
+        if detail:
+            reason += f"\nInstagram: {detail}"
+        w.next_login_at = time.time() + (minutes * 60 if minutes else 7 * 24 * 3600)
+        w.last_error = reason[:400]
+        wait_text = (f"⏳ {minutes} dk sonra tekrar denenecek (panelden hemen deneyebilirsin)." if minutes
+                     else "⏸ Otomatik deneme yapılmayacak. Doğrulamayı tamamlayınca panelden Giriş'e bas.")
+        await self._safe_notify(f"❌ @{w.username} giriş yapamadı.\n{reason}\n{wait_text}")
 
     # ---------- ana döngü ----------
     async def watchdog(self):
@@ -279,6 +303,10 @@ class Engine:
         started = time.time()
         while True:
             await asyncio.sleep(60)
+            try:
+                self.ensure_logins()   # giriş görevi bir şekilde durduysa yeniden başlat
+            except Exception:  # noqa: BLE001
+                log.exception("ensure_logins hatası")
             if not self.setting("running") or not self.ready_workers() or not self.db.accounts(only_active=True):
                 continue
             last = self.last_round or started
