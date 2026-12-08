@@ -74,3 +74,35 @@ def check_reel(info: dict) -> list[str]:
     if not 0.5 <= ratio <= 0.62:
         warns.append("Video dikey 9:16 değil, keşfette daha az gösterilir")
     return warns
+
+
+def has_audio(path: Path) -> bool:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", str(path)],
+        capture_output=True, text=True, timeout=60,
+    ).stdout
+    return bool(out.strip())
+
+
+def mix_music(video: Path, music: Path, out: Path, start: float, duration: float, orig_volume: float):
+    """Videoya müziği ekler. orig_volume: videonun kendi sesi (0 = sadece müzik).
+
+    Görüntü yeniden kodlanmaz (kalite bozulmaz), sadece ses yeniden oluşturulur.
+    Müzik sonunda 1 sn yumuşakça kısılır.
+    """
+    fade_at = max(duration - 1.0, 0)
+    music_f = f"[1:a]atrim=start={start:.3f}:duration={duration:.3f},asetpts=PTS-STARTPTS,afade=t=out:st={fade_at:.3f}:d=1[m]"
+    if orig_volume > 0 and has_audio(video):
+        filt = (f"{music_f};[0:a]volume={orig_volume:.2f}[o];"
+                f"[o][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]")
+    else:
+        filt = music_f.replace("[m]", "[a]")
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(music), "-filter_complex", filt,
+         "-map", "0:v:0", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "44100",
+         "-t", f"{duration:.3f}", "-movflags", "+faststart", str(out)],
+        check=True, timeout=600,
+    )
+    if not out.exists():
+        raise MediaError("Müzik eklenemedi")
+    return out

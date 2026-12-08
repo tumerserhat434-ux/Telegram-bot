@@ -8,6 +8,10 @@ saatlerini analiz eder ve videoyu o saatte, yoğunluk başlamadan birkaç dakika
 - **Otomatik paylaşım:** İlk 7 gün günde 3 Reels, sonra günde 4 (panelden değişir)
 - **Saat analizi:** Her video 1., 3., 6., 24. ve 48. saatte ölçülür. Bot hangi saatin daha iyi
   gittiğini öğrenir ve paylaşımları oraya kaydırır (ayrıntı aşağıda).
+- **Trend müzik:** Paylaşmadan önce videoya Instagram'ın güncel Türkiye trend listesinden şarkı eklenir
+  (ya da panelden kendin seçersin, arayıp dinleyebilirsin). Şarkı Instagram'ın kendi müzik kütüphanesinden
+  işaretlenir, Reels'in altında adı görünür. Videonun kendi sesi %0 / 30 / 60 / 100 kısılabilir.
+  Görüntü yeniden kodlanmaz, kalite bozulmaz. Şarkı inmezse video müziksiz atılır, slot kaçmaz.
 - **Hesap yönetimi:** profil resmi, ad, biyografi, bağlantı, hikaye paylaşma,
   profesyonel hesaba geçiş (içerik üreticisi / işletme), gizli hesabı açma
 - **Tek proxy:** bütün hesaplar için tek bir Türkiye proxy'si. Test butonu IP'yi, ülkeyi,
@@ -28,6 +32,14 @@ saatlerini analiz eder ve videoyu o saatte, yoğunluk başlamadan birkaç dakika
    Yaklaşık 30 videodan sonra bot en iyi saatlere yerleşir.
 5. **Dakika:** Video yoğun saatin başından 6-20 dakika önce atılır. Böylece ilk saat, yani
    algoritmanın en çok baktığı zaman, tam yoğunluğa denk gelir.
+
+## Müzik nasıl seçiliyor?
+- **🔥 Trend (varsayılan):** Paylaşım anında Instagram'ın trend listesi okunur. Hesaplar Türkiye ayarlı olduğu için
+  liste Türkiye trendleridir. Liste 6 saatte bir yenilenir. İlk 15 şarkıdan, o hesabın son 7 günde kullanmadığı
+  biri seçilir. Böylece her video farklı bir trend sesle çıkar.
+- **🎵 Şarkı seç:** Panelde trend listesi ve arama var, ▶ ile dinleyip seçersin.
+- **🔇 Müziksiz:** Videonun kendi sesiyle atılır.
+- Ayarlar'dan "yeni videolara trend müzik" açılıp kapatılabilir (Telegram'dan atılan videolar da buna uyar).
 
 ## Kurulum (VPS, Ubuntu)
 1. Telegram'da **@BotFather** ile `/newbot` yap ve **yeni** bir bot oluştur. Token'ı kopyala.

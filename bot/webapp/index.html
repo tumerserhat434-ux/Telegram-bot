@@ -280,6 +280,19 @@
   .note { font-size: 12.5px; color: var(--hint); line-height: 1.45; }
   .note b { color: var(--text); }
   .warnbox { border-radius: 12px; padding: 10px 12px; font-size: 13px; background: color-mix(in srgb, var(--warn) 14%, transparent); }
+  .mus { border-radius: 14px; background: var(--soft); padding: 10px; display: grid; gap: 10px; }
+  .mus .seg { grid-template-columns: 1fr 1fr 1fr; background: var(--card); }
+  .mus .seg button { font-size: 12.5px; padding: 8px 4px; }
+  .trk { display: flex; align-items: center; gap: 10px; }
+  .trk img, .trk .cv { width: 44px; height: 44px; border-radius: 9px; object-fit: cover; background: var(--sep); flex-shrink: 0; }
+  .trk .meta .name { font-size: 14px; } .trk .meta .desc { font-size: 12px; }
+  .trk .play { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--card); flex-shrink: 0; }
+  .trk .play svg { width: 15px; height: 15px; }
+  .vol { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--hint); }
+  .vol .chip { padding: 5px 10px; font-size: 12.5px; }
+  .tlist .trk { padding: 9px 4px; border-bottom: 1px solid var(--sep); }
+  .tlist .trk .btn { height: 34px; padding: 0 12px; font-size: 13px; }
+  .musline { font-size: 12px; margin-top: 4px; color: var(--hint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
 <body>
@@ -382,6 +395,7 @@
         </label>
         <textarea class="field" id="upCap" maxlength="2200" placeholder="Açıklama ve hashtag'ler…"></textarea>
         <div class="counter"><span id="upCapN">0</span>/2200</div>
+        <div id="upMusic"></div>
         <div class="row">
           <span class="note" style="flex:1">Kapak karesi (saniye)</span>
           <input class="field" id="upCover" type="number" min="0" step="0.5" value="1" style="max-width:90px;flex:none">
@@ -594,6 +608,7 @@ function render() {
   const next = queued.filter(p => p.planned_at).sort((a, b) => a.planned_at - b.planned_at)[0];
   $("#sNext").textContent = next ? `${hm(next.planned_at)} · ${left(next.planned_at - Date.now() / 1000)}` : "–";
 
+  if (!upMusic) upMusic = musicWidget($("#upMusic"), { mode: S.settings.default_music || "auto", volume: S.settings.default_volume ?? 30 });
   renderAlerts(); renderPlan(); renderDone(); renderQueue(); renderAccounts(); renderSettings();
   if (sheetFor?.type === "acc") { const a = S.accounts.find(x => x.username === sheetFor.u); if (a) updateAccSheetHead(a); }
   if (!AN) loadAnalysis(true);
@@ -656,6 +671,8 @@ function postCard(p, opts = {}) {
   return `<div class="post">${p.thumb ? `<img class="th" src="${p.thumb}" loading="lazy">` : `<div class="th"></div>`}
     <div class="meta"><div class="when">${when} ${tags.join("")}</div>
     <div class="cap">${esc(p.caption) || "<i>açıklama yok</i>"}</div>
+    ${p.music ? `<div class="musline">🎵 ${esc(p.music.artist)} - ${esc(p.music.title)}</div>`
+      : p.music_mode === "auto" && p.status !== "posted" ? `<div class="musline">🔥 Trend müzik (paylaşırken seçilecek)</div>` : ""}
     ${p.error && p.status !== "posted" ? `<div class="desc err" style="white-space:normal;font-size:12px;margin-top:4px">${esc(p.error)}</div>` : ""}
     ${metrics}${acts.length ? `<div class="acts">${acts.join("")}</div>` : ""}</div></div>`;
 }
@@ -719,11 +736,16 @@ function renderSettings() {
     ["min_gap_hours", "İki paylaşım arası en az", "Aynı hesapta", 1, 8, " sa"],
     ["quiet_start", "Gece sessiz saat başlangıcı", "Bu saatte paylaşma", 0, 23, ":00"],
     ["quiet_end", "Gece sessiz saat bitişi", "Bu saatten sonra başla", 0, 23, ":00"],
+    ["default_volume", "Müzikle videonun kendi sesi", "Yeni videolarda (%)", 0, 100, "%", 10],
   ];
-  const html = rows.map(([k, t, d, lo, hi, suf]) => `<div class="set"><div class="set-h"><div><b>${t}</b><div class="desc">${d}</div></div>
-    <div class="stepper"><button data-step="${k}" data-d="-1" data-lo="${lo}" data-hi="${hi}">−</button><output data-out="${k}">${s[k]}${suf}</output>
-    <button data-step="${k}" data-d="1" data-lo="${lo}" data-hi="${hi}">+</button></div></div></div>`).join("");
+  const musicRow = `<div class="set"><div class="set-h"><div><b>Yeni videolara trend müzik</b><div class="desc">Telegram'dan atılanlar dahil</div></div>
+    <button class="switch ${s.default_music === "auto" ? "on" : ""}" id="defMusic"></button></div></div>`;
+  const html = musicRow + rows.map(([k, t, d, lo, hi, suf, step]) => `<div class="set"><div class="set-h"><div><b>${t}</b><div class="desc">${d}</div></div>
+    <div class="stepper"><button data-step="${k}" data-d="-${step || 1}" data-lo="${lo}" data-hi="${hi}">−</button><output data-out="${k}">${s[k]}${suf}</output>
+    <button data-step="${k}" data-d="${step || 1}" data-lo="${lo}" data-hi="${hi}">+</button></div></div></div>`).join("");
   setHTML("#setList", html);
+  $("#defMusic").onclick = e => { const on = !e.currentTarget.classList.contains("on"); e.currentTarget.classList.toggle("on", on);
+    act(null, () => post("/api/music/default", { default_music: on ? "auto" : "none" }), on ? "Yeni videolara trend müzik eklenecek" : "Yeni videolar müziksiz"); };
 }
 
 function setHTML(sel, html) {
@@ -777,6 +799,10 @@ $("#upBtn").onclick = async () => {
   if (!f) return toast("Video seç", "err");
   const fd = new FormData();
   fd.append("username", u); fd.append("caption", $("#upCap").value); fd.append("cover_sec", $("#upCover").value || "1");
+  if (upMusic.mode === "track" && !upMusic.track) return toast("Şarkı seç ya da Trend'i seç", "err");
+  const mp = musicPayload(upMusic);
+  fd.append("music_mode", mp.music_mode); fd.append("orig_volume", mp.orig_volume);
+  if (mp.music) fd.append("music", JSON.stringify(mp.music));
   fd.append("file", f);
   const btn = $("#upBtn"), prog = $("#upProg");
   btn.disabled = true; prog.hidden = false;
@@ -845,11 +871,20 @@ function openPostSheet(id) {
   openSheet(`<h2><svg><use href="#i-edit"/></svg>Videoyu düzenle</h2>
     <div class="card"><div class="pad form-grid">
       <textarea class="field" id="edCap" maxlength="2200" style="min-height:160px">${esc(p.caption)}</textarea>
+      <div id="edMusic"></div>
       <button class="btn block" id="edSave">Kaydet</button>
       <button class="btn ghost block" style="margin-top:0" id="edClose">Vazgeç</button>
     </div></div>`, { type: "post", id });
+  const ms = musicWidget($("#edMusic"), { mode: p.music_mode || "none", volume: p.orig_volume ?? 30,
+    short: p.music_mode === "track" ? p.music : null, track: null });
   $("#edClose").onclick = closeSheet;
-  $("#edSave").onclick = e => act(e.currentTarget, async () => { await post(`/api/posts/${id}`, { caption: $("#edCap").value }); closeSheet(); }, "Kaydedildi");
+  $("#edSave").onclick = e => {
+    const body = { caption: $("#edCap").value };
+    // Şarkı değişmediyse müzik alanlarını yine gönder ama eski şarkıyı koru
+    if (ms.mode === "track" && !ms.track) { if (!p.music) return toast("Şarkı seç", "err"); body.orig_volume = ms.volume; }
+    else Object.assign(body, musicPayload(ms));
+    act(e.currentTarget, async () => { await post(`/api/posts/${id}`, body); closeSheet(); }, "Kaydedildi");
+  };
 }
 
 function openAccSheet(u) {
@@ -993,6 +1028,79 @@ function renderAnalysis() {
       <td class="num2">${n(p.metrics?.shares)}</td><td class="num2">${p.score ?? "–"}</td></tr>`).join("")
     : `<tr><td class="note" style="white-space:normal;border:0">Paylaşım yapıldıkça burada her videonun sonuçları görünecek.</td></tr>`;
 }
+
+
+// ---------- müzik ----------
+const MUS_MODES = [["auto", "🔥 Trend"], ["track", "🎵 Şarkı seç"], ["none", "🔇 Müziksiz"]];
+let audioEl = null;
+function playPreview(url, btn) {
+  if (audioEl) { audioEl.pause(); const was = audioEl.dataset.url; document.querySelectorAll(".play.on").forEach(b => { b.classList.remove("on"); b.innerHTML = `<svg><use href="#i-play"/></svg>`; }); audioEl = null; if (was === url) return; }
+  if (!url) return toast("Bu şarkının önizlemesi yok", "err");
+  audioEl = new Audio(url); audioEl.dataset.url = url; audioEl.play().catch(() => toast("Önizleme çalınamadı", "err"));
+  btn.classList.add("on"); btn.innerHTML = `<svg><use href="#i-pause"/></svg>`;
+  audioEl.onended = () => { btn.classList.remove("on"); btn.innerHTML = `<svg><use href="#i-play"/></svg>`; };
+}
+function trackRow(t, right) {
+  return `<div class="trk">${t.cover ? `<img src="${esc(t.cover)}" referrerpolicy="no-referrer">` : `<div class="cv"></div>`}
+    <div class="meta"><div class="name">${esc(t.title || "?")}${t.explicit ? " 🅴" : ""}</div><div class="desc">${esc(t.artist || "")}</div></div>
+    <button class="play" data-prev="${esc(t.preview || "")}"><svg><use href="#i-play"/></svg></button>${right || ""}</div>`;
+}
+// state: {mode, track (ham şarkı), short (gösterim), volume}
+function musicWidget(el, st) {
+  const draw = () => {
+    el.innerHTML = `<div class="mus">
+      <div class="seg">${MUS_MODES.map(([k, t]) => `<button data-m="${k}" class="${st.mode === k ? "on" : ""}">${t}</button>`).join("")}</div>
+      ${st.mode === "auto" ? `<div class="note">Paylaşım anında Instagram'daki <b>güncel Türkiye trend</b> listesinden, bu hesabın son 7 günde kullanmadığı bir şarkı seçilir. Şarkı adı Reels'in altında görünür.</div>` : ""}
+      ${st.mode === "track" ? (st.short ? trackRow(st.short, `<button class="btn ghost sm" data-pick>Değiştir</button>`)
+        : `<button class="btn sm" data-pick><svg><use href="#i-plus"/></svg>Şarkı seç</button>`) : ""}
+      ${st.mode !== "none" ? `<div class="vol">Videonun kendi sesi:${[0, 30, 60, 100].map(v => `<button class="chip ${st.volume === v ? "on" : ""}" data-v="${v}">%${v}</button>`).join("")}</div>` : ""}
+    </div>`;
+    el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { st.mode = b.dataset.m; haptic("soft"); draw(); if (st.mode === "track" && !st.track) openPicker(st, draw); });
+    el.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { st.volume = +b.dataset.v; haptic("soft"); draw(); });
+    el.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => openPicker(st, draw));
+    el.querySelectorAll("[data-prev]").forEach(b => b.onclick = () => playPreview(b.dataset.prev, b));
+  };
+  draw();
+  return st;
+}
+const musicPayload = st => ({ music_mode: st.mode, orig_volume: st.volume, ...(st.mode === "track" ? { music: st.track } : {}) });
+
+// Şarkı seçici: üstte arama, altta trend listesi. Ana alt pencerenin üstüne açılır.
+function openPicker(st, after) {
+  const bg = document.createElement("div"); bg.className = "sheet-bg show"; bg.style.zIndex = 60;
+  const sh = document.createElement("div"); sh.className = "sheet show"; sh.style.zIndex = 61;
+  sh.innerHTML = `<div class="grab"></div><h2>🎵 Şarkı seç</h2>
+    <div class="card"><div class="pad"><div class="row"><input class="field" id="mq" placeholder="Şarkı veya sanatçı ara…">
+    <button class="btn" id="mgo">Ara</button></div></div></div>
+    <div class="card"><div class="card-h"><span id="mtitle">🔥 Türkiye'de trend</span><button id="mref" style="color:var(--link);text-transform:none;letter-spacing:0;font-weight:600">Yenile</button></div>
+    <div class="pad tlist" id="mlist"><div class="skeleton"></div><div class="skeleton"></div></div></div>`;
+  document.body.append(bg, sh);
+  const close = () => { if (audioEl) { audioEl.pause(); audioEl = null; } bg.remove(); sh.remove(); after(); };
+  bg.onclick = close;
+  const u = $("#upAcc")?.value || "";
+  let list = [];
+  const show = (tracks, title) => {
+    list = tracks; sh.querySelector("#mtitle").textContent = title;
+    sh.querySelector("#mlist").innerHTML = tracks.length ? tracks.map((t, i) => trackRow(t, `<button class="btn" data-sel="${i}">Seç</button>`)).join("")
+      : `<div class="empty" style="padding:16px">Şarkı bulunamadı.</div>`;
+    sh.querySelectorAll("[data-prev]").forEach(b => b.onclick = () => playPreview(b.dataset.prev, b));
+    sh.querySelectorAll("[data-sel]").forEach(b => b.onclick = () => {
+      const t = list[+b.dataset.sel]; st.track = t.raw; st.short = t; st.mode = "track"; haptic(); close();
+    });
+  };
+  const fail = e => { sh.querySelector("#mlist").innerHTML = `<div class="ptest bad">${esc(e.message)}</div>`; };
+  const trending = force => api(`/api/music/trending?u=${encodeURIComponent(u)}${force ? "&force=1" : ""}`).then(r => show(r.tracks, "🔥 Türkiye'de trend")).catch(fail);
+  const search = () => {
+    const q = sh.querySelector("#mq").value.trim(); if (!q) return trending();
+    sh.querySelector("#mlist").innerHTML = `<div class="skeleton"></div>`;
+    api(`/api/music/search?u=${encodeURIComponent(u)}&q=${encodeURIComponent(q)}`).then(r => show(r.tracks, `🔎 "${q}"`)).catch(fail);
+  };
+  sh.querySelector("#mgo").onclick = search;
+  sh.querySelector("#mq").onkeydown = e => e.key === "Enter" && search();
+  sh.querySelector("#mref").onclick = () => { sh.querySelector("#mlist").innerHTML = `<div class="skeleton"></div>`; trending(true); };
+  trending();
+}
+let upMusic = null;
 
 // ---------- başlat ----------
 load();

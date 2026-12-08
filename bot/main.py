@@ -208,11 +208,14 @@ async def add_from_telegram(msg, context, key, username):
         path.unlink(missing_ok=True)
         await wait.edit_text(f"❌ Video hazırlanamadı: {e}")
         return
-    pid = db.add_post(username, str(path), str(thumb), item["caption"][:2200])
+    pid = db.add_post(username, str(path), str(thumb), item["caption"][:2200],
+                      music_mode=db.get("default_music"), orig_volume=db.get("default_volume"))
     await asyncio.to_thread(engine.plan)
     p = db.post(pid)
     cap = "\n📝 Açıklama yok. Panelden ekleyebilirsin." if not item["caption"] else ""
-    await wait.edit_text(f"✅ @{username} sırasına eklendi.\n📅 Paylaşım: {fmt_time(p['planned_at'])}{cap}")
+    music = "🎵 Trend müzik eklenecek" if p["music_mode"] == "auto" else "🔇 Müzik eklenmeyecek"
+    await wait.edit_text(f"✅ @{username} sırasına eklendi.\n📅 Paylaşım: {fmt_time(p['planned_at'])}\n{music}"
+                         f" (panelden değiştirebilirsin){cap}")
 
 
 @admin_only

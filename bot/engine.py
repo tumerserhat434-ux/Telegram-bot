@@ -4,7 +4,9 @@ Bütün Instagram işlemleri tek kilitle sırayla yapılır: hesaplar aynı anda
 işlem yapmaz, aynı IP'den iki hesap aynı dakikada paylaşım atmaz.
 """
 import asyncio
+import json
 import logging
+import random
 import time
 from datetime import timedelta
 from pathlib import Path
@@ -60,6 +62,7 @@ class Engine:
         self.last_ig_post = 0.0
         self.busy = ""  # panelde gösterilen o anki işlem
         self._dirty = True
+        self._trend = {"at": 0.0, "tracks": []}
 
     # ---------- yardımcılar ----------
     def notify(self, text: str):
@@ -150,7 +153,6 @@ class Engine:
             w.logging_in = False
 
     async def refresh_profile(self, u, quiet=False):
-        import json
         w = self.workers.get(u)
         if not w or not w.ready:
             return None
@@ -248,10 +250,28 @@ class Engine:
         if not w or not w.ready:
             return False
         self.db.update_post(p["id"], status="posting")
+        video, caption = Path(p["video"]), p["caption"] or ""
+        thumb = Path(p["thumb"]) if p["thumb"] else None
+        track, music_note = None, ""
         try:
-            media = await self.ig(f"@{u} reels paylaşıyor", w.insta.upload_reel,
-                                  Path(p["video"]), p["caption"] or "", Path(p["thumb"]) if p["thumb"] else None)
+            track = await self.track_for(p)
         except Exception as e:  # noqa: BLE001
+            log.warning("@%s müzik seçilemedi: %s", u, e)
+            music_note = "\n🎵 Müzik bulunamadı, müziksiz paylaşıldı."
+        upload_path, extra = video, None
+        if track:
+            try:
+                upload_path, extra = await self.ig(f"@{u} videoya müzik ekliyor", w.insta.prepare_music,
+                                                   video, track, (p["orig_volume"] or 0) / 100, video.parent)
+                music_note = f"\n🎵 {track.get('display_artist', '')} - {track.get('title', '')}"
+            except Exception as e:  # noqa: BLE001  (henüz Instagram'a hiçbir şey gönderilmedi)
+                log.warning("@%s müzik eklenemedi: %s", u, e)
+                track, music_note = None, "\n🎵 Müzik eklenemedi, müziksiz paylaşıldı."
+        try:
+            media = await self.ig(f"@{u} reels paylaşıyor", w.insta.upload_reel, upload_path, caption, thumb, extra)
+        except Exception as e:  # noqa: BLE001
+            if upload_path != video:
+                upload_path.unlink(missing_ok=True)
             msg = explain(e)
             tries = (p["tries"] or 0) + 1
             log.warning("@%s paylaşım hatası: %s", u, e)
@@ -267,10 +287,13 @@ class Engine:
                 self.notify(f"❌ @{u} video {MAX_TRIES} denemede paylaşılamadı: {msg}\nPanelden tekrar deneyebilirsin.")
             return False
 
+        if upload_path != video:
+            upload_path.unlink(missing_ok=True)
         now = time.time()
         self.last_ig_post = now
         code = getattr(media, "code", "") or ""
-        self.db.update_post(p["id"], status="posted", posted_at=now, media_pk=str(media.pk), code=code, error=None)
+        self.db.update_post(p["id"], status="posted", posted_at=now, media_pk=str(media.pk), code=code, error=None,
+                            music=json.dumps(track) if track else None)
         try:  # video dosyası artık gerekmez, kapak resmi panel için kalır
             Path(p["video"]).unlink(missing_ok=True)
         except OSError:
@@ -279,9 +302,47 @@ class Engine:
         self.notify(
             f"🎬 @{u} reels paylaşıldı ({local(now):%H:%M}).\n"
             f"https://www.instagram.com/reel/{code}/\n"
-            f"📦 Sırada {left} video kaldı." + ("\n⚠️ Sıra boşaldı, yeni video ekle!" if left == 0 else "")
+            f"📦 Sırada {left} video kaldı.{music_note}" + ("\n⚠️ Sıra boşaldı, yeni video ekle!" if left == 0 else "")
         )
         return True
+
+    # ---------- müzik ----------
+    async def trending(self, u: str | None = None, force=False) -> list[dict]:
+        """Trend müzikler (6 saatte bir yenilenir, tüm hesaplar ortak kullanır)."""
+        if not force and self._trend["tracks"] and time.time() - self._trend["at"] < 6 * 3600:
+            return self._trend["tracks"]
+        w = self.workers.get(u) if u else None
+        if not w or not w.ready:
+            w = next((x for x in self.workers.values() if x.ready), None)
+        if not w:
+            return self._trend["tracks"]
+        tracks = await self.ig(f"@{w.username} trend müzikleri okuyor", w.insta.trending_tracks)
+        if not tracks:  # trend listesi gelmezse aramayla Türkçe popüler şarkı topla
+            for q in ("türkçe pop", "trend", "türkçe rap", "tiktok türkçe"):
+                try:
+                    tracks += await self.ig("müzik aranıyor", w.insta.search_tracks, q)
+                except Exception as e:  # noqa: BLE001
+                    log.info("Müzik araması olmadı (%s): %s", q, e)
+            tracks = list({str(t["audio_cluster_id"]): t for t in tracks}.values())
+        tracks = [t for t in tracks if t.get("progressive_download_url")
+                  or t.get("fast_start_progressive_download_url") or t.get("uri")]
+        if tracks:
+            self._trend = {"at": time.time(), "tracks": tracks}
+        return self._trend["tracks"]
+
+    async def track_for(self, p) -> dict | None:
+        mode = p["music_mode"] or "none"
+        if mode == "track" and p["music"]:
+            return json.loads(p["music"])
+        if mode != "auto":
+            return None
+        tracks = await self.trending(p["username"])
+        if not tracks:
+            raise RuntimeError("trend listesi boş")
+        # İlk 15 trendden, hesabın son 7 günde kullanmadığı birini seç
+        used = self.db.recent_music_ids(p["username"])
+        fresh = [t for t in tracks[:15] if str(t["audio_cluster_id"]) not in used] or tracks[:15]
+        return random.choice(fresh)
 
     async def post_story(self, u, path: Path, kind: str, thumb: Path | None):
         w = self.workers.get(u)

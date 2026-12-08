@@ -20,6 +20,8 @@ DEFAULTS = {
     "min_gap_hours": 3,     # aynı hesapta iki paylaşım arası en az
     "quiet_start": 2,       # bu saatler arasında paylaşma (02:00-08:00)
     "quiet_end": 8,
+    "default_music": "auto",  # yeni videolarda: auto | none
+    "default_volume": 30,     # müzik eklenince videonun kendi sesi %
 }
 
 
@@ -76,6 +78,12 @@ class DB:
                 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
                 """
             )
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(posts)")}
+            for col, typ in (("music_mode", "TEXT DEFAULT 'auto'"),   # auto | track | none
+                             ("music", "TEXT"),                      # seçilen / kullanılan şarkı (JSON)
+                             ("orig_volume", "INTEGER DEFAULT 30")):  # videonun kendi sesi %
+                if col not in cols:
+                    self._conn.execute(f"ALTER TABLE posts ADD COLUMN {col} {typ}")
 
     def _q(self, sql, args=(), one=False):
         with self._lock, self._conn:
@@ -125,12 +133,26 @@ class DB:
         return self._x("DELETE FROM accounts WHERE username=?", (u,)) > 0
 
     # ---------- paylaşımlar ----------
-    def add_post(self, u, video, thumb, caption) -> int:
+    def add_post(self, u, video, thumb, caption, music_mode="auto", music=None, orig_volume=30) -> int:
         pos = self._q("SELECT COALESCE(MAX(position),0)+1 AS p FROM posts WHERE username=?", (u,), one=True)["p"]
         return self._x(
-            "INSERT INTO posts(username,video,thumb,caption,position,created_at) VALUES(?,?,?,?,?,?)",
-            (u, video, thumb, caption, pos, time.time()),
+            "INSERT INTO posts(username,video,thumb,caption,position,created_at,music_mode,music,orig_volume) "
+            "VALUES(?,?,?,?,?,?,?,?,?)",
+            (u, video, thumb, caption, pos, time.time(), music_mode, music, orig_volume),
         )
+
+    def recent_music_ids(self, u, days=7) -> "set[str]":
+        """Hesabın son günlerde kullandığı şarkılar (aynı şarkıyı tekrar tekrar kullanmamak için)."""
+        import json
+        rows = self._q("SELECT music FROM posts WHERE username=? AND status='posted' AND posted_at>=? AND music IS NOT NULL",
+                       (u, time.time() - days * 86400))
+        out = set()
+        for r in rows:
+            try:
+                out.add(str(json.loads(r["music"]).get("audio_cluster_id")))
+            except (ValueError, AttributeError):
+                pass
+        return out
 
     def post(self, pid):
         return self._q("SELECT * FROM posts WHERE id=?", (pid,), one=True)

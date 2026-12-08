@@ -5,7 +5,10 @@ import threading
 from pathlib import Path
 from typing import Callable, Optional
 
+import requests
 from instagrapi import Client
+from instagrapi.extractors import extract_track
+from instagrapi.types import Track
 from instagrapi.exceptions import (
     BadPassword,
     ChallengeRequired,
@@ -141,8 +144,62 @@ class Insta:
         return result
 
     # ---------- paylaşım ----------
-    def upload_reel(self, video: Path, caption: str, thumb: Optional[Path]):
-        return self._call(self.cl.clip_upload, Path(video), caption, thumbnail=Path(thumb) if thumb else None)
+    def upload_reel(self, video: Path, caption: str, thumb: Optional[Path], extra_data: Optional[dict] = None):
+        return self._call(self.cl.clip_upload, Path(video), caption, thumbnail=Path(thumb) if thumb else None,
+                          extra_data=extra_data or {})
+
+    def prepare_music(self, video: Path, track: dict, orig_volume: float, work_dir: Path) -> tuple[Path, dict]:
+        """Müziği videoya karıştırır (Instagram'a henüz bir şey gönderilmez).
+
+        Dönen extra_data ile şarkı, Instagram'ın kendi müzik kütüphanesindeki şarkı olarak
+        işaretlenir: Reels'in altında şarkı adı görünür, o sesin sayfasından da keşfedilir.
+        """
+        from .media import mix_music, probe
+        t = Track(**track)
+        duration = min(probe(Path(video))["duration"], (t.duration_in_ms or 0) / 1000 or 9999)
+        start_ms = (t.highlight_start_times_in_ms or [0])[0]
+        if start_ms + duration * 1000 > t.duration_in_ms:
+            start_ms = max(0, int(t.duration_in_ms - duration * 1000))
+        audio = work_dir / f"track_{t.audio_cluster_id}.m4a"
+        mixed = work_dir / f"{Path(video).stem}.music.mp4"
+        try:
+            self._download(str(t.progressive_download_url or t.fast_start_progressive_download_url or t.uri), audio)
+            mix_music(Path(video), audio, mixed, start_ms / 1000, duration, orig_volume)
+        finally:
+            audio.unlink(missing_ok=True)
+        extra = self.cl.clip_music_extra_data(
+            t, audio_asset_start_time=start_ms, overlap_duration=int(duration * 1000),
+            original_volume=round(orig_volume, 2), music_volume=1.0,
+        )
+        return mixed, extra
+
+    def _download(self, url: str, dest: Path):
+        if not url or url == "None":
+            raise RuntimeError("Şarkının indirme adresi yok")
+        r = requests.get(url, stream=True, timeout=60, proxies=self.cl.private.proxies or None)
+        r.raise_for_status()
+        with dest.open("wb") as f:
+            for chunk in r.iter_content(1 << 16):
+                f.write(chunk)
+
+    # ---------- müzik ----------
+    def trending_tracks(self) -> list[dict]:
+        """Instagram'ın o an trend olan müzikleri (hesap Türkiye ayarlı olduğu için Türkiye trendleri)."""
+        found: dict[str, dict] = {}
+        for fn, args in ((self.cl.music_trending, ("story_camera_clips_v2",)),
+                         (self.cl.music_top_trends, ("music_in_feed", 30)),
+                         (self.cl.music_trending, ("feed_post",))):
+            try:
+                raw = self._call(fn, *args)
+            except Exception as e:  # noqa: BLE001
+                log.info("@%s trend müzik alınamadı (%s): %s", self.username, getattr(fn, "__name__", fn), e)
+                continue
+            for t in _find_tracks(raw):
+                found.setdefault(str(t["audio_cluster_id"]), t)
+        return list(found.values())
+
+    def search_tracks(self, query: str) -> list[dict]:
+        return [t.model_dump(mode="json") for t in self._call(self.cl.search_music, query)]
 
     def upload_story(self, path: Path, kind: str, thumb: Optional[Path] = None):
         if kind == "video":
@@ -232,4 +289,22 @@ def _find_counts(obj, out=None) -> dict:
     elif isinstance(obj, list):
         for v in obj:
             _find_counts(v, out)
+    return out
+
+
+def _find_tracks(obj, out=None) -> list[dict]:
+    """Trend cevabının içindeki şarkıları bulur (cevabın yapısı ürüne göre değişiyor)."""
+    out = [] if out is None else out
+    if isinstance(obj, dict):
+        if obj.get("audio_cluster_id") and obj.get("dash_manifest") is not None and obj.get("title"):
+            try:
+                out.append(extract_track(dict(obj)).model_dump(mode="json"))
+                return out
+            except Exception:  # noqa: BLE001
+                pass
+        for v in obj.values():
+            _find_tracks(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _find_tracks(v, out)
     return out

@@ -28,7 +28,7 @@ MAX_AGE = 24 * 3600
 MAX_UPLOAD = 1024 * 1024 * 1024  # 1 GB
 SETTING_LIMITS = {
     "per_day_start": (1, 10), "per_day_after": (1, 10), "ramp_days": (0, 60),
-    "min_gap_hours": (1, 8), "quiet_start": (0, 23), "quiet_end": (0, 23),
+    "min_gap_hours": (1, 8), "quiet_start": (0, 23), "quiet_end": (0, 23), "default_volume": (0, 100),
 }
 
 
@@ -89,6 +89,38 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             raise web.HTTPBadRequest(text=json.dumps({"error": "Hesap giriş yapmamış"}), content_type="application/json")
         return w
 
+    def track_short(raw):
+        if not raw:
+            return None
+        try:
+            t = json.loads(raw) if isinstance(raw, str) else raw
+        except ValueError:
+            return None
+        return {"id": str(t.get("audio_cluster_id")), "title": t.get("title"), "artist": t.get("display_artist"),
+                "cover": t.get("cover_artwork_thumbnail_uri") or t.get("cover_artwork_uri"),
+                "preview": t.get("progressive_download_url") or t.get("fast_start_progressive_download_url"),
+                "explicit": t.get("is_explicit")}
+
+    def music_fields(src: dict) -> dict:
+        """Formdan/JSON'dan müzik ayarlarını okur."""
+        out = {}
+        mode = src.get("music_mode")
+        if mode is not None:
+            if mode not in ("auto", "track", "none"):
+                raise MediaError("Geçersiz müzik seçimi")
+            out["music_mode"] = mode
+            if mode == "track":
+                track = src.get("music")
+                track = json.loads(track) if isinstance(track, str) else track
+                if not isinstance(track, dict) or not track.get("audio_cluster_id"):
+                    raise MediaError("Şarkı seçilmedi")
+                out["music"] = json.dumps(track)
+            else:
+                out["music"] = None
+        if src.get("orig_volume") not in (None, ""):
+            out["orig_volume"] = max(0, min(100, int(float(src["orig_volume"]))))
+        return out
+
     def thumb_url(path):
         return f"/thumb/{Path(path).name}" if path else None
 
@@ -98,6 +130,8 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             "planned_at": p["planned_at"], "posted_at": p["posted_at"], "hour": p["slot_hour"],
             "explore": bool(p["explore"]), "pinned": p["slot_hour"] == -1, "code": p["code"],
             "error": p["error"], "thumb": thumb_url(p["thumb"]),
+            "music_mode": p["music_mode"] or "none", "music": track_short(p["music"]),
+            "orig_volume": p["orig_volume"],
         }
         if metrics is not None:
             latest = metrics[max(metrics)] if metrics else None
@@ -157,7 +191,7 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             "busy": engine.busy,
             "waiting_codes": engine.waiting_codes(),
             "proxy": mask_proxy(db.get("proxy")),
-            "settings": {k: db.get(k) for k in SETTING_LIMITS},
+            "settings": {**{k: db.get(k) for k in SETTING_LIMITS}, "default_music": db.get("default_music")},
             "accounts": accounts,
             "queue": [post_json(p) for p in db.queue()],
             "posted": [post_json(p, all_metrics.get(p["id"], {})) for p in db.posted(limit=60)],
@@ -327,7 +361,15 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             path.unlink(missing_ok=True)
             raise
         caption = fields.get("caption", "")[:2200]
-        pid = db.add_post(u, str(path), str(thumb), caption)
+        try:
+            mf = music_fields(fields)
+        except Exception:
+            for f in (path, thumb):
+                Path(f).unlink(missing_ok=True)
+            raise
+        pid = db.add_post(u, str(path), str(thumb), caption,
+                          music_mode=mf.get("music_mode", db.get("default_music")), music=mf.get("music"),
+                          orig_volume=mf.get("orig_volume", db.get("default_volume")))
         await asyncio.to_thread(engine.plan)
         p = db.post(pid)
         return ok(id=pid, planned_at=p["planned_at"], warnings=check_reel(info))
@@ -341,6 +383,11 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         action = body.get("action")
         if "caption" in body:
             db.update_post(pid, caption=str(body["caption"])[:2200])
+        mf = music_fields(body)
+        if mf:
+            if p["status"] == "posted":
+                return bad("Paylaşılmış videonun müziği değişmez")
+            db.update_post(pid, **mf)
         if action == "top":
             db.move_to_top(pid)
             db.update_post(pid, slot_hour=None, planned_at=None)
@@ -401,6 +448,32 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         res["target"] = mask_proxy(p) or "sunucu IP'si"
         return web.json_response(res)
 
+    # ---------- müzik ----------
+    async def music_trending(request):
+        tracks = await engine.trending(request.query.get("u") or None, force=request.query.get("force") == "1")
+        if not tracks and not any(w.ready for w in engine.workers.values()):
+            return bad("Trend müzikleri görmek için en az bir hesabın giriş yapmış olması lazım")
+        return web.json_response({"tracks": [{**track_short(t), "raw": t} for t in tracks[:40]]})
+
+    async def music_search(request):
+        q = request.query.get("q", "").strip()
+        if len(q) < 2:
+            return bad("Aramak için en az 2 harf yaz")
+        u = request.query.get("u")
+        w = engine.workers.get(u) if u else None
+        if not w or not w.ready:
+            w = next((x for x in engine.workers.values() if x.ready), None)
+        if not w:
+            return bad("Arama için en az bir hesabın giriş yapmış olması lazım")
+        tracks = await engine.ig("müzik aranıyor", w.insta.search_tracks, q)
+        return web.json_response({"tracks": [{**track_short(t), "raw": t} for t in tracks[:30]]})
+
+    async def music_default(request):
+        body = await request.json()
+        if body.get("default_music") in ("auto", "none"):
+            db.set("default_music", body["default_music"])
+        return ok()
+
     async def control(request):
         action = (await request.json()).get("action")
         if action in ("start", "stop"):
@@ -442,6 +515,9 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         web.post("/api/proxy", proxy_save),
         web.post("/api/proxy/test", proxy_test),
         web.post("/api/control", control),
+        web.get("/api/music/trending", music_trending),
+        web.get("/api/music/search", music_search),
+        web.post("/api/music/default", music_default),
     ])
     return app
 
