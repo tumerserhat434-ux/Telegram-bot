@@ -391,8 +391,6 @@
     <div class="card">
       <div class="card-h">Instagram hesabı ekle</div>
       <div class="pad form-grid">
-        <button class="btn ghost block" id="igSignup"><svg><use href="#i-plus"/></svg>Instagram'da yeni hesap aç</button>
-        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Instagram'ın kayıt sayfası açılır. Numaranı veya e-postanı kendin girip hesabı aç, sonra buraya dönüp kullanıcı adı ve şifreyi aşağıya yaz.</span></div>
         <input class="field" id="igUser" placeholder="Kullanıcı adı" autocapitalize="off" autocorrect="off" spellcheck="false">
         <input class="field" id="igPass" type="password" placeholder="Şifre" autocomplete="new-password">
         <div class="proxyrow">
@@ -916,11 +914,6 @@ async function addAccounts() {
 $("#accAdd").onclick = addAccounts;
 $("#accInput").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addAccounts(); $("#accInput").blur(); } };
 
-$("#igSignup").onclick = () => {
-  haptic();
-  const url = "https://www.instagram.com/accounts/emailsignup/";
-  tg?.openLink ? tg.openLink(url) : window.open(url, "_blank");
-};
 $("#igAdd").onclick = () => {
   const username = $("#igUser").value.trim(), password = $("#igPass").value, proxy = $("#igProxy").value.trim();
   if (!username || !password) return toast("Kullanıcı adı ve şifre gerekli", "err");
