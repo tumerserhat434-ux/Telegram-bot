@@ -6,16 +6,22 @@ her şey telefondan, Telegram botu ve Mini App paneliyle yönetilir.
 
 ## Nasıl çalışır?
 1. Panelden **X hesabını** bağlarsın (çerezle ya da şifreyle). Tek hesap kullanılır.
-2. **Takip listesine** hesap eklersin. Bot bu hesapları X'te senin hesabında **gizli bir listeye**
-   ekler (kimseye bildirim gitmez, kimse göremez). Her turda listenin akışı **tek istekle** okunur.
-   Bu yüzden 5 hesap da takip etsen 50 hesap da etsen X'e giden istek sayısı aynı kalır.
-3. Yeni tweet bulununca bot **rastgele 20-90 sn bekler**, isteğe bağlı tweeti **beğenir**,
-   havuzdan bir yanıt seçip **yanıtlar**.
-4. Sadece hedef listeye eklendikten **sonra** atılan ve **en fazla 60 dk eski** tweetlere yanıt verilir.
+2. **Takip listesine** hesap adlarını sen yazarsın (senin X'te kimi takip ettiğinin önemi yok).
+3. Bot hesaplara **tek tek** bakar: 1. hesaba bakar, **5 sn** bekler, 2. hesaba bakar… Liste bitince hemen baştan başlar.
+4. Bir hesap yeni tweet atmışsa **beklemeden** (isteğe bağlı önce beğenip) havuzdan bir yanıtla yanıtlar
+   ve sana Telegram'dan haber verir.
+5. Sadece hesap listeye eklendikten **sonra** atılan ve **en fazla 60 dk eski** tweetlere yanıt verilir.
    Retweetlere hiç, hedefin başkasına yazdığı yanıtlara (varsayılan olarak) yanıt verilmez.
-5. Yanıtlar arası en az 90 sn, 24 saatte en fazla 30 yanıt (panelden değişir).
-6. X "çok istek" (429) derse bot mola verir, X'in söylediği süre bitince kendisi devam eder.
-   Hesap kilitlenir ya da çerez geçersiz olursa durur ve sana ne yapacağını yazar.
+6. 24 saatte en fazla 30 yanıt, iki yanıt arası en az 5 sn (hepsi panelden değişir).
+
+### X okuma sınırı (önemli)
+X, bir hesabın başka hesapların tweetlerini okumasını sınırlar (yaklaşık **15 dakikada 50 hesap kontrolü**).
+5 sn arayla bakınca bu sınır ~4 dakikada dolar; bot o zaman taramaya ~10-15 dk ara verir
+(yanıt atma devam eder) ve sana Telegram'dan haber verir. Bunun için iki seçenek var:
+- **Bekleme süresini artır:** hesaplar arası ~18-20 sn ile sınıra pek takılmaz (100 hesapta her hesaba ~30 dk'da bir bakılır).
+- **"Hesaplara tek tek bak"ı kapat (liste modu):** bot hesapları senin X hesabında **gizli bir listeye** ekler
+  (kimse göremez, bildirim gitmez) ve tüm hesapların tweetlerini **tek istekle** okur, 10 sn'de bir.
+  100 hesap için en hızlı yol budur.
 
 ## Kurulum (VPS, Ubuntu)
 Instagram botlarınla aynı sunucuya kurulabilir. Ayrı servis (`xbot`), ayrı port (8095) ve
@@ -59,7 +65,7 @@ Telefondan yapmak istersen: Android'de **Kiwi Browser** + "Cookie-Editor" eklent
 | `/ekle ali veli` · `/sil ali` · `/liste` | Takip listesi |
 | `/yanitekle Harika {ad} 🔥` | Yanıt ekle (her satır ayrı yanıt) |
 | `/yanitlar` · `/yanitsil 3` | Yanıt havuzu |
-| `/aralik 2` · `/limit 30` | Kontrol aralığı (dk) · günlük yanıt limiti |
+| `/aralik 5` · `/limit 30` | Hesaplar arası bekleme (sn) · günlük yanıt limiti |
 | `/baslat` · `/durdur` · `/kontrol` | Aç / kapat / şimdi kontrol et |
 | `/durum` · `/son` | Durum / son yanıtlar |
 | `/cerez auth_token ct0` · `/giris` | X girişi |
@@ -69,7 +75,8 @@ Telefondan yapmak istersen: Android'de **Kiwi Browser** + "Cookie-Editor" eklent
 - Bot X'in resmi olmayan arayüzünü (**twikit**) kullanır. Otomatik yanıt X kurallarına aykırıdır:
   hesabın **kilitlenebilir, yanıtları gizlenebilir ya da askıya alınabilir**. Ana hesabın yerine yedek bir hesap kullan.
 - Riski azaltmak için: günlük limiti düşük tut (yeni hesapta 15-20), yanıt havuzunu kalabalık ve çeşitli tut,
-  aynı kişiye sürekli yanıt atma, bekleme sürelerini çok kısaltma.
+  aynı kişiye sürekli yanıt atma. Tweet atılır atılmaz gelen yanıtlar X'in spam filtresine daha kolay takılır;
+  sorun yaşarsan Ayarlar'dan yanıt öncesi beklemeyi 10-30 sn yap.
 - X bir yanıtı "otomatik/spam" sayarsa (hata 226) bot 6 saat yanıt atmayı bırakır ve haber verir.
 - Hesap kilitlenirse x.com'a girip doğrulamayı yap, sonra panelden **Yeniden giriş**'e bas.
 - X, twikit'in kullandığı arayüzü zaman zaman değiştirir. Bot bir gün giriş/okuma hatası verirse

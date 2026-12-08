@@ -63,7 +63,7 @@ Listendeki hesaplar yeni tweet atınca X hesabından otomatik yanıt verir.
 /yanitsil 3 — 3 numaralı yanıtı sil
 
 *Ayarlar*
-/aralik 2 — kaç dakikada bir kontrol
+/aralik 5 — hesaplar arası bekleme (sn)
 /limit 30 — 24 saatte en fazla yanıt
 /baslat · /durdur — botu aç/kapat
 /kontrol — şimdi kontrol et
@@ -214,8 +214,10 @@ async def _set_int(update, context, key, name, lo, hi):
 
 @admin_only
 async def interval(update: Update, context):
-    if await _set_int(update, context, "interval_min", "aralik", 1, 120):
-        await update.message.reply_text(f"⏱ Kontrol aralığı: {context.args[0]} dakika")
+    if await _set_int(update, context, "each_gap_sec", "aralik", 1, 600):
+        n = len(db.targets(only_active=True))
+        await update.message.reply_text(f"⏱ Hesaplar arası bekleme: {context.args[0]} sn "
+                                        f"(1 tur ≈ {n * int(context.args[0])} sn, {n} hesap)")
 
 
 @admin_only
@@ -252,7 +254,7 @@ STATUS_TEXT = {"noacc": "➕ X hesabı eklenmedi", "login": "🔑 giriş yapıl�
 async def status(update: Update, context):
     e = eng(context)
     me = e.x.me
-    last = f"{int((time.time() - e.last_round) / 60)} dk önce" if e.last_round else "henüz yok"
+    last = f"{int(time.time() - e.last_round)} sn önce" if e.last_round else "henüz yok"
     lines = [
         "📊 Durum",
         f"Bot: {STATUS_TEXT[e.status()]}",
@@ -260,10 +262,12 @@ async def status(update: Update, context):
         f"Takip edilen: {len(db.targets(only_active=True))}",
         f"Yanıt havuzu: {len(db.replies())}",
         f"Son 24 saat: {db.reply_count_since(24)}/{e.setting('daily_limit')} yanıt",
-        f"Kontrol aralığı: {e.setting('interval_min')} dk · son kontrol: {last}",
+        (f"Tarama: tek tek, hesap başı {e.setting('each_gap_sec')} sn" if e.each_mode
+         else f"Tarama: gizli liste, {e.setting('list_gap_sec')} sn'de bir") + f" · son tur: {last}",
     ]
-    if e.paused_until > time.time():
-        lines.append(f"🛑 Mola: {int((e.paused_until - time.time()) / 60) + 1} dk daha ({e.pause_reason})")
+    pause_end = max(e.paused_until, e.scan_paused_until)
+    if pause_end > time.time():
+        lines.append(f"🛑 Mola: {int((pause_end - time.time()) / 60) + 1} dk daha ({e.pause_reason})")
     if e.last_error and e.status() in ("error", "noacc", "login"):
         lines.append(f"⚠️ {e.last_error}")
     await update.message.reply_text("\n".join(lines))
@@ -354,7 +358,7 @@ async def post_init(app: Application):
         BotCommand("panel", "Kontrol paneli"), BotCommand("start", "Menü ve yardım"),
         BotCommand("ekle", "Takibe ekle"), BotCommand("sil", "Takipten çıkar"), BotCommand("liste", "Takip listesi"),
         BotCommand("yanitekle", "Yanıt ekle"), BotCommand("yanitlar", "Yanıt havuzu"), BotCommand("yanitsil", "Yanıt sil"),
-        BotCommand("aralik", "Kontrol aralığı (dk)"), BotCommand("limit", "Günlük yanıt limiti"),
+        BotCommand("aralik", "Hesaplar arası bekleme (sn)"), BotCommand("limit", "Günlük yanıt limiti"),
         BotCommand("baslat", "Botu başlat"), BotCommand("durdur", "Botu durdur"), BotCommand("kontrol", "Şimdi kontrol et"),
         BotCommand("durum", "Durum"), BotCommand("son", "Son yanıtlar"), BotCommand("cerez", "Çerezle X girişi"),
         BotCommand("giris", "X'e yeniden giriş"), BotCommand("log", "Son sistem kayıtları"),

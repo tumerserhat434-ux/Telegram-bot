@@ -22,9 +22,10 @@ MAX_AGE = 24 * 3600
 
 # Panelden değiştirilebilen ayarlar ve izin verilen aralıklar
 SETTING_RANGES = {
-    "interval_min": (1, 120), "daily_limit": (1, 300), "delay_min": (0, 1800), "delay_max": (0, 3600),
-    "min_gap_sec": (10, 3600), "max_age_min": (5, 1440), "like": (0, 1), "skip_replies": (0, 1),
-    "skip_quotes": (0, 1), "hourly_checks": (10, 600),
+    "scan_each": (0, 1), "each_gap_sec": (1, 600), "list_gap_sec": (5, 3600),
+    "daily_limit": (1, 500), "delay_min": (0, 1800), "delay_max": (0, 3600),
+    "min_gap_sec": (0, 3600), "max_age_min": (5, 1440), "like": (0, 1), "skip_replies": (0, 1),
+    "skip_quotes": (0, 1),
 }
 
 
@@ -97,11 +98,11 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
                 "user": db.get("x_user", ""),
                 "email": db.get("x_email", ""),
                 "error": engine.last_error,
-                "pause_left": max(0, int(engine.paused_until - now)),
-                "pause_reason": engine.pause_reason if engine.paused_until > now else None,
+                "pause_left": max(0, int(max(engine.paused_until, engine.scan_paused_until) - now)),
+                "pause_reason": engine.pause_reason if max(engine.paused_until, engine.scan_paused_until) > now else None,
                 "login_left": 0 if x.logged_in else max(0, int(engine.next_login_at - now)),
                 "proxy": mask_proxy(x.proxy()),
-                "list_mode": bool(db.get("list_id")) and not engine.list_failed,
+                "list_mode": not engine.each_mode,
             },
             "stats": {
                 "today": db.reply_count_since(24),

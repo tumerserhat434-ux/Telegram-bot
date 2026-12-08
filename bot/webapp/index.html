@@ -207,9 +207,11 @@
 
   <div class="card">
     <div class="card-h">Çalışma ayarları</div>
-    <div class="set"><div class="meta"><div class="name">Kontrol aralığı</div><div class="desc">Kaç dakikada bir yeni tweet aransın</div></div><input class="num" type="number" data-k="interval_min"> <span class="hint">dk</span></div>
+    <div class="set"><div class="meta"><div class="name">Hesaplara tek tek bak</div><div class="desc">Açık: sırayla her hesaba bakar. Kapalı: tüm hesapları X'te gizli bir listeyle tek seferde okur (çok hesapta X sınırına daha az takılır).</div></div><label class="switch"><input type="checkbox" data-k="scan_each" onchange="modeUI()"><span></span></label></div>
+    <div class="set" id="sEach"><div class="meta"><div class="name">Hesaplar arası bekleme</div><div class="desc" id="cycleInfo">Bir hesaba bak, bu kadar bekle, sonrakine geç</div></div><input class="num" type="number" data-k="each_gap_sec" oninput="modeUI()"> <span class="hint">sn</span></div>
+    <div class="set" id="sList"><div class="meta"><div class="name">Liste okuma aralığı</div><div class="desc">Gizli liste kaç saniyede bir okunsun</div></div><input class="num" type="number" data-k="list_gap_sec"> <span class="hint">sn</span></div>
     <div class="set"><div class="meta"><div class="name">Günlük yanıt limiti</div><div class="desc">24 saatte en fazla. Yeni hesapta 15-20 ile başla.</div></div><input class="num" type="number" data-k="daily_limit"></div>
-    <div class="set"><div class="meta"><div class="name">Yanıt öncesi bekleme</div><div class="desc">Tweet görüldükten sonra rastgele (sn): en az / en çok</div></div><input class="num" type="number" data-k="delay_min"><input class="num" type="number" data-k="delay_max"></div>
+    <div class="set"><div class="meta"><div class="name">Yanıt öncesi bekleme</div><div class="desc">Tweet görüldükten sonra (sn): en az / en çok. 0 / 0 = anında</div></div><input class="num" type="number" data-k="delay_min"><input class="num" type="number" data-k="delay_max"></div>
     <div class="set"><div class="meta"><div class="name">İki yanıt arası en az</div><div class="desc">Art arda yanıt atmayı engeller</div></div><input class="num" type="number" data-k="min_gap_sec"> <span class="hint">sn</span></div>
     <div class="set"><div class="meta"><div class="name">En eski tweet</div><div class="desc">Bundan eski tweetlere yanıt atılmaz</div></div><input class="num" type="number" data-k="max_age_min"> <span class="hint">dk</span></div>
     <div class="set"><div class="meta"><div class="name">Yanıttan önce beğen</div></div><label class="switch"><input type="checkbox" data-k="like"><span></span></label></div>
@@ -307,7 +309,7 @@ function render() {
   // hesap
   $('accInfo').innerHTML = a.configured ? `<div class="row" style="margin-bottom:12px"><div class="avatar">${esc((a.me?.username || a.user || 'x')[0])}</div>
       <div class="meta"><div class="name">${a.me ? '@' + esc(a.me.username) : (a.user ? '@' + esc(a.user) : 'Çerezle giriş')}</div>
-      <div class="desc">${a.logged_in ? '🟢 Bağlı' : '🔴 Bağlı değil'} · ${a.method === 'cookie' ? 'çerez' : 'şifre'}${a.list_mode ? ' · gizli liste ile tarama' : ''}</div></div></div>
+      <div class="desc">${a.logged_in ? '🟢 Bağlı' : '🔴 Bağlı değil'} · ${a.method === 'cookie' ? 'çerez' : 'şifre'}${a.list_mode ? ' · gizli liste ile tarama' : ' · tek tek tarama'}</div></div></div>
       <div class="row"><button class="btn ghost" style="flex:1" onclick="post('account/login',{fresh:true}).then(()=>toast('Giriş deneniyor'))">Yeniden giriş</button>
       <button class="btn danger" style="flex:1" onclick="logout()">Hesabı kaldır</button></div>
       <div class="hint">Bilgileri değiştirmek için aşağıdan yeniden gir.</div><div style="height:12px"></div>` : '';
@@ -315,6 +317,7 @@ function render() {
 
   if (!settingsDirty) document.querySelectorAll('[data-k]').forEach(el => {
     const v = S.settings[el.dataset.k]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
+  modeUI();
   $('proxyNow').textContent = a.proxy ? 'Kayıtlı proxy: ' + a.proxy : 'Proxy yok (sunucunun kendi IP\'si kullanılıyor)';
 }
 
@@ -327,6 +330,12 @@ async function addTargets() {
 }
 function delTarget(u) { tg?.showConfirm ? tg.showConfirm('@' + u + ' takipten çıkarılsın mı?', ok => ok && post('targets/remove', { username: u })) : post('targets/remove', { username: u }); }
 async function addReplies() { const v = $('newReplies').value.trim(); if (!v) return; const j = await post('replies', { text: v }); $('newReplies').value = ''; toast('✅ ' + j.added + ' yanıt eklendi'); }
+function modeUI() {
+  const each = document.querySelector('[data-k=scan_each]').checked;
+  $('sEach').classList.toggle('hidden', !each); $('sList').classList.toggle('hidden', each);
+  const n = S ? S.targets.filter(t => t.active).length : 0, g = Number(document.querySelector('[data-k=each_gap_sec]').value) || 0;
+  $('cycleInfo').textContent = n ? `${n} hesap × ${g} sn ≈ her hesaba ${Math.round(n * (g + 0.5) / 60 * 10) / 10} dk'da bir bakılır` : 'Bir hesaba bak, bu kadar bekle, sonrakine geç';
+}
 function setMethod(m) { method = m; $('mCookie').classList.toggle('on', m === 'cookie'); $('mPass').classList.toggle('on', m === 'password');
   $('fCookie').classList.toggle('hidden', m !== 'cookie'); $('fPass').classList.toggle('hidden', m !== 'password'); }
 async function saveAccount() {
