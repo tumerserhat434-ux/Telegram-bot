@@ -11,6 +11,7 @@ from instagrapi import Client
 from instagrapi.extractors import extract_media_v1
 from instagrapi.exceptions import (
     ChallengeRequired,
+    ClientNeedsUpgradeError,
     LoginRequired,
     TwoFactorRequired,
 )
@@ -94,7 +95,9 @@ class Insta:
         aynı "telefon" gibi tekrar girilir (yeni cihaz gibi görünmek şüphe çeker)."""
         if self.session_file.exists():
             try:
-                self.cl.load_settings(self.session_file)
+                # Cihaz kimliği korunur ama uygulama sürümü güncel sürüme yükseltilir
+                # (eski sürümle gelen girişleri Instagram "uygulaman eski" diye reddediyor)
+                self.cl.load_settings(self.session_file, override_app_version=True)
             except Exception as e:  # noqa: BLE001
                 log.warning("@%s oturum dosyası okunamadı: %s", self.username, e)
         elif self.sessionid:
@@ -105,8 +108,14 @@ class Insta:
 
         self.cl.relogin_attempt = 0
         try:
-            # Kayıtlı oturum varsa önce onu doğrular; geçersizse aynı cihazla yeniden girer
-            self.cl.login(self.username, self.password)
+            try:
+                # Kayıtlı oturum varsa önce onu doğrular; geçersizse aynı cihazla yeniden girer
+                self.cl.login(self.username, self.password)
+            except ClientNeedsUpgradeError:
+                # Eski oturum çerezleri sürüm hatasına yol açabiliyor: temiz oturumla bir kez daha dene
+                log.info("@%s: ClientNeedsUpgrade, eski oturum temizlenip tekrar deneniyor", self.username)
+                self._reset_session()
+                self.cl.login(self.username, self.password)
         except TwoFactorRequired:
             self.notify(
                 f"🔐 @{self.username}: iki adımlı doğrulama kodu gerekli.\n"
@@ -119,6 +128,19 @@ class Insta:
             self.cl.login(self.username, self.password, verification_code=code)
         self._after_login()
         return True
+
+    def _reset_session(self):
+        """Çerezleri ve yetkiyi siler; cihaz kimliği (uuid) aynı kalır, sürüm güncel olur."""
+        uuids = self.cl.get_settings().get("uuids", {})
+        try:
+            self.cl.private.cookies.clear()
+        except Exception:  # noqa: BLE001
+            pass
+        self.cl.authorization_data = {}
+        self.cl.set_uuids(uuids)
+        self.cl.override_app_version = True
+        self.cl.set_device(self.cl.device_settings)  # uygulama sürümünü güncel profile çeker
+        self.cl.relogin_attempt = 0
 
     def _after_login(self):
         self.session_file.parent.mkdir(parents=True, exist_ok=True)
