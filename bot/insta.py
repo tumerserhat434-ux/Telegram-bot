@@ -271,21 +271,62 @@ class Insta:
             raise RuntimeError("Instagram öne çıkanı silmedi")
         self._save()
 
+    @staticmethod
+    def _needs_contact(e: Exception) -> bool:
+        return "ContactPoint" in type(e).__name__ or "email or confirmed phone" in str(e)
+
     def edit_profile(self, full_name=None, biography=None, external_url=None, username=None):
-        data = {}
-        if username is not None:
-            data["username"] = username
-        if full_name is not None:
-            data["full_name"] = full_name
-        if biography is not None:
-            data["biography"] = biography
-        if external_url is not None:
-            data["external_url"] = external_url
-        if data:
-            self._relogin_on_fail(self.cl.account_edit, **data)
-        if username and username != self.username:
-            self._renamed(username)
+        """Sadece değişen alanları gönderir.
+
+        Instagram'ın genel profil düzenleme isteği hesapta onaylı e-posta/telefon ister. Biyografi ve
+        ad soyad bunu gerektirmeyen ayrı isteklerle gönderilir; kullanıcı adı ve bağlantı için
+        genel istek şart, onaylı e-posta/telefon yoksa anlaşılır bir hata verilir.
+        """
+        cur = self._relogin_on_fail(self.cl.account_info)
+        done, failed = [], []
+
+        if biography is not None and biography != (cur.biography or ""):
+            self._relogin_on_fail(self.cl.account_set_biography, biography)
+            done.append("biyografi")
+
+        if full_name is not None and full_name != (cur.full_name or ""):
+            try:
+                self._relogin_on_fail(self.cl.account_edit, full_name=full_name)
+            except Exception as e:  # noqa: BLE001
+                if not self._needs_contact(e):
+                    raise
+                # Onaylı e-posta/telefon yoksa uygulamanın sadece ismi güncelleyen isteği
+                self._relogin_on_fail(lambda: self.cl.private_request(
+                    "accounts/update_profile_name/", self.cl.with_default_data({"first_name": full_name})))
+            done.append("ad soyad")
+
+        rest = {}
+        if username is not None and username != self.username:
+            rest["username"] = username
+        if external_url is not None and external_url != (cur.external_url or ""):
+            rest["external_url"] = external_url
+        if rest:
+            try:
+                self._relogin_on_fail(self.cl.account_edit, **rest)
+            except Exception as e:  # noqa: BLE001
+                if not self._needs_contact(e):
+                    raise
+                failed = ["kullanıcı adı" if k == "username" else "bağlantı" for k in rest]
+                rest = {}
+            if "username" in rest:
+                self._renamed(username)
+                done.append("kullanıcı adı")
+            if "external_url" in rest:
+                done.append("bağlantı")
         self._save()
+        if failed:
+            msg = (f"{' ve '.join(failed).capitalize()} değiştirilemedi: Instagram bunun için hesapta onaylı "
+                   "e-posta veya telefon istiyor. Instagram uygulamasında Ayarlar > Hesap Merkezi > Kişisel "
+                   "bilgiler'den e-posta ekleyip onayla, sonra tekrar dene.")
+            if done:
+                msg = f"{', '.join(done).capitalize()} kaydedildi. " + msg
+            raise RuntimeError(msg)
+        return done
 
     def _renamed(self, new: str):
         """Kullanıcı adı değişti: istemciyi ve oturum dosyasını yeni ada taşı."""

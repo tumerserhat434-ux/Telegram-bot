@@ -364,12 +364,18 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
                 new_user = None
             elif db.ig_get(new_user):
                 return bad("Bu kullanıcı adı zaten havuzda başka bir hesapta")
-        await w.call(w.insta.edit_profile, fields.get("full_name"), fields.get("biography"),
-                     fields.get("external_url"), new_user, timeout=120)
-        if new_user:
-            engine.rename(u, new_user)
-            await engine.notify(f"✏️ Kullanıcı adı değişti: @{u} → @{new_user}")
-        return ok(username=new_user or u)
+        try:
+            done = await w.call(w.insta.edit_profile, fields.get("full_name"), fields.get("biography"),
+                                fields.get("external_url"), new_user, timeout=120)
+        except RuntimeError as e:
+            return bad(str(e))
+        finally:
+            if new_user and w.insta.username == new_user and engine.workers.get(u) is w:
+                engine.rename(u, new_user)
+                await engine.notify(f"✏️ Kullanıcı adı değişti: @{u} → @{new_user}")
+        if not done:
+            return ok(username=w.insta.username, nothing=True)
+        return ok(username=w.insta.username)
 
     async def ig_picture(request):
         u = request.match_info["u"]
