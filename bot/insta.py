@@ -18,6 +18,85 @@ log = logging.getLogger(__name__)
 
 PHOTO, VIDEO, ALBUM = 1, 2, 8
 
+# Her hesap Instagram'a farklı bir gerçek Android telefon gibi görünsün diye cihaz havuzu.
+# Sadece donanım alanları; uygulama sürümü kütüphanenin güncel değeri kalır.
+DEVICE_POOL = [
+    {"android_version": 34, "android_release": "14", "dpi": "480dpi", "resolution": "1080x2340",
+     "manufacturer": "samsung", "device": "dm1q", "model": "SM-S911B", "cpu": "qcom"},          # Galaxy S23
+    {"android_version": 34, "android_release": "14", "dpi": "450dpi", "resolution": "1080x2340",
+     "manufacturer": "samsung", "device": "a54x", "model": "SM-A546B", "cpu": "s5e8835"},       # Galaxy A54
+    {"android_version": 33, "android_release": "13", "dpi": "600dpi", "resolution": "1440x3088",
+     "manufacturer": "samsung", "device": "b0q", "model": "SM-S908B", "cpu": "qcom"},          # Galaxy S22 Ultra
+    {"android_version": 34, "android_release": "14", "dpi": "450dpi", "resolution": "1080x2340",
+     "manufacturer": "samsung", "device": "a34x", "model": "SM-A346B", "cpu": "mt6877"},       # Galaxy A34
+    {"android_version": 33, "android_release": "13", "dpi": "300dpi", "resolution": "720x1600",
+     "manufacturer": "samsung", "device": "a14", "model": "SM-A145F", "cpu": "mt6769"},        # Galaxy A14
+    {"android_version": 33, "android_release": "13", "dpi": "440dpi", "resolution": "1080x2400",
+     "manufacturer": "Xiaomi/Redmi", "device": "tapas", "model": "23021RAA2Y", "cpu": "qcom"}, # Redmi Note 12
+    {"android_version": 34, "android_release": "14", "dpi": "440dpi", "resolution": "1080x2400",
+     "manufacturer": "Xiaomi", "device": "fuxi", "model": "2211133G", "cpu": "qcom"},          # Xiaomi 13
+    {"android_version": 33, "android_release": "13", "dpi": "440dpi", "resolution": "1080x2400",
+     "manufacturer": "Xiaomi/POCO", "device": "redwood", "model": "22101320G", "cpu": "qcom"},  # Poco X5 Pro
+    {"android_version": 34, "android_release": "14", "dpi": "560dpi", "resolution": "1440x3216",
+     "manufacturer": "OnePlus", "device": "salami", "model": "CPH2449", "cpu": "qcom"},        # OnePlus 11
+    {"android_version": 34, "android_release": "14", "dpi": "420dpi", "resolution": "1080x2400",
+     "manufacturer": "Google/google", "device": "panther", "model": "Pixel 7", "cpu": "panther"},
+    {"android_version": 33, "android_release": "13", "dpi": "480dpi", "resolution": "1080x2400",
+     "manufacturer": "OPPO", "device": "OP4F2F", "model": "CPH2359", "cpu": "mt6893"},         # Oppo Reno8
+    {"android_version": 33, "android_release": "13", "dpi": "480dpi", "resolution": "1080x2412",
+     "manufacturer": "realme", "device": "RE5C3B", "model": "RMX3771", "cpu": "mt6877"},       # realme 11 Pro
+]
+DEVICE_NAMES = {"SM-S911B": "Galaxy S23", "SM-A546B": "Galaxy A54", "SM-S908B": "Galaxy S22 Ultra",
+                "SM-A346B": "Galaxy A34", "SM-A145F": "Galaxy A14", "23021RAA2Y": "Redmi Note 12",
+                "2211133G": "Xiaomi 13", "22101320G": "Poco X5 Pro", "CPH2449": "OnePlus 11",
+                "CPH2359": "Oppo Reno8", "RMX3771": "realme 11 Pro"}
+
+
+def pick_device(username: str, avoid_models: set[str] | None = None) -> dict:
+    """Kullanıcı adına göre telefon seçer; diğer hesapların kullandığı modelleri atlar."""
+    import hashlib
+    h = int(hashlib.sha256(username.encode()).hexdigest(), 16)
+    avoid = avoid_models or set()
+    for i in range(len(DEVICE_POOL)):
+        d = DEVICE_POOL[(h + i) % len(DEVICE_POOL)]
+        if d["model"] not in avoid:
+            return dict(d)
+    return dict(DEVICE_POOL[h % len(DEVICE_POOL)])   # havuz doluysa tekrar kullan
+
+
+def used_models(sessions_dir: Path, except_user: str = "") -> set[str]:
+    """Kayıtlı oturum dosyalarındaki telefon modelleri."""
+    import json
+    out = set()
+    for f in sessions_dir.glob("*.json"):
+        if f.stem == except_user:
+            continue
+        try:
+            out.add(json.loads(f.read_text()).get("device_settings", {}).get("model", ""))
+        except (OSError, ValueError):
+            pass
+    return out
+
+
+def _find_request_count(obj, depth=0):
+    """Instagram cevabında 'request' geçen sayısal bir alan arar (bildirim kutusu sayacı)."""
+    if depth > 6:
+        return None
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if isinstance(v, int) and not isinstance(v, bool) and "request" in str(k).lower() and v >= 0:
+                return v
+        for v in obj.values():
+            r = _find_request_count(v, depth + 1)
+            if r is not None:
+                return r
+    elif isinstance(obj, list):
+        for v in obj[:50]:
+            r = _find_request_count(v, depth + 1)
+            if r is not None:
+                return r
+    return None
+
 
 def raw_media(item: dict) -> Optional[dict]:
     """Instagram'ın ham medya kaydından ihtiyacımız olan alanları çıkarır."""
@@ -82,6 +161,10 @@ class Insta:
         self.cl.delay_range = [0.2, 0.6]  # her istek arasına küçük, insan benzeri gecikme
         if proxy:
             self.cl.set_proxy(proxy)
+        if not session_file.exists():
+            # Yeni giriş: her hesaba farklı telefon. Kayıtlı oturumu olan hesabın cihazı
+            # değiştirilmez (Instagram'a "yeni cihazdan giriş" gibi görünmesin).
+            self.cl.set_device(pick_device(username, used_models(session_file.parent, username)))
         self.cl.challenge_code_handler = self._challenge_code_handler
         self.logged_in = False
 
@@ -220,12 +303,33 @@ class Insta:
                     # devamı alınamadı; Instagram listenin uzun olduğunu söylediyse "fazlası var"
                     return len(seen), truncated
                 seen.update(new)
+                if max_id is None:
+                    log.info("@%s takip istekleri: ilk sayfa %d kişi, anahtarlar=%s, big_list=%s, next_max_id=%s",
+                             self.username, len(users), sorted(res.keys()), res.get("big_list"),
+                             bool(res.get("next_max_id")))
                 truncated = bool(res.get("big_list")) or bool(res.get("next_max_id"))
                 if not truncated:
                     return len(seen), False
                 max_id = res.get("next_max_id") or new[-1]
             return len(seen), True
-        return self._call(fetch)
+
+        count, more = self._call(fetch)
+        if more:
+            # Liste 200'de kesildiyse bildirim kutusundaki sayacı dene
+            try:
+                inbox = self._call(self.cl.news_inbox_v1)
+                n = _find_request_count(inbox)
+                log.info("@%s bildirim kutusu istek sayacı: %s", self.username, n)
+                if n and n >= count:
+                    return n, False
+            except Exception as e:  # noqa: BLE001
+                log.info("@%s bildirim kutusu okunamadı: %s", self.username, e)
+        return count, more
+
+    def device_name(self) -> str:
+        d = self.cl.device_settings or {}
+        model = d.get("model", "")
+        return DEVICE_NAMES.get(model, model)
 
     def user_posts(self, user_pk: str, amount: int = 12) -> list[dict]:
         """Kişinin profilindeki en yeni medyalar (tek istek)."""

@@ -137,6 +137,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "paused_left": max(0, int(w.paused_until - now)),
                 "login_left": 0 if w.insta.logged_in else max(0, int(w.next_login_at - now)),
                 "setup": setup,
+                "device": w.insta.device_name(),
                 "requests": w.requests,
                 "requests_more": w.requests_more,
             })

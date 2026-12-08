@@ -740,7 +740,7 @@ function renderIG() {
           <input class="field" data-k="code-${esc(a.username)}" inputmode="numeric" maxlength="8" placeholder="Kod" autocomplete="one-time-code">
           <button class="btn" data-code="${esc(a.username)}">Gönder</button></div>` : ""}
       <div class="more" ${open ? "" : "hidden"}>
-        <div class="desc" style="font-size:12.5px;color:var(--hint)">Proxy: ${a.proxy ? esc(a.proxy) : "yok (sunucu IP'si)"}</div>
+        <div class="desc" style="font-size:12.5px;color:var(--hint)">Proxy: ${a.proxy ? esc(a.proxy) : "yok (sunucu IP'si)"} · Cihaz: 📱 ${esc(a.device || "?")}</div>
         <div class="row"><input class="field" data-k="proxy-${esc(a.username)}" placeholder="Yeni proxy (boş = kaldır)" autocapitalize="off" autocorrect="off" spellcheck="false" style="height:40px">
           <button class="iconbtn" data-ptestnew="${esc(a.username)}" aria-label="Yeni proxy'yi test et" style="background:var(--soft);height:40px;width:40px">${icon("activity")}</button>
           <button class="btn ghost" data-proxy="${esc(a.username)}" style="height:40px">Kaydet</button></div>
