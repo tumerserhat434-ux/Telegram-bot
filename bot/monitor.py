@@ -3,6 +3,8 @@
 - Hedef listesi tek: tüm Instagram hesapları aynı listeyle çalışır.
 - Kontrol: her turda hedefler hazır hesaplara bölünür ve hesaplar PARALEL kontrol eder
   (yeni reels'i bir hesabın görmesi yeterli).
+- Taramada 429 yiyen hesap sadece taramadan çekilir (hedefleri diğerleri bölüşür),
+  yorum yapmaya devam eder. Yorumda kısıtlanırsa tamamen molaya girer.
 - Yorum: yeni reels bulununca tüm hazır hesaplar sırayla, aralarında `gap_sec` saniye
   boşlukla, her biri FARKLI bir yorumla yorum atar.
 """
@@ -66,8 +68,10 @@ class Worker:
         self.fingerprint = (row["password"], row["proxy"], row["sessionid"])
         self.insta = insta
         self.lock = asyncio.Lock()          # instagrapi istemcisi aynı anda tek iş yapsın
-        self.paused_until = 0.0
+        self.paused_until = 0.0             # tam mola (yorum dahil)
         self.limit_strikes = 0
+        self.scan_paused_until = 0.0        # sadece tarama molası, yorum devam
+        self.scan_strikes = 0
         self.login_failures = 0
         self.next_login_at = 0.0
         self.logging_in = False
@@ -80,13 +84,20 @@ class Worker:
     def ready(self) -> bool:
         return self.active and self.insta.logged_in and time.time() >= self.paused_until
 
+    @property
+    def can_scan(self) -> bool:
+        return self.ready and time.time() >= self.scan_paused_until
+
     def status(self) -> str:
         if not self.active:
             return "off"
         if self.insta.codes.waiting:
             return "code"
         if self.insta.logged_in:
-            return "limited" if time.time() < self.paused_until else "ready"
+            now = time.time()
+            if now < self.paused_until:
+                return "limited"
+            return "scanrest" if now < self.scan_paused_until else "ready"
         return "login" if self.logging_in or self.next_login_at <= time.time() else "error"
 
     async def call(self, fn, *args, timeout: float | None = None, **kwargs):
@@ -135,8 +146,21 @@ class Engine:
         """Bir hesabın iki hedef kontrolü arasındaki bekleme (sn)."""
         return 3600 / max(1, self.setting("hourly_checks"))
 
+    async def scan_throttle(self, w: Worker):
+        """Taramada 429: hesap sadece taramadan çekilir, yorum yapmaya devam eder."""
+        w.scan_strikes += 1
+        minutes = min(30 * 2 ** (w.scan_strikes - 1), 240)
+        w.scan_paused_until = time.time() + minutes * 60
+        w.last_error = f"Taramada 429, {minutes} dk sadece tarama molası (yorum devam ediyor)"
+        others = sum(1 for x in self.workers.values() if x is not w and x.can_scan)
+        await self.notify(
+            f"⏸ @{w.username} taramada yavaşlatıldı (429). {minutes} dk tarama yapmayacak, "
+            f"hedefleri diğer {others} hesap bölüşecek. Yorum yapmaya devam ediyor."
+            + ("" if others else "\n⚠️ Şu an tarama yapabilecek başka hesap yok.")
+        )
+
     async def throttle(self, w: Worker, where: str):
-        """Instagram kısıtladı: hesabı giderek artan sürelerle dinlendir."""
+        """Instagram yorumu kısıtladı: hesabı giderek artan sürelerle tamamen dinlendir."""
         w.limit_strikes += 1
         minutes = min(30 * 2 ** (w.limit_strikes - 1), 240)
         w.paused_until = time.time() + minutes * 60
@@ -148,6 +172,9 @@ class Engine:
 
     def ready_workers(self) -> list[Worker]:
         return [w for w in self.workers.values() if w.ready]
+
+    def scan_workers(self) -> list[Worker]:
+        return [w for w in self.workers.values() if w.can_scan]
 
     # ---------- hesap havuzu ----------
     def sync(self):
@@ -203,6 +230,7 @@ class Engine:
                 w.insta.logged_in = False
                 w.next_login_at = 0
                 w.paused_until = 0
+                w.scan_paused_until = 0
                 w.login_wake.set()
         self.ensure_logins()
 
@@ -329,7 +357,7 @@ class Engine:
 
     async def check_round(self):
         self.ensure_logins()
-        ready = self.ready_workers()
+        ready = self.scan_workers()
         targets = list(self.db.accounts(only_active=True))
         if not ready or not targets:
             return
@@ -354,7 +382,7 @@ class Engine:
 
     async def _check_bucket(self, w: Worker, targets):
         for i, acc in enumerate(targets):
-            if not w.ready:
+            if not w.can_scan:
                 return
             if i:
                 spacing = self.check_spacing()
@@ -363,13 +391,13 @@ class Engine:
             try:
                 await self.check_target(w, acc)
                 self.db.update_account(username, last_checked=_now_str(), last_error=None)
-                w.limit_strikes = 0
+                w.scan_strikes = 0
             except UserNotFound:
                 self.db.update_account(username, active=0, last_checked=_now_str(), last_error="Hesap bulunamadı")
                 await self.notify(f"🚫 @{username} bulunamadı, pasife alındı.")
             except Exception as e:  # noqa: BLE001
                 if _limited(e):
-                    await self.throttle(w, "kontrol")
+                    await self.scan_throttle(w)
                     return
                 log.exception("@%s kontrol hatası (%s)", username, w.username)
                 self.db.update_account(username, last_checked=_now_str(),
@@ -446,6 +474,7 @@ class Engine:
                 text = self.pick_comment(pool, used, self.db.last_comment_of(w.username))
                 try:
                     await w.call(w.insta.comment, reel["media_id"], text)
+                    w.limit_strikes = 0
                     self.db.log_comment(pk, target, code, text, w.username)
                     used.add(text)
                     results.append((w.username, text, None))

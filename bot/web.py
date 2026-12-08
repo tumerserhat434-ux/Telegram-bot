@@ -124,6 +124,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
                     "limit": limit,
                     "error": w.last_error,
                     "paused_left": max(0, int(w.paused_until - now)),
+                    "scan_left": max(0, int(w.scan_paused_until - now)),
                     "login_left": 0 if w.insta.logged_in else max(0, int(w.next_login_at - now)),
                     "login_elapsed": int(now - w.login_started) if w.logging_in else 0,
                 }

@@ -254,7 +254,7 @@ async def check_now(update: Update, context):
 
 
 STATUS_TEXT = {"ready": "🟢 bağlı", "code": "🟡 kod bekliyor", "login": "🔑 giriş yapılıyor",
-               "limited": "🛑 molada", "error": "🔴 giriş hatası", "off": "⚪️ kapalı"}
+               "limited": "🛑 molada", "scanrest": "🟢 bağlı (tarama molası, yorum yapıyor)", "error": "🔴 giriş hatası", "off": "⚪️ kapalı"}
 
 
 @admin_only

@@ -701,6 +701,7 @@ const IGSTAT = {
   code:    ["wait", "Kod bekliyor"],
   login:   ["blue", "Giriş yapılıyor"],
   limited: ["wait", "Molada"],
+  scanrest: ["ok", "Bağlı"],
   error:   ["err", "Giriş hatası"],
   off:     ["off", "Kapalı"],
 };
@@ -791,6 +792,7 @@ function renderIG() {
     const [cls, label] = IGSTAT[a.status] || IGSTAT.error;
     let extra = "";
     if (a.status === "limited") extra = ` · ${mins(a.paused_left)} sonra devam`;
+    else if (a.status === "scanrest") extra = ` · yorum yapıyor, tarama ${mins(a.scan_left)} sonra`;
     else if (a.status === "login" && a.login_elapsed >= 20) extra = ` · ${a.login_elapsed < 60 ? a.login_elapsed + " sn" : mins(a.login_elapsed)}dır`;
     else if (a.status === "error" && a.login_left > 86400) extra = ` · elle doğrulama bekleniyor`;
     else if (a.status === "error" && a.login_left) extra = ` · ${mins(a.login_left)} sonra tekrar`;
@@ -806,13 +808,13 @@ function renderIG() {
         </div>
         <button class="switch ${a.active ? "on" : ""}" data-igtoggle="${esc(a.username)}" aria-label="Aktif"></button>
       </div>
-      ${a.error && a.status !== "ready" ? `<div class="desc err" style="font-size:12.5px;margin:8px 0 0 54px">${esc(a.error)}</div>` : ""}
+      ${a.error && a.status !== "ready" && a.status !== "scanrest" ? `<div class="desc err" style="font-size:12.5px;margin:8px 0 0 54px">${esc(a.error)}</div>` : ""}
       ${testResults.has(a.username) ? `<div style="margin:10px 0 0 54px">${testHtml(testResults.get(a.username))}</div>` : ""}
       ${a.status === "code" ? `<div class="codealert" style="margin-left:54px">
           <input class="field" data-k="code-${esc(a.username)}" inputmode="numeric" maxlength="8" placeholder="Kod" autocomplete="one-time-code">
           <button class="btn" data-code="${esc(a.username)}">Gönder</button></div>` : ""}
       <div class="more" ${open ? "" : "hidden"}>
-        ${a.status === "ready" || a.status === "limited" ? `<button class="btn manage-btn" data-manage="${esc(a.username)}">${icon("edit")}Profili ve paylaşımları yönet</button>` : ""}
+        ${a.status === "ready" || a.status === "limited" || a.status === "scanrest" ? `<button class="btn manage-btn" data-manage="${esc(a.username)}">${icon("edit")}Profili ve paylaşımları yönet</button>` : ""}
         <div class="desc" style="font-size:12.5px;color:var(--hint)">Proxy: ${a.proxy ? esc(a.proxy) : "yok (sunucu IP'si)"} · Cihaz: 📱 ${esc(a.device || "?")}</div>
         <div class="row"><input class="field" data-k="proxy-${esc(a.username)}" placeholder="Yeni proxy (boş = kaldır)" autocapitalize="off" autocorrect="off" spellcheck="false" style="height:40px">
           <button class="iconbtn" data-ptestnew="${esc(a.username)}" aria-label="Yeni proxy'yi test et" style="background:var(--soft);height:40px;width:40px">${icon("activity")}</button>
@@ -1061,7 +1063,7 @@ async function chunkUpload(file, onProg) {
 function accountReady() {
   const a = S?.ig_accounts.find(x => x.username === M.user);
   if (!a) return "Hesap bulunamadı";
-  if (a.status === "ready" || a.status === "limited") return "";
+  if (a.status === "ready" || a.status === "limited" || a.status === "scanrest") return "";
   return a.status === "login" ? "Hesap şu an Instagram'a bağlanıyor, 1 dk sonra tekrar dene" : "Hesap bağlı değil. Önce Hesaplar'dan giriş yap.";
 }
 
