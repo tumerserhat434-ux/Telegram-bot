@@ -314,7 +314,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
         return web.json_response(prof)
 
     async def ig_profile_edit(request):
-        w = worker_for(request.match_info["u"])
+        u = request.match_info["u"]
+        w = worker_for(u)
         body = await request.json()
         fields = {}
         for k, lim in (("full_name", 30), ("biography", 150), ("external_url", 300)):
@@ -325,9 +326,22 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
                 fields[k] = v
         if fields.get("external_url") and not fields["external_url"].startswith(("http://", "https://")):
             fields["external_url"] = "https://" + fields["external_url"]
+        new_user = None
+        if str(body.get("username", "")).strip():
+            raw = str(body["username"]).strip().lstrip("@")
+            new_user = clean_username(raw)
+            if not new_user or raw.lower() != new_user or new_user.startswith(".") or new_user.endswith(".") or ".." in new_user:
+                return bad("Geçersiz kullanıcı adı: sadece harf, rakam, nokta ve alt çizgi (en fazla 30)")
+            if new_user == u:
+                new_user = None
+            elif db.ig_get(new_user):
+                return bad("Bu kullanıcı adı zaten havuzda başka bir hesapta")
         await w.call(w.insta.edit_profile, fields.get("full_name"), fields.get("biography"),
-                     fields.get("external_url"), timeout=120)
-        return ok()
+                     fields.get("external_url"), new_user, timeout=120)
+        if new_user:
+            engine.rename(u, new_user)
+            await engine.notify(f"✏️ Kullanıcı adı değişti: @{u} → @{new_user}")
+        return ok(username=new_user or u)
 
     async def ig_picture(request):
         u = request.match_info["u"]

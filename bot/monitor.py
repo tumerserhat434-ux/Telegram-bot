@@ -165,6 +165,14 @@ class Engine:
                 w.active = bool(row["active"])
         self.ensure_logins()
 
+    def rename(self, old: str, new: str):
+        """Kullanıcı adı Instagram'da değiştirildi: çalışan hesabı ve kayıtları yeni ada taşı."""
+        self.db.ig_rename(old, new)
+        w = self.workers.pop(old, None)
+        if w:
+            w.username = new
+            self.workers[new] = w
+
     def _drop(self, username):
         w = self.workers.pop(username, None)
         if w and w.login_task:

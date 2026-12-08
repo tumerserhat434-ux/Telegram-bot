@@ -493,6 +493,8 @@
   <div class="card">
     <div class="card-h">Profili düzenle</div>
     <div class="pad" style="padding-top:2px">
+      <div class="lbl">Kullanıcı adı</div>
+      <input class="field" id="pfUser" maxlength="30" placeholder="kullanici_adi" autocapitalize="off" autocorrect="off" spellcheck="false">
       <div class="lbl">Ad soyad</div>
       <input class="field" id="pfFull" maxlength="30" placeholder="Görünen ad">
       <div class="lbl"><span>Biyografi</span><span id="bioCnt">0/150</span></div>
@@ -1016,7 +1018,7 @@ async function loadProfile() {
     $("#pfName").textContent = p.full_name || "@" + p.username;
     const n = v => v == null ? "–" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e4 ? (v / 1e3).toFixed(1) + "B" : v;
     $("#pfCounts").innerHTML = `<div><b>${n(p.posts)}</b><span>gönderi</span></div><div><b>${n(p.followers)}</b><span>takipçi</span></div><div><b>${n(p.following)}</b><span>takip</span></div>`;
-    $("#pfFull").value = p.full_name; $("#pfBio").value = p.biography; $("#pfUrl").value = p.external_url;
+    $("#pfUser").value = p.username; $("#pfFull").value = p.full_name; $("#pfBio").value = p.biography; $("#pfUrl").value = p.external_url;
     $("#bioCnt").textContent = `${p.biography.length}/150`;
     M.hls = p.highlights || []; renderHL();
     if (p.highlights_error) { $("#pfErr").hidden = false; $("#pfErr").textContent = "Öne çıkanlar alınamadı: " + p.highlights_error; }
@@ -1036,11 +1038,21 @@ function renderHL() {
 }
 
 $("#pfBio").oninput = e => $("#bioCnt").textContent = `${e.target.value.length}/150`;
-$("#pfSave").onclick = () => run(async () => {
-  await post(`/api/ig/${encodeURIComponent(M.user)}/profile`,
-    { full_name: $("#pfFull").value, biography: $("#pfBio").value, external_url: $("#pfUrl").value });
-  loadProfile();
-}, "Profil güncellendi");
+$("#pfUser").oninput = e => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, ""); };
+$("#pfSave").onclick = async () => {
+  const nu = $("#pfUser").value.trim();
+  if (!nu) return toast("Kullanıcı adı boş olamaz", "err");
+  if (nu !== M.user && !await confirmBox(`Kullanıcı adı @${M.user} → @${nu} olarak değiştirilsin mi?`)) return;
+  run(async () => {
+    const r = await post(`/api/ig/${encodeURIComponent(M.user)}/profile`,
+      { username: nu, full_name: $("#pfFull").value, biography: $("#pfBio").value, external_url: $("#pfUrl").value });
+    if (r.username && r.username !== M.user) {
+      openCards.delete(M.user); openCards.add(r.username);
+      M.user = r.username; $("#shTitle").textContent = "@" + r.username;
+    }
+    loadProfile();
+  }, nu !== M.user ? `Kullanıcı adı @${nu} oldu` : "Profil güncellendi");
+};
 
 $("#ppFile").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;

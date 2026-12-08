@@ -202,8 +202,10 @@ class Insta:
             out.append({"pk": str(h.pk), "title": h.title or "", "count": h.media_count or 0, "cover": cover})
         return out
 
-    def edit_profile(self, full_name=None, biography=None, external_url=None):
+    def edit_profile(self, full_name=None, biography=None, external_url=None, username=None):
         data = {}
+        if username is not None:
+            data["username"] = username
         if full_name is not None:
             data["full_name"] = full_name
         if biography is not None:
@@ -212,7 +214,19 @@ class Insta:
             data["external_url"] = external_url
         if data:
             self._relogin_on_fail(self.cl.account_edit, **data)
+        if username and username != self.username:
+            self._renamed(username)
         self._save()
+
+    def _renamed(self, new: str):
+        """Kullanıcı adı değişti: istemciyi ve oturum dosyasını yeni ada taşı."""
+        old_file = self.session_file
+        self.username = new
+        self.cl.username = new
+        self.session_file = old_file.with_name(f"{new}.json")
+        self._save()
+        if old_file != self.session_file:
+            old_file.unlink(missing_ok=True)
 
     def change_picture(self, path: Path):
         self._relogin_on_fail(self.cl.account_change_picture, path)

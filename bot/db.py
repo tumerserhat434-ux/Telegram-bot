@@ -151,6 +151,11 @@ class DB:
         self._q("DELETE FROM ig_accounts WHERE username=?", (username,))
         return existed
 
+    def ig_rename(self, old, new):
+        """Instagram'da kullanıcı adı değişince kayıtları yeni ada taşır (günlük limit, yorum geçmişi korunur)."""
+        self._q("UPDATE ig_accounts SET username=? WHERE username=?", (new, old))
+        self._q("UPDATE OR IGNORE comment_log SET ig_user=? WHERE ig_user=?", (new, old))
+
     # ---------- yorum havuzu ----------
     def add_comment(self, text: str):
         self._q("INSERT INTO comments(text) VALUES (?)", (text,))
