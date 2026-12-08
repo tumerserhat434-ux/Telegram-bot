@@ -78,6 +78,45 @@ def _story_canvas(img: Image.Image) -> Image.Image:
     return bg
 
 
+def link_y_for(text: str, pos: str) -> float:
+    """Bağlantı çıkartması yazıyla çakışmasın: yazı alttaysa çıkartma üstte."""
+    return 0.2 if (text or "").strip() and pos == "bottom" else 0.8
+
+
+def _draw_link(layer: Image.Image, link: str, cy: float) -> dict:
+    """Instagram'daki gibi beyaz bağlantı çıkartmasını çizer.
+
+    Instagram uygulaması çıkartmanın görüntüsünü fotoğrafa kendisi basar; API ile sadece
+    tıklanabilir alan gönderilir. Bu yüzden çıkartmayı biz çizmezsek görünmez.
+    Dönen değer tıklanabilir alanın (0-1 arası) koordinatlarıdır.
+    """
+    label = re.sub(r"^https?://(www\.)?", "", link).rstrip("/")
+    label = label if len(label) <= 26 else label[:25] + "…"
+    label = label.upper()
+    d = ImageDraw.Draw(layer)
+    font = ImageFont.truetype(str(FONT), 40)
+    tw = d.textlength(label, font=font)
+    icon_w, pad_x, h = 46, 34, 92
+    w = int(min(W - 120, pad_x * 2 + icon_w + 14 + tw))
+    x0, y0 = (W - w) // 2, int(cy * H - h / 2)
+    d.rounded_rectangle((x0 + 4, y0 + 6, x0 + w + 4, y0 + h + 6), radius=24, fill=(0, 0, 0, 60))  # gölge
+    d.rounded_rectangle((x0, y0, x0 + w, y0 + h), radius=24, fill=(255, 255, 255, 255))
+    blue = (56, 116, 236, 255)
+    # zincir ikonu
+    ix, iy = x0 + pad_x, y0 + h // 2
+    for dx in (-9, 9):
+        d.rounded_rectangle((ix + dx - 2, iy - 12 - dx // 3, ix + dx + 24 - 2, iy + 2 - dx // 3), radius=8,
+                            outline=blue, width=6)
+    d.text((x0 + pad_x + icon_w + 14, iy), label, font=font, fill=blue, anchor="lm")
+    return {"x": 0.5, "y": round((y0 + h / 2) / H, 4), "width": round(w / W, 4), "height": round(h / H, 4)}
+
+
+def overlay_layer(text: str = "", pos: str = "bottom", style: str = "dark", link: str = "") -> tuple[Image.Image, dict | None]:
+    layer = text_layer(text, pos, style)
+    box = _draw_link(layer, link, link_y_for(text, pos)) if link else None
+    return layer, box
+
+
 def text_layer(text: str, pos: str = "bottom", style: str = "dark") -> Image.Image:
     """1080x1920 şeffaf katman üzerine yazı kutusu çizer."""
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -117,11 +156,14 @@ def text_layer(text: str, pos: str = "bottom", style: str = "dark") -> Image.Ima
     return layer
 
 
-def story_photo(src: Path, dst: Path, text: str = "", pos: str = "bottom", style: str = "dark") -> Path:
+def story_photo(src: Path, dst: Path, text: str = "", pos: str = "bottom", style: str = "dark",
+                link: str = "") -> dict | None:
+    """Hikaye görselini hazırlar; bağlantı varsa tıklanabilir alanını döner."""
     canvas = _story_canvas(_open_image(src)).convert("RGBA")
-    canvas.alpha_composite(text_layer(text, pos, style))
+    layer, box = overlay_layer(text, pos, style, link)
+    canvas.alpha_composite(layer)
     canvas.convert("RGB").save(dst, "JPEG", quality=92)
-    return dst
+    return box
 
 
 # ---------- video ----------
@@ -141,15 +183,18 @@ def probe(src: Path) -> dict:
 
 
 def convert_video(src: Path, dst: Path, *, story: bool, text: str = "", pos: str = "bottom",
-                  style: str = "dark") -> Path:
+                  style: str = "dark", link: str = "") -> dict | None:
+    """Videoyu dönüştürür; hikayede bağlantı varsa tıklanabilir alanını döner."""
     info = probe(src)
     max_sec = STORY_MAX_SEC if story else REEL_MAX_SEC
     args = ["-i", str(src)]
     n = 1
     overlay_idx = None
-    if story and (text or "").strip():
+    box = None
+    if story and ((text or "").strip() or link):
         png = dst.with_suffix(".text.png")
-        text_layer(text, pos, style).save(png)
+        layer, box = overlay_layer(text, pos, style, link)
+        layer.save(png)
         args += ["-i", str(png)]
         overlay_idx = n
         n += 1
@@ -183,7 +228,7 @@ def convert_video(src: Path, dst: Path, *, story: bool, text: str = "", pos: str
     if res.returncode != 0 or not dst.exists():
         log.error("ffmpeg hatası: %s", res.stderr[-1500:])
         raise ValueError("Video dönüştürülemedi: " + (res.stderr.strip().splitlines() or ["?"])[-1][:200])
-    return dst
+    return box
 
 
 def video_thumbnail(src: Path, dst: Path, at: float = 0.5) -> Path:

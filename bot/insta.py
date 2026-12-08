@@ -224,6 +224,22 @@ class Insta:
             out.append({"pk": str(h.pk), "title": h.title or "", "count": h.media_count or 0, "cover": cover})
         return out
 
+    def stories(self) -> list[dict]:
+        items = self._relogin_on_fail(self.cl.user_stories, str(self.cl.user_id))
+        return [{"pk": str(st.pk), "video": st.media_type == 2, "thumb": str(st.thumbnail_url or ""),
+                 "at": int(st.taken_at.timestamp()) if st.taken_at else 0}
+                for st in sorted(items, key=lambda x: x.taken_at or 0, reverse=True)]
+
+    def delete_story(self, story_pk: str):
+        if not self._relogin_on_fail(self.cl.story_delete, story_pk):
+            raise RuntimeError("Instagram hikayeyi silmedi")
+        self._save()
+
+    def delete_highlight(self, highlight_pk: str):
+        if not self._relogin_on_fail(self.cl.highlight_delete, highlight_pk):
+            raise RuntimeError("Instagram öne çıkanı silmedi")
+        self._save()
+
     def edit_profile(self, full_name=None, biography=None, external_url=None, username=None):
         data = {}
         if username is not None:
@@ -265,9 +281,10 @@ class Insta:
         return media.code
 
     def upload_story(self, path: Path, *, video: bool, thumbnail: Path | None = None, link: str = "",
-                     link_y: float = 0.8, highlight_pk: str = "", highlight_title: str = "") -> dict:
+                     link_box: dict | None = None, highlight_pk: str = "", highlight_title: str = "") -> dict:
         from instagrapi.types import StoryLink
-        links = [StoryLink(webUri=link, x=0.5, y=link_y, width=0.5, height=0.08)] if link else []
+        box = link_box or {"x": 0.5, "y": 0.8, "width": 0.5, "height": 0.05}
+        links = [StoryLink(webUri=link, **box)] if link else []
         if video:
             story = self._relogin_on_fail(self.cl.video_upload_to_story, path, "", thumbnail=thumbnail,
                                           links=links)

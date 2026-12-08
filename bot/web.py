@@ -311,7 +311,22 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
         except Exception as e:  # noqa: BLE001
             prof["highlights"] = []
             prof["highlights_error"] = str(e)[:200]
+        try:
+            prof["stories"] = await w.call(w.insta.stories, timeout=90)
+        except Exception as e:  # noqa: BLE001
+            prof["stories"] = []
+            prof["stories_error"] = str(e)[:200]
         return web.json_response(prof)
+
+    async def ig_story_delete(request):
+        w = worker_for(request.match_info["u"])
+        await w.call(w.insta.delete_story, request.match_info["pk"], timeout=90)
+        return ok()
+
+    async def ig_highlight_delete(request):
+        w = worker_for(request.match_info["u"])
+        await w.call(w.insta.delete_highlight, request.match_info["pk"], timeout=90)
+        return ok()
 
     async def ig_profile_edit(request):
         u = request.match_info["u"]
@@ -409,19 +424,20 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
                 link = "https://" + link
             hl_pk = str(fields.get("highlight", "")).strip()
             hl_new = str(fields.get("highlight_new", "")).strip()
-            link_y = 0.22 if (text and pos == "bottom") else 0.8
 
             async def work():
                 if media.is_video(file):
-                    vid = await asyncio.to_thread(media.convert_video, file, job / "story.mp4",
-                                                  story=True, text=text, pos=pos, style=style)
+                    vid = job / "story.mp4"
+                    box = await asyncio.to_thread(media.convert_video, file, vid, story=True, text=text,
+                                                  pos=pos, style=style, link=link)
                     thumb = await asyncio.to_thread(media.video_thumbnail, vid, job / "thumb.jpg")
                     res = await w.call(w.insta.upload_story, vid, video=True, thumbnail=thumb, link=link,
-                                       link_y=link_y, highlight_pk=hl_pk, highlight_title=hl_new,
+                                       link_box=box, highlight_pk=hl_pk, highlight_title=hl_new,
                                        timeout=UPLOAD_TIMEOUT)
                 else:
-                    img = await asyncio.to_thread(media.story_photo, file, job / "story.jpg", text, pos, style)
-                    res = await w.call(w.insta.upload_story, img, video=False, link=link, link_y=link_y,
+                    img = job / "story.jpg"
+                    box = await asyncio.to_thread(media.story_photo, file, img, text, pos, style, link)
+                    res = await w.call(w.insta.upload_story, img, video=False, link=link, link_box=box,
                                        highlight_pk=hl_pk, highlight_title=hl_new, timeout=UPLOAD_TIMEOUT)
                 msg = f"✅ @{u}: hikaye paylaşıldı"
                 if res.get("highlight"):
@@ -498,6 +514,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
         web.post("/api/ig/{u}/picture", ig_picture),
         web.post("/api/ig/{u}/post", ig_post),
         web.post("/api/ig/{u}/story", ig_story),
+        web.delete("/api/ig/{u}/story/{pk:\\d+}", ig_story_delete),
+        web.delete("/api/ig/{u}/highlight/{pk:\\d+}", ig_highlight_delete),
         web.post("/api/comments", add_comments),
         web.delete("/api/comments/{id:\\d+}", delete_comment),
         web.post("/api/settings", settings),
