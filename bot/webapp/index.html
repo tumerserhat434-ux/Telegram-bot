@@ -525,6 +525,7 @@
         <button class="btn" id="ctSend" style="flex-shrink:0">Kod gönder</button>
       </div>
       <div id="ctCodeBox" hidden>
+        <div class="hint" id="ctInfo" hidden></div>
         <div class="lbl" id="ctCodeLbl">Gelen kod</div>
         <div class="row">
           <input class="field" id="ctCode" inputmode="numeric" maxlength="8" placeholder="••••••" autocomplete="one-time-code" style="letter-spacing:4px;font-weight:700;text-align:center">
@@ -1107,7 +1108,7 @@ function ctMode(kind) {
   $("#ctLbl").textContent = email ? "E-posta adresi" : "Telefon numarası";
   $("#ctValue").placeholder = email ? "ornek@gmail.com" : "05xx xxx xx xx";
   $("#ctValue").inputMode = email ? "email" : "tel";
-  $("#ctValue").value = ""; $("#ctCode").value = ""; $("#ctCodeBox").hidden = true;
+  $("#ctValue").value = ""; $("#ctCode").value = ""; $("#ctCodeBox").hidden = true; $("#ctInfo").hidden = true;
 }
 $("#ctKind").addEventListener("click", e => { const c = e.target.closest(".chip"); if (c) { haptic("soft"); ctMode(c.dataset.v); } });
 $("#ctSend").onclick = () => {
@@ -1115,6 +1116,13 @@ $("#ctSend").onclick = () => {
   run(async () => {
     const r = await post(`/api/ig/${encodeURIComponent(M.user)}/contact/send`, { kind: CT.kind, value: v });
     CT.sent = r.value; $("#ctValue").value = r.value;
+    const i = r.info || {}, parts = [];
+    if (i.title || i.body || i.message) parts.push(esc([i.title, i.body, i.message].filter(Boolean).join(" — ")));
+    if (i.resend_sms_delay_sec) parts.push(`Instagram ${i.resend_sms_delay_sec} sn sonra tekrar gönderebilirsin diyor`);
+    if (i.max_sms_count) parts.push(`en fazla ${i.max_sms_count} SMS`);
+    if (!parts.length) parts.push(r.raw && r.raw !== "{}" ? "Instagram cevabı: " + esc(r.raw) : "Instagram isteği kabul etti");
+    $("#ctInfo").innerHTML = `${icon("info")}<span>${parts.join(" · ")}. Kod 2-3 dk içinde gelmezse e-posta ile dene.</span>`;
+    $("#ctInfo").hidden = false;
     $("#ctCodeBox").hidden = false; $("#ctCodeLbl").textContent = `${r.value} ${CT.kind === "email" ? "adresine" : "numarasına"} gelen kod`; $("#ctCode").focus();
   }, CT.kind === "email" ? "Kod e-postana gönderildi" : "Kod SMS ile gönderildi");
 };

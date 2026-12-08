@@ -399,10 +399,24 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
         except ValueError as e:
             return bad(str(e))
         try:
-            await w.call(w.insta.contact_send, kind, value, timeout=90)
+            res = await w.call(w.insta.contact_send, kind, value, timeout=90)
         except Exception as e:  # noqa: BLE001
             return bad(f"Kod gönderilemedi: {str(e)[:250]}")
-        return ok(value=value)
+        log.info("@%s kod gönderme cevabı (%s): %s", u, kind, res)
+        # Instagram'ın cevabından işe yarar bilgiler: tekrar gönderme süresi, gerçekten gönderildi mi
+        info = {}
+        if isinstance(res, dict):
+            pvs = res.get("phone_verification_settings") or {}
+            for k in ("resend_sms_delay_sec", "max_sms_count", "robocall_count_down_time_sec"):
+                if k in pvs:
+                    info[k] = pvs[k]
+            for k in ("title", "body", "message", "is_email_legit", "email_sent"):
+                if res.get(k) not in (None, ""):
+                    info[k] = res[k]
+            raw = {k: v for k, v in res.items() if k != "status"}
+        else:
+            raw = {}
+        return ok(value=value, info=info, raw=str(raw)[:400])
 
     async def ig_contact_confirm(request):
         u = request.match_info["u"]
