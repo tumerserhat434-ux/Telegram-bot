@@ -209,7 +209,8 @@ async def add_from_telegram(msg, context, key, username):
         await wait.edit_text(f"❌ Video hazırlanamadı: {e}")
         return
     pid = db.add_post(username, str(path), str(thumb), item["caption"][:2200],
-                      music_mode=db.get("default_music"), orig_volume=db.get("default_volume"))
+                      music_mode=db.get("default_music"), orig_volume=db.get("default_volume"),
+                      effect=db.get("default_effect"))
     await asyncio.to_thread(engine.plan)
     p = db.post(pid)
     cap = "\n📝 Açıklama yok. Panelden ekleyebilirsin." if not item["caption"] else ""

@@ -22,7 +22,7 @@ PORT="$(grep -E '^WEB_PORT=' .env | cut -d= -f2 || true)"; PORT="${PORT:-8090}"
 
 echo "📦 Sistem paketleri (python, ffmpeg)..."
 apt-get update -qq >/dev/null
-apt-get install -y -qq python3 python3-venv python3-pip ffmpeg curl tzdata >/dev/null
+apt-get install -y -qq python3 python3-venv python3-pip ffmpeg curl tzdata fonts-dejavu-core >/dev/null
 
 echo "🐍 Python ortamı..."
 [ -d .venv ] || python3 -m venv .venv

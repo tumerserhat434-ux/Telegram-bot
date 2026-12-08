@@ -22,6 +22,9 @@ DEFAULTS = {
     "quiet_end": 8,
     "default_music": "auto",  # yeni videolarda: auto | none
     "default_volume": 30,     # müzik eklenince videonun kendi sesi %
+    "default_effect": "",     # yeni videolarda efekt
+    "wm_on": 1,               # @kullanıcıadı filigranı
+    "wm_pos": "move",         # move | right | left | top
 }
 
 
@@ -81,7 +84,10 @@ class DB:
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(posts)")}
             for col, typ in (("music_mode", "TEXT DEFAULT 'auto'"),   # auto | track | none
                              ("music", "TEXT"),                      # seçilen / kullanılan şarkı (JSON)
-                             ("orig_volume", "INTEGER DEFAULT 30")):  # videonun kendi sesi %
+                             ("orig_volume", "INTEGER DEFAULT 30"),   # videonun kendi sesi %
+                             ("effect", "TEXT DEFAULT ''"),           # efekt anahtarı (boş = yok)
+                             ("processed", "TEXT"),                   # efekt/filigran uygulanmış dosya
+                             ("processed_key", "TEXT")):              # hangi ayarlarla hazırlandığı
                 if col not in cols:
                     self._conn.execute(f"ALTER TABLE posts ADD COLUMN {col} {typ}")
 
@@ -133,12 +139,12 @@ class DB:
         return self._x("DELETE FROM accounts WHERE username=?", (u,)) > 0
 
     # ---------- paylaşımlar ----------
-    def add_post(self, u, video, thumb, caption, music_mode="auto", music=None, orig_volume=30) -> int:
+    def add_post(self, u, video, thumb, caption, music_mode="auto", music=None, orig_volume=30, effect="") -> int:
         pos = self._q("SELECT COALESCE(MAX(position),0)+1 AS p FROM posts WHERE username=?", (u,), one=True)["p"]
         return self._x(
-            "INSERT INTO posts(username,video,thumb,caption,position,created_at,music_mode,music,orig_volume) "
-            "VALUES(?,?,?,?,?,?,?,?,?)",
-            (u, video, thumb, caption, pos, time.time(), music_mode, music, orig_volume),
+            "INSERT INTO posts(username,video,thumb,caption,position,created_at,music_mode,music,orig_volume,effect) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (u, video, thumb, caption, pos, time.time(), music_mode, music, orig_volume, effect or ""),
         )
 
     def recent_music_ids(self, u, days=7) -> "set[str]":

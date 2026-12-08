@@ -293,6 +293,15 @@
   .tlist .trk { padding: 9px 4px; border-bottom: 1px solid var(--sep); }
   .tlist .trk .btn { height: 34px; padding: 0 12px; font-size: 13px; }
   .musline { font-size: 12px; margin-top: 4px; color: var(--hint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fxgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .fxgrid button { display: flex; flex-direction: column; gap: 4px; align-items: stretch; padding: 0; border-radius: 12px; }
+  .fxgrid img { width: 100%; aspect-ratio: 9/16; object-fit: cover; border-radius: 10px; background: var(--soft); border: 3px solid transparent; }
+  .fxgrid button.on img { border-color: #c026d3; }
+  .fxgrid span { font-size: 11.5px; font-weight: 600; text-align: center; line-height: 1.2; }
+  .fxrow { display: flex; align-items: center; gap: 10px; border-radius: 14px; background: var(--soft); padding: 8px 10px; }
+  .fxrow img { width: 40px; height: 64px; border-radius: 8px; object-fit: cover; background: var(--sep); }
+  .fxrow .meta .name { font-size: 14px; }
+  .wmprev { width: 120px; aspect-ratio: 9/16; border-radius: 12px; object-fit: cover; background: var(--soft); }
 </style>
 </head>
 <body>
@@ -396,6 +405,7 @@
         <textarea class="field" id="upCap" maxlength="2200" placeholder="Açıklama ve hashtag'ler…"></textarea>
         <div class="counter"><span id="upCapN">0</span>/2200</div>
         <div id="upMusic"></div>
+        <div id="upFx"></div>
         <div class="row">
           <span class="note" style="flex:1">Kapak karesi (saniye)</span>
           <input class="field" id="upCover" type="number" min="0" step="0.5" value="1" style="max-width:90px;flex:none">
@@ -475,6 +485,10 @@
         </div>
         <div class="note">Türkiye'den <b>sabit IP'li</b> (statik / sticky) bir proxy kullan. Bütün hesaplar bu proxy ile çalışır. Proxy'yi sık değiştirme, Instagram her değişimde yeni konumdan giriş görür. Biçimler: ip:port:kullanıcı:şifre, kullanıcı:şifre@ip:port, http://… veya socks5://…</div>
       </div>
+    </div>
+    <div class="card">
+      <div class="card-h">Filigran & efekt</div>
+      <div id="wmBox"></div>
     </div>
     <div class="card">
       <div class="card-h">Paylaşım ayarları</div>
@@ -609,7 +623,9 @@ function render() {
   $("#sNext").textContent = next ? `${hm(next.planned_at)} · ${left(next.planned_at - Date.now() / 1000)}` : "–";
 
   if (!upMusic) upMusic = musicWidget($("#upMusic"), { mode: S.settings.default_music || "auto", volume: S.settings.default_volume ?? 30 });
-  renderAlerts(); renderPlan(); renderDone(); renderQueue(); renderAccounts(); renderSettings();
+  if (!upFx) upFx = fxWidget($("#upFx"), { effect: S.settings.default_effect || "", src: "sample" });
+  if (!FX) fxCatalog().then(() => renderWatermark()).catch(() => {});
+  renderAlerts(); renderPlan(); renderDone(); renderQueue(); renderAccounts(); renderSettings(); renderWatermark();
   if (sheetFor?.type === "acc") { const a = S.accounts.find(x => x.username === sheetFor.u); if (a) updateAccSheetHead(a); }
   if (!AN) loadAnalysis(true);
 }
@@ -673,6 +689,7 @@ function postCard(p, opts = {}) {
     <div class="cap">${esc(p.caption) || "<i>açıklama yok</i>"}</div>
     ${p.music ? `<div class="musline">🎵 ${esc(p.music.artist)} - ${esc(p.music.title)}</div>`
       : p.music_mode === "auto" && p.status !== "posted" ? `<div class="musline">🔥 Trend müzik (paylaşırken seçilecek)</div>` : ""}
+    ${p.effect_name ? `<div class="musline">✨ ${esc(p.effect_name)}${p.status === "queued" ? (p.fx_ready ? " · hazır ✓" : " · paylaşımdan önce hazırlanacak") : ""}</div>` : ""}
     ${p.error && p.status !== "posted" ? `<div class="desc err" style="white-space:normal;font-size:12px;margin-top:4px">${esc(p.error)}</div>` : ""}
     ${metrics}${acts.length ? `<div class="acts">${acts.join("")}</div>` : ""}</div></div>`;
 }
@@ -803,6 +820,7 @@ $("#upBtn").onclick = async () => {
   const mp = musicPayload(upMusic);
   fd.append("music_mode", mp.music_mode); fd.append("orig_volume", mp.orig_volume);
   if (mp.music) fd.append("music", JSON.stringify(mp.music));
+  fd.append("effect", upFx?.effect || "");
   fd.append("file", f);
   const btn = $("#upBtn"), prog = $("#upProg");
   btn.disabled = true; prog.hidden = false;
@@ -872,14 +890,16 @@ function openPostSheet(id) {
     <div class="card"><div class="pad form-grid">
       <textarea class="field" id="edCap" maxlength="2200" style="min-height:160px">${esc(p.caption)}</textarea>
       <div id="edMusic"></div>
+      <div id="edFx"></div>
       <button class="btn block" id="edSave">Kaydet</button>
       <button class="btn ghost block" style="margin-top:0" id="edClose">Vazgeç</button>
     </div></div>`, { type: "post", id });
   const ms = musicWidget($("#edMusic"), { mode: p.music_mode || "none", volume: p.orig_volume ?? 30,
     short: p.music_mode === "track" ? p.music : null, track: null });
+  const fs = fxWidget($("#edFx"), { effect: p.effect || "", src: fxSrc(p.thumb) });
   $("#edClose").onclick = closeSheet;
   $("#edSave").onclick = e => {
-    const body = { caption: $("#edCap").value };
+    const body = { caption: $("#edCap").value, effect: fs.effect || "" };
     // Şarkı değişmediyse müzik alanlarını yine gönder ama eski şarkıyı koru
     if (ms.mode === "track" && !ms.track) { if (!p.music) return toast("Şarkı seç", "err"); body.orig_volume = ms.volume; }
     else Object.assign(body, musicPayload(ms));
@@ -1069,7 +1089,7 @@ const musicPayload = st => ({ music_mode: st.mode, orig_volume: st.volume, ...(s
 function openPicker(st, after) {
   const bg = document.createElement("div"); bg.className = "sheet-bg show"; bg.style.zIndex = 60;
   const sh = document.createElement("div"); sh.className = "sheet show"; sh.style.zIndex = 61;
-  sh.innerHTML = `<div class="grab"></div><h2>🎵 Şarkı seç</h2>
+  sh.innerHTML = `<div class="grab"></div><h2>🎵 Şarkı seç<button class="iconbtn" data-x style="margin-left:auto"><svg><use href="#i-x"/></svg></button></h2>
     <div class="card"><div class="pad"><div class="row"><input class="field" id="mq" placeholder="Şarkı veya sanatçı ara…">
     <button class="btn" id="mgo">Ara</button></div></div></div>
     <div class="card"><div class="card-h"><span id="mtitle">🔥 Türkiye'de trend</span><button id="mref" style="color:var(--link);text-transform:none;letter-spacing:0;font-weight:600">Yenile</button></div>
@@ -1077,6 +1097,7 @@ function openPicker(st, after) {
   document.body.append(bg, sh);
   const close = () => { if (audioEl) { audioEl.pause(); audioEl = null; } bg.remove(); sh.remove(); after(); };
   bg.onclick = close;
+  sh.querySelector("[data-x]").onclick = close;
   const u = $("#upAcc")?.value || "";
   let list = [];
   const show = (tracks, title) => {
@@ -1101,6 +1122,65 @@ function openPicker(st, after) {
   trending();
 }
 let upMusic = null;
+
+
+// ---------- efekt & filigran ----------
+let FX = null;
+async function fxCatalog() { if (!FX) FX = await api("/api/effects"); return FX; }
+const fxName = id => id ? (FX?.effects.find(e => e.id === id)?.name || id) : "Efekt yok";
+const fxSrc = thumb => thumb ? (thumb.match(/([0-9a-f]{32})\.jpg/) || [])[1] || "sample" : "sample";
+const fxUrl = (src, eff) => `/fx/${src}/${eff || "none"}.jpg`;
+// st: {effect, src}
+function fxWidget(el, st) {
+  const draw = () => {
+    el.innerHTML = `<button class="fxrow" style="width:100%;text-align:left"><img src="${fxUrl(st.src, st.effect)}" loading="lazy">
+      <div class="meta"><div class="name">✨ ${esc(fxName(st.effect))}</div><div class="desc">Efekt seçmek için dokun (60 efekt)</div></div>
+      <svg style="color:var(--hint)"><use href="#i-edit"/></svg></button>`;
+    el.querySelector("button").onclick = () => openFxPicker(st, draw);
+  };
+  fxCatalog().then(draw).catch(draw);
+  return st;
+}
+async function openFxPicker(st, after) {
+  await fxCatalog().catch(() => null);
+  if (!FX) return toast("Efekt listesi alınamadı", "err");
+  const bg = document.createElement("div"); bg.className = "sheet-bg show"; bg.style.zIndex = 60;
+  const sh = document.createElement("div"); sh.className = "sheet show"; sh.style.zIndex = 61;
+  const groups = {};
+  FX.effects.forEach(e => (groups[e.group] = groups[e.group] || []).push(e));
+  const cell = (id, name) => `<button data-fx="${id}" class="${(st.effect || "") === id ? "on" : ""}"><img src="${fxUrl(st.src, id)}" loading="lazy"><span>${esc(name)}</span></button>`;
+  sh.innerHTML = `<div class="grab"></div><h2>✨ Efekt seç<button class="iconbtn" data-x style="margin-left:auto"><svg><use href="#i-x"/></svg></button></h2>
+    <div class="note" style="margin:0 4px 10px">Önizleme videonun kapağıyla gösterilir. Efekt paylaşımdan önce sunucuda uygulanır, video yüksek kalitede yeniden kodlanır.</div>
+    <div class="card"><div class="pad fxgrid">${cell("", "Efekt yok")}</div></div>
+    ${Object.entries(groups).map(([g, list]) => `<div class="card"><div class="card-h">${esc(g)}</div>
+      <div class="pad fxgrid">${list.map(e => cell(e.id, e.name === g ? "Sade" : e.name.replace(g + " ", ""))).join("")}</div></div>`).join("")}`;
+  document.body.append(bg, sh);
+  const close = () => { bg.remove(); sh.remove(); after(); };
+  bg.onclick = close;
+  sh.querySelector("[data-x]").onclick = close;
+  sh.querySelectorAll("[data-fx]").forEach(b => b.onclick = () => { st.effect = b.dataset.fx; haptic(); close(); });
+}
+let upFx = null;
+function renderWatermark() {
+  const s = S.settings, u = S.accounts[0]?.username || "kullanici";
+  const html = `<div class="set"><div class="set-h"><div><b>@kullanıcıadı filigranı</b><div class="desc">Videonu çalanlar senin adını da taşır</div></div>
+      <button class="switch ${s.wm_on ? "on" : ""}" id="wmOn"></button></div></div>
+    ${s.wm_on ? `<div class="pad" style="display:flex;gap:14px;align-items:flex-start">
+      <img class="wmprev" src="/fx/sample/none.jpg?u=${encodeURIComponent(u)}&wm=1&pos=${s.wm_pos}">
+      <div style="flex:1"><div class="note" style="margin-bottom:8px">Konum</div>
+        <div class="chips" style="margin-top:0">${Object.entries(FX?.positions || { move: "Hareketli", right: "Sağ orta", left: "Sol orta", top: "Üst orta" })
+          .map(([k, t]) => `<button class="chip ${s.wm_pos === k ? "on" : ""}" data-wmpos="${k}">${esc(t)}</button>`).join("")}</div>
+        <div class="note" style="margin-top:8px">${s.wm_pos === "move" ? "Yazı 4 saniyede bir yer değiştirir, kırpılarak silinemez." : "Yazı hep aynı yerde durur."} Her hesabın kendi @adı yazılır. Reels'in alt kısmındaki açıklama ve butonların altında kalmaz.</div>
+      </div></div>` : ""}
+    <div class="set"><div class="set-h"><div><b>Yeni videolarda efekt</b><div class="desc">${esc(fxName(s.default_effect))}</div></div>
+      <button class="btn ghost sm" id="defFx">Seç</button></div></div>`;
+  setHTML("#wmBox", html);
+  $("#wmOn").onclick = e => { const on = !e.currentTarget.classList.contains("on");
+    act(null, () => post("/api/effects/settings", { wm_on: on }), on ? "Filigran açık" : "Filigran kapalı"); };
+  $$("[data-wmpos]").forEach(b => b.onclick = () => act(null, () => post("/api/effects/settings", { wm_pos: b.dataset.wmpos })));
+  $("#defFx").onclick = () => { const st = { effect: s.default_effect || "", src: "sample" };
+    openFxPicker(st, () => { if (st.effect !== (s.default_effect || "")) act(null, () => post("/api/effects/settings", { default_effect: st.effect }), "Varsayılan efekt: " + fxName(st.effect)); }); };
+}
 
 // ---------- başlat ----------
 load();

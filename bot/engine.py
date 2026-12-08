@@ -11,6 +11,7 @@ import time
 from datetime import timedelta
 from pathlib import Path
 
+from . import effects
 from .analysis import CHECKPOINTS, Model
 from .insta import Insta, explain
 from .utils import fmt_time, local
@@ -63,6 +64,8 @@ class Engine:
         self.busy = ""  # panelde gösterilen o anki işlem
         self._dirty = True
         self._trend = {"at": 0.0, "tracks": []}
+        self._fx_task: asyncio.Task | None = None
+        self._fx_locks: dict[int, asyncio.Lock] = {}
 
     # ---------- yardımcılar ----------
     def notify(self, text: str):
@@ -250,8 +253,24 @@ class Engine:
         if not w or not w.ready:
             return False
         self.db.update_post(p["id"], status="posting")
-        video, caption = Path(p["video"]), p["caption"] or ""
+        caption = p["caption"] or ""
         thumb = Path(p["thumb"]) if p["thumb"] else None
+        try:
+            video = await self.prepare_effects(p)
+        except Exception as e:  # noqa: BLE001
+            msg = f"Efekt/filigran uygulanamadı: {e}"
+            log.warning("@%s %s", u, msg)
+            self.db.update_post(p["id"], status="failed", error=msg)
+            self.notify(f"❌ @{u} {msg}\nPanelden efekti değiştirip tekrar deneyebilirsin.")
+            return False
+        if video != Path(p["video"]) and thumb:
+            fx_thumb = video.with_suffix(".jpg")
+            try:
+                from .media import make_thumb
+                await asyncio.to_thread(make_thumb, video, 1.0)
+                thumb = fx_thumb if fx_thumb.exists() else thumb
+            except Exception:  # noqa: BLE001
+                pass
         track, music_note = None, ""
         try:
             track = await self.track_for(p)
@@ -294,10 +313,10 @@ class Engine:
         code = getattr(media, "code", "") or ""
         self.db.update_post(p["id"], status="posted", posted_at=now, media_pk=str(media.pk), code=code, error=None,
                             music=json.dumps(track) if track else None)
-        try:  # video dosyası artık gerekmez, kapak resmi panel için kalır
-            Path(p["video"]).unlink(missing_ok=True)
-        except OSError:
-            pass
+        # video dosyaları artık gerekmez, kapak resmi panel için kalır
+        for f in (p["video"], video, video.with_suffix(".jpg") if video != Path(p["video"]) else None):
+            if f:
+                Path(f).unlink(missing_ok=True)
         left = len([q for q in self.db.queue(u) if q["status"] == "queued"])
         self.notify(
             f"🎬 @{u} reels paylaşıldı ({local(now):%H:%M}).\n"
@@ -305,6 +324,51 @@ class Engine:
             f"📦 Sırada {left} video kaldı.{music_note}" + ("\n⚠️ Sıra boşaldı, yeni video ekle!" if left == 0 else "")
         )
         return True
+
+    # ---------- efekt & filigran ----------
+    def fx_key(self, p) -> str | None:
+        """Bu video için istenen efekt/filigran ayarı; hiçbiri yoksa None."""
+        wm = f"@{p['username']}" if self.db.get("wm_on") else ""
+        eff = p["effect"] or ""
+        if not eff and not wm:
+            return None
+        return f"{eff}|{wm}|{self.db.get('wm_pos') if wm else ''}"
+
+    async def prepare_effects(self, p) -> Path:
+        """Efekt ve filigranı uygulanmış dosyayı döner (hazırsa yeniden yapmaz)."""
+        lock = self._fx_locks.setdefault(p["id"], asyncio.Lock())
+        async with lock:  # arka plan hazırlığı ile paylaşım aynı videoyu iki kez işlemesin
+            p = self.db.post(p["id"]) or p
+            return await self._prepare_effects(p)
+
+    async def _prepare_effects(self, p) -> Path:
+        original = Path(p["video"])
+        key = self.fx_key(p)
+        if not key:
+            return original
+        if p["processed"] and p["processed_key"] == key and Path(p["processed"]).exists():
+            return Path(p["processed"])
+        eff, wm, pos = key.split("|")
+        out = original.with_name(f"{original.stem}.fx.mp4")
+        tmp = out.with_suffix(".tmp.mp4")
+        await asyncio.to_thread(effects.apply, original, tmp, eff, wm, pos)
+        tmp.replace(out)
+        self.db.update_post(p["id"], processed=str(out), processed_key=key)
+        return out
+
+    async def _prepare_upcoming(self):
+        """Önümüzdeki 6 saatte paylaşılacak videoları arka planda hazırlar (paylaşım anı gecikmesin)."""
+        now = time.time()
+        for p in self.db.queue():
+            if p["status"] != "queued" or not p["planned_at"] or p["planned_at"] - now > 6 * 3600:
+                continue
+            key = self.fx_key(p)
+            if key and not (p["processed_key"] == key and p["processed"] and Path(p["processed"]).exists()):
+                try:
+                    await self.prepare_effects(p)
+                except Exception as e:  # noqa: BLE001
+                    log.warning("Efekt hazırlanamadı (%s): %s", p["id"], e)
+                return  # her seferinde bir video
 
     # ---------- müzik ----------
     async def trending(self, u: str | None = None, force=False) -> list[dict]:
@@ -447,3 +511,7 @@ class Engine:
 
         # 4) istatistik
         await self.collect_metrics()
+
+        # 5) yaklaşan videoların efektini arka planda hazırla
+        if self._fx_task is None or self._fx_task.done():
+            self._fx_task = asyncio.create_task(self._prepare_upcoming())

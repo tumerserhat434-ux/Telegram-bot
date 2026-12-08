@@ -16,6 +16,7 @@ from urllib.parse import parse_qsl
 
 from aiohttp import web
 
+from . import effects
 from .analysis import score_from_metrics
 from .insta import explain
 from .media import MediaError, check_reel, ensure_mp4, make_thumb, probe
@@ -132,6 +133,8 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             "error": p["error"], "thumb": thumb_url(p["thumb"]),
             "music_mode": p["music_mode"] or "none", "music": track_short(p["music"]),
             "orig_volume": p["orig_volume"],
+            "effect": p["effect"] or "", "effect_name": effects.EFFECTS.get(p["effect"] or "", {}).get("name"),
+            "fx_ready": bool(p["processed"] and p["processed_key"] == engine.fx_key(p)),
         }
         if metrics is not None:
             latest = metrics[max(metrics)] if metrics else None
@@ -191,7 +194,8 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             "busy": engine.busy,
             "waiting_codes": engine.waiting_codes(),
             "proxy": mask_proxy(db.get("proxy")),
-            "settings": {**{k: db.get(k) for k in SETTING_LIMITS}, "default_music": db.get("default_music")},
+            "settings": {**{k: db.get(k) for k in SETTING_LIMITS},
+                         **{k: db.get(k) for k in ("default_music", "default_effect", "wm_on", "wm_pos")}},
             "accounts": accounts,
             "queue": [post_json(p) for p in db.queue()],
             "posted": [post_json(p, all_metrics.get(p["id"], {})) for p in db.posted(limit=60)],
@@ -367,9 +371,12 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             for f in (path, thumb):
                 Path(f).unlink(missing_ok=True)
             raise
+        eff = fields.get("effect", db.get("default_effect")) or ""
+        if eff and eff not in effects.EFFECTS:
+            eff = ""
         pid = db.add_post(u, str(path), str(thumb), caption,
                           music_mode=mf.get("music_mode", db.get("default_music")), music=mf.get("music"),
-                          orig_volume=mf.get("orig_volume", db.get("default_volume")))
+                          orig_volume=mf.get("orig_volume", db.get("default_volume")), effect=eff)
         await asyncio.to_thread(engine.plan)
         p = db.post(pid)
         return ok(id=pid, planned_at=p["planned_at"], warnings=check_reel(info))
@@ -383,6 +390,11 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         action = body.get("action")
         if "caption" in body:
             db.update_post(pid, caption=str(body["caption"])[:2200])
+        if "effect" in body:
+            eff = str(body["effect"] or "")
+            if eff and eff not in effects.EFFECTS:
+                return bad("Bilinmeyen efekt")
+            db.update_post(pid, effect=eff)
         mf = music_fields(body)
         if mf:
             if p["status"] == "posted":
@@ -410,7 +422,7 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         if p["status"] == "posting":
             return bad("Şu an paylaşılıyor, bekle")
         if p["status"] != "posted":
-            for f in (p["video"], p["thumb"]):
+            for f in (p["video"], p["thumb"], p["processed"]):
                 if f:
                     Path(f).unlink(missing_ok=True)
         db.delete_post(pid)
@@ -474,6 +486,62 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             db.set("default_music", body["default_music"])
         return ok()
 
+    # ---------- efekt & filigran ----------
+    async def fx_list(request):
+        return web.json_response({"effects": effects.catalog(), "positions": effects.WM_POSITIONS})
+
+    async def fx_settings(request):
+        body = await request.json()
+        if "wm_on" in body:
+            db.set("wm_on", int(bool(body["wm_on"])))
+        if body.get("wm_pos") in effects.WM_POSITIONS:
+            db.set("wm_pos", body["wm_pos"])
+        if "default_effect" in body:
+            eff = str(body["default_effect"] or "")
+            if eff and eff not in effects.EFFECTS:
+                return bad("Bilinmeyen efekt")
+            db.set("default_effect", eff)
+        return ok()
+
+    fx_dir = media_dir / "fxcache"
+
+    def sample_image() -> Path:
+        """Önizleme için örnek kare: en son eklenen videonun kapağı, yoksa renkli bir örnek."""
+        thumbs = sorted(media_dir.glob("*.jpg"), key=lambda f: f.stat().st_mtime, reverse=True)
+        thumbs = [t for t in thumbs if re.fullmatch(r"[0-9a-f]{32}\.jpg", t.name)]
+        if thumbs:
+            return thumbs[0]
+        sample = media_dir / "sample.jpg"
+        if not sample.exists():
+            import subprocess
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+                            "gradients=s=540x960:c0=0xff6b6b:c1=0x4ecdc4:c2=0xffe66d:c3=0x5f27cd:nb_colors=4",
+                            "-frames:v", "1", str(sample)], check=True, timeout=60)
+        return sample
+
+    async def fx_preview(request):
+        src, eff = request.match_info["src"], request.match_info["eff"]
+        eff = "" if eff == "none" else eff
+        if eff and eff not in effects.EFFECTS:
+            raise web.HTTPNotFound()
+        if src == "sample":
+            img = await asyncio.to_thread(sample_image)
+        elif re.fullmatch(r"[0-9a-f]{32}", src) and (media_dir / f"{src}.jpg").exists():
+            img = media_dir / f"{src}.jpg"
+        else:
+            raise web.HTTPNotFound()
+        u = clean_username(request.query.get("u", "")) or ""
+        wm = f"@{u}" if u and request.query.get("wm") == "1" else ""
+        pos = request.query.get("pos") if request.query.get("pos") in effects.WM_POSITIONS else "right"
+        fx_dir.mkdir(exist_ok=True)
+        out = fx_dir / f"{img.stem}_{eff or 'none'}_{u if wm else ''}_{pos if wm else ''}.jpg"
+        if not out.exists() or out.stat().st_mtime < img.stat().st_mtime:
+            try:
+                await asyncio.to_thread(effects.preview, img, out, eff, wm, "right" if pos == "move" else pos)
+            except MediaError:
+                raise web.HTTPInternalServerError()
+        return web.FileResponse(out, headers={"Cache-Control": "max-age=3600"})
+
     async def control(request):
         action = (await request.json()).get("action")
         if action in ("start", "stop"):
@@ -495,6 +563,7 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
     app.add_routes([
         web.get("/", index),
         web.get("/thumb/{name}", thumb),
+        web.get("/fx/{src}/{eff}.jpg", fx_preview),
         web.get("/api/state", state),
         web.get("/api/analysis", analysis),
         web.post("/api/accounts", acc_add),
@@ -518,6 +587,8 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         web.get("/api/music/trending", music_trending),
         web.get("/api/music/search", music_search),
         web.post("/api/music/default", music_default),
+        web.get("/api/effects", fx_list),
+        web.post("/api/effects/settings", fx_settings),
     ])
     return app
 

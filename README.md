@@ -12,6 +12,11 @@ saatlerini analiz eder ve videoyu o saatte, yoğunluk başlamadan birkaç dakika
   (ya da panelden kendin seçersin, arayıp dinleyebilirsin). Şarkı Instagram'ın kendi müzik kütüphanesinden
   işaretlenir, Reels'in altında adı görünür. Videonun kendi sesi %0 / 30 / 60 / 100 kısılabilir.
   Görüntü yeniden kodlanmaz, kalite bozulmaz. Şarkı inmezse video müziksiz atılır, slot kaçmaz.
+- **60 efekt:** 20 görünüm (Sinematik, Vintage, Altın saat, Siyah beyaz, Neon...) × 3 doku (sade, film greni, vinyet).
+  Panelde videonun kendi kapağıyla önizlemeli galeri var.
+- **@kullanıcıadı filigranı (varsayılan açık):** Videonu çalan kişi senin adını da taşımak zorunda kalır.
+  "Hareketli" seçenekte yazı 4 saniyede bir yer değiştirir, tek köşe kırpılarak silinemez.
+  Efekt ve filigran paylaşım saatinden önce (6 saat içinde) arka planda hazırlanır, paylaşım gecikmez.
 - **Hesap yönetimi:** profil resmi, ad, biyografi, bağlantı, hikaye paylaşma,
   profesyonel hesaba geçiş (içerik üreticisi / işletme), gizli hesabı açma
 - **Tek proxy:** bütün hesaplar için tek bir Türkiye proxy'si. Test butonu IP'yi, ülkeyi,
