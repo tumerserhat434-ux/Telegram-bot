@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from instagrapi import Client
+from instagrapi.extractors import extract_media_v1
 from instagrapi.exceptions import (
     ChallengeRequired,
     LoginRequired,
@@ -141,9 +142,20 @@ class Insta:
             )
         return self._user_id_cache[username]
 
-    def latest_reels(self, user_id: str, amount: int = 6):
-        """En yeni reels'leri döner (yeniden eskiye)."""
-        medias = self._relogin_on_fail(self.cl.user_clips, user_id, amount)
+    def latest_reels(self, user_id: str, amount: int = 12):
+        """En yeni reels'leri döner (yeniden eskiye).
+
+        instagrapi'nin user_clips'i 429/kısıtlama hatalarını yutup boş liste döndürüyor;
+        bu yüzden isteği doğrudan atıyoruz ki kısıtlama fark edilsin.
+        """
+        def fetch():
+            return self.cl.private_request(
+                "clips/user/",
+                data={"target_user_id": int(user_id), "max_id": "", "page_size": amount,
+                      "include_feed_video": "true"},
+            )
+        data = self._relogin_on_fail(fetch)
+        medias = [extract_media_v1(it["media"]) for it in data.get("items", []) if it.get("media")]
         return sorted(medias, key=lambda m: int(m.pk), reverse=True)
 
     def comment(self, media_id: str, text: str):

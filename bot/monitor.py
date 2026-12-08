@@ -14,7 +14,14 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
-from instagrapi.exceptions import BadPassword, ChallengeRequired, FeedbackRequired, PleaseWaitFewMinutes, UserNotFound
+from instagrapi.exceptions import (
+    BadPassword,
+    ChallengeRequired,
+    ClientThrottledError,
+    FeedbackRequired,
+    PleaseWaitFewMinutes,
+    UserNotFound,
+)
 
 from .db import DB
 
@@ -24,13 +31,12 @@ DEFAULTS = {
     "interval_min": 2,     # tur arası (dakika)
     "gap_sec": 15,         # aynı reels'e hesaplar arası yorum boşluğu (sn)
     "daily_limit": 40,     # hesap başına 24 saatte en fazla yorum
-    "check_delay": 4,      # bir hesabın iki hedef kontrolü arası (sn)
+    "hourly_checks": 90,   # hesap başına saatte en fazla hedef kontrolü (Instagram 429 sınırı)
     "running": 1,
 }
-LIMIT_PAUSE = 60 * 60      # Instagram kısıtlarsa hesap bu kadar dinlenir
 MAX_AGE = timedelta(hours=24)  # bundan eski reels'e asla yorum atılmaz
 CALL_TIMEOUT = 150         # tek bir Instagram işlemi en fazla (sn)
-ROUND_TIMEOUT = 15 * 60    # bir tarama turu en fazla (sn)
+ROUND_EXTRA = 10 * 60      # tahmini tur süresine eklenen pay (sn)
 MAX_NEW_AT_ONCE = 3        # bir hedefte aynı anda bundan fazla "yeni" reels = anormallik
 
 
@@ -43,7 +49,10 @@ def _now_str() -> str:
 
 
 def _limited(e: Exception) -> bool:
-    return isinstance(e, (PleaseWaitFewMinutes, FeedbackRequired)) or "429" in str(e)
+    if isinstance(e, (PleaseWaitFewMinutes, FeedbackRequired, ClientThrottledError)):
+        return True
+    resp = getattr(e, "response", None)
+    return getattr(resp, "status_code", None) == 429 or "429" in str(e) or "too many" in str(e).lower()
 
 
 class Worker:
@@ -57,6 +66,7 @@ class Worker:
         self.insta = insta
         self.lock = asyncio.Lock()          # instagrapi istemcisi aynı anda tek iş yapsın
         self.paused_until = 0.0
+        self.limit_strikes = 0
         self.login_failures = 0
         self.next_login_at = 0.0
         self.logging_in = False
@@ -94,6 +104,7 @@ class Engine:
         self.workers: dict[str, Worker] = {}
         self.processing: set[str] = set()
         self.last_round: float | None = None
+        self.round_estimate = 0.0       # bir turun tahmini süresi (sn)
         self.checking = False
         self._wake = asyncio.Event()
         self._tasks: set[asyncio.Task] = set()
@@ -117,6 +128,21 @@ class Engine:
             await asyncio.wait_for(self._wake.wait(), timeout=max(0, seconds))
         except asyncio.TimeoutError:
             pass
+
+    def check_spacing(self) -> float:
+        """Bir hesabın iki hedef kontrolü arasındaki bekleme (sn)."""
+        return 3600 / max(1, self.setting("hourly_checks"))
+
+    async def throttle(self, w: Worker, where: str):
+        """Instagram kısıtladı: hesabı giderek artan sürelerle dinlendir."""
+        w.limit_strikes += 1
+        minutes = min(30 * 2 ** (w.limit_strikes - 1), 240)
+        w.paused_until = time.time() + minutes * 60
+        w.last_error = f"Instagram kısıtladı (429), {minutes} dk mola"
+        await self.notify(
+            f"🛑 @{w.username} Instagram tarafından yavaşlatıldı ({where}). {minutes} dk dinlenecek, "
+            "diğer hesaplar devam ediyor.\nSık oluyorsa: Ayarlar → saatlik kontrol sayısını düşür veya hesap ekle."
+        )
 
     def ready_workers(self) -> list[Worker]:
         return [w for w in self.workers.values() if w.ready]
@@ -231,7 +257,7 @@ class Engine:
             if not self.setting("running") or not self.ready_workers() or not self.db.accounts(only_active=True):
                 continue
             last = self.last_round or started
-            limit = self.setting("interval_min") * 60 + ROUND_TIMEOUT + 10 * 60
+            limit = self.setting("interval_min") * 60 + self.round_estimate + ROUND_EXTRA + 10 * 60
             if time.time() - last > limit:
                 log.error("Watchdog: %d sn'dir tarama yok, yeniden başlatılıyor", int(time.time() - last))
                 await self.notify("🔁 Sistem takıldı, otomatik olarak yeniden başlatılıyor...")
@@ -264,14 +290,16 @@ class Engine:
         buckets: dict[str, list] = {w.username: [] for w in ready}
         for i, t in enumerate(targets):
             buckets[ready[i % len(ready)].username].append(t)
+        self.round_estimate = max(len(b) for b in buckets.values()) * self.check_spacing()
+        timeout = self.round_estimate + ROUND_EXTRA
         self.checking = True
         try:
             await asyncio.wait_for(
                 asyncio.gather(*(self._check_bucket(w, buckets[w.username]) for w in ready)),
-                ROUND_TIMEOUT,
+                timeout,
             )
         except asyncio.TimeoutError:
-            log.warning("Tarama turu %d sn'de bitmedi, yarıda kesildi", ROUND_TIMEOUT)
+            log.warning("Tarama turu %d sn'de bitmedi, yarıda kesildi", timeout)
         finally:
             self.checking = False
         self.last_round = time.time()
@@ -281,20 +309,19 @@ class Engine:
             if not w.ready:
                 return
             if i:
-                await asyncio.sleep(self.setting("check_delay") + random.uniform(0, 2))
+                spacing = self.check_spacing()
+                await asyncio.sleep(spacing + random.uniform(0, min(10, spacing * 0.3)))
             username = acc["username"]
             try:
                 await self.check_target(w, acc)
                 self.db.update_account(username, last_checked=_now_str(), last_error=None)
+                w.limit_strikes = 0
             except UserNotFound:
                 self.db.update_account(username, active=0, last_checked=_now_str(), last_error="Hesap bulunamadı")
                 await self.notify(f"🚫 @{username} bulunamadı, pasife alındı.")
             except Exception as e:  # noqa: BLE001
                 if _limited(e):
-                    w.paused_until = time.time() + LIMIT_PAUSE
-                    w.last_error = "Instagram kısıtladı, 1 saat mola"
-                    await self.notify(f"🛑 @{w.username} Instagram tarafından kısıtlandı, 1 saat dinlenecek. "
-                                      "Diğer hesaplar devam ediyor.")
+                    await self.throttle(w, "kontrol")
                     return
                 log.exception("@%s kontrol hatası (%s)", username, w.username)
                 self.db.update_account(username, last_checked=_now_str(),
@@ -376,9 +403,8 @@ class Engine:
                     results.append((w.username, text, None))
                 except Exception as e:  # noqa: BLE001
                     if _limited(e):
-                        w.paused_until = time.time() + LIMIT_PAUSE
-                        w.last_error = "Instagram kısıtladı, 1 saat mola"
-                        results.append((w.username, None, "Instagram kısıtladı (1 saat mola)"))
+                        await self.throttle(w, "yorum")
+                        results.append((w.username, None, "Instagram kısıtladı (mola)"))
                     else:
                         log.exception("@%s yorum hatası", w.username)
                         results.append((w.username, None, f"{type(e).__name__}: {e}"[:120]))

@@ -97,13 +97,14 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
         return web.json_response({
             "status": status,
             "waiting_codes": engine.waiting_codes(),
-            "settings": {k: engine.setting(k) for k in ("interval_min", "gap_sec", "daily_limit")},
+            "settings": {k: engine.setting(k) for k in ("interval_min", "gap_sec", "daily_limit", "hourly_checks")},
             "stats": {
                 "today": db.comment_count_since(24),
                 "total": db.total_commented(),
                 "last_round": int(now - engine.last_round) if engine.last_round else None,
                 "ig_ready": len(ready),
                 "ig_total": len(workers),
+                "round_estimate": int(engine.round_estimate),
             },
             "ig_accounts": [
                 {
@@ -242,7 +243,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
         return ok() if db.remove_comment(int(request.match_info["id"])) else bad("Yorum bulunamadı")
 
     # ----- ayarlar & kontrol -----
-    LIMITS = {"interval_min": (1, 1440), "gap_sec": (5, 600), "daily_limit": (1, 500)}
+    LIMITS = {"interval_min": (1, 1440), "gap_sec": (5, 600), "daily_limit": (1, 500), "hourly_checks": (10, 300)}
 
     async def settings(request):
         body = await request.json()
