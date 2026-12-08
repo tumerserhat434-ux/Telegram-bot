@@ -274,6 +274,13 @@
   .prog .k svg { width: 14px; height: 14px; }
   .manage-btn { width: 100%; height: 42px; }
   #sheet .field { display: block; width: 100%; }
+  .pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 6px 12px 14px; }
+  .pgrid .muted { grid-column: 1 / -1; padding: 4px; }
+  .pcell { position: relative; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: var(--soft) center/cover; }
+  .pcell .v { position: absolute; left: 5px; top: 5px; font-size: 10px; font-weight: 700; color: #fff; background: rgba(0,0,0,.55);
+    padding: 2px 5px; border-radius: 5px; }
+  .pcell .x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; background: rgba(0,0,0,.65);
+    color: #fff; display: grid; place-items: center; } .pcell .x svg { width: 14px; height: 14px; }
   .sthumb { position: relative; width: 74px; flex-shrink: 0; text-align: center; font-size: 11.5px; color: var(--hint); }
   .sthumb i { display: block; width: 74px; height: 120px; border-radius: 12px; background: var(--soft) center/cover; margin-bottom: 4px;
     border: 2px solid #c026d3; }
@@ -538,6 +545,10 @@
   <div class="card">
     <div class="card-h">Aktif hikayeler <span id="stCount"></span></div>
     <div class="hls" id="storyList" style="padding:6px 16px 14px"></div>
+  </div>
+  <div class="card">
+    <div class="card-h">Gönderiler ve reels <span id="poCount"></span></div>
+    <div class="pgrid" id="postList"></div>
   </div>
   <div class="card">
     <div class="card-h">Öne çıkanlar <span id="hlCount"></span></div>
@@ -1119,12 +1130,22 @@ async function loadProfile() {
     $("#bioCnt").textContent = `${p.biography.length}/150`;
     M.hls = p.highlights || []; renderHL();
     M.stories = p.stories || []; renderStories(p.stories_error);
+    renderPosts(p.media || [], p.media_error);
     if (p.highlights_error) { $("#pfErr").hidden = false; $("#pfErr").textContent = "Öne çıkanlar alınamadı: " + p.highlights_error; }
   } catch (e) {
     $("#pfName").textContent = "@" + u;
     $("#pfErr").hidden = false; $("#pfErr").textContent = e.message;
-    M.hls = []; renderHL(); M.stories = []; renderStories();
+    M.hls = []; renderHL(); M.stories = []; renderStories(); renderPosts([]);
   }
+}
+
+function renderPosts(items, err) {
+  const tag = { reel: "REELS", video: "VİDEO", album: "ALBÜM" };
+  $("#poCount").textContent = items.length || "";
+  $("#postList").innerHTML = items.length ? items.map(m => `<div class="pcell" style="background-image:url('${esc(m.thumb)}')">
+      ${tag[m.kind] ? `<span class="v">${tag[m.kind]}</span>` : ""}
+      <button class="x" data-delpost="${esc(m.id)}" aria-label="Sil">${icon("trash")}</button></div>`).join("")
+    : `<div class="muted">${err ? "Alınamadı: " + esc(err) : "Gönderi yok."}</div>`;
 }
 
 function renderStories(err) {
@@ -1245,6 +1266,7 @@ function updateStoryPreview() {
 $("#sheet").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.clear) { e.preventDefault(); clearMedia(b.dataset.clear); }
+  else if (b.dataset.delpost) removeItem(`media/${b.dataset.delpost}`, "Bu gönderi Instagram'dan kalıcı olarak silinsin mi?", "Gönderi silindi");
   else if (b.dataset.delstory) removeItem(`story/${b.dataset.delstory}`, "Bu hikaye Instagram'dan silinsin mi?", "Hikaye silindi");
   else if (b.dataset.delhl) removeItem(`highlight/${b.dataset.delhl}`, `"${b.dataset.title || "Öne çıkan"}" öne çıkanı silinsin mi? (İçindeki hikayeler arşivde kalır)`, "Öne çıkan silindi");
   else if (b.dataset.hl !== undefined) { haptic("soft"); M.hl = b.dataset.hl; renderHL(); if (M.hl === "__new__") $("#hlNew").focus(); }

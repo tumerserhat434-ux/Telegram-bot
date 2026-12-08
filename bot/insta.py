@@ -263,6 +263,24 @@ class Insta:
                  "at": int(st.taken_at.timestamp()) if st.taken_at else 0}
                 for st in sorted(items, key=lambda x: x.taken_at or 0, reverse=True)]
 
+    def posts(self, amount: int = 60) -> list[dict]:
+        items = self._relogin_on_fail(self.cl.user_medias_v1, str(self.cl.user_id), amount)
+        out = []
+        for m in items:
+            thumb = str(m.thumbnail_url or "")
+            if not thumb and m.resources:
+                thumb = str(m.resources[0].thumbnail_url or "")
+            kind = "album" if m.media_type == 8 else "reel" if m.product_type == "clips" else \
+                "video" if m.media_type == 2 else "photo"
+            out.append({"id": str(m.id), "code": m.code, "kind": kind, "thumb": thumb,
+                        "at": int(m.taken_at.timestamp()) if m.taken_at else 0})
+        return out
+
+    def delete_post(self, media_id: str):
+        if not self._relogin_on_fail(self.cl.media_delete, media_id):
+            raise RuntimeError("Instagram gönderiyi silmedi")
+        self._save()
+
     def delete_story(self, story_pk: str):
         if not self._relogin_on_fail(self.cl.story_delete, story_pk):
             raise RuntimeError("Instagram hikayeyi silmedi")

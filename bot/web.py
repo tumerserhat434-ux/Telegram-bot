@@ -431,7 +431,17 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
         except Exception as e:  # noqa: BLE001
             prof["stories"] = []
             prof["stories_error"] = str(e)[:200]
+        try:
+            prof["media"] = await w.call(w.insta.posts, timeout=90)
+        except Exception as e:  # noqa: BLE001
+            prof["media"] = []
+            prof["media_error"] = str(e)[:200]
         return web.json_response(prof)
+
+    async def ig_post_delete(request):
+        w = worker_for(request.match_info["u"])
+        await w.call(w.insta.delete_post, request.match_info["mid"], timeout=90)
+        return ok()
 
     async def ig_story_delete(request):
         w = worker_for(request.match_info["u"])
@@ -718,6 +728,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
         web.post("/api/ig/{u}/story", ig_story),
         web.delete("/api/ig/{u}/story/{pk:\\d+}", ig_story_delete),
         web.delete("/api/ig/{u}/highlight/{pk:\\d+}", ig_highlight_delete),
+        web.delete("/api/ig/{u}/media/{mid:\\d+(?:_\\d+)?}", ig_post_delete),
         web.post("/api/comments", add_comments),
         web.delete("/api/comments/{id:\\d+}", delete_comment),
         web.post("/api/settings", settings),
