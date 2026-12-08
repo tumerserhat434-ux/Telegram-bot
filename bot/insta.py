@@ -232,6 +232,8 @@ class Insta:
             "external_url": acc.external_url or "",
             "pic": str(acc.profile_pic_url or ""),
             "is_private": bool(getattr(acc, "is_private", False)),
+            "email": getattr(acc, "email", "") or "",
+            "phone": getattr(acc, "phone_number", "") or "",
         }
         try:
             u = self._relogin_on_fail(self.cl.user_info, str(self.cl.user_id))
@@ -270,6 +272,31 @@ class Insta:
         if not self._relogin_on_fail(self.cl.highlight_delete, highlight_pk):
             raise RuntimeError("Instagram öne çıkanı silmedi")
         self._save()
+
+    # ---------- e-posta / telefon onayı ----------
+    @staticmethod
+    def _check_ok(res, what: str):
+        if isinstance(res, dict) and res.get("status") not in (None, "ok"):
+            raise RuntimeError(f"Instagram {what} reddetti: {res.get('message') or res}")
+        return res
+
+    def contact_send(self, kind: str, value: str):
+        """E-postaya ya da telefona onay kodu gönderir."""
+        if kind == "email":
+            res = self._relogin_on_fail(self.cl.send_confirm_email, value)
+        else:
+            res = self._relogin_on_fail(self.cl.send_confirm_phone_number, value)
+        self._save()
+        return self._check_ok(res, "kod göndermeyi")
+
+    def contact_confirm(self, kind: str, value: str, code: str):
+        """Gelen kodla e-postayı / telefonu onaylar."""
+        if kind == "email":
+            res = self._relogin_on_fail(self.cl.confirm_email, value, code)
+        else:
+            res = self._relogin_on_fail(self.cl.confirm_phone_number, value, code, True)
+        self._save()
+        return self._check_ok(res, "kodu")
 
     def edit_profile(self, full_name=None, biography=None, external_url=None, username=None):
         data = {}

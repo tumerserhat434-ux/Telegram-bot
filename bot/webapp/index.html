@@ -515,6 +515,26 @@
   </div>
 
   <div class="card">
+    <div class="card-h">E-posta / telefon onayı</div>
+    <div class="pad" style="padding-top:2px">
+      <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span id="ctNow">Kayıtlı: …</span></div>
+      <div class="chips" id="ctKind"><button class="chip on" data-v="email">E-posta</button><button class="chip" data-v="phone">Telefon</button></div>
+      <div class="lbl" id="ctLbl">E-posta adresi</div>
+      <div class="row">
+        <input class="field" id="ctValue" placeholder="ornek@gmail.com" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email">
+        <button class="btn" id="ctSend" style="flex-shrink:0">Kod gönder</button>
+      </div>
+      <div id="ctCodeBox" hidden>
+        <div class="lbl" id="ctCodeLbl">Gelen kod</div>
+        <div class="row">
+          <input class="field" id="ctCode" inputmode="numeric" maxlength="8" placeholder="••••••" autocomplete="one-time-code" style="letter-spacing:4px;font-weight:700;text-align:center">
+          <button class="btn" id="ctConfirm" style="flex-shrink:0">Onayla</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
     <div class="card-h">Aktif hikayeler <span id="stCount"></span></div>
     <div class="hls" id="storyList" style="padding:6px 16px 14px"></div>
   </div>
@@ -1015,6 +1035,7 @@ async function openManage(u) {
   $("#shTitle").textContent = "@" + u;
   ["st", "rl", "po"].forEach(clearMedia);
   ["#stText", "#stLink", "#rlCap", "#poCap", "#hlNew"].forEach(q => $(q).value = "");
+  ctMode("email");
   $("#rlCoverName").textContent = "Kapak seç"; $("#rlCover").value = "";
   $$(".prog", $("#sheet")).forEach(p => p.hidden = true);
   $("#sheet").hidden = false; document.body.style.overflow = "hidden"; $("#sheet").scrollTop = 0;
@@ -1041,7 +1062,8 @@ async function loadProfile() {
     $("#pfName").textContent = p.full_name || "@" + p.username;
     const n = v => v == null ? "–" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e4 ? (v / 1e3).toFixed(1) + "B" : v;
     $("#pfCounts").innerHTML = `<div><b>${n(p.posts)}</b><span>gönderi</span></div><div><b>${n(p.followers)}</b><span>takipçi</span></div><div><b>${n(p.following)}</b><span>takip</span></div>`;
-    $("#pfUser").value = p.username; $("#pfFull").value = p.full_name; $("#pfBio").value = p.biography; $("#pfUrl").value = p.external_url;
+    $("#pfUser").value = p.username; $("#pfFull").value = p.full_name;
+    $("#ctNow").textContent = `Kayıtlı e-posta: ${p.email || "yok"} · telefon: ${p.phone || "yok"}`; $("#pfBio").value = p.biography; $("#pfUrl").value = p.external_url;
     $("#bioCnt").textContent = `${p.biography.length}/150`;
     M.hls = p.highlights || []; renderHL();
     M.stories = p.stories || []; renderStories(p.stories_error);
@@ -1075,6 +1097,34 @@ function renderHL() {
     + M.hls.map(h => item(h.pk, h.title || "Öne çıkan", "", h.cover)).join("");
   $("#hlNew").hidden = M.hl !== "__new__";
 }
+
+// e-posta / telefon onayı
+const CT = { kind: "email", sent: "" };
+function ctMode(kind) {
+  CT.kind = kind; CT.sent = "";
+  $$("#ctKind .chip").forEach(c => c.classList.toggle("on", c.dataset.v === kind));
+  const email = kind === "email";
+  $("#ctLbl").textContent = email ? "E-posta adresi" : "Telefon numarası";
+  $("#ctValue").placeholder = email ? "ornek@gmail.com" : "05xx xxx xx xx";
+  $("#ctValue").inputMode = email ? "email" : "tel";
+  $("#ctValue").value = ""; $("#ctCode").value = ""; $("#ctCodeBox").hidden = true;
+}
+$("#ctKind").addEventListener("click", e => { const c = e.target.closest(".chip"); if (c) { haptic("soft"); ctMode(c.dataset.v); } });
+$("#ctSend").onclick = () => {
+  const v = $("#ctValue").value.trim(); if (!v) return toast(CT.kind === "email" ? "E-posta yaz" : "Telefon yaz", "err");
+  run(async () => {
+    const r = await post(`/api/ig/${encodeURIComponent(M.user)}/contact/send`, { kind: CT.kind, value: v });
+    CT.sent = r.value; $("#ctValue").value = r.value;
+    $("#ctCodeBox").hidden = false; $("#ctCodeLbl").textContent = `${r.value} ${CT.kind === "email" ? "adresine" : "numarasına"} gelen kod`; $("#ctCode").focus();
+  }, CT.kind === "email" ? "Kod e-postana gönderildi" : "Kod SMS ile gönderildi");
+};
+$("#ctConfirm").onclick = () => {
+  const c = $("#ctCode").value.trim(); if (!c) return toast("Gelen kodu yaz", "err");
+  run(async () => {
+    await post(`/api/ig/${encodeURIComponent(M.user)}/contact/confirm`, { kind: CT.kind, value: CT.sent || $("#ctValue").value, code: c });
+    ctMode(CT.kind); loadProfile();
+  }, CT.kind === "email" ? "E-posta onaylandı" : "Telefon onaylandı");
+};
 
 $("#pfBio").oninput = e => $("#bioCnt").textContent = `${e.target.value.length}/150`;
 $("#pfUser").oninput = e => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, ""); };

@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 import shutil
 import time
 import uuid
@@ -371,6 +372,57 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
             await engine.notify(f"✏️ Kullanıcı adı değişti: @{u} → @{new_user}")
         return ok(username=new_user or u)
 
+    def normalize_contact(kind: str, value: str) -> str:
+        value = value.strip()
+        if kind == "email":
+            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}", value):
+                raise ValueError("Geçerli bir e-posta yaz")
+            return value.lower()
+        digits = re.sub(r"[^\d+]", "", value)
+        if digits.startswith("00"):
+            digits = "+" + digits[2:]
+        elif digits.startswith("0"):
+            digits = "+90" + digits[1:]          # 05xx... -> +905xx...
+        elif not digits.startswith("+"):
+            digits = ("+90" + digits) if len(digits) == 10 else "+" + digits
+        if not re.fullmatch(r"\+\d{10,15}", digits):
+            raise ValueError("Geçerli bir telefon numarası yaz (ör. 05xx xxx xx xx)")
+        return digits
+
+    async def ig_contact_send(request):
+        u = request.match_info["u"]
+        w = worker_for(u)
+        body = await request.json()
+        kind = "email" if body.get("kind") == "email" else "phone"
+        try:
+            value = normalize_contact(kind, str(body.get("value", "")))
+        except ValueError as e:
+            return bad(str(e))
+        try:
+            await w.call(w.insta.contact_send, kind, value, timeout=90)
+        except Exception as e:  # noqa: BLE001
+            return bad(f"Kod gönderilemedi: {str(e)[:250]}")
+        return ok(value=value)
+
+    async def ig_contact_confirm(request):
+        u = request.match_info["u"]
+        w = worker_for(u)
+        body = await request.json()
+        kind = "email" if body.get("kind") == "email" else "phone"
+        code = re.sub(r"\D", "", str(body.get("code", "")))
+        if not code:
+            return bad("Gelen kodu yaz")
+        try:
+            value = normalize_contact(kind, str(body.get("value", "")))
+        except ValueError as e:
+            return bad(str(e))
+        try:
+            await w.call(w.insta.contact_confirm, kind, value, code, timeout=90)
+        except Exception as e:  # noqa: BLE001
+            return bad(f"Onaylanamadı: {str(e)[:250]}")
+        await engine.notify(f"✅ @{u}: {'e-posta' if kind == 'email' else 'telefon'} onaylandı ({value})")
+        return ok(value=value)
+
     async def ig_picture(request):
         u = request.match_info["u"]
         w = worker_for(u)
@@ -526,6 +578,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path 
         web.get("/api/ig/{u}/profile", ig_profile),
         web.post("/api/ig/{u}/profile", ig_profile_edit),
         web.post("/api/ig/{u}/picture", ig_picture),
+        web.post("/api/ig/{u}/contact/send", ig_contact_send),
+        web.post("/api/ig/{u}/contact/confirm", ig_contact_confirm),
         web.post("/api/ig/{u}/post", ig_post),
         web.post("/api/ig/{u}/story", ig_story),
         web.delete("/api/ig/{u}/story/{pk:\\d+}", ig_story_delete),
