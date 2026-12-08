@@ -1,5 +1,7 @@
 """Instagram tarafı (instagrapi). Bu sınıftaki tüm metodlar senkron çalışır;
 motor bunları asyncio.to_thread ile çağırır."""
+import random
+import time
 import logging
 import threading
 from pathlib import Path
@@ -234,14 +236,70 @@ class Insta:
             return fn(*args, **kwargs)
 
     # ---------- işlemler ----------
+    def following_count(self, user_pk: str = "") -> Optional[int]:
+        """Profilde görünen takip sayısı."""
+        try:
+            info = self._call(self.cl.user_info_v1, str(user_pk or self.cl.user_id))
+            return int(info.following_count)
+        except Exception as e:  # noqa: BLE001
+            log.info("@%s takip sayısı okunamadı: %s", self.username, e)
+            return None
+
+    def _following_pages(self, user_pk: str, order: str = "", max_pages: int = 40) -> dict[str, str]:
+        """Takip listesini sayfa sayfa çeker. Instagram devam kodu vermezse
+        kaldığı yerden (sayı ile) devam etmeyi dener."""
+        found: dict[str, str] = {}
+        max_id = ""
+        for _ in range(max_pages):
+            params = {"count": 200, "rank_token": self.cl.rank_token,
+                      "search_surface": "follow_list_page", "query": "", "enable_groups": "true"}
+            if order:
+                params["order"] = order
+            if max_id:
+                params["max_id"] = max_id
+            res = self.cl.private_request(f"friendships/{user_pk}/following/", params=params)
+            before = len(found)
+            for u in res.get("users", []) or []:
+                pk = str(u.get("pk") or u.get("pk_id") or "")
+                if pk:
+                    found[pk] = (u.get("username") or "").lower()
+            if len(found) == before:
+                break
+            nxt = res.get("next_max_id")
+            if nxt:
+                max_id = str(nxt)
+            elif res.get("big_list"):
+                max_id = str(len(found))
+            else:
+                break
+            time.sleep(random.uniform(1, 2.5))
+        return found
+
+    def following_of_full(self, user_pk: str) -> list[tuple[str, str]]:
+        """Takip listesi; profildeki sayıdan eksik gelirse farklı sıralamalarla
+        tekrar çekip birleştirir (Instagram listeyi bazen yarım gönderiyor)."""
+        expected = self.following_count(user_pk)
+        found: dict[str, str] = {}
+        for order in ("", "date_followed_earliest", "date_followed_latest"):
+            try:
+                found.update(self._call(self._following_pages, user_pk, order))
+            except Exception as e:  # noqa: BLE001
+                if not found:
+                    raise
+                log.info("@%s takip listesi (%s) alınamadı: %s", self.username, order or "varsayılan", e)
+            log.info("@%s takip listesi: %d / profilde %s (%s)", self.username, len(found),
+                     expected, order or "varsayılan")
+            if not expected or len(found) >= expected * 0.98:
+                break
+            time.sleep(random.uniform(2, 4))
+        return list(found.items())
+
     def following(self) -> list[tuple[str, str]]:
         """Bu hesabın takip ettiği kişiler: [(pk, username)]"""
-        users = self._call(self.cl.user_following_v1, str(self.cl.user_id), 0)
-        return [(str(u.pk), u.username.lower()) for u in users]
+        return self.following_of_full(str(self.cl.user_id))
 
     def following_of(self, user_pk: str) -> list[tuple[str, str]]:
-        users = self._call(self.cl.user_following_v1, str(user_pk), 0)
-        return [(str(u.pk), u.username.lower()) for u in users]
+        return self.following_of_full(str(user_pk))
 
     def user_pk(self, username: str) -> str:
         return str(self._call(self.cl.user_id_from_username, username))
