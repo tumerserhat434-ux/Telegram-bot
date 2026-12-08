@@ -64,6 +64,17 @@ cd ~/Telegram-bot && git pull && bash deploy/setup_webapp.sh
 Betik ücretsiz bir `<ip>.sslip.io` adresi ve otomatik HTTPS sertifikası (Caddy) kurar, `.env`'ye `WEBAPP_URL` ekler.
 Sonra Telegram'da botun sol altındaki **Panel** butonuna veya `/panel` komutuna dokun. Panele sadece `ADMIN_IDS`'teki kişiler erişebilir.
 
+### 🎛 Hesap yönetimi (profil ve paylaşım)
+Panel → **Hesaplar** → hesaba dokun → **Profili ve paylaşımları yönet**:
+- **Profil:** profil fotoğrafı, ad soyad, biyografi, bağlantı
+- **Hikaye:** fotoğraf/video (en fazla 60 sn), üstüne yazı (üst/orta/alt, 3 stil), bağlantı çıkartması,
+  tek dokunuşla mevcut ya da yeni bir **öne çıkana** ekleme
+- **Reels:** video (en fazla 3 dk), açıklama, isteğe bağlı kapak resmi
+- **Gönderi:** fotoğraf + açıklama
+
+Videolar sunucuda otomatik olarak Instagram'ın istediği formata (H.264 MP4, hikaye için 9:16) çevrilir.
+Paylaşım bitince Telegram'dan bildirim gelir; panel kapansa bile işlem sürer.
+
 ## ⚠️ Önemli uyarılar
 - Bu bot Instagram'ın resmi olmayan API'sini (instagrapi) kullanır. Otomatik yorum Instagram kurallarına aykırıdır; **hesabın kısıtlanabilir veya kapanabilir**. Mümkünse ana hesabın yerine yedek bir hesap kullan.
 - Riski azaltmak için: aralığı çok düşük tutma (≥10 dk), çok hesap ekleme, günlük limiti düşük tut, yorum havuzuna **birbirinden farklı birçok yorum** ekle (aynı yorumu tekrar tekrar atmak spam algılanır).

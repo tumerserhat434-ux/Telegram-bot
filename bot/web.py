@@ -8,18 +8,23 @@ import hashlib
 import hmac
 import json
 import logging
+import shutil
 import time
+import uuid
 from pathlib import Path
 from urllib.parse import parse_qsl
 
 from aiohttp import web
 
+from . import media
 from .proxycheck import test_proxy
 from .utils import clean_username, mask_proxy, normalize_proxy
 
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "webapp"
 MAX_AGE = 24 * 3600
+MAX_UPLOAD = 300 * 1024 * 1024  # 300 MB
+UPLOAD_TIMEOUT = 900
 
 
 def verify_init_data(init_data: str, bot_token: str) -> dict | None:
@@ -44,7 +49,8 @@ def verify_init_data(init_data: str, bot_token: str) -> dict | None:
         return None
 
 
-def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Application:
+def build_app(*, db, engine, bot_token: str, admin_ids: set[int], tmp_dir: Path = Path("data/tmp")) -> web.Application:
+    shutil.rmtree(tmp_dir, ignore_errors=True)  # yarım kalan yüklemeleri temizle
     @web.middleware
     async def auth(request, handler):
         if not request.path.startswith("/api/"):
@@ -229,6 +235,192 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
         res["target"] = mask_proxy(proxy) or "sunucu IP'si"
         return web.json_response(res)
 
+
+    # ----- hesap yönetimi: profil, paylaşım, hikaye, öne çıkanlar -----
+    def worker_for(u):
+        w = engine.workers.get(u)
+        if not w:
+            raise web.HTTPBadRequest(text=json.dumps({"error": "Hesap bulunamadı"}), content_type="application/json")
+        if not w.insta.logged_in:
+            raise web.HTTPBadRequest(text=json.dumps({"error": "Hesap giriş yapmamış. Önce Giriş yap."}),
+                                     content_type="application/json")
+        return w
+
+    async def read_form(request, job: Path) -> tuple[dict, Path | None]:
+        """multipart formu okur; dosyayı diske akıtır (belleğe almaz)."""
+        fields, file = {}, None
+        reader = await request.multipart()
+        while True:
+            part = await reader.next()
+            if part is None:
+                break
+            if part.filename:
+                ext = Path(part.filename).suffix.lower()[:6] or ".bin"
+                path = job / f"{part.name}{ext}"
+                size = 0
+                with open(path, "wb") as f:
+                    while chunk := await part.read_chunk(1 << 20):
+                        size += len(chunk)
+                        if size > MAX_UPLOAD:
+                            raise ValueError("Dosya çok büyük (en fazla 300 MB)")
+                        f.write(chunk)
+                if part.name == "file":
+                    file = path
+                else:
+                    fields[part.name] = path
+            else:
+                fields[part.name] = (await part.text()).strip()
+        return fields, file
+
+    async def run_job(u, label, work, job: Path):
+        """Uzun işi arka planda yürütür: panel kapansa bile tamamlanır ve Telegram'a bildirilir.
+        Geçici dosyalar iş bitince silinir."""
+        job.joinpath(".started").touch()
+
+        async def runner():
+            try:
+                return await work()
+            except Exception as e:  # noqa: BLE001
+                log.warning("@%s %s hatası: %s", u, label, e)
+                try:
+                    await engine.notify(f"❌ @{u}: {label} başarısız — {str(e)[:300]}")
+                except Exception:  # noqa: BLE001
+                    pass
+                raise
+            finally:
+                shutil.rmtree(job, ignore_errors=True)
+        task = asyncio.create_task(runner())
+        engine._tasks.add(task)
+        task.add_done_callback(engine._tasks.discard)
+        return await asyncio.shield(task)
+
+    def cleanup(job: Path):
+        if not job.joinpath(".started").exists():  # iş başladıysa kendi siler
+            shutil.rmtree(job, ignore_errors=True)
+
+    def new_job() -> Path:
+        job = tmp_dir / uuid.uuid4().hex
+        job.mkdir(parents=True, exist_ok=True)
+        return job
+
+    async def ig_profile(request):
+        w = worker_for(request.match_info["u"])
+        prof = await w.call(w.insta.profile, timeout=90)
+        try:
+            prof["highlights"] = await w.call(w.insta.highlights, timeout=90)
+        except Exception as e:  # noqa: BLE001
+            prof["highlights"] = []
+            prof["highlights_error"] = str(e)[:200]
+        return web.json_response(prof)
+
+    async def ig_profile_edit(request):
+        w = worker_for(request.match_info["u"])
+        body = await request.json()
+        fields = {}
+        for k, lim in (("full_name", 30), ("biography", 150), ("external_url", 300)):
+            if k in body:
+                v = str(body[k]).strip()
+                if len(v) > lim:
+                    return bad(f"{k} en fazla {lim} karakter olabilir")
+                fields[k] = v
+        if fields.get("external_url") and not fields["external_url"].startswith(("http://", "https://")):
+            fields["external_url"] = "https://" + fields["external_url"]
+        await w.call(w.insta.edit_profile, fields.get("full_name"), fields.get("biography"),
+                     fields.get("external_url"), timeout=120)
+        return ok()
+
+    async def ig_picture(request):
+        u = request.match_info["u"]
+        w = worker_for(u)
+        job = new_job()
+        try:
+            _, file = await read_form(request, job)
+            if not file:
+                return bad("Fotoğraf seç")
+            pic = await asyncio.to_thread(media.profile_picture, file, job / "pp.jpg")
+
+            async def work():
+                await w.call(w.insta.change_picture, pic, timeout=UPLOAD_TIMEOUT)
+            await run_job(u, "profil fotoğrafı", work, job)
+            return ok()
+        finally:
+            cleanup(job)
+
+    async def ig_post(request):
+        """Reels (video) ya da fotoğraf gönderisi."""
+        u = request.match_info["u"]
+        w = worker_for(u)
+        job = new_job()
+        try:
+            fields, file = await read_form(request, job)
+            if not file:
+                return bad("Video ya da fotoğraf seç")
+            caption = str(fields.get("caption", ""))[:2200]
+
+            async def work():
+                if media.is_video(file):
+                    vid = await asyncio.to_thread(media.convert_video, file, job / "reel.mp4", story=False)
+                    cover = fields.get("cover")
+                    if isinstance(cover, Path):
+                        thumb = await asyncio.to_thread(media.cover_image, cover, job / "cover.jpg")
+                    else:
+                        thumb = await asyncio.to_thread(media.video_thumbnail, vid, job / "thumb.jpg")
+                    code = await w.call(w.insta.upload_reel, vid, caption, thumb, timeout=UPLOAD_TIMEOUT)
+                    kind, path = "Reels", "reel"
+                else:
+                    img = await asyncio.to_thread(media.photo_post, file, job / "post.jpg")
+                    code = await w.call(w.insta.upload_photo, img, caption, timeout=UPLOAD_TIMEOUT)
+                    kind, path = "Gönderi", "p"
+                url = f"https://www.instagram.com/{path}/{code}/"
+                await engine.notify(f"✅ @{u}: {kind} paylaşıldı\n{url}")
+                return url
+            url = await run_job(u, "paylaşım", work, job)
+            return ok(url=url)
+        finally:
+            cleanup(job)
+
+    async def ig_story(request):
+        u = request.match_info["u"]
+        w = worker_for(u)
+        job = new_job()
+        try:
+            fields, file = await read_form(request, job)
+            if not file:
+                return bad("Hikaye için fotoğraf ya da video seç")
+            text = str(fields.get("text", ""))[:300]
+            pos = fields.get("pos") if fields.get("pos") in ("top", "center", "bottom") else "bottom"
+            style = fields.get("style") if fields.get("style") in ("dark", "light", "plain") else "dark"
+            link = str(fields.get("link", "")).strip()
+            if link and not link.startswith(("http://", "https://")):
+                link = "https://" + link
+            hl_pk = str(fields.get("highlight", "")).strip()
+            hl_new = str(fields.get("highlight_new", "")).strip()
+            link_y = 0.22 if (text and pos == "bottom") else 0.8
+
+            async def work():
+                if media.is_video(file):
+                    vid = await asyncio.to_thread(media.convert_video, file, job / "story.mp4",
+                                                  story=True, text=text, pos=pos, style=style)
+                    thumb = await asyncio.to_thread(media.video_thumbnail, vid, job / "thumb.jpg")
+                    res = await w.call(w.insta.upload_story, vid, video=True, thumbnail=thumb, link=link,
+                                       link_y=link_y, highlight_pk=hl_pk, highlight_title=hl_new,
+                                       timeout=UPLOAD_TIMEOUT)
+                else:
+                    img = await asyncio.to_thread(media.story_photo, file, job / "story.jpg", text, pos, style)
+                    res = await w.call(w.insta.upload_story, img, video=False, link=link, link_y=link_y,
+                                       highlight_pk=hl_pk, highlight_title=hl_new, timeout=UPLOAD_TIMEOUT)
+                msg = f"✅ @{u}: hikaye paylaşıldı"
+                if res.get("highlight"):
+                    msg += f", öne çıkanlara {res['highlight']}"
+                if res.get("highlight_error"):
+                    msg += f"\n⚠️ Öne çıkana eklenemedi: {res['highlight_error']}"
+                await engine.notify(msg)
+                return res
+            res = await run_job(u, "hikaye", work, job)
+            return ok(**res)
+        finally:
+            cleanup(job)
+
     # ----- yorumlar -----
     async def add_comments(request):
         body = await request.json()
@@ -274,7 +466,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
     async def index(request):
         return web.FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
-    app = web.Application(middlewares=[auth])
+    app = web.Application(middlewares=[auth], client_max_size=MAX_UPLOAD + 1024 * 1024)
     app.add_routes([
         web.get("/", index),
         web.get("/api/state", state),
@@ -287,6 +479,11 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
         web.post("/api/ig/{u}/login", ig_login),
         web.post("/api/ig/{u}/code", ig_code),
         web.post("/api/proxy/test", proxy_test),
+        web.get("/api/ig/{u}/profile", ig_profile),
+        web.post("/api/ig/{u}/profile", ig_profile_edit),
+        web.post("/api/ig/{u}/picture", ig_picture),
+        web.post("/api/ig/{u}/post", ig_post),
+        web.post("/api/ig/{u}/story", ig_story),
         web.post("/api/comments", add_comments),
         web.delete("/api/comments/{id:\\d+}", delete_comment),
         web.post("/api/settings", settings),

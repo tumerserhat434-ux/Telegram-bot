@@ -87,11 +87,11 @@ class Worker:
             return "limited" if time.time() < self.paused_until else "ready"
         return "login" if self.logging_in or self.next_login_at <= time.time() else "error"
 
-    async def call(self, fn, *args, timeout: float | None = None):
+    async def call(self, fn, *args, timeout: float | None = None, **kwargs):
         timeout = timeout or CALL_TIMEOUT
         async with self.lock:
             try:
-                return await asyncio.wait_for(asyncio.to_thread(fn, *args), timeout)
+                return await asyncio.wait_for(asyncio.to_thread(fn, *args, **kwargs), timeout)
             except asyncio.TimeoutError:
                 raise TimeoutError(f"Instagram {int(timeout)} sn içinde cevap vermedi (proxy yavaş/kopuk olabilir)")
 

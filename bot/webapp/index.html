@@ -221,6 +221,59 @@
   .proxyrow { display: flex; gap: 8px; }
   .proxyrow .field { flex: 1; }
   .proxyrow .btn { flex-shrink: 0; padding: 0 14px; }
+
+  /* Hesap yönetimi */
+  .sheet { position: fixed; inset: 0; z-index: 30; background: var(--bg); overflow-y: auto;
+    padding: 12px 12px calc(40px + env(safe-area-inset-bottom)); animation: up .25s ease; }
+  @keyframes up { from { transform: translateY(30px); opacity: 0; } }
+  .sh-top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .sh-top b { flex: 1; font-size: 17px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prof { display: flex; gap: 14px; align-items: center; }
+  .pp { width: 78px; height: 78px; border-radius: 50%; padding: 3px; background: var(--grad); position: relative; flex-shrink: 0; }
+  .pp img, .pp span { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 3px solid var(--card);
+    background: var(--soft); display: grid; place-items: center; font-weight: 700; font-size: 26px; text-transform: uppercase; }
+  .pp .cam { position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--accent); color: var(--accent-text); display: grid; place-items: center; border: 2px solid var(--card); }
+  .pp .cam svg { width: 15px; height: 15px; }
+  .counts { display: flex; gap: 16px; margin-top: 4px; }
+  .counts div { text-align: center; } .counts b { display: block; font-size: 16px; }
+  .counts span { font-size: 12px; color: var(--hint); }
+  .lbl { font-size: 12.5px; font-weight: 600; color: var(--hint); margin: 10px 2px 5px; display: flex; justify-content: space-between; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--card); margin-bottom: 12px; }
+  .seg button { padding: 9px 4px; border-radius: 10px; font-weight: 600; font-size: 13.5px; color: var(--hint);
+    display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .seg button svg { width: 17px; height: 17px; }
+  .seg button.on { background: var(--grad); color: #fff; }
+  .pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 120px;
+    border: 2px dashed var(--sep); border-radius: 16px; color: var(--hint); font-weight: 600; font-size: 14px; width: 100%; }
+  .pick svg { width: 28px; height: 28px; color: #c026d3; }
+  .pv { position: relative; width: 62%; max-width: 260px; margin: 0 auto; aspect-ratio: 9/16; border-radius: 16px; overflow: hidden;
+    background: #000; box-shadow: 0 8px 24px -10px rgba(0,0,0,.4); }
+  .pv .bg { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(14px) brightness(.75); }
+  .pv img, .pv video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .pv .txt { position: absolute; left: 50%; transform: translateX(-50%); max-width: 84%; text-align: center; font-weight: 700;
+    font-size: 13px; line-height: 1.25; padding: 6px 9px; border-radius: 7px; white-space: pre-wrap; word-break: break-word; }
+  .pv .txt.dark { background: rgba(0,0,0,.6); color: #fff; } .pv .txt.light { background: rgba(255,255,255,.92); color: #111; }
+  .pv .txt.plain { color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  .pv .txt.top { top: 13.5%; } .pv .txt.center { top: 50%; transform: translate(-50%, -50%); } .pv .txt.bottom { bottom: 17%; }
+  .pv .lnk { position: absolute; left: 50%; transform: translate(-50%, -50%); background: #fff; color: #2563eb; font-size: 10.5px;
+    font-weight: 700; padding: 5px 9px; border-radius: 8px; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    display: flex; gap: 4px; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  .pv .lnk svg { width: 11px; height: 11px; }
+  .pv .rm { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; background: rgba(0,0,0,.55);
+    color: #fff; display: grid; place-items: center; z-index: 2; } .pv .rm svg { width: 16px; height: 16px; }
+  .pv.wide { aspect-ratio: auto; width: 100%; max-width: none; height: 240px; }
+  .hls { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; }
+  .hl { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 66px; flex-shrink: 0; font-size: 11.5px; color: var(--hint); }
+  .hl i { width: 58px; height: 58px; border-radius: 50%; border: 2px solid var(--sep); background: var(--soft) center/cover; display: grid; place-items: center;
+    font-style: normal; color: var(--hint); }
+  .hl.on i { border-color: #c026d3; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px #c026d3; }
+  .hl.on { color: var(--text); font-weight: 600; }
+  .hl span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prog { margin-top: 10px; } .prog .bar { height: 8px; } .prog .k { font-size: 12.5px; color: var(--hint); margin-top: 6px; display: flex; gap: 6px; align-items: center; }
+  .prog .k svg { width: 14px; height: 14px; }
+  .manage-btn { width: 100%; height: 42px; }
+  #sheet .field { display: block; width: 100%; }
   [hidden] { display: none !important; }
   .fade { animation: fade .25s ease; }
   @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
@@ -251,6 +304,14 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+  <symbol id="i-story" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 1 7.4 16.7"/><path d="M12 22a10 10 0 0 1-7.4-16.7" stroke-dasharray="2 3"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></symbol>
 </svg>
 
 <div id="app">
@@ -408,6 +469,96 @@
 <div class="fatal" id="fatal" hidden>
   <div class="empty"><div class="eic"><svg><use href="#i-lock"/></svg></div></div>
   <b id="fatalTitle">Erişim yok</b><span id="fatalMsg"></span>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sh-top">
+    <button class="iconbtn" id="shBack" style="background:var(--card)"><svg><use href="#i-back"/></svg></button>
+    <b id="shTitle">@hesap</b>
+    <button class="iconbtn" id="shReload" style="background:var(--card)"><svg><use href="#i-refresh"/></svg></button>
+  </div>
+
+  <div class="card"><div class="pad" style="padding-top:16px">
+    <div class="prof">
+      <label class="pp"><span id="ppImg">?</span><i class="cam"><svg><use href="#i-camera"/></svg></i>
+        <input type="file" id="ppFile" accept="image/*" hidden></label>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="pfName">…</div>
+        <div class="counts" id="pfCounts"></div>
+      </div>
+    </div>
+    <div id="pfErr" class="hint" hidden style="color:var(--danger)"></div>
+  </div></div>
+
+  <div class="card">
+    <div class="card-h">Profili düzenle</div>
+    <div class="pad" style="padding-top:2px">
+      <div class="lbl">Ad soyad</div>
+      <input class="field" id="pfFull" maxlength="30" placeholder="Görünen ad">
+      <div class="lbl"><span>Biyografi</span><span id="bioCnt">0/150</span></div>
+      <textarea class="field" id="pfBio" maxlength="150" rows="4" placeholder="Biyografi"></textarea>
+      <div class="lbl">Bağlantı</div>
+      <input class="field" id="pfUrl" placeholder="https://..." autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url">
+      <button class="btn block" id="pfSave"><svg><use href="#i-check"/></svg>Profili kaydet</button>
+    </div>
+  </div>
+
+  <div class="seg" id="seg">
+    <button class="on" data-mode="story"><svg><use href="#i-story"/></svg>Hikaye</button>
+    <button data-mode="reel"><svg><use href="#i-reel"/></svg>Reels</button>
+    <button data-mode="post"><svg><use href="#i-image"/></svg>Gönderi</button>
+  </div>
+
+  <!-- Hikaye -->
+  <div class="card" data-mode="story"><div class="pad" style="padding-top:16px">
+    <label class="pick" id="stPick"><svg><use href="#i-upload"/></svg>Fotoğraf ya da video seç<span style="font-weight:400;font-size:12px">Video en fazla 60 sn</span>
+      <input type="file" id="stFile" accept="image/*,video/*" hidden></label>
+    <div class="pv" id="stPv" hidden><div class="bg"></div><div class="media"></div><div class="txt"></div><div class="lnk" hidden></div>
+      <button class="rm" data-clear="st"><svg><use href="#i-x"/></svg></button></div>
+
+    <div class="lbl">Yazı</div>
+    <textarea class="field" id="stText" rows="2" maxlength="300" placeholder="Hikayenin üstüne yazı (isteğe bağlı)" style="min-height:64px"></textarea>
+    <div class="chips" id="stPos"><button class="chip" data-v="top">Üstte</button><button class="chip" data-v="center">Ortada</button><button class="chip on" data-v="bottom">Altta</button></div>
+    <div class="chips" id="stStyle"><button class="chip on" data-v="dark">Koyu kutu</button><button class="chip" data-v="light">Açık kutu</button><button class="chip" data-v="plain">Sade</button></div>
+
+    <div class="lbl">Bağlantı çıkartması</div>
+    <input class="field" id="stLink" placeholder="https://... (isteğe bağlı)" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url">
+
+    <div class="lbl">Öne çıkanlara ekle</div>
+    <div class="hls" id="hlList"></div>
+    <input class="field" id="hlNew" maxlength="30" placeholder="Yeni öne çıkan adı" hidden>
+
+    <button class="btn block" id="stSend"><svg><use href="#i-upload"/></svg>Hikayeyi paylaş</button>
+    <div class="prog" id="stProg" hidden></div>
+  </div></div>
+
+  <!-- Reels -->
+  <div class="card" data-mode="reel" hidden><div class="pad" style="padding-top:16px">
+    <label class="pick" id="rlPick"><svg><use href="#i-upload"/></svg>Video seç<span style="font-weight:400;font-size:12px">MP4/MOV · en fazla 3 dk</span>
+      <input type="file" id="rlFile" accept="video/*" hidden></label>
+    <div class="pv" id="rlPv" hidden><div class="bg"></div><div class="media"></div>
+      <button class="rm" data-clear="rl"><svg><use href="#i-x"/></svg></button></div>
+    <div class="lbl">Açıklama</div>
+    <textarea class="field" id="rlCap" maxlength="2200" placeholder="Açıklama, #etiket, @bahsetme"></textarea>
+    <div class="lbl">Kapak resmi (isteğe bağlı)</div>
+    <div class="row"><label class="btn ghost" style="flex:1"><svg><use href="#i-image"/></svg><span id="rlCoverName">Kapak seç</span>
+      <input type="file" id="rlCover" accept="image/*" hidden></label></div>
+    <div class="hint"><svg><use href="#i-info"/></svg><span>Seçmezsen videonun ilk karesi kapak olur.</span></div>
+    <button class="btn block" id="rlSend"><svg><use href="#i-upload"/></svg>Reels paylaş</button>
+    <div class="prog" id="rlProg" hidden></div>
+  </div></div>
+
+  <!-- Gönderi -->
+  <div class="card" data-mode="post" hidden><div class="pad" style="padding-top:16px">
+    <label class="pick" id="poPick"><svg><use href="#i-upload"/></svg>Fotoğraf seç
+      <input type="file" id="poFile" accept="image/*" hidden></label>
+    <div class="pv wide" id="poPv" hidden><div class="bg"></div><div class="media"></div>
+      <button class="rm" data-clear="po"><svg><use href="#i-x"/></svg></button></div>
+    <div class="lbl">Açıklama</div>
+    <textarea class="field" id="poCap" maxlength="2200" placeholder="Açıklama, #etiket"></textarea>
+    <button class="btn block" id="poSend"><svg><use href="#i-upload"/></svg>Gönderiyi paylaş</button>
+    <div class="prog" id="poProg" hidden></div>
+  </div></div>
 </div>
 
 <div class="toast" id="toast"><svg><use href="#i-check"/></svg><span></span></div>
@@ -608,6 +759,7 @@ function renderIG() {
           <input class="field" data-k="code-${esc(a.username)}" inputmode="numeric" maxlength="8" placeholder="Kod" autocomplete="one-time-code">
           <button class="btn" data-code="${esc(a.username)}">Gönder</button></div>` : ""}
       <div class="more" ${open ? "" : "hidden"}>
+        ${a.status === "ready" || a.status === "limited" ? `<button class="btn manage-btn" data-manage="${esc(a.username)}">${icon("edit")}Profili ve paylaşımları yönet</button>` : ""}
         <div class="desc" style="font-size:12.5px;color:var(--hint)">Proxy: ${a.proxy ? esc(a.proxy) : "yok (sunucu IP'si)"}</div>
         <div class="row"><input class="field" data-k="proxy-${esc(a.username)}" placeholder="Yeni proxy (boş = kaldır)" autocapitalize="off" autocorrect="off" spellcheck="false" style="height:40px">
           <button class="iconbtn" data-ptestnew="${esc(a.username)}" aria-label="Yeni proxy'yi test et" style="background:var(--soft);height:40px;width:40px">${icon("activity")}</button>
@@ -737,13 +889,15 @@ $("#cAdd").onclick = () => {
 };
 
 document.addEventListener("click", async e => {
-  const b = e.target.closest("button, [data-card]"); if (!b) return;
+  const b = e.target.closest("button, [data-card]"); if (!b || b.closest("#sheet")) return;
   const d = b.dataset, enc = encodeURIComponent;
   if (d.igtoggle) {
     e.stopPropagation();
     const a = S.ig_accounts.find(x => x.username === d.igtoggle);
     b.classList.toggle("on");
     run(() => post(`/api/ig/${enc(a.username)}`, { active: !a.active }), a.active ? `@${a.username} kapatıldı` : `@${a.username} açıldı`);
+  } else if (d.manage) {
+    openManage(d.manage);
   } else if (d.card) {
     haptic("soft");
     openCards.has(d.card) ? openCards.delete(d.card) : openCards.add(d.card);
@@ -797,6 +951,190 @@ document.addEventListener("click", async e => {
     }, 700);
   }
 });
+
+// ================= Hesap yönetimi =================
+const M = { user: null, files: {}, hl: "", hls: [], sending: false };
+const isVid = f => f && (f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name));
+
+function upload(path, fd, onProg) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", path);
+    x.setRequestHeader("X-Init-Data", tg?.initData || "");
+    x.upload.onprogress = e => e.lengthComputable && onProg(e.loaded / e.total);
+    x.upload.onload = () => onProg(1);
+    x.onload = () => {
+      let d = {}; try { d = JSON.parse(x.responseText); } catch (e) {}
+      x.status < 300 ? resolve(d) : reject(new Error(d.error || `Hata ${x.status}`));
+    };
+    x.onerror = () => reject(new Error("Bağlantı koptu. İşlem sunucuda sürüyor olabilir, Telegram bildirimini bekle."));
+    x.send(fd);
+  });
+}
+
+function progress(box, p, video) {
+  box.hidden = false;
+  const up = p < 1;
+  box.innerHTML = `<div class="bar"><i style="width:${Math.round(p * 100)}%"></i></div>
+    <div class="k"><svg class="spin"><use href="#i-refresh"/></svg>${up ? `Sunucuya yükleniyor… %${Math.round(p * 100)}`
+      : `Instagram'a gönderiliyor… ${video ? "(video hazırlanıyor, 1-3 dk sürebilir)" : ""}`}</div>`;
+}
+
+function setBusy(on) {
+  M.sending = on;
+  $$("#sheet .btn.block").forEach(b => b.disabled = on);
+}
+
+async function openManage(u) {
+  M.user = u; M.files = {}; M.hl = ""; haptic();
+  $("#shTitle").textContent = "@" + u;
+  ["st", "rl", "po"].forEach(clearMedia);
+  ["#stText", "#stLink", "#rlCap", "#poCap", "#hlNew"].forEach(q => $(q).value = "");
+  $("#rlCoverName").textContent = "Kapak seç"; $("#rlCover").value = "";
+  $$(".prog", $("#sheet")).forEach(p => p.hidden = true);
+  $("#sheet").hidden = false; document.body.style.overflow = "hidden"; $("#sheet").scrollTop = 0;
+  try { tg?.BackButton?.show(); } catch (e) {}
+  loadProfile();
+}
+function closeManage() {
+  if (M.sending) return toast("Paylaşım sürüyor, biraz bekle", "err");
+  $("#sheet").hidden = true; document.body.style.overflow = "";
+  try { tg?.BackButton?.hide(); } catch (e) {}
+}
+$("#shBack").onclick = closeManage;
+try { tg?.BackButton?.onClick(closeManage); } catch (e) {}
+$("#shReload").onclick = () => { haptic(); loadProfile(); };
+
+async function loadProfile() {
+  const u = M.user;
+  $("#pfName").textContent = "Yükleniyor…"; $("#pfCounts").innerHTML = ""; $("#pfErr").hidden = true;
+  $("#hlList").innerHTML = `<div class="skeleton" style="height:58px;width:100%;margin:0"></div>`;
+  try {
+    const p = await api(`/api/ig/${encodeURIComponent(u)}/profile`);
+    if (M.user !== u) return;
+    $("#ppImg").outerHTML = p.pic ? `<img id="ppImg" src="${esc(p.pic)}" referrerpolicy="no-referrer" alt="">` : `<span id="ppImg">${esc(u[0])}</span>`;
+    $("#pfName").textContent = p.full_name || "@" + p.username;
+    const n = v => v == null ? "–" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e4 ? (v / 1e3).toFixed(1) + "B" : v;
+    $("#pfCounts").innerHTML = `<div><b>${n(p.posts)}</b><span>gönderi</span></div><div><b>${n(p.followers)}</b><span>takipçi</span></div><div><b>${n(p.following)}</b><span>takip</span></div>`;
+    $("#pfFull").value = p.full_name; $("#pfBio").value = p.biography; $("#pfUrl").value = p.external_url;
+    $("#bioCnt").textContent = `${p.biography.length}/150`;
+    M.hls = p.highlights || []; renderHL();
+    if (p.highlights_error) { $("#pfErr").hidden = false; $("#pfErr").textContent = "Öne çıkanlar alınamadı: " + p.highlights_error; }
+  } catch (e) {
+    $("#pfName").textContent = "@" + u;
+    $("#pfErr").hidden = false; $("#pfErr").textContent = e.message;
+    M.hls = []; renderHL();
+  }
+}
+
+function renderHL() {
+  const item = (v, title, inner, cover) => `<button class="hl ${M.hl === v ? "on" : ""}" data-hl="${esc(v)}">
+    <i style="${cover ? `background-image:url('${esc(cover)}')` : ""}">${inner || ""}</i><span>${esc(title)}</span></button>`;
+  $("#hlList").innerHTML = item("", "Ekleme", icon("x")) + item("__new__", "Yeni", icon("plus"))
+    + M.hls.map(h => item(h.pk, h.title || "Öne çıkan", "", h.cover)).join("");
+  $("#hlNew").hidden = M.hl !== "__new__";
+}
+
+$("#pfBio").oninput = e => $("#bioCnt").textContent = `${e.target.value.length}/150`;
+$("#pfSave").onclick = () => run(async () => {
+  await post(`/api/ig/${encodeURIComponent(M.user)}/profile`,
+    { full_name: $("#pfFull").value, biography: $("#pfBio").value, external_url: $("#pfUrl").value });
+  loadProfile();
+}, "Profil güncellendi");
+
+$("#ppFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (!await confirmBox("Profil fotoğrafı bununla değiştirilsin mi?")) return;
+  const fd = new FormData(); fd.append("file", f);
+  setBusy(true); toast("Profil fotoğrafı yükleniyor…");
+  try { await upload(`/api/ig/${encodeURIComponent(M.user)}/picture`, fd, () => {}); toast("Profil fotoğrafı değişti"); loadProfile(); }
+  catch (err) { toast(err.message, "err"); }
+  finally { setBusy(false); }
+};
+
+// medya seçimi + önizleme
+function showMedia(k, f) {
+  const pv = $(`#${k}Pv`), url = URL.createObjectURL(f);
+  M.files[k] = f;
+  $(`#${k}Pick`).hidden = true; pv.hidden = false;
+  pv.querySelector(".media").innerHTML = isVid(f)
+    ? `<video src="${url}" muted autoplay loop playsinline></video>` : `<img src="${url}" alt="">`;
+  pv.querySelector(".bg").style.backgroundImage = isVid(f) ? "" : `url('${url}')`;
+  if (k === "st") updateStoryPreview();
+}
+function clearMedia(k) {
+  delete M.files[k];
+  $(`#${k}Pick`).hidden = false; $(`#${k}Pv`).hidden = true;
+  $(`#${k}Pv .media`).innerHTML = ""; $(`#${k}File`).value = "";
+}
+["st", "rl", "po"].forEach(k => $(`#${k}File`).onchange = e => { const f = e.target.files[0]; if (f) showMedia(k, f); });
+$("#rlCover").onchange = e => { const f = e.target.files[0]; M.files.cover = f; $("#rlCoverName").textContent = f ? f.name : "Kapak seç"; };
+
+const chipVal = id => $(`#${id} .chip.on`)?.dataset.v;
+function updateStoryPreview() {
+  const pv = $("#stPv"), t = $("#stText").value.replace(/\p{Extended_Pictographic}/gu, "").trim(), link = $("#stLink").value.trim();
+  const pos = chipVal("stPos"), txt = pv.querySelector(".txt"), lnk = pv.querySelector(".lnk");
+  txt.className = `txt ${chipVal("stStyle")} ${pos}`; txt.textContent = t; txt.hidden = !t;
+  lnk.hidden = !link; lnk.innerHTML = `${icon("link")}${esc(link.replace(/^https?:\/\//, "").toUpperCase())}`;
+  lnk.style.top = (t && pos === "bottom" ? 22 : 80) + "%";
+}
+["#stText", "#stLink"].forEach(q => $(q).oninput = updateStoryPreview);
+
+$("#sheet").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.clear) { e.preventDefault(); clearMedia(b.dataset.clear); }
+  else if (b.dataset.hl !== undefined) { haptic("soft"); M.hl = b.dataset.hl; renderHL(); if (M.hl === "__new__") $("#hlNew").focus(); }
+  else if (b.dataset.mode) {
+    haptic("soft");
+    $$("#seg button").forEach(x => x.classList.toggle("on", x === b));
+    $$("#sheet .card[data-mode]").forEach(c => c.hidden = c.dataset.mode !== b.dataset.mode);
+  } else if (b.classList.contains("chip") && b.closest("#stPos, #stStyle")) {
+    haptic("soft");
+    $$(".chip", b.parentElement).forEach(c => c.classList.toggle("on", c === b));
+    updateStoryPreview();
+  }
+});
+
+async function send(kind, fd, file, okMsg, after) {
+  if (M.sending) return;
+  const box = $(`#${kind}Prog`);
+  setBusy(true); haptic("medium");
+  try {
+    const r = await upload(`/api/ig/${encodeURIComponent(M.user)}/${{ st: "story", rl: "post", po: "post" }[kind]}`, fd,
+      p => progress(box, p, isVid(file)));
+    box.hidden = true;
+    toast(okMsg(r)); after?.(r);
+  } catch (e) {
+    box.innerHTML = `<div class="ptest bad"><b>${icon("alert")}Paylaşılamadı</b>${esc(e.message)}</div>`;
+    notify("error");
+  } finally { setBusy(false); }
+}
+
+$("#stSend").onclick = () => {
+  const f = M.files.st; if (!f) return toast("Önce fotoğraf ya da video seç", "err");
+  if (M.hl === "__new__" && !$("#hlNew").value.trim()) return toast("Yeni öne çıkan için ad yaz", "err");
+  const fd = new FormData();
+  fd.append("text", $("#stText").value); fd.append("pos", chipVal("stPos")); fd.append("style", chipVal("stStyle"));
+  fd.append("link", $("#stLink").value.trim());
+  if (M.hl === "__new__") fd.append("highlight_new", $("#hlNew").value.trim());
+  else if (M.hl) fd.append("highlight", M.hl);
+  fd.append("file", f);
+  send("st", fd, f, r => r.highlight_error ? "Hikaye paylaşıldı (öne çıkana eklenemedi)"
+      : r.highlight ? `Hikaye paylaşıldı, öne çıkanlara ${r.highlight}` : "Hikaye paylaşıldı",
+    r => { clearMedia("st"); $("#stText").value = $("#stLink").value = ""; if (r.highlight) loadProfile(); });
+};
+$("#rlSend").onclick = () => {
+  const f = M.files.rl; if (!f) return toast("Önce video seç", "err");
+  const fd = new FormData(); fd.append("caption", $("#rlCap").value);
+  if (M.files.cover) fd.append("cover", M.files.cover);
+  fd.append("file", f);
+  send("rl", fd, f, () => "Reels paylaşıldı", () => { clearMedia("rl"); $("#rlCap").value = ""; delete M.files.cover; $("#rlCoverName").textContent = "Kapak seç"; });
+};
+$("#poSend").onclick = () => {
+  const f = M.files.po; if (!f) return toast("Önce fotoğraf seç", "err");
+  const fd = new FormData(); fd.append("caption", $("#poCap").value); fd.append("file", f);
+  send("po", fd, f, () => "Gönderi paylaşıldı", () => { clearMedia("po"); $("#poCap").value = ""; });
+};
 
 if (!tg?.initData) {
   $("#app").hidden = true; $("#fatal").hidden = false;

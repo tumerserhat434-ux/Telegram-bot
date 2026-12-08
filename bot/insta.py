@@ -162,3 +162,94 @@ class Insta:
         result = self._relogin_on_fail(self.cl.media_comment, media_id, text)
         self.cl.dump_settings(self.session_file)
         return result
+
+    # ---------- hesap yönetimi (profil, paylaşım) ----------
+    def _save(self):
+        try:
+            self.cl.dump_settings(self.session_file)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def profile(self) -> dict:
+        acc = self._relogin_on_fail(self.cl.account_info)
+        info = {
+            "username": acc.username,
+            "full_name": acc.full_name or "",
+            "biography": acc.biography or "",
+            "external_url": acc.external_url or "",
+            "pic": str(acc.profile_pic_url or ""),
+            "is_private": bool(getattr(acc, "is_private", False)),
+        }
+        try:
+            u = self._relogin_on_fail(self.cl.user_info, str(self.cl.user_id))
+            info.update(followers=u.follower_count, following=u.following_count, posts=u.media_count,
+                        pic=str(u.profile_pic_url_hd or u.profile_pic_url or info["pic"]))
+        except Exception as e:  # noqa: BLE001
+            log.info("@%s user_info alınamadı: %s", self.username, e)
+        self._save()
+        return info
+
+    def highlights(self) -> list[dict]:
+        items = self._relogin_on_fail(self.cl.user_highlights, str(self.cl.user_id))
+        out = []
+        for h in items:
+            cover = ""
+            try:
+                cm = h.cover_media or {}
+                cover = (cm.get("cropped_image_version") or {}).get("url", "")
+            except Exception:  # noqa: BLE001
+                pass
+            out.append({"pk": str(h.pk), "title": h.title or "", "count": h.media_count or 0, "cover": cover})
+        return out
+
+    def edit_profile(self, full_name=None, biography=None, external_url=None):
+        data = {}
+        if full_name is not None:
+            data["full_name"] = full_name
+        if biography is not None:
+            data["biography"] = biography
+        if external_url is not None:
+            data["external_url"] = external_url
+        if data:
+            self._relogin_on_fail(self.cl.account_edit, **data)
+        self._save()
+
+    def change_picture(self, path: Path):
+        self._relogin_on_fail(self.cl.account_change_picture, path)
+        self._save()
+
+    def upload_reel(self, path: Path, caption: str, thumbnail: Path) -> str:
+        media = self._relogin_on_fail(self.cl.clip_upload, path, caption, thumbnail=thumbnail)
+        self._save()
+        return media.code
+
+    def upload_photo(self, path: Path, caption: str) -> str:
+        media = self._relogin_on_fail(self.cl.photo_upload, path, caption)
+        self._save()
+        return media.code
+
+    def upload_story(self, path: Path, *, video: bool, thumbnail: Path | None = None, link: str = "",
+                     link_y: float = 0.8, highlight_pk: str = "", highlight_title: str = "") -> dict:
+        from instagrapi.types import StoryLink
+        links = [StoryLink(webUri=link, x=0.5, y=link_y, width=0.5, height=0.08)] if link else []
+        if video:
+            story = self._relogin_on_fail(self.cl.video_upload_to_story, path, "", thumbnail=thumbnail,
+                                          links=links)
+        else:
+            story = self._relogin_on_fail(self.cl.photo_upload_to_story, path, "", links=links,
+                                          resize_mode="fit")
+        self._save()
+        result = {"story": str(story.pk), "highlight": None}
+        story_id = str(story.id or f"{story.pk}_{self.cl.user_id}")
+        try:
+            if highlight_pk:
+                self.cl.highlight_add_stories(highlight_pk, [story_id])
+                result["highlight"] = "eklendi"
+            elif highlight_title:
+                self.cl.highlight_create(highlight_title[:30], [str(story.pk)])
+                result["highlight"] = "oluşturuldu"
+        except Exception as e:  # noqa: BLE001  (hikaye paylaşıldı, sadece öne çıkan başarısız)
+            log.warning("@%s öne çıkan hatası: %s", self.username, e)
+            result["highlight_error"] = str(e)[:200]
+        self._save()
+        return result

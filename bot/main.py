@@ -396,7 +396,7 @@ async def post_init(app: Application):
         BotCommand("log", "Son sistem kayıtları"),
     ])
     app.bot_data["web"] = await start_web(
-        build_app(db=db, engine=engine, bot_token=TOKEN, admin_ids=ADMIN_IDS),
+        build_app(db=db, engine=engine, bot_token=TOKEN, admin_ids=ADMIN_IDS, tmp_dir=DATA_DIR / "tmp"),
         WEB_HOST, WEB_PORT,
     )
     if WEBAPP_URL:
