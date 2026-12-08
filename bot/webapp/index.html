@@ -727,7 +727,7 @@ function renderIG() {
           <div class="usage"><i style="width:${pct}%"></i></div>
           ${line2 ? `<div class="desc">${esc(line2)}</div>` : ""}
           ${scanTxt ? `<div class="desc">${esc(scanTxt)}</div>` : ""}
-          ${a.requests != null ? `<div class="reqline">📩 ${a.requests ? "+" + a.requests + (a.requests_more ? "+" : "") : "0"} takip isteği</div>` : ""}
+          ${a.requests != null ? `<div class="reqline">📩 ${a.requests_more ? a.requests + "'den fazla" : a.requests ? "+" + a.requests : "0"} takip isteği</div>` : ""}
           ${a.scanning ? `<div class="scanbar"><i style="width:${scanPct}%"></i></div>` : ""}
         </div>
         <button class="iconbtn del" data-deligu="${esc(a.username)}" aria-label="Sil">${icon("trash")}</button>

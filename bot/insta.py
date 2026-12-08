@@ -201,18 +201,30 @@ class Insta:
     def set_private(self):
         return self._call(self.cl.account_set_private)
 
-    def pending_requests(self, max_pages: int = 25) -> tuple[int, bool]:
-        """Hesaba gelen, onay bekleyen takip isteği sayısı. (sayı, daha_fazlası_var_mı)"""
+    def pending_requests(self, max_pages: int = 40) -> tuple[int, bool]:
+        """Hesaba gelen, onay bekleyen takip isteği sayısı. (sayı, daha_fazlası_var_mı)
+
+        Instagram tek seferde en fazla ~200 istek döner. Devamı için next_max_id
+        gelmezse son kişinin kimliğiyle bir sonraki sayfa istenir; yeni kişi gelmezse durulur.
+        """
         def fetch():
-            total, max_id = 0, None
+            seen: set[str] = set()
+            max_id, truncated = None, False
             for _ in range(max_pages):
                 params = {"max_id": max_id} if max_id else {}
                 res = self.cl.private_request("friendships/pending/", params=params)
-                total += len(res.get("users", []) or [])
-                max_id = res.get("next_max_id")
-                if not max_id:
-                    return total, False
-            return total, True
+                users = res.get("users", []) or []
+                pks = [str(u.get("pk") or u.get("pk_id") or u.get("id") or "") for u in users]
+                new = [pk for pk in pks if pk and pk not in seen]
+                if not new:
+                    # devamı alınamadı; Instagram listenin uzun olduğunu söylediyse "fazlası var"
+                    return len(seen), truncated
+                seen.update(new)
+                truncated = bool(res.get("big_list")) or bool(res.get("next_max_id"))
+                if not truncated:
+                    return len(seen), False
+                max_id = res.get("next_max_id") or new[-1]
+            return len(seen), True
         return self._call(fetch)
 
     def user_posts(self, user_pk: str, amount: int = 12) -> list[dict]:
