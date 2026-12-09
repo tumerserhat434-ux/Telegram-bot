@@ -25,10 +25,25 @@ async def main():
     print(f"Hesap: {aid}  proxy: {mask_proxy(proxy) or 'yok'}")
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                              "Chrome/131.0.0.0 Safari/537.36", "Accept-Language": "tr-TR,tr;q=0.9"}
-    async with httpx.AsyncClient(proxy=proxy, timeout=30, follow_redirects=True) as s:
+    cookies = {}
+    if row:
+        try:
+            from .secret import Vault
+            v = Vault(data)
+            at = db.get(f"acc{aid}.x_auth_token", "")
+            if at:
+                cookies = {"auth_token": v.dec(at), "ct0": v.dec(db.get(f"acc{aid}.x_ct0", ""))}
+        except Exception as e:  # noqa: BLE001
+            print("çerez okunamadı:", e)
+    print("çerez:", "auth_token VAR" if cookies.get("auth_token") else "yok (giriş yapılmamış sayfa denenecek)")
+    async with httpx.AsyncClient(proxy=proxy, timeout=30, follow_redirects=True,
+                                 cookies={k: v for k, v in cookies.items() if v}) as s:
         pr: list = []
         page = await xfix._home_page(s, headers, pr)
         print("\n".join(pr))
+        if page is None:
+            print("Hiçbir X sayfası açılamadı (proxy/ağ sorunu).")
+            return
         text = str(page)
         print(f"Ana sayfa: {len(text)} B, başlık: {page.title.string if page.title else '?'}")
         print("anahtar (meta):", bool(page.select_one("meta[name='twitter-site-verification']")),

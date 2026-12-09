@@ -248,6 +248,14 @@ async def _init(self, session, headers):
     if not js:
         _dump("x_home.html", text)
         last_problem = "ondemand.s bulunamadı"
+        try:
+            has_auth = bool(session.cookies.get("auth_token"))
+        except Exception:  # noqa: BLE001
+            has_auth = False
+        if has_auth and not is_legacy(text):
+            raise Exception("X çerezi kabul etmedi: giriş yapılmış sayfa yerine giriş yapılmamış sayfa geldi. "
+                            "auth_token / ct0 yanlış kopyalanmış ya da süresi dolmuş olabilir; tarayıcıdan "
+                            "yenisini alıp panelde tekrar gir.")
         raise Exception("X kimlik dosyası (ondemand.s) bulunamadı; X sayfa yapısı değişmiş. "
                         "Rapor: data/debug/x_probe.txt")
     try:
