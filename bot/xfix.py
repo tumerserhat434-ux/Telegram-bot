@@ -21,6 +21,7 @@ from x_client_transaction.utils import get_migration_form, get_migration_url
 log = logging.getLogger(__name__)
 DEBUG_DIR: Path | None = None      # main.py ayarlar
 last_problem: str | None = None
+last_candidates: list = []        # [(url, [indeksler])] teşhis için
 
 _URL = "https://abs.twimg.com/responsive-web/client-web/ondemand.s.{}a.js"
 _DIRECT = re.compile(r"""ondemand\.s\.([0-9a-f]+)a\.js""")
@@ -105,6 +106,10 @@ def frame_rows(frame) -> list[list[int]]:
     return [[int(x) for x in re.sub(r"[^\d]+", " ", part).strip().split()] for part in d.split("C")[1:]]
 
 
+def js_from_indices(idx: list[int]) -> str:
+    return "".join(f"(a[{i}],16)" for i in idx)
+
+
 class _Gen(_XCT):
     def get_frames(self, home_page_response):
         return frames_of(home_page_response)
@@ -148,6 +153,7 @@ async def find_ondemand(session, headers, page_text: str, report: list | None = 
         if best_indices(r.text):
             return r.text, url
     queue = list(dict.fromkeys(_JS_ABS.findall(page_text)))
+    last_candidates.clear()
     seen: set = set()
     best = (0, None, None)
     hinted = None
@@ -171,6 +177,8 @@ async def find_ondemand(session, headers, page_text: str, report: list | None = 
         if report is not None:
             report.append(f"HTTP {code} {len(js):>8} B  indeks:{len(idx):>2} {'İPUCU:' + ','.join(hint) if hint else ''}"
                           f"{' ondemand ' + od if od else ''}  {js_url}")
+        if len(idx) >= 2:
+            last_candidates.append((js_url, idx))
         if hint and hinted is None:
             hinted = (js, js_url)
             _dump("x_txn_candidate.js", js)

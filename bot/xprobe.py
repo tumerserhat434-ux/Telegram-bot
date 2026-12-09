@@ -9,6 +9,8 @@ from pathlib import Path
 
 import httpx
 
+from twikit.constants import TOKEN
+
 from .db import DB
 from .utils import mask_proxy, normalize_proxy
 from . import xfix
@@ -43,15 +45,45 @@ async def main():
         print("--- başarısızlardan örnek:"); print("\n".join(bad[:5]))
         print("--- başarılılar (indeks / ipucu olanlar önce):")
         ok.sort(key=lambda r: ("İPUCU" not in r, "indeks: 0" in r))
-        print("\n".join(ok[:25]))
+        print("\n".join(ok[:4]))
         print("\nSONUÇ:", f"BULUNDU {url} indeksler={xfix.best_indices(js)}" if js else "BULUNAMADI")
-        if js:
+        if not js:
+            return
+        print("Aday indeksler:", xfix.last_candidates[:8])
+        # gerçek deneme: X'e giriş başlatma isteği at, cevabı karşılaştır
+        try:
+            g = await s.post("https://api.x.com/1.1/guest/activate.json",
+                             headers={**headers, "authorization": f"Bearer {TOKEN}"})
+            guest = g.json().get("guest_token")
+        except Exception as e:  # noqa: BLE001
+            print("guest token alınamadı:", e); return
+        print("guest token:", "var" if guest else f"YOK ({g.status_code} {g.text[:120]})")
+
+        async def attempt(tid, label):
+            r = await s.post("https://api.x.com/1.1/onboarding/task.json?flow_name=login", json={
+                "input_flow_data": {"flow_context": {"debug_overrides": {}, "start_location": {"location": "splash_screen"}}},
+                "subtask_versions": {}}, headers={**headers, "authorization": f"Bearer {TOKEN}", "x-guest-token": guest or "",
+                "content-type": "application/json", "x-client-transaction-id": tid, "x-twitter-active-user": "yes",
+                "x-twitter-client-language": "tr", "origin": "https://x.com", "referer": "https://x.com/"})
+            body = " ".join(r.text[:110].split())
+            print(f"  {label:<28} HTTP {r.status_code}  {body}")
+            return r.status_code == 200
+
+        import base64
+        print("Deneme (200 = X kimliği kabul etti):")
+        await attempt(base64.b64encode(os.urandom(70)).decode().rstrip("="), "rastgele kimlik (kontrol)")
+        tried = set()
+        for url_, idx in [(url, xfix.best_indices(js))] + xfix.last_candidates:
+            if tuple(idx) in tried or len(tried) >= 8:
+                continue
+            tried.add(tuple(idx))
             try:
-                g = xfix._Gen(page, js)
-                print("Örnek kimlik:", g.generate_transaction_id("POST", "/1.1/onboarding/task.json"))
-            except Exception:  # noqa: BLE001
-                import traceback
-                print("Kimlik üretilemedi:"); traceback.print_exc()
+                tid = xfix._Gen(page, xfix.js_from_indices(idx)).generate_transaction_id("POST", "/1.1/onboarding/task.json")
+            except Exception as e:  # noqa: BLE001
+                print(f"  {str(idx):<28} üretilemedi: {e}"); continue
+            if await attempt(tid, str(idx)):
+                print(f"\n✅ ÇALIŞAN: {idx}  ({url_.rsplit('/', 1)[-1]})")
+                break
 
 
 asyncio.run(main())
