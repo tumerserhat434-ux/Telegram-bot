@@ -202,6 +202,10 @@ class DB:
         row = self._q("SELECT comment FROM comment_log WHERE ig_user=? ORDER BY id DESC LIMIT 1", (ig_user,), one=True)
         return row["comment"] if row else None
 
+    def last_comment_at(self, ig_user) -> str:
+        row = self._q("SELECT at FROM comment_log WHERE ig_user=? ORDER BY id DESC LIMIT 1", (ig_user,), one=True)
+        return row["at"] if row else ""
+
     def comment_count_since(self, hours: int, ig_user: str | None = None) -> int:
         sql, args = "SELECT COUNT(*) c FROM comment_log WHERE at >= datetime('now', ?)", [f"-{hours} hours"]
         if ig_user:

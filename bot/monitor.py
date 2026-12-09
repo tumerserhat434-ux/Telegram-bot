@@ -5,8 +5,9 @@
   (yeni reels'i bir hesabın görmesi yeterli).
 - Taramada 429 yiyen hesap sadece taramadan çekilir (hedefleri diğerleri bölüşür),
   yorum yapmaya devam eder. Yorumda kısıtlanırsa tamamen molaya girer.
-- Yorum: yeni reels bulununca tüm hazır hesaplar sırayla, aralarında `gap_sec` saniye
-  boşlukla, her biri FARKLI bir yorumla yorum atar.
+- Yorum: yeni reels bulununca `per_reel` kadar hesap (en uzun süredir yorum atmamış olanlar,
+  böylece hesaplar sırayla döner) aralarında `gap_sec` saniye boşlukla, her biri FARKLI bir
+  yorumla yorum atar. per_reel=0 ise tüm hazır hesaplar atar.
 """
 import asyncio
 import logging
@@ -34,6 +35,7 @@ DEFAULTS = {
     "gap_sec": 15,         # aynı reels'e hesaplar arası yorum boşluğu (sn)
     "daily_limit": 40,     # hesap başına 24 saatte en fazla yorum
     "hourly_checks": 90,   # hesap başına saatte en fazla hedef kontrolü (Instagram 429 sınırı)
+    "per_reel": 2,         # bir reels'e kaç hesap yorum atsın (0 = hepsi); hesaplar sırayla döner
     "running": 1,
 }
 MAX_AGE = timedelta(hours=24)  # bundan eski reels'e asla yorum atılmaz
@@ -457,17 +459,23 @@ class Engine:
                 self.db.reel_done(pk)
                 return
             used = set(self.db.comments_on(pk))
-            workers = [w for w in self.workers.values() if w.active and not self.db.has_commented(pk, w.username)]
-            random.shuffle(workers)
             limit = self.setting("daily_limit")
+            per_reel = self.setting("per_reel")
+            workers = [w for w in self.workers.values()
+                       if w.ready and not self.db.has_commented(pk, w.username)
+                       and self.db.comment_count_since(24, w.username) < limit]
+            # sıra: en uzun süredir yorum atmamış hesap önce (hiç atmamışlar en başta)
+            random.shuffle(workers)
+            workers.sort(key=lambda w: self.db.last_comment_at(w.username))
+            if per_reel > 0:
+                workers = workers[:max(0, per_reel - len(used))]
             results: list[tuple[str, str | None, str | None]] = []
+            if not workers and not used:
+                results.append(("—", None, "yorum atabilecek hesap yok (hepsi bağlı değil, molada veya limiti dolu)"))
             first = True
             for w in workers:
                 if not w.ready:
                     results.append((w.username, None, "bağlı değil / molada"))
-                    continue
-                if self.db.comment_count_since(24, w.username) >= limit:
-                    results.append((w.username, None, "günlük limit doldu"))
                     continue
                 await asyncio.sleep(random.uniform(2, 5) if first else self.setting("gap_sec") + random.uniform(0, 3))
                 first = False
@@ -488,6 +496,9 @@ class Engine:
             self.db.reel_done(pk)
             if results:
                 okc = sum(1 for _, t, _ in results if t)
+                if results[0][0] == "—":
+                    await self.notify(f"🎬 @{target} yeni reels attı ama {results[0][2]}\n{link}")
+                    return
                 lines = [f"✅ @{u}: {t}" if t else f"⚠️ @{u}: {err}" for u, t, err in results]
                 await self.notify(
                     f"💬 @{target} yeni reels attı → {okc}/{len(results)} hesap yorum yaptı\n"

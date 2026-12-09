@@ -456,6 +456,15 @@
       </div>
       <div class="set">
         <div class="set-h">
+          <div><b>Reels başına yorum atan hesap</b><div class="desc">Hesaplar sırayla döner · 0 = hepsi atar</div></div>
+          <div class="stepper" data-key="per_reel" data-min="0" data-max="50">
+            <button data-d="-1">−</button><output>–</output><button data-d="1">+</button></div>
+        </div>
+        <div class="chips" data-key="per_reel"><button class="chip" data-v="1">1</button><button class="chip" data-v="2">2</button><button class="chip" data-v="3">3</button><button class="chip" data-v="0">Hepsi</button></div>
+        <div class="hint" id="rotInfo"></div>
+      </div>
+      <div class="set">
+        <div class="set-h">
           <div><b>Yorum boşluğu (sn)</b><div class="desc">Aynı reels'e hesaplar arası bekleme</div></div>
           <div class="stepper" data-key="gap_sec" data-min="5" data-max="600">
             <button data-d="-5">−</button><output>–</output><button data-d="5">+</button></div>
@@ -859,6 +868,9 @@ function renderSettings() {
   const ready = Math.max(1, S.stats.ig_ready), targets = S.accounts.filter(a => a.active).length;
   const perAcc = Math.ceil(targets / ready), spacing = 3600 / S.settings.hourly_checks;
   const roundMin = Math.max(1, Math.round(perAcc * spacing / 60));
+  { const pr = S.settings.per_reel, n = S.stats.ig_total;
+    $("#rotInfo").innerHTML = `${icon("info")}<span>${!pr || pr >= n ? `Her reels'e bağlı hesapların hepsi yorum atar.`
+      : `Her reels'e ${pr} hesap yorum atar, sonraki reels'te sıradaki ${pr} hesap. ${n} hesapla her hesap ≈ ${Math.ceil(n / pr)} reels'te bir yorum yapar.`}</span>`; }
   $("#roundInfo").innerHTML = `${icon("clock")}<span>${targets} hedef, ${S.stats.ig_ready} bağlı hesap → bir tam tarama ≈ <b>${roundMin} dk</b> + ${S.settings.interval_min} dk ara. Yeni reels en geç bu kadar sürede yakalanır. Hesap ekledikçe kısalır.</span>`;
   $$(".stepper[data-key]").forEach(s => { if (!s.dataset.editing) s.querySelector("output").textContent = S.settings[s.dataset.key]; });
   $$(".chips[data-key]").forEach(c => $$(".chip", c).forEach(ch => ch.classList.toggle("on", +ch.dataset.v === S.settings[c.dataset.key])));
