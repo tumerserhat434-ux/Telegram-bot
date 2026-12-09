@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 DEBUG_DIR: Path | None = None      # main.py ayarlar
 last_problem: str | None = None
 last_candidates: list = []        # [(url, [indeksler])] teşhis için
+hinted_files: list = []           # [(url, js)] kimlik ipucu geçen dosyalar
 
 _URL = "https://abs.twimg.com/responsive-web/client-web/ondemand.s.{}a.js"
 _DIRECT = re.compile(r"""ondemand\.s\.([0-9a-f]+)a\.js""")
@@ -154,6 +155,7 @@ async def find_ondemand(session, headers, page_text: str, report: list | None = 
             return r.text, url
     queue = list(dict.fromkeys(_JS_ABS.findall(page_text)))
     last_candidates.clear()
+    hinted_files.clear()
     seen: set = set()
     best = (0, None, None)
     hinted = None
@@ -179,9 +181,11 @@ async def find_ondemand(session, headers, page_text: str, report: list | None = 
                           f"{' ondemand ' + od if od else ''}  {js_url}")
         if len(idx) >= 2:
             last_candidates.append((js_url, idx))
+        if hint:
+            hinted_files.append((js_url, js))
+            _dump("x_txn_" + js_url.rsplit("/", 1)[-1], js)
         if hint and hinted is None:
             hinted = (js, js_url)
-            _dump("x_txn_candidate.js", js)
         if od and od not in seen:
             queue.insert(0, od)
         score = len(idx) + (10 if hint else 0)

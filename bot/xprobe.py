@@ -47,6 +47,20 @@ async def main():
         ok.sort(key=lambda r: ("İPUCU" not in r, "indeks: 0" in r))
         print("\n".join(ok[:4]))
         print("\nSONUÇ:", f"BULUNDU {url} indeksler={xfix.best_indices(js)}" if js else "BULUNAMADI")
+        if len(sys.argv) > 2 and sys.argv[2] == "kod":
+            import re
+            for u, code in xfix.hinted_files:
+                if "twitter-site-verification" not in code:
+                    continue
+                print(f"\n===== {u.rsplit('/', 1)[-1]} ({len(code)} B)")
+                for word in ("twitter-site-verification", "loading-x-anim"):
+                    for m in list(re.finditer(re.escape(word), code))[:2]:
+                        a, b = max(0, m.start() - 350), m.end() + 350
+                        print(f"--- {word} @{m.start()}:\n" + code[a:b].replace("\n", " "))
+                pats = {"x[n],16": r"\[(\d{1,2})\]\s*,\s*16\)", "x[n]%16": r"\[(\d{1,2})\]\s*%\s*16",
+                        ",16)": r",\s*16\)", "%16": r"%\s*16\b", "parseInt": r"parseInt"}
+                print("--- kalıp sayıları:", {k: len(re.findall(v, code)) for k, v in pats.items()})
+            return
         if not js:
             return
         print("Aday indeksler:", xfix.last_candidates[:8])
