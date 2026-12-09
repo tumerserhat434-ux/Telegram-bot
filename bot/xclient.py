@@ -17,6 +17,8 @@ import pyotp
 
 from . import xfix  # twikit yaması: Client kullanılmadan önce yüklenmeli
 
+from . import browser_login  # noqa: E402
+
 _PATCHES = (xfix,)
 from twikit import Client
 from twikit.ui_metrics import solve_ui_metrics
@@ -264,7 +266,16 @@ class XAccount:
                 email = self.get("x_email") or None
                 totp = self.vault.dec(self.get("x_totp")) or None
                 try:
-                    await self._password_flow(user, email, password, totp)
+                    if browser_login.available():
+                        try:
+                            cookies = await browser_login.login(user, email, password, totp, self.proxy() or None,
+                                                                self._ask_raw)
+                        except browser_login.BrowserLoginError as e:
+                            raise LoginError(str(e)) from e
+                        self.client.set_cookies({k: v for k, v in cookies.items()
+                                                 if k in ("auth_token", "ct0", "twid", "kdt", "att", "guest_id")})
+                    else:
+                        await self._password_flow(user, email, password, totp)
                 except BadRequest as e:
                     raise LoginError(
                         "X şifreyle girişi reddetti (kullanıcı adı/şifre/kod hatalı olabilir ya da X bu IP'den "
@@ -274,6 +285,9 @@ class XAccount:
                 raise LoginError("X hesabı henüz eklenmedi. Panel → Hesap'tan ekle.")
             self._save_cookies()
             return self.me
+
+    async def _ask_raw(self, kind: str, text: str) -> str:
+        return await self._ask(kind, text)
 
     async def _ask(self, kind: str, text: str) -> str:
         label = {"email": "📧 X e-posta/SMS doğrulama kodu istiyor",

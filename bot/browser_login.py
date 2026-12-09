@@ -1,0 +1,192 @@
+"""Gerçek tarayıcıyla (Playwright + Chromium) X girişi.
+
+X, giriş yapmamış ziyaretçilere yeni bir site sunuyor ve twikit'in kullandığı güvenlik kimliği
+(X-Client-Transaction-Id) yöntemi orada çalışmıyor. Burada girişi gerçek bir tarayıcı yapar
+(kimliği X'in kendi kodu hesaplar), sonra oturum çerezleri (auth_token, ct0) twikit'e verilir.
+Giriş yapılmış oturumda X eski uygulamayı sunduğu için twikit gerisini halleder.
+
+Kod/ek bilgi isterse `ask(kind, prompt)` ile Telegram'dan sorulur (kind: email | 2fa | alt).
+"""
+import asyncio
+import logging
+import re
+import time
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+log = logging.getLogger(__name__)
+DEBUG_DIR: Path | None = None
+BASE = "https://x.com"
+TOTAL_TIMEOUT = 25 * 60        # kod beklemeleri dahil
+STEP_TIMEOUT = 45              # bir ekranın değişmesini bekleme
+
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+      "Chrome/131.0.0.0 Safari/537.36")
+
+
+class BrowserLoginError(Exception):
+    pass
+
+
+def available() -> bool:
+    import importlib.util
+    return importlib.util.find_spec("playwright") is not None
+
+
+def _proxy_arg(proxy: str | None):
+    if not proxy:
+        return None
+    u = urlsplit(proxy)
+    arg = {"server": f"{u.scheme}://{u.hostname}:{u.port}"}
+    if u.username:
+        arg["username"] = unquote(u.username)
+        arg["password"] = unquote(u.password or "")
+    return arg
+
+
+_WRONG = re.compile(r"(yanlış şifre|wrong password|şifre yanlış|incorrect|hatalı)", re.I)
+_LOCKED = re.compile(r"(arkose|captcha|bulmaca|robot olmadığını|verify you are human)", re.I)
+_CODE = re.compile(r"(kod|code|doğrulama|confirmation|verification|onay)", re.I)
+_TOTP = re.compile(r"(kimlik doğrulama uygulama|authentication app|authenticator|iki aşamalı|two-factor|2fa)", re.I)
+_ALT = re.compile(r"(telefon|e-posta|phone|email|kullanıcı adı|username)", re.I)
+
+
+async def _visible_text(page, limit=600) -> str:
+    try:
+        t = await page.locator("body").inner_text(timeout=5000)
+    except Exception:  # noqa: BLE001
+        return ""
+    return " ".join(t.split())[:limit]
+
+
+async def _dump(page, name):
+    if not DEBUG_DIR:
+        return
+    try:
+        DEBUG_DIR.mkdir(parents=True, exist_ok=True)
+        await page.screenshot(path=str(DEBUG_DIR / f"{name}.png"))
+        (DEBUG_DIR / f"{name}.html").write_text(await page.content(), encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+async def _submit(page, field):
+    await field.press("Enter")
+    await asyncio.sleep(0.8)
+    # Enter yetmezse görünür "İleri / Giriş yap / Doğrula" düğmesine bas
+    for label in ("İleri", "Next", "Giriş yap", "Log in", "Doğrula", "Verify", "Onayla", "Confirm", "Gönder", "Submit"):
+        btn = page.get_by_role("button", name=re.compile(rf"^\s*{label}\s*$", re.I))
+        try:
+            if await btn.count() and await btn.first.is_visible() and await btn.first.is_enabled():
+                await btn.first.click(timeout=3000)
+                return
+        except Exception:  # noqa: BLE001
+            continue
+
+
+async def _type(field, value):
+    await field.click()
+    await field.fill("")
+    await field.type(value, delay=45)
+
+
+async def _visible(page, selector):
+    loc = page.locator(selector)
+    for i in range(await loc.count()):
+        el = loc.nth(i)
+        try:
+            if await el.is_visible():
+                return el
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
+async def login(user: str, email: str | None, password: str, totp: str | None, proxy: str | None, ask) -> dict:
+    """Başarılıysa x.com çerezlerini {ad: değer} olarak döner."""
+    from playwright.async_api import async_playwright
+
+    deadline = time.time() + TOTAL_TIMEOUT
+    async with async_playwright() as pw:
+        import os
+        exe = os.getenv("XBOT_CHROMIUM") or None
+        browser = await pw.chromium.launch(headless=True, proxy=_proxy_arg(proxy), executable_path=exe,
+                                           args=["--disable-blink-features=AutomationControlled", "--no-sandbox"])
+        try:
+            ctx = await browser.new_context(locale="tr-TR", timezone_id="Europe/Istanbul", user_agent=UA,
+                                            viewport={"width": 1280, "height": 860})
+            await ctx.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
+            page = await ctx.new_page()
+            await page.goto(BASE + "/i/flow/login", wait_until="domcontentloaded", timeout=60000)
+
+            user_done = password_done = False
+            last_screen, same = "", 0
+            while time.time() < deadline:
+                cookies = {c["name"]: c["value"] for c in await ctx.cookies(BASE)}
+                if cookies.get("auth_token"):
+                    # ct0 bazen bir sonraki istekte gelir
+                    if not cookies.get("ct0"):
+                        await page.goto(BASE + "/home", wait_until="domcontentloaded", timeout=60000)
+                        await asyncio.sleep(2)
+                        cookies = {c["name"]: c["value"] for c in await ctx.cookies(BASE)}
+                    return cookies
+
+                await asyncio.sleep(1.2)
+                text = await _visible_text(page)
+                if _LOCKED.search(text) or await page.locator("iframe[src*='arkose'], iframe[title*='challenge' i]").count():
+                    await _dump(page, "browser_captcha")
+                    raise BrowserLoginError("X bulmaca (captcha) istiyor. Telefondan bir kez x.com'a bu hesapla gir, "
+                                            "sonra tekrar dene. Olmazsa çerezle giriş yap.")
+                if password_done and _WRONG.search(text):
+                    await _dump(page, "browser_wrong")
+                    raise BrowserLoginError("X: şifre yanlış. Panelden bilgileri kontrol et.")
+
+                pw_field = await _visible(page, "input[type=password]")
+                text_field = await _visible(page, "input[autocomplete=username], input[name=text], "
+                                                  "input[autocomplete=one-time-code], input[inputmode=numeric], "
+                                                  "input[data-testid=ocfEnterTextTextInput], input[type=text], input[type=email], input[type=tel]")
+
+                screen = (bool(pw_field), bool(text_field), text[:200])
+                same = same + 1 if screen == last_screen else 0
+                last_screen = screen
+                if same >= int(STEP_TIMEOUT / 1.2):
+                    await _dump(page, "browser_stuck")
+                    raise BrowserLoginError(f"Giriş ekranı ilerlemedi. Ekranda: “{text[:250]}”")
+                if same:                   # ekran değişmedi: arada bir yeniden gönder, yeni şey yazma
+                    if same % 8 == 0:
+                        f = pw_field or text_field
+                        if f:
+                            await _submit(page, f)
+                    continue
+
+                if pw_field and not password_done:
+                    await _type(pw_field, password)
+                    await _submit(page, pw_field)
+                    password_done = True
+                    continue
+                if not text_field:
+                    continue
+                if not user_done:
+                    await _type(text_field, user)
+                    await _submit(page, text_field)
+                    user_done = True
+                    continue
+                # kullanıcı adından sonra gelen metin kutusu: ek bilgi ya da kod
+                low = text.lower()
+                if _CODE.search(low) and not ("telefon numaran" in low and "kullanıcı adın" in low):
+                    if totp and _TOTP.search(low):
+                        import pyotp
+                        value = pyotp.TOTP(totp.replace(" ", "")).now()
+                    else:
+                        kind = "2fa" if _TOTP.search(low) else "email"
+                        value = await ask(kind, text[:300])
+                elif _ALT.search(low):
+                    value = email or await ask("alt", text[:300])
+                else:
+                    value = await ask("alt", text[:300])
+                await _type(text_field, value.strip())
+                await _submit(page, text_field)
+            await _dump(page, "browser_timeout")
+            raise BrowserLoginError("Tarayıcıyla giriş zaman aşımına uğradı.")
+        finally:
+            await browser.close()

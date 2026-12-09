@@ -34,6 +34,8 @@ log = logging.getLogger("bot")
 DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
 from . import xfix
 xfix.DEBUG_DIR = DATA_DIR / "debug"
+from . import browser_login  # noqa: E402
+browser_login.DEBUG_DIR = DATA_DIR / "debug"
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 ADMIN_IDS = {int(x) for x in os.environ["ADMIN_IDS"].replace(" ", "").split(",") if x}
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip().rstrip("/")

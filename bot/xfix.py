@@ -54,12 +54,12 @@ def _dump(name: str, text: str):
         pass
 
 
-PAGES = ("https://x.com/i/flow/login", "https://x.com/home", "https://x.com/explore", "https://x.com/")
+PAGES = ("https://x.com/home", "https://x.com/i/flow/login", "https://x.com/explore")
 
 
 def is_legacy(text: str) -> bool:
     """Eski uygulama (responsive-web) sayfası mı? Kimlik algoritması bu sayfada çalışır."""
-    return "responsive-web/client-web" in text or "ondemand.s" in text
+    return ondemand_url(text) is not None
 
 
 async def _fetch_page(session, headers, url) -> bs4.BeautifulSoup:
