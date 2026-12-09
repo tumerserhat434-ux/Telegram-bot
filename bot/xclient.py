@@ -14,6 +14,10 @@ import os
 from pathlib import Path
 
 import pyotp
+
+from . import xfix  # twikit yaması: Client kullanılmadan önce yüklenmeli
+
+_PATCHES = (xfix,)
 from twikit import Client
 from twikit.ui_metrics import solve_ui_metrics
 from twikit.utils import Flow, find_dict
