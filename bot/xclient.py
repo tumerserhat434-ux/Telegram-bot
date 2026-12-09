@@ -273,7 +273,9 @@ class XAccount:
                         except browser_login.BrowserLoginError as e:
                             if "şifre yanlış" in str(e):
                                 raise LoginError(str(e)) from e
-                            raise RuntimeError(str(e)) from e   # geçici: birkaç dk sonra yeniden denenir
+                            err = RuntimeError(str(e))   # geçici: sonra yeniden denenir
+                            err.retry_after = e.retry_after
+                            raise err from e
                         self.client.set_cookies({k: v for k, v in cookies.items()
                                                  if k in ("auth_token", "ct0", "twid", "kdt", "att", "guest_id")})
                     else:

@@ -26,7 +26,9 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like
 
 
 class BrowserLoginError(Exception):
-    pass
+    def __init__(self, msg, retry_after: int | None = None):
+        super().__init__(msg)
+        self.retry_after = retry_after     # sn: bu kadar beklemeden tekrar deneme
 
 
 def available() -> bool:
@@ -49,6 +51,8 @@ _WRONG = re.compile(r"(yanlış şifre|wrong password|şifre yanlış|incorrect|
 _LOCKED = re.compile(r"(arkose|captcha|bulmaca|robot olmadığını|verify you are human)", re.I)
 _CODE = re.compile(r"(kod|code|doğrulama|confirmation|verification|onay)", re.I)
 _TOTP = re.compile(r"(kimlik doğrulama uygulama|authentication app|authenticator|iki aşamalı|two-factor|2fa)", re.I)
+_RESTRICTED = re.compile(r"(geçici olarak kısıtla|temporarily (restricted|limited)|daha sonra tekrar dene|try again later|"
+                         r"çok fazla deneme|too many attempts)", re.I)
 _ALT = re.compile(r"(telefon|e-posta|phone|email|kullanıcı adı|username)", re.I)
 
 
@@ -166,6 +170,12 @@ async def login(user: str, email: str | None, password: str, totp: str | None, p
 
                     await asyncio.sleep(1.2)
                     text = await _visible_text(page)
+                    if _RESTRICTED.search(text):
+                        await _dump(page, "browser_restricted", "⛔ X girişi geçici olarak kısıtladı:")
+                        raise BrowserLoginError(
+                            "X bu hesap için girişi geçici olarak kısıtladı (çok fazla giriş denemesi). "
+                            "Bot 3 saat hiç denemeyecek. Bu sürede telefondan da bu hesapla giriş deneme; "
+                            "süre dolunca kendisi bir kez dener.", retry_after=3 * 3600)
                     if _LOCKED.search(text) or await page.locator("iframe[src*='arkose'], iframe[title*='challenge' i]").count():
                         await _dump(page, "browser_captcha", "🧩 X bulmaca istiyor:")
                         raise BrowserLoginError("X bulmaca (captcha) istiyor. Telefondan bir kez x.com'a bu hesapla gir, "
@@ -201,7 +211,11 @@ async def login(user: str, email: str | None, password: str, totp: str | None, p
                         continue
                     if not text_field:
                         continue
+                    is_user_box = await text_field.evaluate("e => e.dataset.xbot === 'user' || e.autocomplete === 'username'")
+                    if user_done and is_user_box:
+                        continue        # hâlâ kullanıcı adı kutusu: yeni soru değil, ekranın değişmesini bekle
                     if not user_done:
+                        await text_field.evaluate("e => { e.dataset.xbot = 'user' }")
                         await _type(text_field, user)
                         await _submit(page, text_field)
                         user_done = True

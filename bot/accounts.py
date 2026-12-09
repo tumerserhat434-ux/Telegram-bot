@@ -117,7 +117,9 @@ class Account:
                     await self.handle_fatal(e)
                     continue
                 self.login_failures += 1
-                minutes = min(10 * 2 ** (self.login_failures - 1), 240)
+                minutes = min(30 * 2 ** (self.login_failures - 1), 360)
+                if getattr(e, "retry_after", None):
+                    minutes = max(minutes, int(e.retry_after / 60))
                 self.next_login_at = time.time() + minutes * 60
                 self.last_error = explain(e)
                 await self.notify(f"❌ Giriş yapılamadı.\n{self.last_error}\n⏳ {minutes} dk sonra tekrar denenecek.")
