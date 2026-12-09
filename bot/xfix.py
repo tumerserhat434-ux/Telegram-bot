@@ -23,6 +23,7 @@ DEBUG_DIR: Path | None = None      # main.py ayarlar
 last_problem: str | None = None
 last_candidates: list = []        # [(url, [indeksler])] teşhis için
 hinted_files: list = []           # [(url, js)] kimlik ipucu geçen dosyalar
+all_js: dict = {}                 # teşhis: taranan tüm JS (url -> metin)
 
 _URL = "https://abs.twimg.com/responsive-web/client-web/ondemand.s.{}a.js"
 _DIRECT = re.compile(r"""ondemand\.s\.([0-9a-f]+)a\.js""")
@@ -156,6 +157,7 @@ async def find_ondemand(session, headers, page_text: str, report: list | None = 
     queue = list(dict.fromkeys(_JS_ABS.findall(page_text)))
     last_candidates.clear()
     hinted_files.clear()
+    all_js.clear()
     seen: set = set()
     best = (0, None, None)
     hinted = None
@@ -173,6 +175,8 @@ async def find_ondemand(session, headers, page_text: str, report: list | None = 
             if report is not None:
                 report.append(f"HATA {js_url}: {e}")
             continue
+        if js:
+            all_js[js_url] = js
         od = ondemand_url(js)
         idx = best_indices(js)
         hint = [h for h in _HINTS if h in js]

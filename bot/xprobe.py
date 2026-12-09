@@ -47,6 +47,23 @@ async def main():
         ok.sort(key=lambda r: ("İPUCU" not in r, "indeks: 0" in r))
         print("\n".join(ok[:4]))
         print("\nSONUÇ:", f"BULUNDU {url} indeksler={xfix.best_indices(js)}" if js else "BULUNAMADI")
+        if len(sys.argv) > 2 and sys.argv[2] == "kod2":
+            import re
+            words = {"SHA-256": 3, "botox": 4, "obfiowerehiring": 2, "ransaction-id": 3, "ransaction-Id": 3}
+            print(f"Taranan dosya: {len(xfix.all_js)}")
+            for w, maxn in words.items():
+                n = 0
+                for u, code in xfix.all_js.items():
+                    for m in re.finditer(re.escape(w), code):
+                        if n >= maxn:
+                            break
+                        n += 1
+                        a, b = max(0, m.start() - 300), m.end() + 300
+                        print(f"\n--- {w} | {u.rsplit('/', 1)[-1]} @{m.start()}:\n" + code[a:b].replace("\n", " "))
+                total = sum(c.count(w) for c in xfix.all_js.values())
+                files = [u.rsplit('/', 1)[-1] for u, c in xfix.all_js.items() if w in c]
+                print(f"=== {w}: toplam {total}, dosyalar: {files[:6]}")
+            return
         if len(sys.argv) > 2 and sys.argv[2] == "kod":
             import re
             for u, code in xfix.hinted_files:
