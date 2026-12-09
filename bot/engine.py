@@ -11,6 +11,7 @@ Mantık:
 - Kuyrukta belirli süreyi (varsayılan 2 saat) geçen post düşer.
 """
 import asyncio
+import json
 import logging
 import random
 import time
@@ -40,6 +41,9 @@ LIMIT_PAUSE = 60 * 60          # Instagram kısıtlarsa hesap bu kadar dinlenir
 FOLLOW_REFRESH = 12 * 3600     # takip listesi bu sıklıkla yenilenir
 SOURCE_REFRESH = 12 * 3600     # kaynak profillerin takip listesi bu sıklıkla yenilenir
 SHARED_SKIP = 3 * 60
+STATS_EVERY = 5 * 60            # paylaşım istatistikleri bu sıklıkla yenilenir
+STORY_STATS_AGE = 48 * 3600     # hikaye izleyenleri Instagram'da 48 saat görülebilir
+POST_STATS_AGE = 7 * 86400
 COMMENT_FAIL_PAUSE = 3          # bir hesap art arda bu kadar yorumda hata alırsa 1 saat dinlenir
 TARGET_FAIL_SKIP = 2            # bir kişinin 24 saatte bu kadar postuna yorum atılamazsa o kişi atlanır           # bir kişiyi başka hesap az önce kontrol ettiyse atla
 MAX_SLOW = 8.0
@@ -131,6 +135,8 @@ class Engine:
         self._source_retry: dict[str, float] = {}
         self._shares_wake = asyncio.Event()
         self._share_next: dict[str, float] = {}
+        self._stats_wake = asyncio.Event()
+        self._stats_force: set[int] = set()
         if not db.get("mig_q60"):          # kuyruk süresi 2 saatten 1 saate indirildi
             db.set("queue_max_min", 60)
             db.set("mig_q60", 1)
@@ -741,6 +747,67 @@ class Engine:
             self._share_next[u] = time.time() + random.uniform(60, 180)
             await asyncio.sleep(random.uniform(20, 60))   # hesaplar aynı anda paylaşmasın
 
+    def refresh_stats(self, share_id: int):
+        self._stats_force.add(share_id)
+        self._stats_wake.set()
+
+    async def _stats_loop(self):
+        while True:
+            self._stats_wake.clear()
+            try:
+                await self._update_stats()
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001
+                log.exception("İstatistik hatası")
+            try:
+                await asyncio.wait_for(self._stats_wake.wait(), timeout=60)
+            except asyncio.TimeoutError:
+                pass
+
+    async def _fill_missing_story_pks(self):
+        """Eski sürümde kimliği kaydedilmemiş hikayeleri bul."""
+        rows = self.db._q("SELECT * FROM shares WHERE status='done' AND kind='story' AND media_pk='' "
+                          "AND done_at>=? AND stats_at<?", (int(time.time()) - 86400, int(time.time()) - 1800))
+        for sh in rows:
+            w = self.workers.get(sh["username"])
+            if not (w and w.ready):
+                continue
+            try:
+                pk = await w.call(w.insta.find_story_near, int(sh["done_at"] or sh["created_at"]))
+            except Exception as e:  # noqa: BLE001
+                log.info("@%s hikaye kimliği bulunamadı: %s", sh["username"], e)
+                pk = ""
+            if pk:
+                self.db._q("UPDATE shares SET media_pk=? WHERE id=?", (pk, sh["id"]))
+            else:
+                self.db._q("UPDATE shares SET stats_at=? WHERE id=?", (int(time.time()), sh["id"]))
+
+    async def _update_stats(self):
+        await self._fill_missing_story_pks()
+        now = time.time()
+        for sh in self.db.shares_for_stats(STORY_STATS_AGE, POST_STATS_AGE):
+            forced = sh["id"] in self._stats_force
+            if not forced and now - (sh["stats_at"] or 0) < STATS_EVERY:
+                continue
+            w = self.workers.get(sh["username"])
+            if not (w and w.ready):
+                continue
+            self._stats_force.discard(sh["id"])
+            try:
+                if sh["kind"] == "story":
+                    st = await w.call(w.insta.story_stats, sh["media_pk"])
+                else:
+                    st = await w.call(w.insta.post_stats, sh["media_pk"])
+            except Exception as e:  # noqa: BLE001
+                if _limited(e):
+                    await self._on_limit(w, "istatistik")
+                    continue
+                log.info("@%s paylaşım istatistiği okunamadı: %s", sh["username"], e)
+                st = {"error": _explain(e)[:120]}
+            self.db.share_set_stats(sh["id"], json.dumps(st, ensure_ascii=False))
+            await asyncio.sleep(random.uniform(1, 3))
+
     async def unshare(self, share_id: int) -> str | None:
         """Paylaşılan hikaye/gönderiyi Instagram'dan siler. Hata varsa açıklamasını döner."""
         sh = self.db.share_get(share_id)
@@ -857,6 +924,7 @@ class Engine:
         self.sync()
         self._spawn(self._sources_loop())
         self._spawn(self._shares_loop())
+        self._spawn(self._stats_loop())
         while True:
             try:
                 if self.setting("running"):

@@ -141,7 +141,8 @@ class DB:
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN scan_own INTEGER DEFAULT 1")
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(shares)")}
             for col, typ in (("media_pk", "TEXT DEFAULT ''"), ("text_size", "TEXT DEFAULT 'm'"),
-                             ("text_pos", "TEXT DEFAULT 'top'"), ("link_pos", "TEXT DEFAULT 'bottom'")):
+                             ("text_pos", "TEXT DEFAULT 'top'"), ("link_pos", "TEXT DEFAULT 'bottom'"), ("stats", "TEXT DEFAULT ''"),
+                             ("stats_at", "INTEGER DEFAULT 0")):
                 if col not in cols:
                     self._conn.execute(f"ALTER TABLE shares ADD COLUMN {col} {typ}")
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(targets)")}
@@ -216,6 +217,15 @@ class DB:
         self._q("INSERT INTO shares(username, kind, photo, caption, text, link, text_size, text_pos, link_pos, "
                 "created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (username, kind, photo, caption, text, link, text_size, text_pos, link_pos, int(time.time())))
+
+    def shares_for_stats(self, story_age: int, post_age: int):
+        now = int(time.time())
+        return self._q("SELECT * FROM shares WHERE status='done' AND media_pk!='' AND "
+                       "((kind='story' AND done_at>=?) OR (kind='post' AND done_at>=?)) ORDER BY stats_at",
+                       (now - story_age, now - post_age))
+
+    def share_set_stats(self, share_id, stats_json: str):
+        self._q("UPDATE shares SET stats=?, stats_at=? WHERE id=?", (stats_json, int(time.time()), share_id))
 
     def share_get(self, share_id):
         return self._q("SELECT * FROM shares WHERE id=?", (share_id,), one=True)

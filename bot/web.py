@@ -177,6 +177,9 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "id": r["id"], "username": r["username"], "kind": r["kind"], "status": r["status"],
                 "result": r["result"], "caption": r["caption"] or r["text"], "link": r["link"],
                 "age": int(now - r["created_at"]),
+                "stats": json.loads(r["stats"]) if r["stats"] else None,
+                "stats_ago": int(now - r["stats_at"]) if r["stats_at"] else None,
+                "expired": r["kind"] == "story" and r["done_at"] is not None and now - r["done_at"] > 86400,
             } for r in db.shares_recent(15)],
             "comments": [{"id": c["id"], "text": c["text"]} for c in db.comments()],
             "activity": [{
@@ -412,6 +415,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             dst.unlink(missing_ok=True)
         return web.Response(body=data, content_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
+    async def share_stats(request):
+        engine.refresh_stats(int(request.match_info["id"]))
+        return ok()
+
     async def share_remove(request):
         err = await engine.unshare(int(request.match_info["id"]))
         return bad(err) if err else ok()
@@ -518,6 +525,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         web.post("/api/setup", setup_create),
         web.post("/api/share", share_create),
         web.post("/api/share/preview", share_preview),
+        web.post("/api/share/{id:\\d+}/stats", share_stats),
         web.post("/api/share/{id:\\d+}/remove", share_remove),
         web.delete("/api/share/{id:\\d+}", share_delete),
         web.delete("/api/setup/{u}", setup_cancel),

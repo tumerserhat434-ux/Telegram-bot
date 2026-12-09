@@ -839,7 +839,7 @@ function renderSources() {
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
 }
 
-const shSel = new Set();
+const shSel = new Set(), shOpen = new Set();
 function renderShare() {
   const names = S.ig_accounts.map(a => a.username);
   [...shSel].forEach(n => { if (!names.includes(n)) shSel.delete(n); });
@@ -850,10 +850,29 @@ function renderShare() {
   const ST = { pending: ["wait", "Sırada"], done: ["ok", "Paylaşıldı"], failed: ["err", "Hata"], deleted: ["", "Silindi"] };
   const list = (S.shares || []).map(r => {
     const [cls, lbl] = ST[r.status] || ST.pending;
-    return `<div class="item">
+    const st = r.stats, open = shOpen.has(r.id);
+    let statLine = "", more = "";
+    if (r.status === "done") {
+      if (!st) statLine = `<div class="desc" style="margin-top:4px">📊 istatistik yükleniyor…</div>`;
+      else if (st.error) statLine = `<div class="desc" style="margin-top:4px;color:var(--danger)">📊 ${esc(st.error)}</div>`;
+      else {
+        const n = v => v == null ? "—" : v;
+        const parts = r.kind === "story"
+          ? [`👁 <b>${n(st.views)}</b> izlenme`, `🔗 <b>${st.link_clicks == null ? "—" : st.link_clicks}</b> bağlantı tıklaması`]
+          : [`❤️ <b>${n(st.likes)}</b>`, `💬 <b>${n(st.comments)}</b>`].concat(st.views != null ? [`👁 <b>${st.views}</b>`] : []);
+        statLine = `<div class="desc" style="margin-top:4px;white-space:normal">${parts.join(" · ")}${r.stats_ago != null ? ` · <span style="opacity:.7">${ago(r.stats_ago)} yenilendi</span>` : ""}</div>`;
+        if (open && r.kind === "story") {
+          more = `<div class="desc" style="margin-top:6px;white-space:normal;font-size:12.5px">` +
+            (st.link_clicks == null ? `🔗 Bağlantı tıklamasını Instagram sadece <b>profesyonel hesaplarda</b> (işletme / içerik üreticisi) gösteriyor.<br>` : "") +
+            (st.viewers && st.viewers.length ? `İzleyenler: ${st.viewers.map(v => "@" + esc(v)).join(", ")}${st.views > st.viewers.length ? " …" : ""}` : "Henüz izleyen yok") +
+            (r.expired ? `<br>Hikaye 24 saati doldurdu; izleyenler 48 saate kadar görülebilir.` : "") + `</div>`;
+        }
+      }
+    }
+    return `<div class="item" ${r.status === "done" ? `data-shareopen="${r.id}" style="cursor:pointer"` : ""}>
       <div class="avatar"><span>${r.kind === "post" ? "📸" : "📖"}</span></div>
       <div class="meta" style="flex:1;min-width:0"><div class="name">@${esc(r.username)} · ${r.kind === "post" ? "gönderi" : "hikaye"}</div>
-        <div class="desc" style="white-space:normal;overflow:visible"><span class="tag ${cls}">${lbl}</span>${ago(r.age)}${r.link ? " · 🔗" : ""}${r.status === "failed" && r.result ? `<br><span style="color:var(--danger)">${esc(r.result)}</span>` : ""}</div></div>
+        <div class="desc" style="white-space:normal;overflow:visible"><span class="tag ${cls}">${lbl}</span>${ago(r.age)}${r.link ? " · 🔗" : ""}${r.status === "failed" && r.result ? `<br><span style="color:var(--danger)">${esc(r.result)}</span>` : ""}</div>${statLine}${more}</div>
       ${r.status === "done" && r.result ? `<button class="open" data-url="${esc(r.result)}" style="margin:0">${icon("ext")}Aç</button>` : ""}
       ${r.status === "done" ? `<button class="iconbtn del" data-unshare="${r.id}" data-kind="${r.kind}" data-u="${esc(r.username)}" aria-label="Instagram'dan sil">${icon("trash")}</button>`
         : `<button class="iconbtn del" data-delshare="${r.id}" aria-label="Listeden sil">${icon("trash")}</button>`}
@@ -1088,7 +1107,7 @@ $("#cClear").onclick = async () => {
 };
 
 document.addEventListener("click", async e => {
-  const b = e.target.closest("button, [data-card]"); if (!b) return;
+  const b = e.target.closest("button, [data-card], [data-shareopen]"); if (!b) return;
   const d = b.dataset, enc = encodeURIComponent;
   if (d.igtoggle) {
     e.stopPropagation();
@@ -1107,6 +1126,12 @@ document.addEventListener("click", async e => {
     const names = S.ig_accounts.map(a => a.username);
     if (shSel.size === names.length) shSel.clear(); else names.forEach(n => shSel.add(n));
     haptic("soft"); renderShare();
+  } else if (d.shareopen) {
+    const id = +d.shareopen;
+    haptic("soft");
+    if (shOpen.has(id)) shOpen.delete(id);
+    else { shOpen.add(id); post(`/api/share/${id}/stats`, {}).catch(() => {}); setTimeout(load, 4000); }
+    renderShare();
   } else if (d.unshare) {
     const what = d.kind === "post" ? "gönderisi" : "hikayesi";
     if (await confirmBox(`@${d.u} ${what} Instagram'dan silinsin mi?`))

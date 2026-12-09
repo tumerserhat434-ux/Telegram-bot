@@ -100,6 +100,39 @@ def _find_request_count(obj, depth=0):
     return None
 
 
+def _first_int(obj: dict, keys) -> Optional[int]:
+    for k in keys:
+        v = obj.get(k) if isinstance(obj, dict) else None
+        if isinstance(v, int) and not isinstance(v, bool):
+            return v
+    return None
+
+
+def _find_link_clicks(obj, depth=0) -> Optional[int]:
+    """Cevapta bağlantı tıklaması sayısını arar (alan adı 'link' ve 'tap'/'click' içerir)."""
+    if depth > 7:
+        return None
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            kl = str(k).lower()
+            if ("link" in kl and ("tap" in kl or "click" in kl)) and isinstance(v, int) and not isinstance(v, bool):
+                return v
+            if kl in ("link_clicks", "website_clicks", "sticker_taps") and isinstance(v, dict):
+                n = _first_int(v, ("value", "count", "total"))
+                if n is not None:
+                    return n
+        for v in obj.values():
+            r = _find_link_clicks(v, depth + 1)
+            if r is not None:
+                return r
+    elif isinstance(obj, list):
+        for v in obj[:50]:
+            r = _find_link_clicks(v, depth + 1)
+            if r is not None:
+                return r
+    return None
+
+
 def raw_media(item: dict) -> Optional[dict]:
     """Instagram'ın ham medya kaydından ihtiyacımız olan alanları çıkarır."""
     try:
@@ -366,6 +399,40 @@ class Insta:
             links = [StoryLink(webUri=link, **box)]
         m = self._call(self.cl.photo_upload_to_story, Path(path), "", links=links)
         return str(getattr(m, "pk", "") or "")
+
+    def story_stats(self, story_pk: str) -> dict:
+        """Hikaye istatistikleri: izlenme, izleyenlerden birkaçı ve (profesyonel hesapta) bağlantı tıklaması."""
+        out: dict = {"views": None, "link_clicks": None, "viewers": []}
+        res = self._call(self.cl.private_request, f"media/{story_pk}/list_reel_media_viewer/",
+                         params={"supported_capabilities_new": "[]"})
+        out["views"] = _first_int(res, ("total_viewer_count", "user_count", "viewer_count"))
+        out["viewers"] = [(v.get("user") or v).get("username", "") for v in (res.get("viewers") or [])[:30]]
+        out["viewers"] = [u for u in out["viewers"] if u]
+        out["link_clicks"] = _find_link_clicks(res)
+        if out["views"] is None or out["link_clicks"] is None:
+            try:
+                info = self._call(self.cl.private_request, f"media/{story_pk}/info/")
+                item = (info.get("items") or [{}])[0]
+                if out["views"] is None:
+                    out["views"] = _first_int(item, ("total_viewer_count", "viewer_count"))
+                if out["link_clicks"] is None:
+                    out["link_clicks"] = _find_link_clicks(item)
+            except Exception as e:  # noqa: BLE001
+                log.info("@%s hikaye bilgisi okunamadı: %s", self.username, e)
+        if out["link_clicks"] is None:
+            try:   # sadece profesyonel (işletme/içerik üretici) hesaplarda çalışır
+                out["link_clicks"] = _find_link_clicks(self._call(self.cl.insights_media, story_pk))
+                if out["link_clicks"] is None:
+                    out["link_clicks"] = 0
+            except Exception:  # noqa: BLE001
+                out["link_clicks"] = None
+        return out
+
+    def post_stats(self, media_pk: str) -> dict:
+        info = self._call(self.cl.private_request, f"media/{media_pk}/info/")
+        item = (info.get("items") or [{}])[0]
+        return {"likes": _first_int(item, ("like_count",)), "comments": _first_int(item, ("comment_count",)),
+                "views": _first_int(item, ("view_count", "play_count", "ig_play_count"))}
 
     def delete_story(self, story_pk: str) -> bool:
         return bool(self._call(self.cl.story_delete, str(story_pk)))
