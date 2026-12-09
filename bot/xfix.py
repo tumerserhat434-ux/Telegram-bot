@@ -269,3 +269,77 @@ def _generate(self, method, path, *a, **k):
 
 _tr.ClientTransaction.init = _init
 _tr.ClientTransaction.generate_transaction_id = _generate
+
+
+# ---------------------------------------------------------------------------
+# X'in yeni kullanıcı verisi biçimi: bazı alanlar 'legacy' dışına taşındı
+# (core.name, avatar.image_url, location.location, privacy.protected ...)
+# ve bazıları hiç gelmiyor (entities.description.urls gibi). twikit 2.3.3 bunu
+# bilmediği için KeyError veriyor; veriyi twikit'in beklediği biçime getiriyoruz.
+from twikit import user as _tw_user  # noqa: E402
+
+_LEGACY_DEFAULTS = {
+    "created_at": "", "name": "", "screen_name": "", "profile_image_url_https": "",
+    "location": "", "description": "", "pinned_tweet_ids_str": [], "verified": False,
+    "possibly_sensitive": False, "can_dm": False, "can_media_tag": False,
+    "want_retweets": False, "default_profile": False, "default_profile_image": False,
+    "has_custom_timelines": False, "followers_count": 0, "fast_followers_count": 0,
+    "normal_followers_count": 0, "friends_count": 0, "favourites_count": 0,
+    "listed_count": 0, "media_count": 0, "statuses_count": 0, "is_translator": False,
+    "translator_type": "none", "withheld_in_countries": [],
+}
+
+
+def normalize_user(data: dict) -> dict:
+    if not isinstance(data, dict):
+        return data
+    data = dict(data)
+    legacy = dict(data.get("legacy") or {})
+    core = data.get("core") or {}
+    for k in ("created_at", "name", "screen_name"):
+        if not legacy.get(k) and core.get(k):
+            legacy[k] = core[k]
+    av = (data.get("avatar") or {}).get("image_url")
+    if av and not legacy.get("profile_image_url_https"):
+        legacy["profile_image_url_https"] = av
+    loc = data.get("location")
+    if isinstance(loc, dict) and not legacy.get("location"):
+        legacy["location"] = loc.get("location", "")
+    if "protected" not in legacy and isinstance(data.get("privacy"), dict):
+        legacy["protected"] = bool(data["privacy"].get("protected"))
+    if "verified" not in legacy and isinstance(data.get("verification"), dict):
+        legacy["verified"] = bool(data["verification"].get("verified"))
+    if "can_dm" not in legacy and isinstance(data.get("dm_permissions"), dict):
+        legacy["can_dm"] = bool(data["dm_permissions"].get("can_dm"))
+    if "can_media_tag" not in legacy and isinstance(data.get("media_permissions"), dict):
+        legacy["can_media_tag"] = bool(data["media_permissions"].get("can_media_tag"))
+    for k, v in _LEGACY_DEFAULTS.items():
+        if legacy.get(k) is None:
+            legacy[k] = list(v) if isinstance(v, list) else v
+    ent = dict(legacy.get("entities") or {})
+    desc = dict(ent.get("description") or {})
+    desc.setdefault("urls", [])
+    ent["description"] = desc
+    if not isinstance(ent.get("url"), dict):
+        ent.pop("url", None)
+    legacy["entities"] = ent
+    data["legacy"] = legacy
+    data.setdefault("rest_id", data.get("id", ""))
+    data.setdefault("is_blue_verified", False)
+    return data
+
+
+_orig_user_init = _tw_user.User.__init__
+
+
+def _user_init(self, client, data):
+    _orig_user_init(self, client, normalize_user(data))
+
+
+_tw_user.User.__init__ = _user_init
+try:
+    from twikit.guest import user as _tw_guser
+    _orig_guser_init = _tw_guser.User.__init__
+    _tw_guser.User.__init__ = lambda self, client, data: _orig_guser_init(self, client, normalize_user(data))
+except Exception:  # pragma: no cover
+    pass
