@@ -37,14 +37,17 @@ DEFAULTS = {
 LIMIT_PAUSE = 60 * 60          # Instagram kısıtlarsa hesap bu kadar dinlenir
 FOLLOW_REFRESH = 12 * 3600     # takip listesi bu sıklıkla yenilenir
 SOURCE_REFRESH = 12 * 3600     # kaynak profillerin takip listesi bu sıklıkla yenilenir
-SHARED_SKIP = 3 * 60           # bir kişiyi başka hesap az önce kontrol ettiyse atla
+SHARED_SKIP = 3 * 60
+COMMENT_FAIL_PAUSE = 3          # bir hesap art arda bu kadar yorumda hata alırsa 1 saat dinlenir
+TARGET_FAIL_SKIP = 2            # bir kişinin 24 saatte bu kadar postuna yorum atılamazsa o kişi atlanır           # bir kişiyi başka hesap az önce kontrol ettiyse atla
 MAX_SLOW = 8.0
 REQUESTS_EVERY = 10 * 60       # gelen takip istekleri bu sıklıkla sayılır                 # kısıt gelince tarama en fazla bu kat yavaşlar
 
 
 def _limited(e: Exception) -> bool:
     s = str(e).lower()
-    return isinstance(e, (PleaseWaitFewMinutes, FeedbackRequired)) or "429" in s or "please wait" in s
+    return (isinstance(e, (PleaseWaitFewMinutes, FeedbackRequired)) or "429" in s or "please wait" in s
+            or "been limited" in s or "feedback_required" in s or "we restrict certain" in s)
 
 
 def _short(e: Exception) -> str:
@@ -99,6 +102,7 @@ class Worker:
         self.scanning = False
         self.last_pass_at = 0.0
         self.force_follows = False
+        self.comment_fails = 0              # art arda başarısız yorum sayısı
 
     @property
     def ready(self) -> bool:
@@ -121,6 +125,7 @@ class Engine:
         self._tasks: set[asyncio.Task] = set()
         self._warned_empty = False
         self._sources_wake = asyncio.Event()
+        self.post_tried: dict[str, set[str]] = {}   # post -> hata alan hesaplar
         self._source_retry: dict[str, float] = {}
         if not db.get("mig_q60"):          # kuyruk süresi 2 saatten 1 saate indirildi
             db.set("queue_max_min", 60)
@@ -758,6 +763,8 @@ class Engine:
     async def dispatch(self):
         self.db.expire_posts(self.setting("queue_max_min") * 60)
         pending = self.db.pending_posts()
+        live = {p["media_pk"] for p in pending}
+        self.post_tried = {k: v for k, v in self.post_tried.items() if k in live}
         if not pending:
             return
         if not self.db.comments():
@@ -779,6 +786,10 @@ class Engine:
             done = self.db.target_count_since(p["target_pk"], 3600) + inflight.get(p["target_pk"], 0)
             if done >= per_target:
                 continue
+            if self.db.target_failed_since(p["target_pk"], 86400) >= TARGET_FAIL_SKIP:
+                self.db.finish_post(p["media_pk"], "skipped",
+                                    error="Bu kişinin postlarına yorum atılamıyor (yorumları kısıtlı olabilir)")
+                continue
             target = self.db.target(p["target_pk"])
             if target and target["is_private"] == 0:
                 # gizli olmayan profil: takip etmeyen hesaplar da yorum atabilir
@@ -788,6 +799,10 @@ class Engine:
                              if u in self.workers and self.workers[u].active]
             if not followers:
                 self.db.finish_post(p["media_pk"], "skipped", error="Takip eden aktif hesap yok")
+                continue
+            tried = self.post_tried.get(p["media_pk"], set())
+            followers = [u for u in followers if u not in tried]
+            if not followers:
                 continue
             for u in self.rotation(followers, target["last_commenter"] if target else None):
                 w = self.workers[u]
@@ -826,12 +841,32 @@ class Engine:
                     return
                 log.warning("@%s yorum hatası (%s): %s", w.username, p["code"], e)
                 w.next_comment_at = time.time() + 120
-                if self.db.post_attempt(pk) >= 2:
+                w.comment_fails += 1
+                tried = self.post_tried.setdefault(pk, set())
+                tried.add(w.username)
+                # başka bir hesap denesin; iki farklı hesap da atamazsa sorun posttadır, post düşer
+                if len(tried) >= 2 or self.db.post_attempt(pk) >= 3:
                     self.db.finish_post(pk, "failed", w.username, _short(e))
-                    await self.notify(f"⚠️ @{p['target']} postuna yorum atılamadı: {_short(e)}\n{link}")
+                    self.post_tried.pop(pk, None)
+                    if len(tried) >= 2:   # hesapların suçu değil: art arda hata sayısına yazma
+                        for u in tried:
+                            if u in self.workers:
+                                self.workers[u].comment_fails = max(0, self.workers[u].comment_fails - 1)
+                    who = ", ".join(f"@{u}" for u in sorted(tried))
+                    await self.notify(f"⚠️ @{p['target']} postuna yorum atılamadı ({who} denedi): "
+                                      f"{_short(e)[:120]}\n{link}")
+                if w.comment_fails >= COMMENT_FAIL_PAUSE:
+                    w.comment_fails = 0
+                    w.paused_until = time.time() + LIMIT_PAUSE
+                    w.last_error = "Yorumlar art arda reddedildi, 1 saat mola"
+                    await self.notify(
+                        f"🛑 @{w.username} art arda {COMMENT_FAIL_PAUSE} yorumda hata aldı "
+                        f"({_short(e)[:80]}). Instagram yorum engeli koymuş olabilir; hesap 1 saat dinlenecek.")
                 return
             self.db.log_comment(pk, p["target_pk"], p["target"], p["code"], text, w.username)
             self.db.finish_post(pk, "done", w.username)
+            w.comment_fails = 0
+            self.post_tried.pop(pk, None)
             self.db.update_target(p["target_pk"], last_commenter=w.username)
             limit = max(1, self.setting("hourly_limit"))
             w.next_comment_at = time.time() + (3600 / limit) * random.uniform(0.75, 1.25)

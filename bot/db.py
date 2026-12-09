@@ -292,6 +292,11 @@ class DB:
         self._q("UPDATE posts SET attempts=attempts+1 WHERE media_pk=?", (media_pk,))
         return self._q("SELECT attempts FROM posts WHERE media_pk=?", (media_pk,), one=True)["attempts"]
 
+    def target_failed_since(self, target_pk, since_sec: int) -> int:
+        cutoff = int(time.time()) - since_sec
+        return self._q("SELECT COUNT(*) c FROM posts WHERE target_pk=? AND status='failed' AND found_at>=?",
+                       (target_pk, cutoff), one=True)["c"]
+
     def post_counts(self, since_sec: int) -> dict[str, int]:
         cutoff = int(time.time()) - since_sec
         return {r["status"]: r["c"] for r in
