@@ -129,7 +129,8 @@ async def _visible(page, selector):
     return None
 
 
-async def login(user: str, email: str | None, password: str, totp: str | None, proxy: str | None, ask) -> dict:
+async def login(user: str, email: str | None, password: str, totp: str | None, proxy: str | None, ask,
+                profile_dir: Path | None = None) -> dict:
     """Başarılıysa x.com çerezlerini {ad: değer} olarak döner."""
     from playwright.async_api import async_playwright
 
@@ -139,16 +140,26 @@ async def login(user: str, email: str | None, password: str, totp: str | None, p
         exe = os.getenv("XBOT_CHROMIUM") or None
         opts = dict(headless=True, proxy=_proxy_arg(proxy), executable_path=exe,
                     args=["--disable-blink-features=AutomationControlled", "--no-sandbox"])
-        try:   # yeni headless kipi (tam Chromium): tespit edilmesi daha zor
-            browser = await pw.chromium.launch(channel=None if exe else "chromium", **opts)
-        except Exception:  # noqa: BLE001
-            browser = await pw.chromium.launch(**opts)
+        ctx_opts = dict(locale="tr-TR", timezone_id="Europe/Istanbul", user_agent=UA,
+                        viewport={"width": 1280, "height": 860})
+        channel = None if exe else "chromium"   # yeni headless kipi (tam Chromium): tespit edilmesi daha zor
+        if profile_dir:
+            # Kalıcı profil: X her denemede AYNI cihazı görür (çerezler, depolama korunur)
+            profile_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                browser = await pw.chromium.launch_persistent_context(str(profile_dir), channel=channel, **opts, **ctx_opts)
+            except Exception:  # noqa: BLE001
+                browser = await pw.chromium.launch_persistent_context(str(profile_dir), **opts, **ctx_opts)
+        else:
+            try:
+                browser = await pw.chromium.launch(channel=channel, **opts)
+            except Exception:  # noqa: BLE001
+                browser = await pw.chromium.launch(**opts)
         _events.clear()
         try:
-            ctx = await browser.new_context(locale="tr-TR", timezone_id="Europe/Istanbul", user_agent=UA,
-                                            viewport={"width": 1280, "height": 860})
+            ctx = browser if profile_dir else await browser.new_context(**ctx_opts)
             await ctx.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
-            page = await ctx.new_page()
+            page = ctx.pages[0] if profile_dir and ctx.pages else await ctx.new_page()
             page.on("console", lambda m: m.type in ("error", "warning") and _events.append(f"konsol {m.type}: {m.text[:200]}"))
             page.on("pageerror", lambda e: _events.append(f"JS hatası: {str(e)[:200]}"))
             page.on("requestfailed", lambda r: _events.append(f"istek başarısız: {r.url[:120]} ({r.failure})"))

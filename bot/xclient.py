@@ -210,9 +210,11 @@ class XAccount:
             pass
 
     def logout(self):
+        import shutil
         self.codes.cancel()
         self.forget_session()
         self.db.delete_prefix(f"acc{self.id}.")
+        shutil.rmtree(self.cookies_path.parent.parent / "browser" / str(self.id), ignore_errors=True)
 
     # ---------- giriş ----------
     def _new_client(self) -> Client:
@@ -268,8 +270,9 @@ class XAccount:
                 try:
                     if browser_login.available():
                         try:
-                            cookies = await browser_login.login(user, email, password, totp, self.proxy() or None,
-                                                                self._ask_raw)
+                            cookies = await browser_login.login(
+                                user, email, password, totp, self.proxy() or None, self._ask_raw,
+                                profile_dir=self.cookies_path.parent.parent / "browser" / str(self.id))
                         except browser_login.BrowserLoginError as e:
                             if "şifre yanlış" in str(e):
                                 raise LoginError(str(e)) from e
