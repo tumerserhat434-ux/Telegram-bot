@@ -11,7 +11,8 @@ from twikit.errors import Forbidden, TooManyRequests
 
 from .analysis import CHECKPOINTS, Model
 from .utils import TZ, local
-from .xclient import AccountLocked, AccountSuspended, LoginError, Unauthorized, explain
+from .accounts import FATAL
+from .xclient import explain
 
 log = logging.getLogger(__name__)
 
@@ -24,7 +25,6 @@ DEFAULTS = {
 }
 LOCK_AHEAD = 20 * 60       # 20 dk içinde atılacak tweetin saati artık değişmez
 MAX_IMAGES = 4
-FATAL = (AccountLocked, AccountSuspended, Unauthorized, LoginError)
 
 
 def fmt_when(ts: float) -> str:
@@ -35,17 +35,16 @@ def fmt_when(ts: float) -> str:
 
 
 class Planner:
-    def __init__(self, db, engine, media_dir: Path, notify):
+    def __init__(self, db, manager, media_dir: Path, notify):
         self.db = db
-        self.engine = engine
-        self.x = engine.x
+        self.manager = manager
         self.media_dir = media_dir
         self.notify = notify
         media_dir.mkdir(parents=True, exist_ok=True)
         self.posting: int | None = None
         self._wake = asyncio.Event()
         self._last_plan = 0.0
-        self._model: Model | None = None
+        manager.listeners.append(lambda acc: self._wake.set())
 
     def setting(self, key) -> int:
         try:
@@ -81,12 +80,17 @@ class Planner:
         return bool(row)
 
     # ---------- plan ----------
-    def model(self) -> Model:
-        return Model(self.db.posted_posts(), self.db.all_metrics())
+    def model(self, account_id) -> Model:
+        return Model(self.db.posted_posts(account_id=account_id), self.db.all_metrics())
 
     def replan(self):
+        for acc in self.manager.all():
+            self.replan_account(acc.id)
+
+    def replan_account(self, aid: int):
+        """Her hesabın sırası ayrı planlanır (günlük sayı, aralık ve saat analizi hesap başına)."""
         now = time.time()
-        queue = [p for p in self.db.queued_posts() if p["status"] == "queued"]
+        queue = [p for p in self.db.queued_posts(aid) if p["status"] == "queued"]
         fixed, auto = [], []
         for p in queue:
             if p["manual_at"]:
@@ -99,11 +103,11 @@ class Planner:
                 auto.append(p)
         if not auto:
             return
-        model = self.model()
+        model = self.model(aid)
         ppd = self.setting("posts_per_day")
         gap = self.setting("post_gap_h")
         quiet = (self.setting("quiet_start"), self.setting("quiet_end"))
-        posted = [p["posted_at"] for p in self.db.posted_posts(200) if p["posted_at"] and p["posted_at"] > now - 2 * 86400]
+        posted = [p["posted_at"] for p in self.db.posted_posts(200, aid) if p["posted_at"] and p["posted_at"] > now - 2 * 86400]
         taken_ts = posted + fixed
         assigned: list[tuple[int, float, bool]] = []
         day = datetime.now(TZ).date()
@@ -144,14 +148,12 @@ class Planner:
             except asyncio.TimeoutError:
                 pass
 
-    def can_post(self) -> bool:
-        return bool(self.setting("post_running")) and self.x.logged_in and time.time() >= self.engine.paused_until
-
     async def _post_due(self):
-        if not self.can_post():
+        if not self.setting("post_running"):
             return
         now = time.time()
-        due = [p for p in self.db.queued_posts() if p["status"] == "queued" and p["scheduled_at"] and p["scheduled_at"] <= now]
+        due = [p for p in self.db.queued_posts() if p["status"] == "queued" and p["scheduled_at"] and p["scheduled_at"] <= now
+               and (acc := self.manager.get(p["account_id"])) is not None and acc.ready]
         if not due:
             return
         p = min(due, key=lambda r: r["scheduled_at"])
@@ -164,6 +166,9 @@ class Planner:
 
     async def post(self, p):
         pid = p["id"]
+        acc = self.manager.get(p["account_id"])
+        if acc is None or not acc.x.logged_in:
+            return
         self.posting = pid
         self.db.update_post(pid, status="posting")
         text = (p["text"] or "").strip()
@@ -171,24 +176,24 @@ class Planner:
             text = (text + "\n" + p["link"]).strip()
         try:
             images = [(self.media_dir / Path(n).name).read_bytes() for n in filter(None, p["images"].split(","))]
-            tid = await self.x.post_tweet(text, images)
+            tid = await acc.x.post_tweet(text, images)
             now = time.time()
             self.db.update_post(pid, status="posted", posted_at=now, tweet_id=tid, error=None)
-            link = f"https://x.com/{self.x.me['username']}/status/{tid}" if tid else ""
-            await self.notify(f"📤 Planlı tweet atıldı{' 🧪 (deneme saati)' if p['explore'] else ''}\n“{text[:200]}”\n{link}")
+            link = f"https://x.com/{acc.x.me['username']}/status/{tid}" if tid else ""
+            await acc.notify(f"📤 Planlı tweet atıldı{' 🧪 (deneme saati)' if p['explore'] else ''}\n“{text[:200]}”\n{link}")
         except TooManyRequests as e:
             self.db.update_post(pid, status="queued", scheduled_at=time.time() + 15 * 60)
-            await self.engine.rate_limited(e, "tweet")
+            await acc.rate_limited(e, "tweet")
         except FATAL as e:
             self.db.update_post(pid, status="queued", scheduled_at=time.time() + 15 * 60)
-            await self.engine.handle_fatal(e)
+            await acc.handle_fatal(e)
         except Exception as e:  # noqa: BLE001
             log.exception("Tweet atılamadı")
             msg = explain(e)
             if isinstance(e, Forbidden) and "226" in str(e):
-                await self.engine.pause(6 * 3600, msg)
+                await acc.pause(6 * 3600, msg)
             self.db.update_post(pid, status="failed", error=msg[:300])
-            await self.notify(f"⚠️ Planlı tweet atılamadı: {msg[:200]}\n“{text[:120]}”\nPanelden tekrar sıraya alabilirsin.")
+            await acc.notify(f"⚠️ Planlı tweet atılamadı: {msg[:200]}\n“{text[:120]}”\nPanelden tekrar sıraya alabilirsin.")
         finally:
             self.posting = None
             self.wake()
@@ -196,11 +201,10 @@ class Planner:
     async def metrics_loop(self):
         while True:
             await asyncio.sleep(5 * 60)
-            if not self.x.logged_in or time.time() < self.engine.paused_until:
-                continue
             now = time.time()
-            for p in self.db.posted_posts(60):
-                if not p["tweet_id"] or not p["posted_at"] or now - p["posted_at"] > 55 * 3600:
+            for p in self.db.posted_posts(300):
+                acc = self.manager.get(p["account_id"])
+                if not p["tweet_id"] or not p["posted_at"] or now - p["posted_at"] > 55 * 3600 or not (acc and acc.ready):
                     continue
                 have = self.db.metrics_of(p["id"])
                 for cp in CHECKPOINTS:
@@ -208,7 +212,7 @@ class Planner:
                     if cp in have or now < due or now > due + 6 * 3600:
                         continue
                     try:
-                        m = await self.x.tweet_metrics(p["tweet_id"])
+                        m = await acc.x.tweet_metrics(p["tweet_id"])
                     except TooManyRequests:
                         break
                     except Exception as e:  # noqa: BLE001
@@ -216,7 +220,7 @@ class Planner:
                         break
                     self.db.save_metrics(p["id"], cp, m)
                     if cp == 24:
-                        await self.notify(f"📊 24 saat sonucu: 👁 {m['views']} · ❤️ {m['likes']} · 💬 {m['replies']} · "
+                        await acc.notify(f"📊 24 saat sonucu: 👁 {m['views']} · ❤️ {m['likes']} · 💬 {m['replies']} · "
                                           f"🔁 {m['retweets']}\n“{(p['text'] or '')[:80]}”")
                     await asyncio.sleep(3)
                     break

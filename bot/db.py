@@ -6,7 +6,8 @@ Tablolar:
   tweets    bulunan yeni tweetler ve onlara atılan yanıtlar
   posts     planlanan / paylaşılan kendi tweetlerimiz
   metrics   paylaşılan tweetlerin 1/3/6/24/48. saat istatistikleri
-  settings  ayarlar ve X hesabı bilgileri
+  accounts  X hesapları (her birinin proxy'si); giriş bilgileri settings'te `acc{id}.` önekiyle
+  settings  ayarlar
 """
 import sqlite3
 import threading
@@ -72,12 +73,65 @@ class DB:
                     measured_at REAL,
                     PRIMARY KEY (post_id, checkpoint)
                 );
+                CREATE TABLE IF NOT EXISTS accounts (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    proxy      TEXT DEFAULT '',
+                    active     INTEGER DEFAULT 1,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
                 CREATE TABLE IF NOT EXISTS settings (
                     key   TEXT PRIMARY KEY,
                     value TEXT
                 );
                 """
             )
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(posts)")}
+            if "account_id" not in cols:
+                self._conn.execute("ALTER TABLE posts ADD COLUMN account_id INTEGER")
+
+    def migrate_single_account(self, data_dir: Path):
+        """Tek hesaplı sürümden geçiş: eski hesap 1 numaralı hesap olur (bir kere çalışır)."""
+        if self.get("migrated_multi"):
+            return
+        if self.get("x_method") and not self.accounts():
+            aid = self.add_account(self.get("proxy", "") or "")
+            for k in ("x_method", "x_user", "x_email", "x_password", "x_totp", "x_auth_token", "x_ct0"):
+                v = self.get(k)
+                if v is not None:
+                    self.set(f"acc{aid}.{k}", v)
+                    self.delete(k)
+            old = data_dir / "x_cookies.json"
+            if old.exists():
+                (data_dir / "sessions").mkdir(parents=True, exist_ok=True)
+                old.rename(data_dir / "sessions" / f"{aid}.json")
+            self._q("UPDATE posts SET account_id=? WHERE account_id IS NULL", (aid,))
+            self.set("reply_account", aid)
+        self.set("migrated_multi", 1)
+
+    # ---------- X hesapları ----------
+    def add_account(self, proxy: str = "") -> int:
+        with self._lock, self._conn:
+            return self._conn.execute("INSERT INTO accounts(proxy) VALUES (?)", (proxy or "",)).lastrowid
+
+    def accounts(self):
+        return self._q("SELECT * FROM accounts ORDER BY id")
+
+    def account(self, aid):
+        return self._q("SELECT * FROM accounts WHERE id=?", (aid,), one=True)
+
+    def update_account(self, aid, **fields):
+        cols = ", ".join(f"{k}=?" for k in fields)
+        self._q(f"UPDATE accounts SET {cols} WHERE id=?", (*fields.values(), aid))
+
+    def remove_account(self, aid):
+        self._q("DELETE FROM accounts WHERE id=?", (aid,))
+        self.delete_prefix(f"acc{aid}.")
+        rows = self._q("SELECT images FROM posts WHERE account_id=? AND status IN ('queued','failed')", (aid,))
+        self._q("DELETE FROM posts WHERE account_id=? AND status IN ('queued','failed')", (aid,))
+        return [r["images"] for r in rows]
+
+    def delete_prefix(self, prefix: str):
+        self._q("DELETE FROM settings WHERE substr(key, 1, ?)=?", (len(prefix), prefix))
 
     def _q(self, sql, args=(), one=False):
         with self._lock, self._conn:
@@ -175,26 +229,33 @@ class DB:
         return self._q("SELECT * FROM tweets ORDER BY found_at DESC, tweet_id DESC LIMIT ?", (limit,))
 
     # ---------- planlı tweetler ----------
-    def add_post(self, text, link, images, manual_at=None) -> int:
+    def add_post(self, account_id, text, link, images, manual_at=None) -> int:
         row = self._q("SELECT COALESCE(MAX(sort), 0) + 1 s FROM posts", one=True)
         with self._lock, self._conn:
             cur = self._conn.execute(
-                "INSERT INTO posts(text, link, images, sort, manual_at) VALUES (?,?,?,?,?)",
-                (text, link or "", ",".join(images), row["s"], manual_at))
+                "INSERT INTO posts(account_id, text, link, images, sort, manual_at) VALUES (?,?,?,?,?,?)",
+                (account_id, text, link or "", ",".join(images), row["s"], manual_at))
             return cur.lastrowid
 
     def post(self, pid):
         return self._q("SELECT * FROM posts WHERE id=?", (pid,), one=True)
 
-    def queued_posts(self):
-        return self._q("SELECT * FROM posts WHERE status IN ('queued','posting') ORDER BY sort")
+    @staticmethod
+    def _acc_filter(account_id):
+        return (" AND account_id=?", (account_id,)) if account_id is not None else ("", ())
 
-    def posted_posts(self, limit=None):
-        sql = "SELECT * FROM posts WHERE status='posted' ORDER BY posted_at DESC"
-        return self._q(sql + (" LIMIT ?" if limit else ""), (limit,) if limit else ())
+    def queued_posts(self, account_id=None):
+        f, a = self._acc_filter(account_id)
+        return self._q(f"SELECT * FROM posts WHERE status IN ('queued','posting'){f} ORDER BY sort", a)
 
-    def failed_posts(self, limit=10):
-        return self._q("SELECT * FROM posts WHERE status='failed' ORDER BY id DESC LIMIT ?", (limit,))
+    def posted_posts(self, limit=None, account_id=None):
+        f, a = self._acc_filter(account_id)
+        sql = f"SELECT * FROM posts WHERE status='posted'{f} ORDER BY posted_at DESC"
+        return self._q(sql + (" LIMIT ?" if limit else ""), a + ((limit,) if limit else ()))
+
+    def failed_posts(self, limit=10, account_id=None):
+        f, a = self._acc_filter(account_id)
+        return self._q(f"SELECT * FROM posts WHERE status='failed'{f} ORDER BY id DESC LIMIT ?", a + (limit,))
 
     def update_post(self, pid, **fields):
         cols = ", ".join(f"{k}=?" for k in fields)

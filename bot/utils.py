@@ -43,7 +43,7 @@ def mask_proxy(p: str) -> str:
         return ""
     from urllib.parse import urlsplit
     try:
-        u = urlsplit(p)
+        u = urlsplit(normalize_proxy(p))
         return f"{u.hostname}:{u.port}" if u.hostname else "?"
     except ValueError:
         return "?"

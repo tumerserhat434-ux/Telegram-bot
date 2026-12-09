@@ -128,7 +128,10 @@ def explain(e: Exception) -> str:
 
 
 class XAccount:
-    def __init__(self, db, vault, cookies_path: Path, notify=None):
+    """Tek bir X hesabı. Ayarları settings tablosunda `acc{id}.` önekiyle, proxy'si accounts tablosunda durur."""
+
+    def __init__(self, acc_id: int, db, vault, cookies_path: Path, notify=None):
+        self.id = acc_id
         self.notify = notify          # async def notify(text)
         self.codes = CodeBox()
         self.db = db
@@ -139,36 +142,51 @@ class XAccount:
         self.lock = asyncio.Lock()
 
     # ---------- ayarlar ----------
+    def get(self, key, default=""):
+        return self.db.get(f"acc{self.id}.{key}", default)
+
+    def set(self, key, value):
+        self.db.set(f"acc{self.id}.{key}", value)
+
     @property
     def configured(self) -> bool:
-        m = self.db.get("x_method")
+        m = self.get("x_method")
         if m == "cookie":
-            return bool(self.db.get("x_auth_token"))
+            return bool(self.get("x_auth_token"))
         if m == "password":
-            return bool(self.db.get("x_user") and self.db.get("x_password"))
+            return bool(self.get("x_user") and self.get("x_password"))
         return self.cookies_path.exists()
+
+    @property
+    def label(self) -> str:
+        """Bildirimlerde görünen ad: bağlıysa @kullanıcı, değilse son bilinen ad."""
+        if self.me:
+            return "@" + self.me["username"]
+        u = self.get("last_username") or self.get("x_user")
+        return "@" + u if u else f"Hesap #{self.id}"
 
     @property
     def logged_in(self) -> bool:
         return self.me is not None
 
     def proxy(self) -> str:
-        return self.db.get("proxy", "") or ""
+        row = self.db.account(self.id)
+        return (row["proxy"] if row else "") or ""
 
     def save_cookie_login(self, auth_token: str, ct0: str):
         self.codes.cancel()
-        self.db.set("x_method", "cookie")
-        self.db.set("x_auth_token", self.vault.enc(auth_token.strip()))
-        self.db.set("x_ct0", self.vault.enc(ct0.strip()))
+        self.set("x_method", "cookie")
+        self.set("x_auth_token", self.vault.enc(auth_token.strip()))
+        self.set("x_ct0", self.vault.enc(ct0.strip()))
         self.forget_session()
 
     def save_password_login(self, user: str, email: str, password: str, totp: str):
         self.codes.cancel()
-        self.db.set("x_method", "password")
-        self.db.set("x_user", user.strip().lstrip("@"))
-        self.db.set("x_email", email.strip())
-        self.db.set("x_password", self.vault.enc(password))
-        self.db.set("x_totp", self.vault.enc(totp.replace(" ", "").strip()))
+        self.set("x_method", "password")
+        self.set("x_user", user.strip().lstrip("@"))
+        self.set("x_email", email.strip())
+        self.set("x_password", self.vault.enc(password))
+        self.set("x_totp", self.vault.enc(totp.replace(" ", "").strip()))
         self.forget_session()
 
     def forget_session(self):
@@ -183,8 +201,7 @@ class XAccount:
     def logout(self):
         self.codes.cancel()
         self.forget_session()
-        for k in ("x_method", "x_user", "x_email", "x_password", "x_totp", "x_auth_token", "x_ct0", "list_id"):
-            self.db.delete(k)
+        self.db.delete_prefix(f"acc{self.id}.")
 
     # ---------- giriş ----------
     def _new_client(self) -> Client:
@@ -197,6 +214,7 @@ class XAccount:
 
     async def _verify(self) -> dict:
         user = await asyncio.wait_for(self.client.user(), CALL_TIMEOUT)
+        self.set("last_username", user.screen_name)
         return {"id": str(user.id), "username": user.screen_name, "name": user.name,
                 "followers": getattr(user, "followers_count", 0)}
 
@@ -216,11 +234,11 @@ class XAccount:
                     log.warning("Kayıtlı X oturumu geçersiz: %s", e)
                     self.cookies_path.unlink(missing_ok=True)
                     self.client = self._new_client()
-            method = self.db.get("x_method")
+            method = self.get("x_method")
             # 2) Çerezle giriş
             if method == "cookie":
-                auth = self.vault.dec(self.db.get("x_auth_token", ""))
-                ct0 = self.vault.dec(self.db.get("x_ct0", ""))
+                auth = self.vault.dec(self.get("x_auth_token"))
+                ct0 = self.vault.dec(self.get("x_ct0"))
                 if not auth:
                     raise LoginError("auth_token kayıtlı değil (ya da şifre anahtarı değişmiş). Panelden tekrar gir.")
                 self.client.set_cookies({"auth_token": auth, **({"ct0": ct0} if ct0 else {})})
@@ -230,12 +248,12 @@ class XAccount:
                     raise LoginError("auth_token / ct0 geçersiz ya da süresi dolmuş. Tarayıcıdan yenisini al.") from e
             # 3) Şifreyle giriş
             elif method == "password":
-                user = self.db.get("x_user", "")
-                password = self.vault.dec(self.db.get("x_password", ""))
+                user = self.get("x_user")
+                password = self.vault.dec(self.get("x_password"))
                 if not user or not password:
                     raise LoginError("Kullanıcı adı/şifre kayıtlı değil. Panelden gir.")
-                email = self.db.get("x_email", "") or None
-                totp = self.vault.dec(self.db.get("x_totp", "")) or None
+                email = self.get("x_email") or None
+                totp = self.vault.dec(self.get("x_totp")) or None
                 try:
                     await self._password_flow(user, email, password, totp)
                 except BadRequest as e:
@@ -255,7 +273,7 @@ class XAccount:
         how = ("Cevabı gönder: /kod CEVAP  (ya da panelden gir)" if kind == "alt"
                else "Kodu gönder: /kod 123456  (ya da panelden gir)")
         if self.notify:
-            await self.notify(f"{label}\n{text}\n\n{how}\n⏳ {CODE_TIMEOUT // 60} dk içinde girmen lazım.")
+            await self.notify(f"[{self.label}] {label}\n{text}\n\n{how}\n⏳ {CODE_TIMEOUT // 60} dk içinde girmen lazım.")
         return await self.codes.wait(kind, text)
 
     async def _password_flow(self, user: str, email: str | None, password: str, totp: str | None):
@@ -403,8 +421,8 @@ class XAccount:
             raise ValueError(f"@{new} alınamıyor: {why or 'kullanımda ya da geçersiz'}")
         await self._api_post("account/settings.json", {"screen_name": new})
         self.me["username"] = new
-        if self.db.get("x_method") == "password":
-            self.db.set("x_user", new)
+        if self.get("x_method") == "password":
+            self.set("x_user", new)
 
     # ---------- tweet ----------
     async def post_tweet(self, text: str, images: list[bytes] | None = None) -> str:

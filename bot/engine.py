@@ -1,4 +1,4 @@
-"""Takip ve yanıt motoru (tek X hesabı).
+"""Takip ve yanıt motoru (tek hesap: panelden seçilen yanıt hesabı).
 
 Tarama iki şekilde olur (panelden seçilir):
   tek tek (varsayılan)  girilen hesaplara sırayla bakılır, aralarında `each_gap_sec` (5 sn) beklenir,
@@ -19,15 +19,14 @@ from twikit.errors import DuplicateTweet, NotFound, UserNotFound, UserUnavailabl
 
 from .db import DB
 from .utils import render_reply
+from .accounts import Account
 from .xclient import (
-    LoginCancelled,
     AccountLocked,
     AccountSuspended,
     Forbidden,
     LoginError,
     TooManyRequests,
     Unauthorized,
-    XAccount,
     explain,
 )
 
@@ -69,29 +68,40 @@ def _now_str() -> str:
 
 
 class Engine:
-    def __init__(self, db: DB, x: XAccount, notify):
+    """Yanıt motoru tek hesapla çalışır: panelden seçilen 'yanıt hesabı' (reply_account)."""
+
+    def __init__(self, db: DB, manager, notify):
         self.db = db
-        self.x = x
+        self.manager = manager
         self.notify = notify            # async def notify(text)
-        self.paused_until = 0.0
         self.scan_paused_until = 0.0     # sadece tarama molası (X okuma sınırı); yanıt atmaya devam
-        self.pause_reason: str | None = None
-        self.strikes = 0
+        self.scan_pause_reason: str | None = None
         self.last_error: str | None = None
-        self.logging_in = False
-        self.login_failures = 0
-        self.next_login_at = 0.0
         self.last_round: float | None = None
         self.checking = False
         self.replying: str | None = None   # şu an yanıtlanan tweet
         self.list_failed = False
         self._wake = asyncio.Event()
         self._reply_wake = asyncio.Event()
-        self._login_wake = asyncio.Event()
         self._limit_notified_day: str | None = None
         self._tasks: set[asyncio.Task] = set()
+        manager.listeners.append(lambda acc: self.wake())
 
     # ---------- yardımcılar ----------
+    @property
+    def acc(self) -> Account | None:
+        return self.manager.reply_account()
+
+    @property
+    def x(self):
+        acc = self.acc
+        return acc.x if acc else None
+
+    @property
+    def paused_until(self) -> float:
+        acc = self.acc
+        return acc.paused_until if acc else 0.0
+
     def setting(self, key) -> int:
         try:
             return int(self.db.get(key, DEFAULTS[key]))
@@ -118,16 +128,17 @@ class Engine:
 
     @property
     def ready(self) -> bool:
-        return self.x.logged_in and time.time() >= self.paused_until
+        acc = self.acc
+        return bool(acc and acc.ready)
 
     def status(self) -> str:
-        if not self.x.configured and not self.x.logged_in:
+        acc = self.acc
+        if acc is None:
             return "noacc"
-        if self.x.codes.waiting:
-            return "code"
-        if not self.x.logged_in:
-            return "login" if self.logging_in or self.next_login_at <= time.time() else "error"
-        if time.time() < max(self.paused_until, self.scan_paused_until):
+        st = acc.status()
+        if st != "ready":
+            return st
+        if time.time() < self.scan_paused_until:
             return "limited"
         if not self.setting("running"):
             return "stopped"
@@ -137,83 +148,37 @@ class Engine:
             return "checking"
         return "running"
 
+    @property
+    def pause_reason(self) -> str | None:
+        acc = self.acc
+        if acc and acc.paused_until > time.time():
+            return acc.pause_reason
+        return self.scan_pause_reason if self.scan_paused_until > time.time() else None
+
     async def pause(self, seconds: float, reason: str, tell=True):
-        self.paused_until = max(self.paused_until, time.time() + seconds)
-        self.pause_reason = reason
-        if tell:
-            mins = max(1, int(seconds / 60))
-            await self.notify(f"🛑 {reason}\n⏳ {mins} dk mola, sonra kendiliğinden devam eder.")
+        if self.acc:
+            await self.acc.pause(seconds, reason, tell)
 
     async def rate_limited(self, e: TooManyRequests, where: str):
         if where == "tarama":
             reset = getattr(e, "rate_limit_reset", None)
             wait = max(60, (reset - time.time() + 15) if reset else 15 * 60)
             self.scan_paused_until = time.time() + wait
-            self.pause_reason = "X okuma sınırına takıldı (429)"
+            self.scan_pause_reason = "X okuma sınırına takıldı (429)"
             hint = ("Hesap başına bekleme süresini artır ya da Ayarlar'dan 'Hesaplara tek tek bak'ı kapat "
                     "(tüm hesaplar tek istekle okunur)." if self.each_mode else "")
             await self.notify(f"🛑 X okuma sınırına takıldı. Tarama {max(1, int(wait / 60))} dk duracak, "
                               f"yanıt atma devam ediyor.\n{hint}")
             return
-        self.strikes += 1
-        reset = getattr(e, "rate_limit_reset", None)
-        backoff = min(15 * 60 * 2 ** (self.strikes - 1), 4 * 3600)
-        if reset and self.strikes == 1:
-            wait = max(60, reset - time.time() + 30)   # X ne zaman açılacağını söyledi: ona uy
-        else:
-            wait = max(backoff, (reset - time.time() + 30) if reset else 0)
-        await self.pause(wait, f"X istek sınırına takıldı ({where}).", tell=self.strikes >= 2 or wait > 20 * 60)
+        if self.acc:
+            await self.acc.rate_limited(e, where)
 
     async def handle_fatal(self, e: Exception):
-        """Oturum kullanılamaz hale geldi: girişi düşür, kullanıcıya ne yapacağını söyle."""
-        self.x.me = None
-        self.last_error = explain(e) if not isinstance(e, LoginError) else str(e)
-        self.next_login_at = time.time() + 7 * 24 * 3600   # elle Giriş'e basılana kadar deneme yok
-        await self.notify(f"❌ X hesabı devre dışı kaldı.\n{self.last_error}")
-
-    # ---------- giriş ----------
-    def force_login(self):
-        self.next_login_at = 0
-        self.paused_until = 0
-        self.strikes = 0
-        self.x.me = None
-        self._login_wake.set()
-
-    async def login_loop(self):
-        while True:
-            if self.x.logged_in or not self.x.configured:
-                await self._wait(self._login_wake, 30)
-                continue
-            wait = self.next_login_at - time.time()
-            if wait > 0:
-                await self._wait(self._login_wake, min(wait, 60))
-                continue
-            self.logging_in = True
-            try:
-                me = await self.x.login()
-            except LoginCancelled:
-                self.logging_in = False
-                continue          # bilgiler değişti: hemen yeni bilgilerle dene
-            except Exception as e:  # noqa: BLE001
-                log.exception("X giriş hatası")
-                self.logging_in = False
-                if isinstance(e, FATAL):
-                    await self.handle_fatal(e)
-                    continue
-                self.login_failures += 1
-                minutes = min(10 * 2 ** (self.login_failures - 1), 240)
-                self.next_login_at = time.time() + minutes * 60
-                self.last_error = explain(e)
-                await self.notify(f"❌ X'e giriş yapılamadı.\n{self.last_error}\n⏳ {minutes} dk sonra tekrar denenecek.")
-                continue
-            self.logging_in = False
-            self.login_failures, self.last_error = 0, None
-            await self.notify(f"✅ X hesabına bağlandı: @{me['username']} ({me['name']})")
-            self.wake()
+        if self.acc:
+            await self.acc.handle_fatal(e)
 
     # ---------- ana döngü ----------
     async def run_forever(self):
-        self._spawn(self.login_loop())
         self._spawn(self.reply_loop())
         self._spawn(self.watchdog())
         while True:
@@ -340,7 +305,8 @@ class Engine:
                 self.db.delete("list_id")
                 return
             self.last_round = time.time()
-            self.strikes = 0
+            if self.acc:
+                self.acc.strikes = 0
         finally:
             self.checking = False
         self.db.expire_pending(max(1, self.setting("max_age_min") // 60 + 1))
@@ -389,7 +355,8 @@ class Engine:
                 for tw in await self.x.user_tweets(t["user_id"]):
                     self._consider(tw, t)
                 self.db.update_target(t["username"], last_checked=_now_str(), last_error=None)
-                self.strikes = 0
+                if self.acc:
+                    self.acc.strikes = 0
             except (UserNotFound, UserUnavailable, NotFound):
                 self.db.update_target(t["username"], active=0, last_error="Hesap bulunamadı / erişilemiyor")
                 await self.notify(f"🚫 @{t['username']} bulunamadı, pasife alındı.")
@@ -509,9 +476,10 @@ class Engine:
             else:
                 raise RuntimeError("yanıt gönderilemedi")
             self.db.tweet_replied(tid, reply_id, text)
-            self.strikes = 0
+            if self.acc:
+                self.acc.strikes = 0
             today = self.db.reply_count_since(24)
-            await self.notify(f"💬 @{target} tweet attı → yanıt verildi ({today}/{self.setting('daily_limit')})\n"
+            await self.notify(f"[{self.acc.label}] 💬 @{target} tweet attı → yanıt verildi ({today}/{self.setting('daily_limit')})\n"
                               f"“{text}”\n{link}")
         except TooManyRequests as e:
             await self.rate_limited(e, "yanıt")
