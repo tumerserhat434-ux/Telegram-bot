@@ -28,7 +28,13 @@ async def main():
         text = str(page)
         print(f"Ana sayfa: {len(text)} B, başlık: {page.title.string if page.title else '?'}")
         print("anahtar (meta):", bool(page.select_one("meta[name='twitter-site-verification']")),
-              "| animasyon kareleri:", len(page.select("[id^='loading-x-anim']")))
+              "| animasyon kareleri:", [el.get("id") for el in page.select("[id^='loading-x-anim']")])
+        for f in xfix.frames_of(page):
+            try:
+                rows = xfix.frame_rows(f)
+                print(f"  {f.get('id')}: {len(rows)} satır, ilk satır {len(rows[0]) if rows else 0} sayı")
+            except Exception as e:  # noqa: BLE001
+                print(f"  {f.get('id')}: HATA {e}")
         report: list = []
         js, url = await xfix.find_ondemand(s, headers, text, report)
         ok = [r for r in report if r.startswith("HTTP 200") or "İPUCU" in r or "ondemand" in r]
@@ -43,8 +49,9 @@ async def main():
             try:
                 g = xfix._Gen(page, js)
                 print("Örnek kimlik:", g.generate_transaction_id("POST", "/1.1/onboarding/task.json"))
-            except Exception as e:  # noqa: BLE001
-                print("Kimlik üretilemedi:", e)
+            except Exception:  # noqa: BLE001
+                import traceback
+                print("Kimlik üretilemedi:"); traceback.print_exc()
 
 
 asyncio.run(main())

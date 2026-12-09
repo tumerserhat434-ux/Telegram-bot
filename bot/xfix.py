@@ -85,7 +85,36 @@ def best_indices(js: str) -> list[int]:
     return [int(m.group(1)) for m in best]
 
 
+_FRAME_ID = re.compile(r"^loading-x-anim-(\d+)$")
+
+
+def frames_of(page: bs4.BeautifulSoup) -> list:
+    """Sadece loading-x-anim-0..3 (numaralı) kareler, numara sırasıyla."""
+    fr = [(int(m.group(1)), el) for el in page.select("[id^='loading-x-anim']")
+          if (m := _FRAME_ID.match(el.get("id", "")))]
+    return [el for _, el in sorted(fr, key=lambda t: t[0])]
+
+
+def frame_rows(frame) -> list[list[int]]:
+    """Karedeki eğri yolunu (içinde 'C' olan en uzun path) sayı satırlarına çevirir."""
+    paths = [p.get("d", "") for p in frame.find_all("path")]
+    paths = [d for d in paths if "C" in d]
+    if not paths:
+        raise Exception(f"karede eğri yolu yok ({frame.get('id')})")
+    d = max(paths, key=len)
+    return [[int(x) for x in re.sub(r"[^\d]+", " ", part).strip().split()] for part in d.split("C")[1:]]
+
+
 class _Gen(_XCT):
+    def get_frames(self, home_page_response):
+        return frames_of(home_page_response)
+
+    def get_2d_array(self, key_bytes, home_page_response, frames=None):
+        frames = frames if frames is not None else self.get_frames(home_page_response)
+        if len(frames) < 4:
+            raise Exception(f"animasyon karesi eksik ({len(frames)})")
+        return frame_rows(frames[key_bytes[5] % 4])
+
     def get_indices(self, ondemand_file_response):
         idx = best_indices(str(ondemand_file_response))
         if len(idx) < 2:
@@ -180,6 +209,7 @@ async def _init(self, session, headers):
     try:
         self._xct = _Gen(page, js)
     except Exception as e:  # noqa: BLE001
+        log.exception("X kimliği üretilemedi (%s)", url)
         _dump("x_home.html", text)
         _dump("x_ondemand.js", js)
         last_problem = str(e)
