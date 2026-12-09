@@ -137,6 +137,8 @@ class DB:
             )
             # Eski veritabanlarına yeni sütunlar
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(ig_accounts)")}
+            if "idle_until" not in cols:   # bekletme: bağlı kalır ama hiçbir işlem yapmaz
+                self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN idle_until INTEGER DEFAULT 0")
             if "scan_own" not in cols:   # mevcut hesaplar kendi takiplerini taramaya devam eder
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN scan_own INTEGER DEFAULT 1")
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(setups)")}

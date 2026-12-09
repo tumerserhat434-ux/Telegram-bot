@@ -685,7 +685,9 @@ const IGSTAT = {
   limited: ["wait", "Kısıtlı"],
   error:   ["err", "Giriş hatası"],
   off:     ["off", "Kapalı"],
+  idle:    ["blue", "Bekletiliyor"],
 };
+const dur = s => s >= 86400 ? `${Math.floor(s / 86400)} gün ${Math.floor((s % 86400) / 3600)} sa` : mins(s);
 
 function render() {
   const st = STATUS[S.status] || STATUS.running;
@@ -745,7 +747,8 @@ function renderIG() {
   const html = S.ig_accounts.map(a => {
     const [cls, label] = IGSTAT[a.status] || IGSTAT.error;
     let line2 = "";
-    if (a.status === "limited") line2 = `${mins(a.paused_left)} sonra devam`;
+    if (a.status === "idle") line2 = a.idle_forever ? "bağlı, işlem yapmıyor (süresiz)" : `bağlı, işlem yapmıyor · ${dur(a.idle_left)} sonra çalışır`;
+    else if (a.status === "limited") line2 = `${mins(a.paused_left)} sonra devam`;
     else if (a.status === "error" && a.login_left) line2 = `${mins(a.login_left)} sonra tekrar giriş`;
     else if (a.status === "rest" && a.phase_left != null) line2 = `${mins(a.phase_left)} sonra çalışmaya döner`;
     else if (a.status === "ready") {
@@ -805,6 +808,11 @@ function renderIG() {
           <button class="btn ghost" data-pass="${esc(a.username)}" style="height:40px">Kaydet</button></div>
         <div class="row"><input class="field" data-k="sess-${esc(a.username)}" placeholder="Session ID ile giriş" autocapitalize="off" autocorrect="off" spellcheck="false" style="height:40px">
           <button class="btn ghost" data-sess="${esc(a.username)}" style="height:40px">Kaydet</button></div>
+        <div style="margin-top:8px"><b style="font-weight:600">Beklet</b> <span class="desc" style="font-size:12px">— hesap bağlı kalır ama tarama, yorum, takip, paylaşım hiçbir işlem yapmaz (yeni IP'ye alıştırmak için)</span></div>
+        <div class="seg" style="margin-top:6px;font-size:13px">
+          ${[[24, "24 sa"], [48, "48 sa"], [72, "3 gün"], [168, "7 gün"], [-1, "Süresiz"]].map(([h, t]) => `<button type="button" data-idle="${h}" data-u="${esc(a.username)}">${t}</button>`).join("")}
+        </div>
+        ${a.status === "idle" ? `<button class="btn ghost block" data-idle="0" data-u="${esc(a.username)}" style="margin-top:6px;height:40px">▶️ Bekletmeyi bitir, çalışmaya başlasın</button>` : ""}
         <div class="rowsw" style="margin-top:8px"><span><b style="font-weight:600">Kendi takiplerini tara</b><br><span class="desc" style="font-size:12px">Kapalıyken sadece kaynak profilleri tarar ve gizli olmayan hesaplara yorum atar.</span></span>
           <button class="switch ${a.scan_own ? "on" : ""}" data-scanown="${esc(a.username)}" aria-label="Kendi takiplerini tara"></button></div>
         <div class="btns">
@@ -1119,6 +1127,11 @@ document.addEventListener("click", async e => {
     const a = S.ig_accounts.find(x => x.username === d.igtoggle);
     b.classList.toggle("on");
     run(() => post(`/api/ig/${enc(a.username)}`, { active: !a.active }), a.active ? `@${a.username} kapatıldı` : `@${a.username} açıldı`);
+  } else if (d.idle !== undefined && d.u) {
+    e.stopPropagation();
+    const h = +d.idle;
+    run(() => post(`/api/ig/${enc(d.u)}`, { idle_hours: h }),
+      h === 0 ? `@${d.u} tekrar çalışıyor` : `@${d.u} ${h < 0 ? "süresiz" : b.textContent} bekletiliyor`);
   } else if (d.scanown) {
     e.stopPropagation();
     const a = S.ig_accounts.find(x => x.username === d.scanown);

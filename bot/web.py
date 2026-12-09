@@ -87,14 +87,14 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         limit = engine.setting("hourly_limit")
         workers = list(engine.workers.values())
         statuses = {w.username: engine.status(w) for w in workers}
-        connected = [w for w in workers if w.ready]
+        connected = [w for w in workers if w.connected]
         if not engine.setting("running"):
             status = "stopped"
         elif not workers:
             status = "noacc"
         elif not connected:
             status = "login"
-        elif all(statuses[w.username] == "rest" for w in connected):
+        elif all(statuses[w.username] in ("rest", "idle") for w in connected):
             status = "rest"
         else:
             status = "running"
@@ -141,6 +141,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "requests": w.requests,
                 "requests_more": w.requests_more,
                 "scan_own": w.scan_own,
+                "idle_left": max(0, int(w.idle_until - now)) if w.idle else 0,
+                "idle_forever": w.idle and w.idle_until >= 4102444800,
             })
 
         max_age = engine.setting("queue_max_min") * 60
@@ -218,6 +220,16 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 fields["proxy"] = normalize_proxy(str(body["proxy"]))
             except ValueError as e:
                 return bad(str(e))
+        if "idle_hours" in body:
+            try:
+                hours = int(body["idle_hours"])
+            except (TypeError, ValueError):
+                return bad("Geçersiz süre")
+            if not -1 <= hours <= 24 * 30:
+                return bad("Geçersiz süre")
+            if not engine.set_idle(u, hours):
+                return bad("Hesap bulunamadı")
+            return ok()
         if "scan_own" in body:
             fields["scan_own"] = int(bool(body["scan_own"]))
         if body.get("password"):

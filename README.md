@@ -33,6 +33,10 @@ Kendi açtığın hesabı panele ekle, **Hesaplar → Hesap hazırla** bölümü
 - **Kaç saate yay / Günde en fazla**: takip hızı (yeni hesapta günde 100-150 önerilir)
 - **Yoruma başla**: bu kadar kişiyi takip edince hesap yorum görevine de katılır, takip etmeye devam eder
 
+## Hesabı bekletme
+Hesap kartına dokun → **Beklet**: 24 sa / 48 sa / 3 gün / 7 gün / Süresiz. Hesap bağlı kalır ama tarama, yorum,
+takip, paylaşım hiçbir işlem yapmaz (yeni proxy/IP'ye alıştırmak için). Süre dolunca kendiliğinden çalışmaya başlar.
+
 ## Gönderi / hikaye paylaşma
 **Hesaplar → Gönderi / hikaye paylaş** bölümünden hesapları seç, fotoğraf yükle:
 - **Hikaye**: üstüne yazı ve bağlantı (link çıkartması) eklenebilir. Fotoğraf 9:16'ya otomatik yerleştirilir.

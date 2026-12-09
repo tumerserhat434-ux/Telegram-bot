@@ -41,6 +41,7 @@ LIMIT_PAUSE = 60 * 60          # Instagram kısıtlarsa hesap bu kadar dinlenir
 FOLLOW_REFRESH = 12 * 3600     # takip listesi bu sıklıkla yenilenir
 SOURCE_REFRESH = 12 * 3600     # kaynak profillerin takip listesi bu sıklıkla yenilenir
 SHARED_SKIP = 3 * 60
+IDLE_FOREVER = 4102444800        # süresiz bekletme (2100 yılı)
 STATS_EVERY = 5 * 60            # paylaşım istatistikleri bu sıklıkla yenilenir
 STORY_STATS_AGE = 48 * 3600     # hikaye izleyenleri Instagram'da 48 saat görülebilir
 POST_STATS_AGE = 7 * 86400
@@ -81,6 +82,7 @@ class Worker:
         self.username = row["username"]
         self.active = bool(row["active"])
         self.scan_own = bool(row["scan_own"]) if "scan_own" in row.keys() else True
+        self.idle_until = int(row["idle_until"] or 0) if "idle_until" in row.keys() else 0
         self.proxy = row["proxy"] or ""
         self.fingerprint = (row["password"], row["proxy"], row["sessionid"])
         self.insta = insta
@@ -111,8 +113,17 @@ class Worker:
         self.comment_fails = 0              # art arda başarısız yorum sayısı
 
     @property
+    def connected(self) -> bool:
+        return self.active and self.insta.logged_in
+
+    @property
+    def idle(self) -> bool:
+        return time.time() < self.idle_until
+
+    @property
     def ready(self) -> bool:
-        return self.active and self.insta.logged_in and time.time() >= self.paused_until
+        """İşlem yapabilir: bağlı, kısıtlı değil, bekletmede değil."""
+        return self.connected and time.time() >= self.paused_until and not self.idle
 
     async def call(self, fn, *args):
         async with self.lock:
@@ -202,6 +213,8 @@ class Engine:
             return "code"
         if not w.insta.logged_in:
             return "login" if w.logging_in or w.next_login_at <= time.time() else "error"
+        if w.idle:
+            return "idle"
         if time.time() < w.paused_until:
             return "limited"
         if not self.working(w):
@@ -430,6 +443,7 @@ class Engine:
             else:
                 w.active = bool(row["active"])
                 w.scan_own = bool(row["scan_own"])
+                w.idle_until = int(row["idle_until"] or 0)
             new[u] = w
         self.workers = new
         self.ensure_logins()
@@ -819,7 +833,7 @@ class Engine:
             self.db.share_delete(share_id)
             return None
         w = self.workers.get(sh["username"])
-        if w is None or not w.ready:
+        if w is None or not w.connected:
             return f"@{sh['username']} şu an bağlı değil, sonra tekrar dene"
         try:
             pk = sh["media_pk"] or ""
@@ -929,12 +943,33 @@ class Engine:
         self._spawn(self._stats_loop())
         while True:
             try:
+                await self._check_idle_end()
                 if self.setting("running"):
                     await self.dispatch()
             except Exception as e:  # noqa: BLE001
                 log.exception("Dağıtım hatası")
                 await self.notify(f"❗ Hata: {_short(e)}")
             await self._sleep(15)
+
+    async def _check_idle_end(self):
+        now = time.time()
+        for w in list(self.workers.values()):
+            if w.idle_until and now >= w.idle_until:
+                w.idle_until = 0
+                self.db.ig_update(w.username, idle_until=0)
+                w.wake.set()
+                await self.notify(f"▶️ @{w.username} bekletme süresi doldu, tekrar çalışmaya başladı.")
+
+    def set_idle(self, username: str, hours: int) -> bool:
+        """hours: 0 = bekletmeyi kaldır, -1 = süresiz, diğer = o kadar saat."""
+        until = 0 if hours == 0 else (IDLE_FOREVER if hours < 0 else int(time.time() + hours * 3600))
+        ok = self.db.ig_update(username, idle_until=until)
+        w = self.workers.get(username)
+        if w:
+            w.idle_until = until
+            w.wake.set()
+        self.wake_all()
+        return ok
 
     async def dispatch(self):
         self.db.expire_posts(self.setting("queue_max_min") * 60)
