@@ -413,6 +413,8 @@
         <input class="field" id="suNewUser" placeholder="Yeni kullanıcı adı (boş = değiştirme)" autocapitalize="off" autocorrect="off" spellcheck="false">
         <textarea class="field" id="suBio" placeholder="Biyografi (boş = değiştirme)" maxlength="150" style="min-height:70px"></textarea>
         <div class="seg" id="suPrivacy" style="font-size:13.5px"><button type="button" data-pv="1" class="on">🔒 Gizli</button><button type="button" data-pv="2">🌍 Herkese açık</button><button type="button" data-pv="0">Değiştirme</button></div>
+        <div class="rowsw" id="suProRow" hidden><span><b style="font-weight:600">Profesyonel hesaba geçir</b><br><span class="desc" style="font-size:12px">Gizliden çıkardıktan sonra hesabı içerik üreticisi hesabına çevirir (kategori: Dijital içerik üreticisi). Bağlantı tıklamaları görünür olur.</span></span>
+          <button class="switch" id="suPro" type="button" aria-label="Profesyonel hesap"></button></div>
         <input class="field" id="suSource" list="suSources" placeholder="Takipleri kopyalanacak hesap (ör. eski hesabın)" autocapitalize="off" autocorrect="off" spellcheck="false">
         <datalist id="suSources"></datalist>
         <div class="grid3">
@@ -421,7 +423,7 @@
           <label>Yoruma başla<input class="field" id="suStart" type="number" inputmode="numeric" value="150" min="0" max="7500"></label>
         </div>
         <button class="btn block" id="suGo" style="margin-top:2px"><svg><use href="#i-check"/></svg>Hazırlığı başlat</button>
-        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Bot önce profili düzenler (fotoğraf, ad, biyografi, gizli/herkese açık, en son kullanıcı adı), sonra kaynak hesabın takip ettiklerini yavaş yavaş takip eder. "Yoruma başla" sayısına ulaşınca yorum görevine de katılır. Yeni hesapta günde 100-150 takip daha güvenli.</span></div>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Bot önce profili düzenler (fotoğraf, ad, biyografi, gizli/herkese açık, profesyonel hesap, en son kullanıcı adı), sonra kaynak hesabın takip ettiklerini yavaş yavaş takip eder. "Yoruma başla" sayısına ulaşınca yorum görevine de katılır. Yeni hesapta günde 100-150 takip daha güvenli.</span></div>
       </div>
     </div>
   </section>
@@ -965,7 +967,9 @@ $$(".tab").forEach(t => t.onclick = () => {
 $$("#suPrivacy button").forEach(b => b.onclick = e => {
   e.stopPropagation(); haptic("soft");
   $$("#suPrivacy button").forEach(x => x.classList.toggle("on", x === b));
+  $("#suProRow").hidden = b.dataset.pv !== "2";
 });
+$("#suPro").onclick = e => { e.stopPropagation(); haptic("soft"); $("#suPro").classList.toggle("on"); };
 $("#suPhoto").onchange = () => {
   const f = $("#suPhoto").files[0];
   $("#suPv").style.backgroundImage = f ? `url(${URL.createObjectURL(f)})` : "";
@@ -980,6 +984,7 @@ $("#suGo").onclick = () => {
   fd.append("new_username", $("#suNewUser").value.trim());
   fd.append("bio", $("#suBio").value.trim());
   fd.append("private", $("#suPrivacy button.on")?.dataset.pv ?? "1");
+  fd.append("professional", !$("#suProRow").hidden && $("#suPro").classList.contains("on") ? "1" : "0");
   fd.append("source", $("#suSource").value.trim());
   fd.append("follow_hours", $("#suHours").value);
   fd.append("daily_max", $("#suDaily").value);

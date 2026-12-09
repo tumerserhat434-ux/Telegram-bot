@@ -297,6 +297,8 @@ class Engine:
             await step("gizli profil", w.insta.set_private)
         elif s["private"] == 2:
             await step("herkese açık profil", w.insta.set_public)
+            if "professional" in s.keys() and s["professional"]:
+                await step("profesyonel hesap (dijital içerik üreticisi)", w.insta.make_creator)
 
         new = (s["new_username"] or "").strip().lower()
         renamed = False

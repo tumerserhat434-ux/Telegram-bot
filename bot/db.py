@@ -139,6 +139,9 @@ class DB:
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(ig_accounts)")}
             if "scan_own" not in cols:   # mevcut hesaplar kendi takiplerini taramaya devam eder
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN scan_own INTEGER DEFAULT 1")
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(setups)")}
+            if "professional" not in cols:
+                self._conn.execute("ALTER TABLE setups ADD COLUMN professional INTEGER DEFAULT 0")
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(shares)")}
             for col, typ in (("media_pk", "TEXT DEFAULT ''"), ("text_size", "TEXT DEFAULT 'm'"),
                              ("text_pos", "TEXT DEFAULT 'top'"), ("link_pos", "TEXT DEFAULT 'bottom'"), ("stats", "TEXT DEFAULT ''"),

@@ -354,6 +354,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
 
         db.setup_save(u, photo=photo_path, full_name=full_name, new_username=new_username, bio=bio,
                       private={"1": 1, "true": 1, "on": 1, "2": 2, "public": 2}.get(str(form.get("private", "1")), 0),
+                      professional=int(str(form.get("professional", "0")) == "1"
+                                       and str(form.get("private", "1")) in ("2", "public")),
                       source=source,
                       follow_hours=follow_hours, daily_max=daily_max, start_after=start_after)
         engine.ensure_setups()

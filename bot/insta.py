@@ -384,6 +384,19 @@ class Insta:
     def set_public(self):
         return self._call(self.cl.account_set_public)
 
+    DIGITAL_CREATOR = "2347428775505624"   # "Dijital içerik üreticisi" kategorisi
+
+    def make_creator(self):
+        """Hesabı profesyonel hesaba (içerik üreticisi, kategori: dijital içerik üreticisi) çevirir."""
+        def run():
+            data = {
+                "entry_point": "setting", "creator_destination_migration": "false",
+                "to_account_type": "3", "category_id": self.DIGITAL_CREATOR,
+                "should_show_category": "1", "should_show_public_contacts": "0",
+            }
+            return self.cl.private_request("business/account/convert_account/", data=self.cl.with_default_data(data))
+        return self._call(run)
+
     def upload_post(self, path: str, caption: str = "") -> tuple[str, str]:
         """Fotoğraf gönderisi paylaşır. Dönüş: (gönderi kodu, medya kimliği)."""
         m = self._call(self.cl.photo_upload, Path(path), caption)
