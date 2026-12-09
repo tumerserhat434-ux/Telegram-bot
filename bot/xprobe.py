@@ -26,7 +26,9 @@ async def main():
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                              "Chrome/131.0.0.0 Safari/537.36", "Accept-Language": "tr-TR,tr;q=0.9"}
     async with httpx.AsyncClient(proxy=proxy, timeout=30, follow_redirects=True) as s:
-        page = await xfix._home_page(s, headers)
+        pr: list = []
+        page = await xfix._home_page(s, headers, pr)
+        print("\n".join(pr))
         text = str(page)
         print(f"Ana sayfa: {len(text)} B, başlık: {page.title.string if page.title else '?'}")
         print("anahtar (meta):", bool(page.select_one("meta[name='twitter-site-verification']")),

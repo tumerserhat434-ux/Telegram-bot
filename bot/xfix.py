@@ -54,8 +54,16 @@ def _dump(name: str, text: str):
         pass
 
 
-async def _home_page(session, headers) -> bs4.BeautifulSoup:
-    r = await session.request(method="GET", url="https://x.com/home", headers=headers, follow_redirects=True)
+PAGES = ("https://x.com/i/flow/login", "https://x.com/home", "https://x.com/explore", "https://x.com/")
+
+
+def is_legacy(text: str) -> bool:
+    """Eski uygulama (responsive-web) sayfası mı? Kimlik algoritması bu sayfada çalışır."""
+    return "responsive-web/client-web" in text or "ondemand.s" in text
+
+
+async def _fetch_page(session, headers, url) -> bs4.BeautifulSoup:
+    r = await session.request(method="GET", url=url, headers=headers, follow_redirects=True)
     page = bs4.BeautifulSoup(r.content, "html.parser")
     mig = get_migration_url(page)
     if mig:
@@ -66,6 +74,26 @@ async def _home_page(session, headers) -> bs4.BeautifulSoup:
         r = await session.request(method=form["method"], url=form["url"], data=form["data"], headers=headers,
                                   follow_redirects=True)
         page = bs4.BeautifulSoup(r.content, "html.parser")
+    return page
+
+
+async def _home_page(session, headers, report: list | None = None) -> bs4.BeautifulSoup:
+    """Eski uygulamayı (responsive-web) sunan ilk sayfayı döner; yoksa sonuncuyu."""
+    page = None
+    for url in PAGES:
+        try:
+            page = await _fetch_page(session, headers, url)
+        except Exception as e:  # noqa: BLE001
+            if report is not None:
+                report.append(f"SAYFA {url}: HATA {e}")
+            continue
+        text = str(page)
+        legacy = is_legacy(text)
+        if report is not None:
+            report.append(f"SAYFA {url}: {len(text)} B, eski uygulama: {'EVET' if legacy else 'hayır'}, "
+                          f"ondemand: {'var' if ondemand_url(text) else 'yok'}")
+        if legacy:
+            return page
     return page
 
 
@@ -212,9 +240,9 @@ async def _init(self, session, headers):
     headers = dict(headers)
     headers.setdefault("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                                      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-    page = await _home_page(session, headers)
-    text = str(page)
     report: list = []
+    page = await _home_page(session, headers, report)
+    text = str(page)
     js, url = await find_ondemand(session, headers, text, report)
     _dump("x_probe.txt", "\n".join(report))
     if not js:
