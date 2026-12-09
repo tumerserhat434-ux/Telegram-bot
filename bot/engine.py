@@ -64,6 +64,10 @@ def _short(e: Exception) -> str:
 def _explain(e: Exception) -> str:
     """Instagram profil hatalarını anlaşılır Türkçeye çevirir."""
     s = f"{type(e).__name__} {e}"
+    if "ClientNeedsUpgrade" in s or "version of Instagram is out of date" in s:
+        return ("Instagram botun kullandığı uygulama sürümünü eski buluyor. Sunucuda şunu yaz: "
+                "cd ~/postbot && .venv/bin/pip install -U instagrapi && systemctl restart postbot — "
+                "olmazsa hesaba panelden Session ID ile giriş yap")
     if "ContactPoint" in s or "email or confirmed phone" in s:
         return ("hesapta onaylı e-posta/telefon yok. Instagram uygulamasından "
                 "Ayarlar → Hesap Merkezi → Kişisel bilgiler kısmına e-posta veya telefon ekleyip onayla")
@@ -525,7 +529,7 @@ class Engine:
             elif err is not None and ("proxy" in str(err).lower() or isinstance(err, OSError)):
                 reason = f"Proxy'ye bağlanılamadı: {err}"
             else:
-                reason = _short(err) if err else "Doğrulama kodu gelmedi."
+                reason = _explain(err) if err else "Doğrulama kodu gelmedi."
             w.last_error = reason[:200]
             await self.notify(
                 f"❌ @{w.username} giriş yapamadı.\n{reason}\n"

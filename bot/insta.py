@@ -200,6 +200,7 @@ class Insta:
             # Yeni giriş: her hesaba farklı telefon. Kayıtlı oturumu olan hesabın cihazı
             # değiştirilmez (Instagram'a "yeni cihazdan giriş" gibi görünmesin).
             self.cl.set_device(pick_device(username, used_models(session_file.parent, username)))
+            self._use_newest_app()
         self.cl.challenge_code_handler = self._challenge_code_handler
         self.logged_in = False
 
@@ -239,7 +240,17 @@ class Insta:
             return True
 
         try:
-            self.cl.login(self.username, self.password)
+            try:
+                self.cl.login(self.username, self.password)
+            except Exception as e:  # noqa: BLE001
+                if "ClientNeedsUpgrade" not in type(e).__name__ and "out of date" not in str(e):
+                    raise
+                # Instagram bu uygulama sürümünü kabul etmiyor: kütüphanenin bildiği en yeni sürümle bir kez daha dene
+                if not self._use_newest_app():
+                    raise
+                log.info("@%s eski uygulama sürümü reddedildi, %s ile tekrar deneniyor",
+                         self.username, self.cl.device_settings.get("app_version"))
+                self.cl.login(self.username, self.password)
         except TwoFactorRequired:
             self.notify(
                 f"🔐 @{self.username}: iki adımlı doğrulama kodu gerekli.\n"
@@ -252,6 +263,27 @@ class Insta:
             self.cl.login(self.username, self.password, verification_code=code)
         self._after_login()
         return True
+
+    def _use_newest_app(self) -> bool:
+        """Cihaz aynı kalır, Instagram uygulama sürümü kütüphanenin bildiği en yenisine çekilir."""
+        try:
+            from instagrapi import config as igc
+            apps = getattr(igc, "APP_SETTINGS", {}) or {}
+            def ver(v):
+                try:
+                    return tuple(int(x) for x in str(v).split("."))
+                except ValueError:
+                    return ()
+            newest = max(apps.values(), key=lambda a: ver(a.get("app_version")), default=None)
+            if not newest or newest.get("app_version") == self.cl.device_settings.get("app_version"):
+                return False
+            dev = {**self.cl.device_settings, **{k: v for k, v in newest.items() if v}}
+            self.cl.set_device(dev)
+            self.cl.set_user_agent()
+            return True
+        except Exception as e:  # noqa: BLE001
+            log.info("Uygulama sürümü güncellenemedi: %s", e)
+            return False
 
     def _after_login(self):
         self.session_file.parent.mkdir(parents=True, exist_ok=True)
