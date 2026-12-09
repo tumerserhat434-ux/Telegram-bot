@@ -42,21 +42,27 @@ bash deploy/install.sh     # token ve ID'yi sorar, gerisini kendisi kurar
 
 ## İlk kullanım
 1. **Ayarlar → Proxy** (isteğe bağlı): Türkiye proxy'sini yaz, **Test et**, kaydet.
-2. **Ayarlar → X hesabı**: çerezle giriş yap (aşağıda). "✅ X hesabına bağlandı" mesajı gelir.
+2. **Ayarlar → X hesabı**: kullanıcı adı ve şifreyle giriş yap, kod isterse `/kod 123456` (aşağıda). "✅ X hesabına bağlandı" mesajı gelir.
 3. **Yanıtlar**: en az 15-20 **birbirinden farklı** yanıt ekle. `{ad}` tweet sahibinin adına,
    `{kullanici}` @kullanıcı adına dönüşür. Örnek: `Çok doğru söylemişsin {ad} 👏`
 4. **Takip**: hesapları ekle (`ali veli` ya da `x.com/ali` linki).
 
-### Çerezle giriş (önerilen)
-X, sunucu IP'lerinden şifreyle girişi çoğunlukla engeller. Çerezle giriş bunu atlar:
-1. Bilgisayarda Chrome ile **x.com**'a bot için kullanacağın hesapla giriş yap.
-2. `F12` → **Application** → sol tarafta **Cookies** → `https://x.com`
-3. `auth_token` ve `ct0` satırlarının **Value** değerlerini kopyala.
-4. Panel → Ayarlar → X hesabı → **Çerezle** → yapıştır → **Kaydet ve giriş yap**.
-   (Ya da Telegram'da `/cerez AUTH_TOKEN CT0` yaz, bot mesajını hemen siler.)
-5. Tarayıcıda X'ten **çıkış yapma**: çıkış yaparsan bu çerez geçersiz olur. Pencereyi kapatman yeterli.
+### Kullanıcı adı + şifre ile giriş
+1. Panel → Ayarlar → X hesabı → **Kullanıcı adı + şifre**.
+2. Kullanıcı adı, e-posta (ya da telefon) ve şifreyi yaz → **Kaydet ve giriş yap**.
+3. X **e-posta kodu** ya da **2FA kodu** isterse bot Telegram'dan yazar:
+   `📧 X e-posta/SMS doğrulama kodu istiyor`. Kodu `/kod 123456` ile gönder
+   (ya da panelin üstünde çıkan kutuya yaz). 15 dakika içinde girmen lazım.
+4. Bağlanınca "✅ X hesabına bağlandı" mesajı gelir. Oturum kaydedilir, her açılışta tekrar kod istemez.
 
-Telefondan yapmak istersen: Android'de **Kiwi Browser** + "Cookie-Editor" eklentisi.
+> 💡 2FA gizli anahtarını (Google Authenticator kurulurken verilen uzun kod) girersen 2FA kodu otomatik üretilir.
+> X bulmaca (captcha) isterse ya da girişe hiç izin vermezse telefondan bir kere x.com'a gir, olmazsa çerezle giriş yap.
+
+### Çerezle giriş (alternatif)
+1. Bilgisayarda Chrome ile **x.com**'a giriş yap → `F12` → **Application** → **Cookies** → `https://x.com`
+2. `auth_token` ve `ct0` değerlerini kopyala → Panel → Ayarlar → X hesabı → **Çerezle** → yapıştır.
+   (Ya da Telegram'da `/cerez AUTH_TOKEN CT0`.)
+3. Tarayıcıda X'ten **çıkış yapma**, yoksa çerez geçersiz olur.
 
 ## Telegram komutları
 | Komut | Ne yapar |
@@ -68,7 +74,7 @@ Telefondan yapmak istersen: Android'de **Kiwi Browser** + "Cookie-Editor" eklent
 | `/aralik 5` · `/limit 30` | Hesaplar arası bekleme (sn) · günlük yanıt limiti |
 | `/baslat` · `/durdur` · `/kontrol` | Aç / kapat / şimdi kontrol et |
 | `/durum` · `/son` | Durum / son yanıtlar |
-| `/cerez auth_token ct0` · `/giris` | X girişi |
+| `/kod 123456` · `/giris` · `/cerez auth_token ct0` | Doğrulama kodu · yeniden giriş · çerezle giriş |
 | `/log` | Sunucudaki son kayıtlar |
 
 ## ⚠️ Önemli uyarılar

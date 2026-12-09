@@ -185,20 +185,22 @@
     <div class="pad">
       <div id="accInfo"></div>
       <div id="accForm">
-        <div class="seg"><button id="mCookie" class="on" onclick="setMethod('cookie')">Çerezle (önerilen)</button><button id="mPass" onclick="setMethod('password')">Şifreyle</button></div>
-        <div id="fCookie">
+        <div class="seg"><button id="mPass" class="on" onclick="setMethod('password')">Kullanıcı adı + şifre</button><button id="mCookie" onclick="setMethod('cookie')">Çerezle</button></div>
+        <div id="fCookie" class="hidden">
           <label class="lbl">auth_token</label><input class="field" id="authToken" autocapitalize="off" autocorrect="off" placeholder="40 karakterlik kod">
           <label class="lbl">ct0</label><input class="field" id="ct0" autocapitalize="off" autocorrect="off" placeholder="uzun kod (isteğe bağlı ama önerilir)">
           <div class="hint">Bilgisayarda Chrome ile x.com'a giriş yap → F12 → <b>Application</b> → <b>Cookies</b> → https://x.com →
             <code>auth_token</code> ve <code>ct0</code> değerlerini kopyala. Telefondan: Kiwi Browser + "Cookie Editor" eklentisi.
             Sonra tarayıcıda X'ten <b>çıkış yapma</b>, yoksa çerez geçersiz olur.</div>
         </div>
-        <div id="fPass" class="hidden">
+        <div id="fPass">
           <label class="lbl">Kullanıcı adı</label><input class="field" id="xUser" autocapitalize="off" autocorrect="off" placeholder="kullaniciadi">
-          <label class="lbl">E-posta (önerilir)</label><input class="field" id="xEmail" type="email" autocapitalize="off" placeholder="ornek@mail.com">
+          <label class="lbl">E-posta ya da telefon (önerilir)</label><input class="field" id="xEmail" type="email" autocapitalize="off" placeholder="ornek@mail.com">
           <label class="lbl">Şifre</label><input class="field" id="xPass" type="password">
-          <label class="lbl">2FA anahtarı (varsa)</label><input class="field" id="xTotp" autocapitalize="off" placeholder="Authenticator kurulumundaki gizli anahtar">
-          <div class="hint">X sunucu IP'lerinden şifreli girişi sık engeller. Olmazsa çerezle giriş yap.</div>
+          <label class="lbl">2FA gizli anahtarı (isteğe bağlı)</label><input class="field" id="xTotp" autocapitalize="off" placeholder="Boş bırakabilirsin">
+          <div class="hint">X e-posta kodu ya da 2FA kodu isterse bot sana <b>Telegram'dan yazar</b>, kodu <code>/kod 123456</code> ile
+            ya da bu panelin üstünde çıkan kutudan girersin. 2FA gizli anahtarını (authenticator kurulurken verilen uzun kod)
+            girersen 2FA kodu hiç sorulmadan otomatik üretilir.</div>
         </div>
         <button class="btn block" onclick="saveAccount()">Kaydet ve giriş yap</button>
       </div>
@@ -235,7 +237,7 @@
 
 <script>
 const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand();
-let S = null, method = 'cookie', settingsDirty = false;
+let S = null, method = 'password', settingsDirty = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -257,11 +259,11 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
 });
 document.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => settingsDirty = true));
 
-const ST = { running: ['Çalışıyor', 'live'], checking: ['Tarıyor', 'live'], replying: ['Yanıt yazıyor', 'live'], stopped: ['Durduruldu', ''],
+const ST = { code: ['Kod bekliyor', 'warn'], running: ['Çalışıyor', 'live'], checking: ['Tarıyor', 'live'], replying: ['Yanıt yazıyor', 'live'], stopped: ['Durduruldu', ''],
   limited: ['Molada', 'warn'], login: ['Giriş yapılıyor', 'warn'], error: ['Giriş hatası', 'bad'], noacc: ['Hesap yok', 'bad'] };
 
 function render() {
-  const a = S.account;
+  const a = S.account, cw = a.code_wait;
   const [label, cls] = ST[S.status] || [S.status, ''];
   $('status').textContent = label; $('dot').className = 'dot ' + cls;
   $('me').textContent = a.me ? '@' + a.me.username + ' · ' + a.me.followers + ' takipçi' : (a.configured ? 'Bağlanıyor…' : 'X hesabı eklenmedi');
@@ -276,11 +278,15 @@ function render() {
   // uyarılar
   const al = [];
   if (!a.configured) al.push(['danger', 'X hesabı ekle', 'Ayarlar sekmesinden X hesabını bağla.']);
-  else if (!a.logged_in && a.error) al.push(['danger', 'X bağlantısı yok', a.error + (a.login_left > 0 && a.login_left < 86400 ? '\nTekrar deneme: ' + mins(a.login_left) + ' sonra' : '')]);
+  else if (!a.logged_in && a.error && !cw) al.push(['danger', 'X bağlantısı yok', a.error + (a.login_left > 0 && a.login_left < 86400 ? '\nTekrar deneme: ' + mins(a.login_left) + ' sonra' : '')]);
   if (a.pause_left > 0) al.push(['', 'Mola: ' + mins(a.pause_left), a.pause_reason || '']);
   if (!S.replies.length) al.push(['', 'Yanıt havuzu boş', 'Yanıtlar sekmesinden yanıt ekle.']);
   if (!S.targets.length) al.push(['', 'Takip listesi boş', 'Takip sekmesinden hesap ekle.']);
-  $('alerts').innerHTML = al.map(([c, t, p]) => `<div class="alert ${c}"><div><b>${esc(t)}</b><p>${esc(p)}</p>${c === 'danger' && a.configured ? '<button class="btn ghost" style="margin-top:10px;height:38px" onclick="post(\'account/login\').then(()=>toast(\'Giriş deneniyor\'))">Tekrar giriş yap</button>' : ''}</div></div>`).join('');
+  const codeBox = cw ? `<div class="alert"><div style="flex:1"><b>${cw.kind === '2fa' ? '🔐 X 2FA kodu istiyor' : cw.kind === 'alt' ? '🪪 X ek bilgi istiyor' : '📧 X doğrulama kodu istiyor'}</b>
+      <p>${esc(cw.prompt)}</p><div class="row" style="margin-top:10px"><input class="field" id="codeIn" inputmode="${cw.kind === 'alt' ? 'text' : 'numeric'}" autocomplete="one-time-code" placeholder="${cw.kind === 'alt' ? 'Cevap' : 'Kod'}">
+      <button class="btn" onclick="sendCode()">Gönder</button></div></div></div>` : '';
+  if (!(cw && document.activeElement && document.activeElement.id === 'codeIn'))
+  $('alerts').innerHTML = codeBox + al.map(([c, t, p]) => `<div class="alert ${c}"><div><b>${esc(t)}</b><p>${esc(p)}</p>${c === 'danger' && a.configured ? '<button class="btn ghost" style="margin-top:10px;height:38px" onclick="post(\'account/login\').then(()=>toast(\'Giriş deneniyor\'))">Tekrar giriş yap</button>' : ''}</div></div>`).join('');
 
   // akış
   $('activity').innerHTML = S.activity.length ? S.activity.map(t => {
@@ -321,6 +327,7 @@ function render() {
   $('proxyNow').textContent = a.proxy ? 'Kayıtlı proxy: ' + a.proxy : 'Proxy yok (sunucunun kendi IP\'si kullanılıyor)';
 }
 
+async function sendCode() { const v = $('codeIn').value.trim(); if (!v) return; document.activeElement.blur(); await post('account/code', { code: v }); toast('📨 Kod gönderildi, giriş deneniyor'); }
 async function load() { try { S = await api('state'); render(); } catch (e) { $('status').textContent = 'Hata'; $('me').textContent = e.message; } }
 async function toggleRun() { await post('run', { running: !S.running }); toast(S.running ? 'Durduruldu' : 'Başlatıldı'); }
 async function addTargets() {

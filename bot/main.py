@@ -71,8 +71,10 @@ Listendeki hesaplar yeni tweet atınca X hesabından otomatik yanıt verir.
 /son — son yanıtlar
 
 *X hesabı*
-/cerez auth\\_token ct0 — çerezle giriş (mesaj otomatik silinir)
+Hesap panelden eklenir (kullanıcı adı + şifre ya da çerez).
 /giris — yeniden giriş yap
+/kod 123456 — X'in istediği e-posta / 2FA kodu
+/cerez auth\\_token ct0 — çerezle giriş (mesaj otomatik silinir)
 /log — sunucudaki son kayıtlar"""
 
 
@@ -245,7 +247,7 @@ async def check_now(update: Update, context):
     await update.message.reply_text("🔄 Kontrol başlatıldı...")
 
 
-STATUS_TEXT = {"noacc": "➕ X hesabı eklenmedi", "login": "🔑 giriş yapılıyor", "error": "🔴 giriş hatası",
+STATUS_TEXT = {"code": "🔐 kod bekliyor (/kod 123456)", "noacc": "➕ X hesabı eklenmedi", "login": "🔑 giriş yapılıyor", "error": "🔴 giriş hatası",
                "limited": "🛑 molada", "stopped": "⏸ durduruldu", "replying": "💬 yanıt yazıyor",
                "checking": "🔄 tarıyor", "running": "🟢 çalışıyor"}
 
@@ -302,6 +304,23 @@ async def cookie_login(update: Update, context):
 
 
 @admin_only
+async def code(update: Update, context):
+    e = eng(context)
+    text = update.message.text.split(maxsplit=1)
+    if len(text) < 2:
+        await update.message.reply_text("Kullanım: /kod 123456")
+        return
+    if e.x.codes.provide(text[1]):
+        try:
+            await update.message.delete()
+        except Exception:  # noqa: BLE001
+            pass
+        await update.effective_chat.send_message("📨 Kod X'e gönderildi, giriş deneniyor...")
+    else:
+        await update.message.reply_text("Şu an kod beklenmiyor. Giriş için: /giris")
+
+
+@admin_only
 async def relogin(update: Update, context):
     e = eng(context)
     if not e.x.configured:
@@ -351,7 +370,7 @@ async def post_init(app: Application):
             except Exception as e:  # noqa: BLE001
                 log.warning("Bildirim gönderilemedi (%s): %s", uid, e)
 
-    x = XAccount(db, vault, DATA_DIR / "x_cookies.json")
+    x = XAccount(db, vault, DATA_DIR / "x_cookies.json", notify)
     engine = Engine(db, x, notify)
     app.bot_data["engine"] = engine
     await app.bot.set_my_commands([
@@ -361,7 +380,7 @@ async def post_init(app: Application):
         BotCommand("aralik", "Hesaplar arası bekleme (sn)"), BotCommand("limit", "Günlük yanıt limiti"),
         BotCommand("baslat", "Botu başlat"), BotCommand("durdur", "Botu durdur"), BotCommand("kontrol", "Şimdi kontrol et"),
         BotCommand("durum", "Durum"), BotCommand("son", "Son yanıtlar"), BotCommand("cerez", "Çerezle X girişi"),
-        BotCommand("giris", "X'e yeniden giriş"), BotCommand("log", "Son sistem kayıtları"),
+        BotCommand("giris", "X'e yeniden giriş"), BotCommand("kod", "X doğrulama kodu"), BotCommand("log", "Son sistem kayıtları"),
     ])
     app.bot_data["web"] = await start_web(build_app(db=db, engine=engine, bot_token=TOKEN, admin_ids=ADMIN_IDS),
                                           WEB_HOST, WEB_PORT)
@@ -378,7 +397,7 @@ def main():
         ("yanitekle", add_reply), ("yanitlar", list_replies), ("yanitsil", remove_reply),
         ("aralik", interval), ("limit", limit), ("baslat", resume), ("durdur", pause),
         ("kontrol", check_now), ("durum", status), ("son", recent),
-        ("cerez", cookie_login), ("giris", relogin), ("log", logs),
+        ("cerez", cookie_login), ("giris", relogin), ("kod", code), ("log", logs),
     ]:
         app.add_handler(CommandHandler(name, fn))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, admin_only(on_button)))

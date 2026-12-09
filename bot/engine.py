@@ -20,6 +20,7 @@ from twikit.errors import DuplicateTweet, NotFound, UserNotFound, UserUnavailabl
 from .db import DB
 from .utils import render_reply
 from .xclient import (
+    LoginCancelled,
     AccountLocked,
     AccountSuspended,
     Forbidden,
@@ -122,6 +123,8 @@ class Engine:
     def status(self) -> str:
         if not self.x.configured and not self.x.logged_in:
             return "noacc"
+        if self.x.codes.waiting:
+            return "code"
         if not self.x.logged_in:
             return "login" if self.logging_in or self.next_login_at <= time.time() else "error"
         if time.time() < max(self.paused_until, self.scan_paused_until):
@@ -188,6 +191,9 @@ class Engine:
             self.logging_in = True
             try:
                 me = await self.x.login()
+            except LoginCancelled:
+                self.logging_in = False
+                continue          # bilgiler değişti: hemen yeni bilgilerle dene
             except Exception as e:  # noqa: BLE001
                 log.exception("X giriş hatası")
                 self.logging_in = False

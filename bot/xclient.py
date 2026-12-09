@@ -1,8 +1,10 @@
 """X (Twitter) hesabı: twikit ile giriş ve işlemler.
 
 Giriş iki yolla olur:
-  cookie    tarayıcıdan alınan auth_token + ct0 çerezleri (en güvenilir yol)
-  password  kullanıcı adı / e-posta / şifre (+ isteğe bağlı 2FA anahtarı)
+  password  kullanıcı adı / e-posta / şifre. X e-posta kodu ya da 2FA kodu isterse bot
+            Telegram'dan sorar, kod /kod 123456 ile ya da panelden girilir.
+            (2FA gizli anahtarı girilmişse 2FA kodu otomatik üretilir.)
+  cookie    tarayıcıdan alınan auth_token + ct0 çerezleri
 Başarılı girişten sonra çerezler data/x_cookies.json'a yazılır; yeniden başlatmada tekrar giriş yapılmaz.
 """
 import asyncio
@@ -11,7 +13,10 @@ import logging
 import os
 from pathlib import Path
 
+import pyotp
 from twikit import Client
+from twikit.ui_metrics import solve_ui_metrics
+from twikit.utils import Flow, find_dict
 from twikit.errors import (
     AccountLocked,
     AccountSuspended,
@@ -24,10 +29,80 @@ from twikit.errors import (
 
 log = logging.getLogger(__name__)
 CALL_TIMEOUT = 60
+CODE_TIMEOUT = 15 * 60   # kod için en fazla bekleme (sn)
+
+
+class CodeBox:
+    """Girişte X'in istediği kodu Telegram/panelden bekler."""
+
+    def __init__(self):
+        self.prompt: str | None = None   # None değilse kod bekleniyor
+        self.kind = ""
+        self._code: str | None = None
+        self._event = asyncio.Event()
+
+    @property
+    def waiting(self) -> bool:
+        return self.prompt is not None
+
+    def provide(self, code: str) -> bool:
+        if not self.waiting:
+            return False
+        self._code = code.strip().replace(" ", "")
+        self._event.set()
+        return True
+
+    def cancel(self):
+        if self.waiting:
+            self._code = None
+            self._event.set()
+
+    async def wait(self, kind: str, prompt: str) -> str:
+        self.kind, self.prompt, self._code = kind, prompt, None
+        self._event.clear()
+        try:
+            await asyncio.wait_for(self._event.wait(), CODE_TIMEOUT)
+        except asyncio.TimeoutError:
+            raise LoginError(f"Kod {CODE_TIMEOUT // 60} dk içinde girilmedi. Panelden ya da /giris ile tekrar dene.") from None
+        finally:
+            self.prompt = None
+        if not self._code:
+            raise LoginCancelled("Giriş iptal edildi.")
+        return self._code
 
 
 class LoginError(Exception):
     pass
+
+
+class LoginCancelled(LoginError):
+    """Kod beklenirken hesap bilgileri değişti / yeniden giriş istendi."""
+
+
+def _secondary(resp) -> str:
+    try:
+        return find_dict(resp, "secondary_text", find_one=True)[0]["text"]
+    except (IndexError, KeyError, TypeError):
+        return ""
+
+
+def _x_message(e: Exception) -> str:
+    s = str(e)
+    m = __import__("re").search(r'"message":"([^"]+)"', s)
+    return (m.group(1) if m else s)[:200]
+
+
+_SUBTASK_VERSIONS = {
+    "action_list": 2, "alert_dialog": 1, "app_download_cta": 1, "check_logged_in_account": 1,
+    "choice_selection": 3, "contacts_live_sync_permission_prompt": 0, "cta": 7, "email_verification": 2,
+    "end_flow": 1, "enter_date": 1, "enter_email": 2, "enter_password": 5, "enter_phone": 2,
+    "enter_recaptcha": 1, "enter_text": 5, "enter_username": 2, "generic_urt": 3, "in_app_notification": 1,
+    "interest_picker": 3, "js_instrumentation": 1, "menu_dialog": 1, "notifications_permission_prompt": 2,
+    "open_account": 2, "open_home_timeline": 1, "open_link": 1, "phone_verification": 4, "privacy_options": 1,
+    "security_key": 3, "select_avatar": 4, "select_banner": 2, "settings_list": 7, "show_code": 1,
+    "sign_up": 2, "sign_up_review": 4, "tweet_selection_urt": 1, "update_users": 1, "upload_media": 1,
+    "user_recommendations_list": 4, "user_recommendations_urt": 1, "wait_spinner": 3, "web_modal": 1,
+}
 
 
 def explain(e: Exception) -> str:
@@ -53,7 +128,9 @@ def explain(e: Exception) -> str:
 
 
 class XAccount:
-    def __init__(self, db, vault, cookies_path: Path):
+    def __init__(self, db, vault, cookies_path: Path, notify=None):
+        self.notify = notify          # async def notify(text)
+        self.codes = CodeBox()
         self.db = db
         self.vault = vault
         self.cookies_path = cookies_path
@@ -79,12 +156,14 @@ class XAccount:
         return self.db.get("proxy", "") or ""
 
     def save_cookie_login(self, auth_token: str, ct0: str):
+        self.codes.cancel()
         self.db.set("x_method", "cookie")
         self.db.set("x_auth_token", self.vault.enc(auth_token.strip()))
         self.db.set("x_ct0", self.vault.enc(ct0.strip()))
         self.forget_session()
 
     def save_password_login(self, user: str, email: str, password: str, totp: str):
+        self.codes.cancel()
         self.db.set("x_method", "password")
         self.db.set("x_user", user.strip().lstrip("@"))
         self.db.set("x_email", email.strip())
@@ -102,6 +181,7 @@ class XAccount:
             pass
 
     def logout(self):
+        self.codes.cancel()
         self.forget_session()
         for k in ("x_method", "x_user", "x_email", "x_password", "x_totp", "x_auth_token", "x_ct0", "list_id"):
             self.db.delete(k)
@@ -157,18 +237,81 @@ class XAccount:
                 email = self.db.get("x_email", "") or None
                 totp = self.vault.dec(self.db.get("x_totp", "")) or None
                 try:
-                    await asyncio.wait_for(self.client.login(
-                        auth_info_1=user, auth_info_2=email, password=password, totp_secret=totp,
-                    ), 180)
+                    await self._password_flow(user, email, password, totp)
                 except BadRequest as e:
                     raise LoginError(
-                        "X şifreyle girişi reddetti. Sunucu IP'lerinden şifreli giriş sık engellenir: "
-                        "en kolayı çerezle giriş (README'de anlatılıyor).\n" + str(e)[:200]) from e
+                        "X şifreyle girişi reddetti (kullanıcı adı/şifre/kod hatalı olabilir ya da X bu IP'den "
+                        "girişe izin vermiyor; proxy dene).\nX: " + _x_message(e)) from e
                 self.me = await self._verify()
             else:
                 raise LoginError("X hesabı henüz eklenmedi. Panel → Hesap'tan ekle.")
             self._save_cookies()
             return self.me
+
+    async def _ask(self, kind: str, text: str) -> str:
+        label = {"email": "📧 X e-posta/SMS doğrulama kodu istiyor",
+                 "2fa": "🔐 X iki adımlı doğrulama (2FA) kodu istiyor",
+                 "alt": "🪪 X ek bilgi istiyor"}[kind]
+        how = ("Cevabı gönder: /kod CEVAP  (ya da panelden gir)" if kind == "alt"
+               else "Kodu gönder: /kod 123456  (ya da panelden gir)")
+        if self.notify:
+            await self.notify(f"{label}\n{text}\n\n{how}\n⏳ {CODE_TIMEOUT // 60} dk içinde girmen lazım.")
+        return await self.codes.wait(kind, text)
+
+    async def _password_flow(self, user: str, email: str | None, password: str, totp: str | None):
+        """twikit'in giriş akışı; tek farkı kodları terminal yerine Telegram/panelden almak."""
+        c = self.client
+        c.http.cookies.clear()
+        flow = Flow(c, await c._get_guest_token())
+        await flow.execute_task(params={"flow_name": "login"}, data={
+            "input_flow_data": {"flow_context": {"debug_overrides": {}, "start_location": {"location": "splash_screen"}}},
+            "subtask_versions": _SUBTASK_VERSIONS,
+        })
+        await flow.sso_init("apple")
+        await flow.execute_task({"subtask_id": "LoginJsInstrumentationSubtask",
+                                 "js_instrumentation": {"response": solve_ui_metrics(await c._ui_metrics()),
+                                                        "link": "next_link"}})
+        await flow.execute_task({"subtask_id": "LoginEnterUserIdentifierSSO", "settings_list": {
+            "setting_responses": [{"key": "user_identifier", "response_data": {"text_data": {"result": user}}}],
+            "link": "next_link"}})
+        password_sent = False
+        for _ in range(12):
+            task = flow.task_id
+            log.info("X giriş adımı: %s", task)
+            if task is None or task in ("LoginSuccessSubtask", "OpenAccount", "OpenHomeTimeline"):
+                break
+            if task == "DenyLoginSubtask":
+                raise LoginError("X girişi reddetti: " + _secondary(flow.response))
+            if task == "LoginEnterAlternateIdentifierSubtask":
+                answer = email or await self._ask("alt", _secondary(flow.response) or
+                                                  "Hesabın e-posta adresini ya da telefon numarasını yaz.")
+                email = None   # aynı cevabı tekrar gönderme
+                await flow.execute_task({"subtask_id": task, "enter_text": {"text": answer, "link": "next_link"}})
+            elif task == "LoginEnterPassword":
+                if password_sent:
+                    raise LoginError("X şifreyi kabul etmedi.")
+                password_sent = True
+                await flow.execute_task({"subtask_id": task, "enter_password": {"password": password, "link": "next_link"}})
+            elif task == "LoginAcid":
+                code = await self._ask("email", _secondary(flow.response) or "E-postana gelen kodu gir.")
+                await flow.execute_task({"subtask_id": task, "enter_text": {"text": code, "link": "next_link"}})
+            elif task == "LoginTwoFactorAuthChallenge":
+                code = pyotp.TOTP(totp).now() if totp else await self._ask(
+                    "2fa", _secondary(flow.response) or "Authenticator uygulamasındaki 6 haneli kodu gir.")
+                totp = None    # otomatik kod reddedilirse ikinci seferde sor
+                await flow.execute_task({"subtask_id": task, "enter_text": {"text": code, "link": "next_link"}})
+            elif task == "AccountDuplicationCheck":
+                await flow.execute_task({"subtask_id": task, "check_logged_in_account": {"link": "AccountDuplicationCheck_false"}})
+            elif task in ("ArkoseLogin", "LoginArkoseChallenge") or "Arkose" in task or "Captcha" in task:
+                raise LoginError("X bulmaca (captcha) istiyor. Telefondan x.com'a bir kere bu hesapla gir, sonra tekrar dene; "
+                                 "olmazsa çerezle giriş yap.")
+            else:
+                raise LoginError(f"X bilinmeyen bir adım istedi ({task}). Çerezle giriş yapmayı dene.")
+        if not c.get_cookies().get("auth_token"):
+            raise LoginError("Giriş tamamlanamadı (X oturum vermedi).")
+
+    def cancel_code(self):
+        self.codes.cancel()
 
     # ---------- işlemler ----------
     async def call(self, coro_fn, *args, timeout=CALL_TIMEOUT, **kwargs):

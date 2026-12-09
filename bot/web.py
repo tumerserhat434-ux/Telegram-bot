@@ -103,6 +103,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
                 "login_left": 0 if x.logged_in else max(0, int(engine.next_login_at - now)),
                 "proxy": mask_proxy(x.proxy()),
                 "list_mode": not engine.each_mode,
+                "code_wait": {"kind": x.codes.kind, "prompt": x.codes.prompt} if x.codes.waiting else None,
+                "has_totp": bool(db.get("x_totp")),
             },
             "stats": {
                 "today": db.reply_count_since(24),
@@ -225,6 +227,14 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
         engine.force_login()
         return ok()
 
+    async def account_code(request):
+        code = str((await body(request)).get("code", "")).strip()
+        if not code:
+            return bad("Kodu yaz.")
+        if not x.codes.provide(code):
+            return bad("Şu an kod beklenmiyor.")
+        return ok()
+
     async def account_logout(request):
         x.logout()
         engine.force_login()
@@ -261,7 +271,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
         ("replies", add_replies), ("replies/remove", remove_reply),
         ("settings", save_settings), ("run", set_running), ("check", check_now),
         ("account/cookie", account_cookie), ("account/password", account_password),
-        ("account/login", account_login), ("account/logout", account_logout),
+        ("account/login", account_login), ("account/code", account_code), ("account/logout", account_logout),
         ("proxy", save_proxy), ("proxy/test", proxy_test),
     ]:
         app.router.add_post(f"/api/{path}", fn)
