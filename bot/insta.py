@@ -351,17 +351,40 @@ class Insta:
     def set_public(self):
         return self._call(self.cl.account_set_public)
 
-    def upload_post(self, path: str, caption: str = ""):
-        """Fotoğraf gönderisi paylaşır. Dönüş: gönderi kodu."""
+    def upload_post(self, path: str, caption: str = "") -> tuple[str, str]:
+        """Fotoğraf gönderisi paylaşır. Dönüş: (gönderi kodu, medya kimliği)."""
         m = self._call(self.cl.photo_upload, Path(path), caption)
-        return getattr(m, "code", "") or ""
+        return getattr(m, "code", "") or "", str(getattr(m, "pk", "") or "")
 
-    def upload_story(self, path: str, link: str = ""):
-        """Hikaye paylaşır; link verilirse bağlantı çıkartması eklenir."""
+    def upload_story(self, path: str, link: str = "", link_box: Optional[dict] = None) -> str:
+        """Hikaye paylaşır. Bağlantının görünen çıkartması resme çizilir; Instagram'a da
+        aynı yere tıklanabilir bağlantı alanı gönderilir. Dönüş: hikaye kimliği."""
         from instagrapi.types import StoryLink
-        links = [StoryLink(webUri=link, x=0.5, y=0.78, width=0.6, height=0.08)] if link else []
+        links = []
+        if link:
+            box = link_box or {"x": 0.5, "y": 0.84, "width": 0.6, "height": 0.055}
+            links = [StoryLink(webUri=link, **box)]
         m = self._call(self.cl.photo_upload_to_story, Path(path), "", links=links)
         return str(getattr(m, "pk", "") or "")
+
+    def delete_story(self, story_pk: str) -> bool:
+        return bool(self._call(self.cl.story_delete, str(story_pk)))
+
+    def delete_post(self, media_pk: str) -> bool:
+        return bool(self._call(self.cl.media_delete, str(media_pk)))
+
+    def find_story_near(self, ts: int) -> str:
+        """Kimliği kaydedilmemiş eski paylaşımlar için: verilen zamana en yakın kendi hikayesi."""
+        stories = self._call(self.cl.user_stories, str(self.cl.user_id))
+        best, gap = "", 10 ** 9
+        for st in stories:
+            t = int(st.taken_at.timestamp()) if getattr(st, "taken_at", None) else 0
+            if abs(t - ts) < gap:
+                best, gap = str(st.pk), abs(t - ts)
+        return best if gap <= 900 else ""
+
+    def post_pk_from_code(self, code: str) -> str:
+        return str(self._call(self.cl.media_pk_from_code, code))
 
     def pending_requests(self, max_pages: int = 40) -> tuple[int, bool]:
         """Hesaba gelen, onay bekleyen takip isteği sayısı. (sayı, daha_fazlası_var_mı)

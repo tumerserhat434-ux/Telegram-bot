@@ -139,6 +139,11 @@ class DB:
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(ig_accounts)")}
             if "scan_own" not in cols:   # mevcut hesaplar kendi takiplerini taramaya devam eder
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN scan_own INTEGER DEFAULT 1")
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(shares)")}
+            for col, typ in (("media_pk", "TEXT DEFAULT ''"), ("text_size", "TEXT DEFAULT 'm'"),
+                             ("text_pos", "TEXT DEFAULT 'top'"), ("link_pos", "TEXT DEFAULT 'bottom'")):
+                if col not in cols:
+                    self._conn.execute(f"ALTER TABLE shares ADD COLUMN {col} {typ}")
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(targets)")}
             if "is_private" not in cols:  # NULL = bilinmiyor (gizli sayılır)
                 self._conn.execute("ALTER TABLE targets ADD COLUMN is_private INTEGER")
@@ -206,16 +211,21 @@ class DB:
                                (int(time.time()), ig_user))
 
     # ---------- paylaşımlar ----------
-    def share_add(self, username, kind, photo, caption="", text="", link=""):
-        self._q("INSERT INTO shares(username, kind, photo, caption, text, link, created_at) VALUES (?,?,?,?,?,?,?)",
-                (username, kind, photo, caption, text, link, int(time.time())))
+    def share_add(self, username, kind, photo, caption="", text="", link="", text_size="m",
+                  text_pos="top", link_pos="bottom"):
+        self._q("INSERT INTO shares(username, kind, photo, caption, text, link, text_size, text_pos, link_pos, "
+                "created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (username, kind, photo, caption, text, link, text_size, text_pos, link_pos, int(time.time())))
+
+    def share_get(self, share_id):
+        return self._q("SELECT * FROM shares WHERE id=?", (share_id,), one=True)
 
     def shares_pending(self):
         return self._q("SELECT * FROM shares WHERE status='pending' ORDER BY id")
 
-    def share_finish(self, share_id, status, result=""):
-        self._q("UPDATE shares SET status=?, result=?, done_at=? WHERE id=?",
-                (status, result, int(time.time()), share_id))
+    def share_finish(self, share_id, status, result="", media_pk=""):
+        self._q("UPDATE shares SET status=?, result=?, media_pk=?, done_at=? WHERE id=?",
+                (status, result, media_pk, int(time.time()), share_id))
 
     def shares_recent(self, limit=20):
         return self._q("SELECT * FROM shares ORDER BY id DESC LIMIT ?", (limit,))

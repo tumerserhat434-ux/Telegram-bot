@@ -357,6 +357,65 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         return ok()
 
     # ----- gönderi / hikaye paylaşımı -----
+    def _clean_link(link: str) -> str:
+        link = link.strip()[:500]
+        if not link:
+            return ""
+        if not link.startswith(("http://", "https://")):
+            link = "https://" + link
+        if " " in link or "." not in link:
+            raise ValueError("Bağlantı geçersiz")
+        return link
+
+    def _story_style(form) -> dict:
+        size = str(form.get("text_size", "m"))
+        tpos = str(form.get("text_pos", "top"))
+        lpos = str(form.get("link_pos", "bottom"))
+        ok_pos = ("top", "middle", "bottom")
+        return {"text_size": size if size in ("s", "m", "l") else "m",
+                "text_pos": tpos if tpos in ok_pos else "top",
+                "link_pos": lpos if lpos in ok_pos else "bottom"}
+
+    def _save_share_photo(form, preview=False) -> Path:
+        photo = form.get("photo")
+        data = photo.file.read() if photo is not None and hasattr(photo, "file") else b""
+        if not data:
+            raise ValueError("Fotoğraf seç")
+        try:
+            from PIL import Image, ImageOps
+            img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+            img.thumbnail((1080, 1920) if preview else (2160, 2160))
+            photos_dir.mkdir(parents=True, exist_ok=True)
+            path = photos_dir / f"{'preview' if preview else 'share'}_{int(time.time() * 1000)}.jpg"
+            img.save(path, "JPEG", quality=95)
+            return path
+        except Exception:  # noqa: BLE001
+            raise ValueError("Fotoğraf okunamadı (JPG veya PNG yükle)")
+
+    async def share_preview(request):
+        """Hikayenin paylaşılacak halini resim olarak döner (yazı ve bağlantı yerleriyle)."""
+        form = await request.post()
+        try:
+            link = _clean_link(str(form.get("link", "")))
+            src = _save_share_photo(form, preview=True)
+        except ValueError as e:
+            return bad(str(e))
+        dst = src.with_name(src.stem + "_out.jpg")
+        try:
+            from .media import prepare_story
+            st = _story_style(form)
+            await asyncio.to_thread(prepare_story, str(src), str(dst), str(form.get("text", ""))[:200], "onizleme",
+                                    link, st["text_size"], st["text_pos"], st["link_pos"])
+            data = dst.read_bytes()
+        finally:
+            src.unlink(missing_ok=True)
+            dst.unlink(missing_ok=True)
+        return web.Response(body=data, content_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    async def share_remove(request):
+        err = await engine.unshare(int(request.match_info["id"]))
+        return bad(err) if err else ok()
+
     async def share_create(request):
         form = await request.post()
         kind = str(form.get("kind", "story"))
@@ -368,28 +427,18 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             return bad("En az bir hesap seç")
         caption = str(form.get("caption", "")).strip()[:2200]
         text = str(form.get("text", "")).strip()[:200]
-        link = str(form.get("link", "")).strip()[:500]
-        if link and kind == "story":
-            if not link.startswith(("http://", "https://")):
-                link = "https://" + link
-            if " " in link or "." not in link:
-                return bad("Bağlantı geçersiz")
-        photo = form.get("photo")
-        data = photo.file.read() if photo is not None and hasattr(photo, "file") else b""
-        if not data:
-            return bad("Fotoğraf seç")
         try:
-            from PIL import Image, ImageOps
-            img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
-            img.thumbnail((2160, 2160))
-            photos_dir.mkdir(parents=True, exist_ok=True)
-            path = photos_dir / f"share_{int(time.time() * 1000)}.jpg"
-            img.save(path, "JPEG", quality=95)
-        except Exception:  # noqa: BLE001
-            return bad("Fotoğraf okunamadı (JPG veya PNG yükle)")
+            link = _clean_link(str(form.get("link", ""))) if kind == "story" else ""
+        except ValueError as e:
+            return bad(str(e))
+        style = _story_style(form)
+        try:
+            path = _save_share_photo(form)
+        except ValueError as e:
+            return bad(str(e))
         for u in users:
             db.share_add(u, kind, str(path.resolve()), caption if kind == "post" else "",
-                         text if kind == "story" else "", link if kind == "story" else "")
+                         text if kind == "story" else "", link if kind == "story" else "", **style)
         engine.wake_shares()
         return ok(count=len(users))
 
@@ -468,6 +517,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         web.delete("/api/sources/{u}", source_delete),
         web.post("/api/setup", setup_create),
         web.post("/api/share", share_create),
+        web.post("/api/share/preview", share_preview),
+        web.post("/api/share/{id:\\d+}/remove", share_remove),
         web.delete("/api/share/{id:\\d+}", share_delete),
         web.delete("/api/setup/{u}", setup_cancel),
         web.post("/api/setup/{u}/retry", setup_retry),

@@ -4,7 +4,6 @@ Aynı fotoğraf birden çok hesaba gidince her hesap için çok küçük farklar
 (hafif kırpma, parlaklık, kalite); böylece dosyalar birebir aynı olmaz.
 """
 import random
-import textwrap
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
@@ -55,8 +54,55 @@ def prepare_post(src: str, dst: str, seed: str = "") -> str:
     return dst
 
 
-def prepare_story(src: str, dst: str, text: str = "", seed: str = "", link_space: bool = False) -> str:
-    """1080x1920 hikaye: arkada bulanık fotoğraf, ortada fotoğrafın tamamı, üstte yazı."""
+TEXT_SIZES = {"s": 46, "m": 60, "l": 78}
+POS_Y = {"top": 0.14, "middle": 0.5, "bottom": 0.84}
+
+
+def _clean(text: str) -> str:
+    """Sunucu yazı tipinde emoji yok; kutucuk görünmesin diye emojileri çıkar."""
+    text = "".join(ch for ch in (text or "") if ord(ch) < 0x2000 or 0x2000 <= ord(ch) <= 0x206F)
+    return "\n".join(" ".join(ln.split()) for ln in text.strip().splitlines()).strip()
+
+
+def _wrap(draw, text: str, font, max_w: int) -> list[str]:
+    lines: list[str] = []
+    for para in text.splitlines():
+        cur = ""
+        for word in para.split():
+            test = f"{cur} {word}".strip()
+            if draw.textlength(test, font=font) <= max_w or not cur:
+                cur = test
+            else:
+                lines.append(cur)
+                cur = word
+        lines.append(cur)
+    return lines[:6]
+
+
+def _link_label(link: str) -> str:
+    t = link.split("://", 1)[-1].rstrip("/")
+    if t.startswith("www."):
+        t = t[4:]
+    return (t[:26] + "…") if len(t) > 27 else t
+
+
+def _chain_icon(size: int, color) -> Image.Image:
+    """Basit zincir (bağlantı) simgesi."""
+    s = size * 4
+    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    w, h, r, lw = int(s * 0.62), int(s * 0.34), int(s * 0.17), max(2, int(s * 0.09))
+    d.rounded_rectangle((int(s * 0.04), int(s * 0.33), int(s * 0.04) + w, int(s * 0.33) + h), r, outline=color, width=lw)
+    d.rounded_rectangle((s - int(s * 0.04) - w, int(s * 0.33), s - int(s * 0.04), int(s * 0.33) + h), r,
+                        outline=color, width=lw)
+    return im.rotate(45, resample=Image.BICUBIC).resize((size, size), Image.LANCZOS)
+
+
+def prepare_story(src: str, dst: str, text: str = "", seed: str = "", link: str = "",
+                  size: str = "m", text_pos: str = "top", link_pos: str = "bottom") -> dict | None:
+    """1080x1920 hikaye: arkada bulanık fotoğraf, ortada fotoğrafın tamamı; üstüne yazı ve
+    bağlantı çıkartması çizilir. Dönüş: bağlantı çıkartmasının yeri (Instagram'a tıklanabilir alan
+    olarak aynı yer gönderilir) veya None."""
     rnd = random.Random(seed)
     img = _vary(Image.open(src).convert("RGB"), rnd)
 
@@ -67,36 +113,51 @@ def prepare_story(src: str, dst: str, text: str = "", seed: str = "", link_space
     bg = bg.crop((left, top, left + STORY_W, top + STORY_H)).filter(ImageFilter.GaussianBlur(40))
     bg = ImageEnhance.Brightness(bg).enhance(0.6)
 
-    # ön plan: fotoğrafın tamamı, yazı ve bağlantı için yer bırakarak
-    top_space = 330 if text else 120
-    bottom_space = 420 if link_space else 120
-    box_w, box_h = STORY_W - 60, STORY_H - top_space - bottom_space
+    # ön plan: fotoğrafın tamamı
+    box_w, box_h = STORY_W, STORY_H - 240
     fs = min(box_w / img.width, box_h / img.height)
     fg = img.resize((max(1, int(img.width * fs)), max(1, int(img.height * fs))), Image.LANCZOS)
-    y = top_space + (box_h - fg.height) // 2
-    bg.paste(fg, ((STORY_W - fg.width) // 2, y))
+    bg.paste(fg, ((STORY_W - fg.width) // 2, (STORY_H - fg.height) // 2))
 
-    # sunucu yazı tipinde emoji yok; kutucuk görünmesin diye emojileri çıkar
-    text = "".join(ch for ch in (text or "") if ord(ch) < 0x2000 or 0x2000 <= ord(ch) <= 0x206F)
-    text = " ".join(text.split(" ")).strip()
+    draw = ImageDraw.Draw(bg, "RGBA")
+
+    # bağlantı çıkartması (Instagram'daki gibi beyaz hap şeklinde)
+    link_box = None
+    if link:
+        f = _font(40)
+        label = _link_label(link)
+        icon = 46
+        tw = draw.textlength(label, font=f)
+        pw, ph = int(tw + icon + 16 + 2 * 38), 104
+        cy = int(STORY_H * POS_Y.get(link_pos, 0.84))
+        x0, y0 = (STORY_W - pw) // 2, cy - ph // 2
+        draw.rounded_rectangle((x0 + 4, y0 + 6, x0 + pw + 4, y0 + ph + 6), radius=ph // 2, fill=(0, 0, 0, 60))
+        draw.rounded_rectangle((x0, y0, x0 + pw, y0 + ph), radius=ph // 2, fill=(255, 255, 255, 255))
+        blue = (0, 122, 255)
+        bg.paste(_chain_icon(icon, blue + (255,)), (x0 + 38, cy - icon // 2), _chain_icon(icon, blue + (255,)))
+        bb = draw.textbbox((0, 0), label, font=f)
+        draw.text((x0 + 38 + icon + 16, cy - (bb[1] + bb[3]) / 2), label, font=f, fill=blue)
+        link_box = {"x": (x0 + pw / 2) / STORY_W, "y": cy / STORY_H, "width": pw / STORY_W, "height": ph / STORY_H}
+
+    # yazı
+    text = _clean(text)
     if text:
-        draw = ImageDraw.Draw(bg, "RGBA")
-        lines: list[str] = []
-        for para in text.strip().splitlines():
-            lines += textwrap.wrap(para, width=22) or [""]
-        lines = lines[:5]
-        size = 64 if len(lines) <= 3 else 52
-        font = _font(size)
-        lh = int(size * 1.25)
+        fsz = TEXT_SIZES.get(size, 60)
+        f = _font(fsz)
+        lines = _wrap(draw, text, f, 880)
+        lh = int(fsz * 1.28)
         total = lh * len(lines)
-        ty = max(60, (top_space - total) // 2 + 10) if top_space > total else 60
-        widths = [draw.textlength(ln, font=font) for ln in lines]
-        pad = 28
+        pad = int(fsz * 0.5)
+        cy = int(STORY_H * POS_Y.get(text_pos, 0.14))
+        if link_box and text_pos == link_pos:     # aynı yerdeyse yazıyı bağlantının üstüne al
+            cy = int(link_box["y"] * STORY_H - link_box["height"] * STORY_H / 2 - 40 - total / 2 - pad)
+        ty = max(60 + pad, min(STORY_H - 60 - pad - total, cy - total // 2))
+        widths = [draw.textlength(ln, font=f) for ln in lines]
         bw = max(widths, default=0) + pad * 2
-        draw.rounded_rectangle(((STORY_W - bw) / 2, ty - pad / 1.5, (STORY_W + bw) / 2, ty + total + pad / 1.5),
-                               radius=28, fill=(0, 0, 0, 150))
+        draw.rounded_rectangle(((STORY_W - bw) / 2, ty - pad * 0.8, (STORY_W + bw) / 2, ty + total + pad * 0.6),
+                               radius=int(fsz * 0.45), fill=(0, 0, 0, 160))
         for i, ln in enumerate(lines):
-            draw.text(((STORY_W - widths[i]) / 2, ty + i * lh), ln, font=font, fill=(255, 255, 255))
+            draw.text(((STORY_W - widths[i]) / 2, ty + i * lh), ln, font=f, fill=(255, 255, 255))
 
     bg.save(dst, "JPEG", quality=rnd.randint(88, 94))
-    return dst
+    return link_box

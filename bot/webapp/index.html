@@ -433,11 +433,22 @@
       <div class="pad form-grid">
         <div class="seg" id="shKind"><button type="button" data-kind="story" class="on">📖 Hikaye</button><button type="button" data-kind="post">📸 Gönderi</button></div>
         <div class="accpick" id="shUsers"></div>
-        <img class="sharepv" id="shPv" hidden alt="">
+        <div id="shPvBox" hidden style="position:relative">
+          <img class="sharepv" id="shPv" alt="" style="max-height:460px">
+          <div id="shPvNote" class="desc" style="text-align:center;font-size:12px;margin-top:4px">Önizleme — paylaşılacak hali</div>
+        </div>
         <label class="btn ghost" style="margin:0"><svg><use href="#i-plus"/></svg><span id="shPhotoLbl">Fotoğraf seç</span><input type="file" id="shPhoto" accept="image/*" hidden></label>
         <textarea class="field" id="shCaption" placeholder="Gönderi açıklaması" maxlength="2200" style="min-height:70px" hidden></textarea>
         <textarea class="field" id="shText" placeholder="Hikayenin üstüne yazı (isteğe bağlı, emoji görünmez)" maxlength="200" style="min-height:60px"></textarea>
         <input class="field" id="shLink" placeholder="Bağlantı (isteğe bağlı, ör. site.com)" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <div id="shStyle" class="form-grid" style="gap:8px">
+          <div class="desc" style="font-size:12.5px">Yazı boyutu</div>
+          <div class="seg" data-style="text_size"><button type="button" data-v="s">Küçük</button><button type="button" data-v="m" class="on">Orta</button><button type="button" data-v="l">Büyük</button></div>
+          <div class="desc" style="font-size:12.5px">Yazının yeri</div>
+          <div class="seg" data-style="text_pos"><button type="button" data-v="top" class="on">Üst</button><button type="button" data-v="middle">Orta</button><button type="button" data-v="bottom">Alt</button></div>
+          <div class="desc" style="font-size:12.5px">Bağlantının yeri</div>
+          <div class="seg" data-style="link_pos"><button type="button" data-v="top">Üst</button><button type="button" data-v="middle">Orta</button><button type="button" data-v="bottom" class="on">Alt</button></div>
+        </div>
         <button class="btn block" id="shGo"><svg><use href="#i-check"/></svg>Paylaş</button>
         <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Birden çok hesap seçersen paylaşımlar birkaç dakika arayla yapılır ve her hesabın fotoğrafı çok az farklılaştırılır. Hikayeye bağlantı eklemek için hesabın bağlantı çıkartması kullanabiliyor olması gerekir.</span></div>
       </div>
@@ -836,7 +847,7 @@ function renderShare() {
   const box = $("#shUsers");
   const h = html + names.map(n => `<button type="button" data-shu="${esc(n)}" class="${shSel.has(n) ? "on" : ""}">@${esc(n)}</button>`).join("");
   if (box.dataset.h !== h) { box.innerHTML = h; box.dataset.h = h; }
-  const ST = { pending: ["wait", "Sırada"], done: ["ok", "Paylaşıldı"], failed: ["err", "Hata"] };
+  const ST = { pending: ["wait", "Sırada"], done: ["ok", "Paylaşıldı"], failed: ["err", "Hata"], deleted: ["", "Silindi"] };
   const list = (S.shares || []).map(r => {
     const [cls, lbl] = ST[r.status] || ST.pending;
     return `<div class="item">
@@ -844,7 +855,8 @@ function renderShare() {
       <div class="meta" style="flex:1;min-width:0"><div class="name">@${esc(r.username)} · ${r.kind === "post" ? "gönderi" : "hikaye"}</div>
         <div class="desc" style="white-space:normal;overflow:visible"><span class="tag ${cls}">${lbl}</span>${ago(r.age)}${r.link ? " · 🔗" : ""}${r.status === "failed" && r.result ? `<br><span style="color:var(--danger)">${esc(r.result)}</span>` : ""}</div></div>
       ${r.status === "done" && r.result ? `<button class="open" data-url="${esc(r.result)}" style="margin:0">${icon("ext")}Aç</button>` : ""}
-      ${r.status !== "done" ? `<button class="iconbtn del" data-delshare="${r.id}" aria-label="Sil">${icon("trash")}</button>` : ""}
+      ${r.status === "done" ? `<button class="iconbtn del" data-unshare="${r.id}" data-kind="${r.kind}" data-u="${esc(r.username)}" aria-label="Instagram'dan sil">${icon("trash")}</button>`
+        : `<button class="iconbtn del" data-delshare="${r.id}" aria-label="Listeden sil">${icon("trash")}</button>`}
     </div>`;
   }).join("");
   if ($("#shList").dataset.h !== list) { $("#shList").innerHTML = list; $("#shList").dataset.h = list; }
@@ -968,12 +980,46 @@ $$("#shKind button").forEach(b => b.onclick = e => {
   e.stopPropagation(); haptic("soft");
   $$("#shKind button").forEach(x => x.classList.toggle("on", x === b));
   const story = b.dataset.kind === "story";
-  $("#shCaption").hidden = story; $("#shText").hidden = !story; $("#shLink").hidden = !story;
+  $("#shCaption").hidden = story; $("#shText").hidden = !story; $("#shLink").hidden = !story; $("#shStyle").hidden = !story;
+  updatePreview();
 });
+$$("#shStyle .seg").forEach(sg => $$("button", sg).forEach(b => b.onclick = e => {
+  e.stopPropagation(); haptic("soft");
+  $$("button", sg).forEach(x => x.classList.toggle("on", x === b));
+  updatePreview();
+}));
+const shStyle = () => Object.fromEntries($$("#shStyle .seg").map(sg => [sg.dataset.style, $("button.on", sg).dataset.v]));
+let pvTimer = null, pvSeq = 0, pvUrl = null;
+function updatePreview(delay = 0) {
+  clearTimeout(pvTimer);
+  pvTimer = setTimeout(async () => {
+    const f = $("#shPhoto").files[0];
+    $("#shPvBox").hidden = !f;
+    if (!f) return;
+    const story = $("#shKind button.on").dataset.kind === "story";
+    if (!story) { $("#shPv").src = URL.createObjectURL(f); $("#shPvNote").textContent = "Önizleme"; return; }
+    const seq = ++pvSeq;
+    $("#shPvNote").textContent = "Önizleme hazırlanıyor…";
+    const fd = new FormData();
+    fd.append("photo", f); fd.append("text", $("#shText").value); fd.append("link", $("#shLink").value.trim());
+    Object.entries(shStyle()).forEach(([k, v]) => fd.append(k, v));
+    try {
+      const res = await fetch("/api/share/preview", { method: "POST", headers: { "X-Init-Data": tg?.initData || "" }, body: fd });
+      if (seq !== pvSeq) return;
+      if (!res.ok) { const d = await res.json().catch(() => ({})); $("#shPvNote").textContent = d.error || "Önizleme alınamadı"; return; }
+      if (pvUrl) URL.revokeObjectURL(pvUrl);
+      pvUrl = URL.createObjectURL(await res.blob());
+      $("#shPv").src = pvUrl;
+      $("#shPvNote").textContent = "Önizleme — hikaye tam olarak böyle paylaşılır";
+    } catch { if (seq === pvSeq) $("#shPvNote").textContent = "Önizleme alınamadı"; }
+  }, delay);
+}
+$("#shText").oninput = () => updatePreview(600);
+$("#shLink").oninput = () => updatePreview(600);
 $("#shPhoto").onchange = () => {
   const f = $("#shPhoto").files[0];
-  $("#shPv").hidden = !f; if (f) $("#shPv").src = URL.createObjectURL(f);
   $("#shPhotoLbl").textContent = f ? "Fotoğrafı değiştir" : "Fotoğraf seç";
+  updatePreview();
 };
 $("#shGo").onclick = () => {
   const kind = $("#shKind button.on").dataset.kind;
@@ -984,6 +1030,7 @@ $("#shGo").onclick = () => {
   fd.append("kind", kind); fd.append("users", [...shSel].join(","));
   fd.append("caption", $("#shCaption").value.trim()); fd.append("text", $("#shText").value.trim());
   fd.append("link", $("#shLink").value.trim()); fd.append("photo", f);
+  Object.entries(shStyle()).forEach(([k, v]) => fd.append(k, v));
   run(async () => {
     const res = await fetch("/api/share", { method: "POST", headers: { "X-Init-Data": tg?.initData || "" }, body: fd });
     const data = await res.json().catch(() => ({}));
@@ -1060,6 +1107,10 @@ document.addEventListener("click", async e => {
     const names = S.ig_accounts.map(a => a.username);
     if (shSel.size === names.length) shSel.clear(); else names.forEach(n => shSel.add(n));
     haptic("soft"); renderShare();
+  } else if (d.unshare) {
+    const what = d.kind === "post" ? "gönderisi" : "hikayesi";
+    if (await confirmBox(`@${d.u} ${what} Instagram'dan silinsin mi?`))
+      run(() => post(`/api/share/${d.unshare}/remove`, {}), `${d.kind === "post" ? "Gönderi" : "Hikaye"} silindi`);
   } else if (d.delshare) {
     run(() => api(`/api/share/${d.delshare}`, { method: "DELETE" }), "Silindi");
   } else if (d.url) {

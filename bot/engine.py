@@ -715,12 +715,13 @@ class Engine:
             try:
                 if sh["kind"] == "post":
                     await asyncio.to_thread(prepare_post, str(src), str(dst), seed)
-                    code = await w.call(w.insta.upload_post, str(dst), sh["caption"] or "")
+                    code, media_pk = await w.call(w.insta.upload_post, str(dst), sh["caption"] or "")
                     result = f"https://www.instagram.com/p/{code}/" if code else ""
                 else:
-                    await asyncio.to_thread(prepare_story, str(src), str(dst), sh["text"] or "", seed,
-                                            bool(sh["link"]))
-                    await w.call(w.insta.upload_story, str(dst), sh["link"] or "")
+                    box = await asyncio.to_thread(prepare_story, str(src), str(dst), sh["text"] or "", seed,
+                                                  sh["link"] or "", sh["text_size"] or "m",
+                                                  sh["text_pos"] or "top", sh["link_pos"] or "bottom")
+                    media_pk = await w.call(w.insta.upload_story, str(dst), sh["link"] or "", box)
                     result = ""
             except Exception as e:  # noqa: BLE001
                 if _limited(e):
@@ -733,12 +734,44 @@ class Engine:
                 continue
             finally:
                 dst.unlink(missing_ok=True)
-            self.db.share_finish(sh["id"], "done", result)
+            self.db.share_finish(sh["id"], "done", result, media_pk or "")
             self._cleanup_share_photo(sh["photo"])
             await self.notify(f"{'📸' if sh['kind'] == 'post' else '📖'} @{u} {kind} paylaştı."
                               + (f"\n{result}" if result else ""))
             self._share_next[u] = time.time() + random.uniform(60, 180)
             await asyncio.sleep(random.uniform(20, 60))   # hesaplar aynı anda paylaşmasın
+
+    async def unshare(self, share_id: int) -> str | None:
+        """Paylaşılan hikaye/gönderiyi Instagram'dan siler. Hata varsa açıklamasını döner."""
+        sh = self.db.share_get(share_id)
+        if sh is None:
+            return "Paylaşım bulunamadı"
+        if sh["status"] != "done":
+            self.db.share_delete(share_id)
+            return None
+        w = self.workers.get(sh["username"])
+        if w is None or not w.ready:
+            return f"@{sh['username']} şu an bağlı değil, sonra tekrar dene"
+        try:
+            pk = sh["media_pk"] or ""
+            if sh["kind"] == "story":
+                if not pk:
+                    pk = await w.call(w.insta.find_story_near, int(sh["done_at"] or sh["created_at"]))
+                if not pk:
+                    return "Hikaye bulunamadı (24 saat geçmiş veya zaten silinmiş olabilir)"
+                await w.call(w.insta.delete_story, pk)
+            else:
+                if not pk and sh["result"]:
+                    code = sh["result"].rstrip("/").rsplit("/", 1)[-1]
+                    pk = await w.call(w.insta.post_pk_from_code, code)
+                if not pk:
+                    return "Gönderi bulunamadı"
+                await w.call(w.insta.delete_post, pk)
+        except Exception as e:  # noqa: BLE001
+            log.warning("@%s paylaşım silinemedi: %s", sh["username"], e)
+            return f"Silinemedi: {_explain(e)}"
+        self.db.share_finish(share_id, "deleted", sh["result"] or "", sh["media_pk"] or "")
+        return None
 
     # ---------- kaynak profiller ----------
     def refresh_source(self, username: str | None = None):
