@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlsplit
 
 log = logging.getLogger(__name__)
 DEBUG_DIR: Path | None = None
+on_screenshot = None           # async def (png_path, caption): main.py Telegram'a gönderir
 BASE = "https://x.com"
 TOTAL_TIMEOUT = 25 * 60        # kod beklemeleri dahil
 STEP_TIMEOUT = 45              # bir ekranın değişmesini bekleme
@@ -59,15 +60,23 @@ async def _visible_text(page, limit=600) -> str:
     return " ".join(t.split())[:limit]
 
 
-async def _dump(page, name):
+_events: list = []
+
+
+async def _dump(page, name, caption=""):
     if not DEBUG_DIR:
         return
     try:
         DEBUG_DIR.mkdir(parents=True, exist_ok=True)
-        await page.screenshot(path=str(DEBUG_DIR / f"{name}.png"))
+        png = DEBUG_DIR / f"{name}.png"
+        await page.screenshot(path=str(png))
         (DEBUG_DIR / f"{name}.html").write_text(await page.content(), encoding="utf-8")
+        (DEBUG_DIR / f"{name}.log").write_text(f"URL: {page.url}\n" + "\n".join(_events[-80:]), encoding="utf-8")
+        if on_screenshot:
+            info = f"Sayfa: {page.url}\n" + "\n".join(_events[-6:])
+            await on_screenshot(png, (caption + "\n" + info)[:1000])
     except Exception:  # noqa: BLE001
-        pass
+        log.exception("tarayıcı dökümü alınamadı")
 
 
 async def _submit(page, field):
@@ -110,13 +119,22 @@ async def login(user: str, email: str | None, password: str, totp: str | None, p
     async with async_playwright() as pw:
         import os
         exe = os.getenv("XBOT_CHROMIUM") or None
-        browser = await pw.chromium.launch(headless=True, proxy=_proxy_arg(proxy), executable_path=exe,
-                                           args=["--disable-blink-features=AutomationControlled", "--no-sandbox"])
+        opts = dict(headless=True, proxy=_proxy_arg(proxy), executable_path=exe,
+                    args=["--disable-blink-features=AutomationControlled", "--no-sandbox"])
+        try:   # yeni headless kipi (tam Chromium): tespit edilmesi daha zor
+            browser = await pw.chromium.launch(channel=None if exe else "chromium", **opts)
+        except Exception:  # noqa: BLE001
+            browser = await pw.chromium.launch(**opts)
+        _events.clear()
         try:
             ctx = await browser.new_context(locale="tr-TR", timezone_id="Europe/Istanbul", user_agent=UA,
                                             viewport={"width": 1280, "height": 860})
             await ctx.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
             page = await ctx.new_page()
+            page.on("console", lambda m: m.type in ("error", "warning") and _events.append(f"konsol {m.type}: {m.text[:200]}"))
+            page.on("pageerror", lambda e: _events.append(f"JS hatası: {str(e)[:200]}"))
+            page.on("requestfailed", lambda r: _events.append(f"istek başarısız: {r.url[:120]} ({r.failure})"))
+            page.on("response", lambda r: r.status >= 400 and _events.append(f"HTTP {r.status}: {r.url[:120]}"))
             await page.goto(BASE + "/i/flow/login", wait_until="domcontentloaded", timeout=60000)
 
             user_done = password_done = False
@@ -134,7 +152,7 @@ async def login(user: str, email: str | None, password: str, totp: str | None, p
                 await asyncio.sleep(1.2)
                 text = await _visible_text(page)
                 if _LOCKED.search(text) or await page.locator("iframe[src*='arkose'], iframe[title*='challenge' i]").count():
-                    await _dump(page, "browser_captcha")
+                    await _dump(page, "browser_captcha", "🧩 X bulmaca istiyor:")
                     raise BrowserLoginError("X bulmaca (captcha) istiyor. Telefondan bir kez x.com'a bu hesapla gir, "
                                             "sonra tekrar dene. Olmazsa çerezle giriş yap.")
                 if password_done and _WRONG.search(text):
@@ -150,8 +168,10 @@ async def login(user: str, email: str | None, password: str, totp: str | None, p
                 same = same + 1 if screen == last_screen else 0
                 last_screen = screen
                 if same >= int(STEP_TIMEOUT / 1.2):
-                    await _dump(page, "browser_stuck")
-                    raise BrowserLoginError(f"Giriş ekranı ilerlemedi. Ekranda: “{text[:250]}”")
+                    await _dump(page, "browser_stuck", "🖥 Giriş ekranı ilerlemedi, tarayıcının gördüğü:")
+                    problems = [e for e in _events if not e.startswith("konsol warning")][:3]
+                    raise BrowserLoginError(f"Giriş ekranı ilerlemedi. Ekranda: “{text[:250]}”"
+                                            + ("\n" + "\n".join(problems) if problems else ""))
                 if same:                   # ekran değişmedi: arada bir yeniden gönder, yeni şey yazma
                     if same % 8 == 0:
                         f = pw_field or text_field
@@ -186,7 +206,7 @@ async def login(user: str, email: str | None, password: str, totp: str | None, p
                     value = await ask("alt", text[:300])
                 await _type(text_field, value.strip())
                 await _submit(page, text_field)
-            await _dump(page, "browser_timeout")
+            await _dump(page, "browser_timeout", "⏱ Zaman aşımı, son ekran:")
             raise BrowserLoginError("Tarayıcıyla giriş zaman aşımına uğradı.")
         finally:
             await browser.close()

@@ -131,7 +131,7 @@ def explain(e: Exception) -> str:
         return (f"X isteği reddetti (HTTP {code}, HTML sayfa döndü). Genelde X'in istediği güvenlik kimliği "
                 "(X-Client-Transaction-Id) kabul edilmediğinde ya da IP engellendiğinde olur. Botu güncelle "
                 "(git pull + pip install), olmazsa /log çıktısını gönder.")
-    if isinstance(e, TimeoutError):
+    if isinstance(e, TimeoutError) or type(e) is RuntimeError:
         return s
     if isinstance(e, OSError) or "proxy" in s.lower() or "ConnectError" in type(e).__name__:
         return f"Bağlantı hatası (proxy kopuk olabilir): {type(e).__name__}"
@@ -271,7 +271,9 @@ class XAccount:
                             cookies = await browser_login.login(user, email, password, totp, self.proxy() or None,
                                                                 self._ask_raw)
                         except browser_login.BrowserLoginError as e:
-                            raise LoginError(str(e)) from e
+                            if "şifre yanlış" in str(e):
+                                raise LoginError(str(e)) from e
+                            raise RuntimeError(str(e)) from e   # geçici: birkaç dk sonra yeniden denenir
                         self.client.set_cookies({k: v for k, v in cookies.items()
                                                  if k in ("auth_token", "ct0", "twid", "kdt", "att", "guest_id")})
                     else:

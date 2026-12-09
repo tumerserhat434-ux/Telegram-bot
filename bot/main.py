@@ -496,6 +496,15 @@ async def post_init(app: Application):
             except Exception as e:  # noqa: BLE001
                 log.warning("Bildirim gönderilemedi (%s): %s", uid, e)
 
+    async def send_shot(png, caption):
+        for uid in ADMIN_IDS:
+            try:
+                with open(png, "rb") as f:
+                    await app.bot.send_photo(uid, f, caption=caption)
+            except Exception as e:  # noqa: BLE001
+                log.warning("Ekran görüntüsü gönderilemedi (%s): %s", uid, e)
+
+    browser_login.on_screenshot = send_shot
     manager = Manager(db, vault, DATA_DIR / "sessions", notify)
     manager.sync()
     engine = Engine(db, manager, notify)
