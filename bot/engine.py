@@ -232,7 +232,9 @@ class Engine:
             s = self.db.setup_get(w.username)
             if not s or s["status"] in ("done", "cancelled"):
                 return
-            if not (self.setting("running") and w.ready and self.working(w)):
+            # Profil düzenleme ve takip listesi hazırlığı molayı beklemez; sadece takip etme molaya uyar
+            need_work = s["status"] == "follow"
+            if not (self.setting("running") and w.ready and (self.working(w) or not need_work)):
                 await self._wsleep(w, 20)
                 continue
             try:
