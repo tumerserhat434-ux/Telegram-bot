@@ -65,9 +65,9 @@ def _explain(e: Exception) -> str:
     """Instagram profil hatalarını anlaşılır Türkçeye çevirir."""
     s = f"{type(e).__name__} {e}"
     if "ClientNeedsUpgrade" in s or "version of Instagram is out of date" in s:
-        return ("Instagram botun kullandığı uygulama sürümünü eski buluyor. Sunucuda şunu yaz: "
-                "cd ~/postbot && .venv/bin/pip install -U instagrapi && systemctl restart postbot — "
-                "olmazsa hesaba panelden Session ID ile giriş yap")
+        return ("Instagram girişi \"uygulama eski\" diyerek reddetti. Bu hata sık giriş denemesi yapılan "
+                "IP/proxy'lere de verilir. Bot 3 saat bekleyip tekrar deneyecek. En garantisi: hesaba telefondan "
+                "girip panelde Session ID ile giriş yapmak")
     if "ContactPoint" in s or "email or confirmed phone" in s:
         return ("hesapta onaylı e-posta/telefon yok. Instagram uygulamasından "
                 "Ayarlar → Hesap Merkezi → Kişisel bilgiler kısmına e-posta veya telefon ekleyip onayla")
@@ -521,6 +521,9 @@ class Engine:
                 return
             w.login_failures += 1
             minutes = min(30 * 2 ** (w.login_failures - 1), 240)
+            if err is not None and ("ClientNeedsUpgrade" in type(err).__name__ or "out of date" in str(err)):
+                # Instagram bunu çok deneme yapan girişlere de verir: sık denemek engeli uzatır
+                minutes = max(minutes, 180)
             w.next_login_at = time.time() + minutes * 60
             if err is not None and _limited(err):
                 reason = "Instagram girişleri geçici olarak engelledi (429). Proxy'yi kontrol et."
