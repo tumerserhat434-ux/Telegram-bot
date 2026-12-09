@@ -110,6 +110,33 @@
   .set input.num { width: 76px; height: 40px; text-align: center; border-radius: 10px; border: 1.5px solid var(--sep); background: var(--bg); outline: none; }
   .proxy-res { margin-top: 10px; font-size: 13.5px; line-height: 1.6; }
   .hidden { display: none !important; }
+  .tabs { grid-template-columns: repeat(5, 1fr); }
+  .counter { text-align: right; font-size: 12px; color: var(--hint); margin-top: 4px; }
+  .counter.over { color: var(--danger); font-weight: 600; }
+  .thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .thumbs .th { position: relative; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; background: var(--soft); }
+  .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumbs .x { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; line-height: 22px; text-align: center; }
+  .addimg { width: 72px; height: 72px; border-radius: 10px; border: 1.5px dashed var(--sep); display: grid; place-items: center; color: var(--hint); }
+  .post { padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; }
+  .post + .post { border-top: 1px solid var(--sep); }
+  .post .body { flex: 1; min-width: 0; }
+  .post .when { font-size: 13px; font-weight: 600; color: var(--accent); }
+  .post .txt { font-size: 14px; margin: 4px 0; white-space: pre-wrap; word-break: break-word; }
+  .post .lnk { font-size: 12.5px; color: var(--accent); word-break: break-all; }
+  .post .pimgs { display: flex; gap: 4px; margin-top: 6px; }
+  .post .pimgs img { width: 54px; height: 54px; object-fit: cover; border-radius: 8px; }
+  .post .acts { display: flex; justify-content: flex-end; gap: 4px; margin: 2px -8px -6px 0; }
+  .post .met { font-size: 12.5px; color: var(--hint); margin-top: 4px; }
+  .chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--soft); color: var(--hint); margin-left: 6px; }
+  .heat { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; align-items: end; height: 54px; margin-top: 6px; }
+  .heat i { display: block; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+  .heat i.best { background: var(--accent); }
+  .heat-x { display: grid; grid-template-columns: repeat(24, 1fr); font-size: 9px; color: var(--hint); text-align: center; margin-top: 2px; }
+  .banner { height: 96px; border-radius: 12px; background: var(--soft) center/cover; position: relative; cursor: pointer; }
+  .pav { width: 76px; height: 76px; border-radius: 50%; border: 4px solid var(--card); background: var(--soft) center/cover; margin: -38px 0 0 12px; position: relative; cursor: pointer; }
+  .camtag { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 8px; }
+  .pav .camtag { right: -4px; bottom: -2px; }
   #toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; transition: .25s; background: #0f1419; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 50; max-width: 90vw; }
   #toast.show { opacity: 1; transform: translateX(-50%); }
 </style>
@@ -143,6 +170,7 @@
   <button class="tab on" data-t="home"><svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Akış</button>
   <button class="tab" data-t="targets"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/></svg>Takip</button>
   <button class="tab" data-t="replies"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Yanıtlar</button>
+  <button class="tab" data-t="plan"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Plan</button>
   <button class="tab" data-t="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ayarlar</button>
 </div>
 
@@ -178,6 +206,50 @@
   <div class="card"><div class="card-h"><span>Yanıt havuzu</span><span id="rCount"></span></div><div class="list" id="replies"></div></div>
 </section>
 
+<!-- PLAN -->
+<section id="t-plan" class="hidden">
+  <div class="card">
+    <div class="card-h"><span id="compTitle">Yeni tweet</span><button id="compCancel" class="hidden" style="color:var(--accent);font-weight:600;text-transform:none" onclick="resetComposer()">Vazgeç</button></div>
+    <div class="pad">
+      <textarea class="field" id="pText" placeholder="Ne paylaşmak istersin?" oninput="countText()"></textarea>
+      <div class="counter" id="pCount">0 / 280</div>
+      <input class="field" id="pLink" placeholder="Bağlantı (isteğe bağlı) https://…" autocapitalize="off" autocorrect="off" oninput="countText()" style="margin-top:8px">
+      <div class="thumbs" id="pThumbs"></div>
+      <input type="file" id="pFiles" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="hidden" onchange="pickImages(this)">
+      <label class="lbl">Ne zaman?</label>
+      <div class="seg"><button id="wAuto" class="on" onclick="setWhen('auto')">En iyi saatte</button><button id="wManual" onclick="setWhen('manual')">Saat seç</button></div>
+      <input class="field hidden" id="pAt" type="datetime-local" style="margin-top:8px">
+      <button class="btn block" id="pSave" onclick="savePost()">Sıraya ekle</button>
+      <div class="hint">Bot sıradaki tweetleri, hesabın için en iyi saatlere kendisi yerleştirir. En fazla 4 fotoğraf.
+        Telegram'dan da ekleyebilirsin: <code>/tweet metin</code> ya da fotoğrafı açıklamasıyla gönder.</div>
+    </div>
+  </div>
+  <div class="card"><div class="card-h"><span>Sıradaki tweetler</span><span id="qCount"></span></div><div id="queue"></div></div>
+  <div class="card" id="failedCard"><div class="card-h">Atılamayanlar</div><div id="failed"></div></div>
+  <div class="card">
+    <div class="card-h"><span>Saat analizi</span><span id="phasePct"></span></div>
+    <div class="pad" style="padding-top:4px">
+      <div class="hint" style="margin:0 0 8px" id="phase"></div>
+      <div class="bar"><i id="learnBar" style="width:0"></i></div>
+      <div style="margin-top:14px;font-size:13px;font-weight:600">Hafta içi <span class="hint" id="bestWd"></span></div>
+      <div class="heat" id="heatWd"></div><div class="heat-x" id="heatX1"></div>
+      <div style="margin-top:12px;font-size:13px;font-weight:600">Hafta sonu <span class="hint" id="bestWe"></span></div>
+      <div class="heat" id="heatWe"></div><div class="heat-x" id="heatX2"></div>
+      <div class="hint">Her tweetin 1, 3, 6, 24 ve 48. saatteki görüntülenme ve etkileşimi ölçülür. Bot hangi saatin daha iyi
+        gittiğini öğrenir, az denenmiş saatleri ara ara dener (🧪). Yaklaşık 30 tweetten sonra en iyi saatlere yerleşir.</div>
+    </div>
+  </div>
+  <div class="card"><div class="card-h">Paylaşılanlar</div><div id="posted"></div></div>
+  <div class="card">
+    <div class="card-h">Paylaşım ayarları</div>
+    <div class="set"><div class="meta"><div class="name">Otomatik paylaşım</div><div class="desc">Kapalıyken sıradaki tweetler atılmaz</div></div><label class="switch"><input type="checkbox" data-k="post_running"><span></span></label></div>
+    <div class="set"><div class="meta"><div class="name">Günde kaç tweet</div></div><input class="num" type="number" data-k="posts_per_day"></div>
+    <div class="set"><div class="meta"><div class="name">İki tweet arası en az</div></div><input class="num" type="number" data-k="post_gap_h"> <span class="hint">saat</span></div>
+    <div class="set"><div class="meta"><div class="name">Gece sessiz saatler</div><div class="desc">Bu saatler arasında tweet atılmaz (başlangıç / bitiş)</div></div><input class="num" type="number" data-k="quiet_start"><input class="num" type="number" data-k="quiet_end"></div>
+    <div class="pad"><button class="btn block" onclick="saveSettings()">Kaydet</button></div>
+  </div>
+</section>
+
 <!-- AYARLAR -->
 <section id="t-settings" class="hidden">
   <div class="card" id="accCard">
@@ -204,6 +276,25 @@
         </div>
         <button class="btn block" onclick="saveAccount()">Kaydet ve giriş yap</button>
       </div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="profCard">
+    <div class="card-h"><span>Profil</span><span id="profStats" style="text-transform:none;font-weight:500"></span></div>
+    <div class="pad">
+      <div class="banner" id="pfBanner" onclick="$('pfBannerIn').click()"><span class="camtag">📷 Kapak</span></div>
+      <div class="pav" id="pfAvatar" onclick="$('pfAvatarIn').click()"><span class="camtag">📷</span></div>
+      <input type="file" id="pfAvatarIn" accept="image/*" class="hidden" onchange="uploadProfileImage(this, 'avatar')">
+      <input type="file" id="pfBannerIn" accept="image/*" class="hidden" onchange="uploadProfileImage(this, 'banner')">
+      <label class="lbl">Kullanıcı adı</label>
+      <div class="row"><input class="field" id="pfUser" autocapitalize="off" autocorrect="off" placeholder="kullaniciadi"><button class="btn ghost" onclick="changeUsername()">Değiştir</button></div>
+      <label class="lbl">Ad</label><input class="field" id="pfName" maxlength="50">
+      <label class="lbl">Biyografi</label><textarea class="field" id="pfBio" maxlength="160" oninput="$('pfBioC').textContent=this.value.length+' / 160'"></textarea>
+      <div class="counter" id="pfBioC">0 / 160</div>
+      <label class="lbl">Konum</label><input class="field" id="pfLoc" maxlength="30" placeholder="İstanbul, Türkiye">
+      <label class="lbl">Bağlantı</label><input class="field" id="pfUrl" autocapitalize="off" autocorrect="off" placeholder="https://…">
+      <button class="btn block" onclick="saveProfile()">Profili kaydet</button>
+      <div class="hint">Fotoğrafa ya da kapağa dokunarak değiştir. X kullanıcı adı değişikliklerini sınırlayabilir; çok sık değiştirme.</div>
     </div>
   </div>
 
@@ -256,6 +347,7 @@ function mins(s) { return s < 60 ? s + ' sn' : Math.ceil(s / 60) + ' dk'; }
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('hidden', s.id !== 't-' + b.dataset.t));
+  if (b.dataset.t === 'settings') loadProfile();
 });
 document.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => settingsDirty = true));
 
@@ -321,6 +413,8 @@ function render() {
       <div class="hint">Bilgileri değiştirmek için aşağıdan yeniden gir.</div><div style="height:12px"></div>` : '';
   if (a.method && !$('xUser').value) { $('xUser').value = a.user || ''; $('xEmail').value = a.email || ''; }
 
+  renderPlan();
+  $('profCard').classList.toggle('hidden', !a.logged_in);
   if (!settingsDirty) document.querySelectorAll('[data-k]').forEach(el => {
     const v = S.settings[el.dataset.k]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
   modeUI();
@@ -328,6 +422,107 @@ function render() {
 }
 
 async function sendCode() { const v = $('codeIn').value.trim(); if (!v) return; document.activeElement.blur(); await post('account/code', { code: v }); toast('📨 Kod gönderildi, giriş deneniyor'); }
+// ---------- PLAN ----------
+let pImages = [], whenMode = 'auto', editId = null;
+const fmtN = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n ?? 0);
+function tlen(t) { t = t.replace(/https?:\/\/\S+/g, 'x'.repeat(23)); let n = 0; for (const ch of t) { const o = ch.codePointAt(0); n += (o > 0x2FFF && !(o >= 0xFE00 && o <= 0xFE0F) && o !== 0x200D) ? 2 : 1; } return n; }
+function countText() { const l = $('pLink').value.trim(); const n = tlen(($('pText').value.trim() + (l ? '\n' + l : '')).trim());
+  $('pCount').textContent = n + ' / 280'; $('pCount').classList.toggle('over', n > 280); }
+function setWhen(m) { whenMode = m; $('wAuto').classList.toggle('on', m === 'auto'); $('wManual').classList.toggle('on', m === 'manual'); $('pAt').classList.toggle('hidden', m !== 'manual');
+  if (m === 'manual' && !$('pAt').value) { const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0); $('pAt').value = toLocalInput(d.getTime()); } }
+function toLocalInput(ms) { const d = new Date(ms); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
+function drawThumbs() {
+  $('pThumbs').innerHTML = pImages.map((im, i) => `<div class="th"><img src="${im.url}"><span class="x" onclick="pImages.splice(${i},1);drawThumbs()">✕</span></div>`).join('')
+    + (editId == null && pImages.length < 4 ? `<button class="addimg" onclick="$('pFiles').click()"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></button>` : '');
+}
+async function shrink(file, maxW, maxH, crop) {
+  if (file.type === 'image/gif') return file;
+  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
+  let sx = 0, sy = 0, sw = img.width, sh = img.height;
+  if (crop) { const r = maxW / maxH; if (sw / sh > r) { sw = sh * r; sx = (img.width - sw) / 2; } else { sh = sw / r; sy = (img.height - sh) / 2; } }
+  const k = Math.min(1, maxW / sw, maxH / sh); const c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+  c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
+}
+async function pickImages(inp) {
+  for (const f of [...inp.files].slice(0, 4 - pImages.length)) { const b = await shrink(f, 2048, 2048, false); pImages.push({ blob: b, url: URL.createObjectURL(b), type: b.type }); }
+  inp.value = ''; drawThumbs();
+}
+function resetComposer() { editId = null; pImages = []; $('pText').value = $('pLink').value = ''; setWhen('auto'); $('pAt').value = '';
+  $('compTitle').textContent = 'Yeni tweet'; $('pSave').textContent = 'Sıraya ekle'; $('compCancel').classList.add('hidden'); countText(); drawThumbs(); }
+async function savePost() {
+  const at = whenMode === 'manual' && $('pAt').value ? String(new Date($('pAt').value).getTime()) : '';
+  if (whenMode === 'manual' && !at) return toast('⚠️ Saat seç');
+  $('pSave').disabled = true;
+  try {
+    if (editId != null) { await post('posts/edit', { id: editId, text: $('pText').value, link: $('pLink').value, at }); toast('✅ Güncellendi'); }
+    else {
+      const fd = new FormData(); fd.append('text', $('pText').value); fd.append('link', $('pLink').value); fd.append('at', at);
+      pImages.forEach((im, i) => fd.append('file' + i, im.blob, 'img' + i + (im.type === 'image/gif' ? '.gif' : '.jpg')));
+      const r = await fetch('/api/posts', { method: 'POST', headers: { 'X-Init-Data': tg?.initData || '' }, body: fd });
+      const j = await r.json().catch(() => ({ error: 'Sunucu cevap vermedi' })); if (!r.ok || j.error) throw new Error(j.error);
+      toast('🗓 Sıraya eklendi'); load();
+    }
+    resetComposer();
+  } catch (e) { toast('⚠️ ' + e.message); } finally { $('pSave').disabled = false; }
+}
+function editPost(id) { const p = S.plan.queue.concat(S.plan.failed).find(x => x.id === id); if (!p) return;
+  editId = id; pImages = []; $('pText').value = p.text; $('pLink').value = p.link || ''; setWhen(p.manual ? 'manual' : 'auto');
+  if (p.manual && p.at) $('pAt').value = toLocalInput(p.at * 1000);
+  $('compTitle').textContent = 'Tweeti düzenle'; $('pSave').textContent = 'Kaydet'; $('compCancel').classList.remove('hidden'); countText(); drawThumbs(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+function delPost(id) { const go = () => post('posts/remove', { id }); tg?.showConfirm ? tg.showConfirm('Tweet silinsin mi?', ok => ok && go()) : go(); }
+function nowPost(id) { const go = () => post('posts/now', { id }).then(() => toast('📤 Atılıyor…')); tg?.showConfirm ? tg.showConfirm('Bu tweet şimdi atılsın mı?', ok => ok && go()) : go(); }
+const ICO = { up: '<svg viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></svg>', down: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>', del: '<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+  send: '<svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>', retry: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>' };
+function postHtml(p, kind) {
+  const imgs = p.images.length ? `<div class="pimgs">${p.images.map(n => `<img src="/media/${esc(n)}">`).join('')}</div>` : '';
+  let head = '', acts = '', extra = '';
+  if (kind === 'queue') {
+    head = `${S.plan.posting === p.id ? '📤 Atılıyor…' : esc(p.when)}${p.manual ? '<span class="chip">📌 seçtiğin saat</span>' : p.explore ? '<span class="chip">🧪 deneme</span>' : ''}`;
+    acts = `${p.manual ? '' : `<button class="icon-btn" onclick="post('posts/move',{id:${p.id},dir:'up'})">${ICO.up}</button>`}<button class="icon-btn" onclick="editPost(${p.id})">${ICO.edit}</button>
+      <button class="icon-btn" onclick="nowPost(${p.id})">${ICO.send}</button><button class="icon-btn del" onclick="delPost(${p.id})">${ICO.del}</button>`;
+  } else if (kind === 'posted') {
+    head = esc(p.when); const m = p.metrics;
+    extra = m ? `<div class="met">👁 ${fmtN(m.views)} · ❤️ ${fmtN(m.likes)} · 💬 ${fmtN(m.replies)} · 🔁 ${fmtN(m.retweets)} · 🔖 ${fmtN(m.bookmarks)} <span class="chip">${m.cp}. saat</span></div>` : '<div class="met">İstatistik 1. saatte gelir</div>';
+    if (p.tweet_id) extra += `<a class="lnk" href="https://x.com/i/status/${esc(p.tweet_id)}" onclick="tg?.openLink(this.href);return false">Tweeti aç ↗</a>`;
+  } else {
+    head = '<span style="color:var(--danger)">⚠️ Atılamadı</span>'; extra = `<div class="met" style="color:var(--danger)">${esc(p.error)}</div>`;
+    acts = `<button class="icon-btn" onclick="post('posts/retry',{id:${p.id}}).then(()=>toast('Tekrar sıraya alındı'))">${ICO.retry}</button><button class="icon-btn del" onclick="delPost(${p.id})">${ICO.del}</button>`;
+  }
+  return `<div class="post"><div class="body"><div class="when">${head}</div>${p.text ? `<div class="txt">${esc(p.text)}</div>` : ''}${p.link ? `<div class="lnk">🔗 ${esc(p.link)}</div>` : ''}${imgs}${extra}</div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+}
+function heat(el, vals, best) { $(el).innerHTML = vals.map((v, h) => `<i class="${best.includes(h) ? 'best' : ''}" style="height:${8 + v * 0.46}px" title="${h}:00"></i>`).join(''); }
+function renderPlan() {
+  const P = S.plan; if (!P) return;
+  $('qCount').textContent = P.queue.length || '';
+  $('queue').innerHTML = P.queue.length ? P.queue.map(p => postHtml(p, 'queue')).join('') : '<div class="empty">Sırada tweet yok. Yukarıdan ekle.</div>';
+  $('failedCard').classList.toggle('hidden', !P.failed.length); $('failed').innerHTML = P.failed.map(p => postHtml(p, 'failed')).join('');
+  $('posted').innerHTML = P.posted.length ? P.posted.map(p => postHtml(p, 'posted')).join('') : '<div class="empty">Henüz paylaşılan tweet yok.</div>';
+  const R = P.report; $('phase').textContent = R.phase + ` (${R.scored} tweet ölçüldü)`; $('phasePct').textContent = '%' + R.learning; $('learnBar').style.width = R.learning + '%';
+  heat('heatWd', R.weekday, R.weekday_best); heat('heatWe', R.weekend, R.weekend_best);
+  const xs = Array.from({ length: 24 }, (_, h) => `<span>${h % 3 ? '' : h}</span>`).join(''); $('heatX1').innerHTML = $('heatX2').innerHTML = xs;
+  const hh = a => a.slice().sort((x, y) => x - y).map(h => String(h).padStart(2, '0') + ':00').join(', ');
+  $('bestWd').textContent = '· en iyi: ' + hh(R.weekday_best); $('bestWe').textContent = '· en iyi: ' + hh(R.weekend_best);
+}
+
+// ---------- PROFİL ----------
+function showProfile(pf) { $('pfUser').value = pf.username; $('pfName').value = pf.name; $('pfBio').value = pf.bio; $('pfLoc').value = pf.location; $('pfUrl').value = pf.url;
+  $('pfBioC').textContent = pf.bio.length + ' / 160'; $('pfAvatar').style.backgroundImage = pf.image ? `url("${pf.image}")` : '';
+  $('pfBanner').style.backgroundImage = pf.banner ? `url("${pf.banner}/1500x500")` : ''; $('profStats').textContent = `${fmtN(pf.followers)} takipçi · ${fmtN(pf.following)} takip · ${fmtN(pf.tweets)} tweet`; }
+async function loadProfile() { if (!S?.account.logged_in) return; try { showProfile((await api('profile')).profile); } catch (e) { toast('⚠️ Profil okunamadı: ' + e.message); } }
+async function saveProfile() { try { showProfile((await api('profile', { name: $('pfName').value, bio: $('pfBio').value, location: $('pfLoc').value, url: $('pfUrl').value })).profile); toast('✅ Profil güncellendi'); } catch (e) { toast('⚠️ ' + e.message); } }
+async function changeUsername() { const u = $('pfUser').value.trim().replace(/^@/, ''); if (!u) return;
+  const go = async () => { try { showProfile((await api('profile/username', { username: u })).profile); toast('✅ Kullanıcı adı: @' + u); load(); } catch (e) { toast('⚠️ ' + e.message); } };
+  tg?.showConfirm ? tg.showConfirm('Kullanıcı adı @' + u + ' olarak değişsin mi?', ok => ok && go()) : go(); }
+async function uploadProfileImage(inp, kind) { const f = inp.files[0]; inp.value = ''; if (!f) return;
+  toast('⏳ Yükleniyor…');
+  const b = kind === 'banner' ? await shrink(f, 1500, 500, true) : await shrink(f, 800, 800, true);
+  const fd = new FormData(); fd.append('kind', kind); fd.append('file', b, 'img.jpg');
+  try { const r = await fetch('/api/profile/image', { method: 'POST', headers: { 'X-Init-Data': tg?.initData || '' }, body: fd });
+    const j = await r.json().catch(() => ({ error: 'Sunucu cevap vermedi' })); if (!r.ok || j.error) throw new Error(j.error);
+    showProfile(j.profile); toast(kind === 'banner' ? '✅ Kapak güncellendi' : '✅ Profil fotoğrafı güncellendi'); } catch (e) { toast('⚠️ ' + e.message); } }
+
 async function load() { try { S = await api('state'); render(); } catch (e) { $('status').textContent = 'Hata'; $('me').textContent = e.message; } }
 async function toggleRun() { await post('run', { running: !S.running }); toast(S.running ? 'Durduruldu' : 'Başlatıldı'); }
 async function addTargets() {
@@ -369,7 +564,7 @@ async function testProxy() {
 }
 async function saveProxy() { const j = await post('proxy', { proxy: $('proxy').value }); $('proxy').value = ''; toast(j.proxy ? '✅ Proxy kaydedildi: ' + j.proxy : '✅ Proxy kaldırıldı'); }
 
-load(); setInterval(() => { if (!document.hidden) load(); }, 5000);
+drawThumbs(); load(); setInterval(() => { if (!document.hidden) load(); }, 5000);
 </script>
 </body>
 </html>

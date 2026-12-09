@@ -13,6 +13,8 @@ from urllib.parse import parse_qsl
 from aiohttp import web
 
 from .engine import DEFAULTS
+from .planner import DEFAULTS as PLAN_DEFAULTS, MAX_IMAGES, fmt_when
+from .utils import tweet_length
 from .proxycheck import test_proxy
 from .utils import clean_username, mask_proxy, normalize_proxy
 
@@ -26,6 +28,8 @@ SETTING_RANGES = {
     "daily_limit": (1, 500), "delay_min": (0, 1800), "delay_max": (0, 3600),
     "min_gap_sec": (0, 3600), "max_age_min": (5, 1440), "like": (0, 1), "skip_replies": (0, 1),
     "skip_quotes": (0, 1),
+    "post_running": (0, 1), "posts_per_day": (1, 20), "quiet_start": (0, 23), "quiet_end": (0, 23),
+    "post_gap_h": (0, 12),
 }
 
 
@@ -50,7 +54,13 @@ def verify_init_data(init_data: str, bot_token: str) -> dict | None:
         return None
 
 
-def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Application:
+ALL_DEFAULTS = {**DEFAULTS, **PLAN_DEFAULTS}
+IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
+MAX_IMAGE = 5 * 1024 * 1024
+MAX_GIF = 15 * 1024 * 1024
+
+
+def build_app(*, db, engine, planner, bot_token: str, admin_ids: set[int]) -> web.Application:
     x = engine.x
 
     @web.middleware
@@ -89,7 +99,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
         return web.json_response({
             "status": engine.status(),
             "running": bool(engine.setting("running")),
-            "settings": {k: engine.setting(k) for k in SETTING_RANGES},
+            "settings": {k: _setting(k) for k in SETTING_RANGES},
+            "plan": plan_state(),
             "account": {
                 "configured": x.configured,
                 "logged_in": x.logged_in,
@@ -173,6 +184,35 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
         return ok() if isinstance(rid, int) and db.remove_reply(rid) else bad("Bulunamadı")
 
     # ----- ayarlar -----
+    def _setting(k):
+        try:
+            return int(db.get(k, ALL_DEFAULTS[k]))
+        except (TypeError, ValueError):
+            return ALL_DEFAULTS[k]
+
+    def post_json(p, metrics=None):
+        m = None
+        if metrics:
+            m = metrics[max(metrics)]
+            m = {k: m[k] for k in ("views", "likes", "replies", "retweets", "bookmarks")} | {"cp": max(metrics)}
+        return {"id": p["id"], "text": p["text"], "link": p["link"],
+                "images": [n for n in (p["images"] or "").split(",") if n], "status": p["status"],
+                "manual": bool(p["manual_at"]), "at": p["scheduled_at"] or p["posted_at"],
+                "when": fmt_when(p["scheduled_at"]) if p["scheduled_at"] and p["status"] != "posted" else
+                        (fmt_when(p["posted_at"]) if p["posted_at"] else "saat bekleniyor"),
+                "explore": bool(p["explore"]), "tweet_id": p["tweet_id"], "error": p["error"], "metrics": m}
+
+    def plan_state():
+        model = planner.model()
+        allm = db.all_metrics()
+        return {
+            "queue": [post_json(p) for p in sorted(db.queued_posts(), key=lambda r: r["scheduled_at"] or 9e18)],
+            "posted": [post_json(p, allm.get(p["id"])) for p in db.posted_posts(20)],
+            "failed": [post_json(p) for p in db.failed_posts(5)],
+            "report": model.report(),
+            "posting": planner.posting,
+        }
+
     async def save_settings(request):
         b = await body(request)
         for k, v in b.items():
@@ -187,6 +227,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
                 return bad(f"{k}: {lo}-{hi} arası olmalı")
             db.set(k, v)
         engine.wake()
+        planner.wake()
         return ok()
 
     async def set_running(request):
@@ -260,10 +301,177 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
             return bad(str(e))
         return ok(result=await test_proxy(p))
 
+    # ----- profil -----
+    def need_login():
+        if not x.logged_in:
+            raise web.HTTPBadRequest(text=json.dumps({"error": "X hesabı bağlı değil."}), content_type="application/json")
+
+    async def profile_get(request):
+        need_login()
+        return ok(profile=await x.profile())
+
+    async def profile_save(request):
+        need_login()
+        b = await body(request)
+        name = str(b.get("name", "")).strip()
+        bio = str(b.get("bio", "")).strip()
+        url = str(b.get("url", "")).strip()
+        loc = str(b.get("location", "")).strip()
+        if not 1 <= len(name) <= 50:
+            return bad("Ad 1-50 karakter olmalı.")
+        if len(bio) > 160:
+            return bad(f"Biyografi en fazla 160 karakter ({len(bio)}).")
+        if url and not url.startswith(("http://", "https://")):
+            url = "https://" + url
+        if len(loc) > 30:
+            return bad("Konum en fazla 30 karakter.")
+        await x.update_profile(name, bio, url, loc)
+        return ok(profile=await x.profile())
+
+    async def profile_username(request):
+        need_login()
+        new = clean_username(str((await body(request)).get("username", "")))
+        if not new or len(new) < 4:
+            return bad("Kullanıcı adı 4-15 karakter; harf, rakam ve _ olabilir.")
+        try:
+            await x.change_username(new)
+        except ValueError as e:
+            return bad(str(e))
+        return ok(profile=await x.profile())
+
+    async def read_upload(request):
+        """multipart formdan alanları ve resimleri okur."""
+        fields, files = {}, []
+        reader = await request.multipart()
+        async for part in reader:
+            if part.filename:
+                ctype = part.headers.get("Content-Type", "")
+                if ctype not in IMAGE_TYPES:
+                    raise ValueError("Sadece JPG, PNG, WEBP ya da GIF yüklenebilir.")
+                data = await part.read(decode=False)
+                if len(data) > (MAX_GIF if ctype == "image/gif" else MAX_IMAGE):
+                    raise ValueError("Resim çok büyük (en fazla 5 MB, GIF 15 MB).")
+                files.append((bytes(data), IMAGE_TYPES[ctype]))
+            else:
+                fields[part.name] = await part.text()
+        return fields, files
+
+    async def profile_image(request):
+        need_login()
+        try:
+            fields, files = await read_upload(request)
+        except ValueError as e:
+            return bad(str(e))
+        if not files:
+            return bad("Resim seçilmedi.")
+        if fields.get("kind") == "banner":
+            await x.update_banner(files[0][0])
+        else:
+            await x.update_avatar(files[0][0])
+        return ok(profile=await x.profile())
+
+    # ----- planlı tweetler -----
+    def parse_at(raw) -> float | None:
+        raw = str(raw or "").strip()
+        if not raw:
+            return None
+        ts = float(raw) / 1000
+        if ts < time.time() - 60:
+            raise ValueError("Seçilen saat geçmişte.")
+        return ts
+
+    def check_text(text, link, n_images):
+        if not text and not n_images and not link:
+            raise ValueError("Tweet boş olamaz.")
+        full = (text + ("\n" + link if link else "")).strip()
+        if tweet_length(full) > 280:
+            raise ValueError(f"Tweet çok uzun ({tweet_length(full)}/280, bağlantı 23 sayılır).")
+        if link and not link.startswith(("http://", "https://")):
+            link = "https://" + link
+        return link
+
+    async def posts_add(request):
+        try:
+            fields, files = await read_upload(request)
+            if len(files) > MAX_IMAGES:
+                return bad(f"En fazla {MAX_IMAGES} resim.")
+            text = fields.get("text", "").strip()
+            link = check_text(text, fields.get("link", "").strip(), len(files))
+            at = parse_at(fields.get("at"))
+        except ValueError as e:
+            return bad(str(e))
+        names = [planner.save_image(data, ext) for data, ext in files]
+        pid = db.add_post(text, link, names, at)
+        planner.wake()
+        return ok(id=pid)
+
+    async def posts_edit(request):
+        b = await body(request)
+        p = db.post(int(b.get("id", 0)))
+        if not p or p["status"] not in ("queued", "failed"):
+            return bad("Tweet bulunamadı ya da paylaşıldı.")
+        try:
+            text = str(b.get("text", "")).strip()
+            link = check_text(text, str(b.get("link", "")).strip(), len([n for n in p["images"].split(",") if n]))
+            at = parse_at(b.get("at"))
+        except ValueError as e:
+            return bad(str(e))
+        db.update_post(p["id"], text=text, link=link, manual_at=at, scheduled_at=at, status="queued", error=None)
+        planner.wake()
+        return ok()
+
+    async def posts_remove(request):
+        return ok() if planner.remove(int((await body(request)).get("id", 0))) else bad("Bulunamadı")
+
+    async def posts_move(request):
+        b = await body(request)
+        q = [p for p in db.queued_posts() if p["status"] == "queued"]
+        ids = [p["id"] for p in q]
+        pid = int(b.get("id", 0))
+        if pid not in ids:
+            return bad("Bulunamadı")
+        i = ids.index(pid)
+        j = i + (-1 if b.get("dir") == "up" else 1)
+        if 0 <= j < len(q):
+            db.update_post(q[i]["id"], sort=q[j]["sort"])
+            db.update_post(q[j]["id"], sort=q[i]["sort"])
+            for p in q:
+                if not p["manual_at"]:
+                    db.update_post(p["id"], scheduled_at=None)
+            planner.wake()
+        return ok()
+
+    async def posts_now(request):
+        p = db.post(int((await body(request)).get("id", 0)))
+        if not p or p["status"] not in ("queued", "failed"):
+            return bad("Bulunamadı")
+        if not x.logged_in:
+            return bad("X hesabı bağlı değil.")
+        now = time.time()
+        db.update_post(p["id"], status="queued", manual_at=now, scheduled_at=now, error=None)
+        planner.wake()
+        return ok()
+
+    async def posts_retry(request):
+        p = db.post(int((await body(request)).get("id", 0)))
+        if not p or p["status"] != "failed":
+            return bad("Bulunamadı")
+        db.update_post(p["id"], status="queued", manual_at=None, scheduled_at=None, error=None)
+        planner.wake()
+        return ok()
+
+    async def media(request):
+        f = planner.media_dir / Path(request.match_info["name"]).name
+        if not f.exists():
+            raise web.HTTPNotFound()
+        return web.FileResponse(f, headers={"Cache-Control": "max-age=86400"})
+
     async def index(request):
         return web.FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
-    app = web.Application(middlewares=[auth])
+    app = web.Application(middlewares=[auth], client_max_size=70 * 1024 * 1024)
+    app.router.add_get("/media/{name}", media)
+    app.router.add_get("/api/profile", profile_get)
     app.router.add_get("/", index)
     app.router.add_get("/api/state", state)
     for path, fn in [
@@ -272,6 +480,9 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int]) -> web.Applica
         ("settings", save_settings), ("run", set_running), ("check", check_now),
         ("account/cookie", account_cookie), ("account/password", account_password),
         ("account/login", account_login), ("account/code", account_code), ("account/logout", account_logout),
+        ("profile", profile_save), ("profile/username", profile_username), ("profile/image", profile_image),
+        ("posts", posts_add), ("posts/edit", posts_edit), ("posts/remove", posts_remove),
+        ("posts/move", posts_move), ("posts/now", posts_now), ("posts/retry", posts_retry),
         ("proxy", save_proxy), ("proxy/test", proxy_test),
     ]:
         app.router.add_post(f"/api/{path}", fn)

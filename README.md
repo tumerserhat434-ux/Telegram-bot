@@ -23,6 +23,21 @@ X, bir hesabın başka hesapların tweetlerini okumasını sınırlar (yaklaşı
   (kimse göremez, bildirim gitmez) ve tüm hesapların tweetlerini **tek istekle** okur, 10 sn'de bir.
   100 hesap için en hızlı yol budur.
 
+## 🗓 Planlı tweet (en iyi saatte otomatik paylaşım)
+- Panel → **Plan**: tweet metnini yaz, istersen **fotoğraf** (en fazla 4) ve **bağlantı** ekle → **Sıraya ekle**.
+  Telegram'dan da olur: `/tweet metin` ya da fotoğrafı açıklamasıyla bota gönder.
+- Bot sıradaki tweetleri **en iyi saatlere** kendisi yerleştirir: günde 4 (panelden 1-20), iki tweet arası en az 2 saat,
+  gece 01:00-08:00 arası tweet yok. İstersen bir tweete **kendin saat** seçebilirsin (📌).
+- Sırayı ok ile değiştir, ✏️ ile düzenle, ✈️ ile hemen at, 🗑 ile sil.
+- **Saat analizi:** her tweetin 1, 3, 6, 24 ve 48. saatteki görüntülenme, beğeni, yanıt, retweet ve yer işareti sayısı ölçülür.
+  Başlangıçta Türkiye'nin X kullanım saatleri kullanılır; bot hangi saatin daha iyi gittiğini öğrendikçe tweetleri oraya kaydırır,
+  az denenmiş saatleri ara ara dener (🧪). Yaklaşık 30 tweetten sonra en iyi saatlere yerleşir.
+  Tweet, yoğun saatin başından 3-15 dk önce atılır. 24. saat sonucu Telegram'a gelir.
+
+## 👤 Profil düzenleme
+Panel → **Ayarlar** → **Profil**: profil fotoğrafı, kapak fotoğrafı, ad, kullanıcı adı, biyografi, konum ve bağlantı.
+Fotoğraflar sunucuya gönderilmeden önce telefonda uygun boyuta getirilir (profil 800×800, kapak 1500×500).
+
 ## Kurulum (VPS, Ubuntu)
 Instagram botlarınla aynı sunucuya kurulabilir. Ayrı servis (`xbot`), ayrı port (8095) ve
 ayrı panel adresi (`x.<ip>.sslip.io`) kullanır, eski botlara ve Caddy ayarlarına dokunmaz.
@@ -74,6 +89,7 @@ bash deploy/install.sh     # token ve ID'yi sorar, gerisini kendisi kurar
 | `/aralik 5` · `/limit 30` | Hesaplar arası bekleme (sn) · günlük yanıt limiti |
 | `/baslat` · `/durdur` · `/kontrol` | Aç / kapat / şimdi kontrol et |
 | `/durum` · `/son` | Durum / son yanıtlar |
+| `/tweet metin` · 📷 fotoğraf · `/plan` | Planlı tweet ekle / sıradaki tweetler |
 | `/kod 123456` · `/giris` · `/cerez auth_token ct0` | Doğrulama kodu · yeniden giriş · çerezle giriş |
 | `/log` | Sunucudaki son kayıtlar |
 
@@ -91,6 +107,7 @@ bash deploy/install.sh     # token ve ID'yi sorar, gerisini kendisi kurar
 ## Dosyalar
 - `bot/main.py`: Telegram botu
 - `bot/engine.py`: tarama ve yanıt motoru
+- `bot/planner.py` + `bot/analysis.py`: planlı tweet ve saat analizi
 - `bot/xclient.py`: X işlemleri (twikit)
 - `bot/web.py` + `bot/webapp/index.html`: Mini App paneli
 - `data/`: veritabanı, X oturumu, şifreleme anahtarı (git'e girmez)

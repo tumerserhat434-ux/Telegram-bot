@@ -4,6 +4,8 @@ Tablolar:
   targets   takip edilen X hesapları
   replies   yanıt havuzu (şablonlar)
   tweets    bulunan yeni tweetler ve onlara atılan yanıtlar
+  posts     planlanan / paylaşılan kendi tweetlerimiz
+  metrics   paylaşılan tweetlerin 1/3/6/24/48. saat istatistikleri
   settings  ayarlar ve X hesabı bilgileri
 """
 import sqlite3
@@ -47,6 +49,29 @@ class DB:
                     replied_at  TEXT
                 );
                 CREATE INDEX IF NOT EXISTS tweets_status ON tweets(status, replied_at);
+                CREATE TABLE IF NOT EXISTS posts (
+                    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                    text         TEXT NOT NULL DEFAULT '',
+                    link         TEXT DEFAULT '',
+                    images       TEXT DEFAULT '',       -- data/media altındaki dosya adları, virgüllü
+                    sort         REAL,
+                    status       TEXT DEFAULT 'queued', -- queued | posting | posted | failed
+                    manual_at    REAL,                  -- kullanıcının seçtiği saat (epoch) ya da NULL
+                    scheduled_at REAL,                  -- planlanan saat (epoch)
+                    explore      INTEGER DEFAULT 0,
+                    posted_at    REAL,
+                    tweet_id     TEXT,
+                    error        TEXT,
+                    created_at   TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS metrics (
+                    post_id    INTEGER,
+                    checkpoint INTEGER,
+                    views      INTEGER, likes INTEGER, replies INTEGER,
+                    retweets   INTEGER, quotes INTEGER, bookmarks INTEGER,
+                    measured_at REAL,
+                    PRIMARY KEY (post_id, checkpoint)
+                );
                 CREATE TABLE IF NOT EXISTS settings (
                     key   TEXT PRIMARY KEY,
                     value TEXT
@@ -148,6 +173,58 @@ class DB:
 
     def recent_tweets(self, limit=50):
         return self._q("SELECT * FROM tweets ORDER BY found_at DESC, tweet_id DESC LIMIT ?", (limit,))
+
+    # ---------- planlı tweetler ----------
+    def add_post(self, text, link, images, manual_at=None) -> int:
+        row = self._q("SELECT COALESCE(MAX(sort), 0) + 1 s FROM posts", one=True)
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "INSERT INTO posts(text, link, images, sort, manual_at) VALUES (?,?,?,?,?)",
+                (text, link or "", ",".join(images), row["s"], manual_at))
+            return cur.lastrowid
+
+    def post(self, pid):
+        return self._q("SELECT * FROM posts WHERE id=?", (pid,), one=True)
+
+    def queued_posts(self):
+        return self._q("SELECT * FROM posts WHERE status IN ('queued','posting') ORDER BY sort")
+
+    def posted_posts(self, limit=None):
+        sql = "SELECT * FROM posts WHERE status='posted' ORDER BY posted_at DESC"
+        return self._q(sql + (" LIMIT ?" if limit else ""), (limit,) if limit else ())
+
+    def failed_posts(self, limit=10):
+        return self._q("SELECT * FROM posts WHERE status='failed' ORDER BY id DESC LIMIT ?", (limit,))
+
+    def update_post(self, pid, **fields):
+        cols = ", ".join(f"{k}=?" for k in fields)
+        self._q(f"UPDATE posts SET {cols} WHERE id=?", (*fields.values(), pid))
+
+    def delete_post(self, pid):
+        row = self.post(pid)
+        self._q("DELETE FROM posts WHERE id=?", (pid,))
+        self._q("DELETE FROM metrics WHERE post_id=?", (pid,))
+        return row
+
+    def posts_between(self, start: float, end: float):
+        """Bu aralıkta paylaşılmış ya da planlanmış tweetler."""
+        return self._q(
+            "SELECT * FROM posts WHERE (status='posted' AND posted_at BETWEEN ? AND ?) "
+            "OR (status IN ('queued','posting') AND scheduled_at BETWEEN ? AND ?)", (start, end, start, end))
+
+    def save_metrics(self, pid, cp, m: dict):
+        self._q("INSERT OR REPLACE INTO metrics VALUES (?,?,?,?,?,?,?,?,?)",
+                (pid, cp, m["views"], m["likes"], m["replies"], m["retweets"], m["quotes"], m["bookmarks"],
+                 __import__("time").time()))
+
+    def metrics_of(self, pid) -> dict:
+        return {r["checkpoint"]: dict(r) for r in self._q("SELECT * FROM metrics WHERE post_id=?", (pid,))}
+
+    def all_metrics(self) -> dict:
+        out: dict = {}
+        for r in self._q("SELECT * FROM metrics"):
+            out.setdefault(r["post_id"], {})[r["checkpoint"]] = dict(r)
+        return out
 
     # ---------- ayarlar ----------
     def get(self, key, default=None):

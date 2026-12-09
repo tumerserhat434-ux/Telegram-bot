@@ -1,4 +1,13 @@
 import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+TZ = ZoneInfo("Europe/Istanbul")
+
+
+def local(ts: float) -> datetime:
+    """epoch -> Türkiye saati"""
+    return datetime.fromtimestamp(ts, TZ)
 
 
 def clean_username(raw: str) -> str | None:
@@ -44,3 +53,13 @@ def render_reply(template: str, name: str, username: str) -> str:
     """Yanıt şablonundaki {ad} ve {kullanici} yerlerini doldurur."""
     first = (name or username or "").split()[0] if (name or username) else ""
     return (template.replace("{ad}", first).replace("{kullanici}", "@" + username if username else "")).strip()
+
+
+def tweet_length(text: str) -> int:
+    """X'in karakter sayımına yakın: bağlantı 23 sayılır, emoji ve Asya karakterleri 2."""
+    t = re.sub(r"https?://\S+", "x" * 23, text)
+    n = 0
+    for ch in t:
+        o = ord(ch)
+        n += 2 if (o > 0x2FFF and not 0xFE00 <= o <= 0xFE0F and o != 0x200D) else 1
+    return n

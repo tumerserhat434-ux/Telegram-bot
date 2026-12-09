@@ -20,6 +20,7 @@ from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandl
 
 from .db import DB
 from .engine import Engine
+from .planner import Planner, fmt_when
 from .secret import Vault
 from .utils import clean_username
 from .web import build_app, start_web
@@ -42,7 +43,7 @@ db = DB(DATA_DIR / "bot.db")
 vault = Vault(DATA_DIR)
 
 MENU = ReplyKeyboardMarkup(
-    [["📋 Liste", "📊 Durum", "💬 Yanıtlar"], ["🕑 Son yanıtlar", "▶️ Başlat", "⏸ Durdur"]],
+    [["📋 Liste", "📊 Durum", "💬 Yanıtlar"], ["🗓 Plan", "🕑 Son yanıtlar"], ["▶️ Başlat", "⏸ Durdur"]],
     resize_keyboard=True,
 )
 
@@ -61,6 +62,12 @@ Listendeki hesaplar yeni tweet atınca X hesabından otomatik yanıt verir.
 /yanitekle Harika paylaşım {ad} 🔥
 /yanitlar — yanıt havuzu
 /yanitsil 3 — 3 numaralı yanıtı sil
+
+*Planlı tweet* (bot en iyi saatte atar)
+/tweet metin — sıraya ekle (bağlantıyı metnin içine yazabilirsin)
+📷 Fotoğraf gönder — açıklaması tweet metni olur, sıraya eklenir
+/plan — sıradaki tweetler ve saatleri
+Profil (foto, ad, kullanıcı adı, biyografi, bağlantı): /panel → Ayarlar
 
 *Ayarlar*
 /aralik 5 — hesaplar arası bekleme (sn)
@@ -352,7 +359,56 @@ async def logs(update: Update, context):
         await update.message.reply_text(chunk)
 
 
-BUTTONS = {"📋 Liste": list_targets, "📊 Durum": status, "💬 Yanıtlar": list_replies,
+def planner_of(context) -> Planner:
+    return context.application.bot_data["planner"]
+
+
+@admin_only
+async def tweet_cmd(update: Update, context):
+    text = update.message.text.split(maxsplit=1)
+    if len(text) < 2:
+        await update.message.reply_text("Kullanım: /tweet Bugün harika bir gün ☀️\nFotoğraflı tweet için fotoğrafı açıklamasıyla gönder.")
+        return
+    await _queue(update, context, text[1].strip(), [])
+
+
+async def _queue(update, context, text, images):
+    from .utils import tweet_length
+    if tweet_length(text) > 280:
+        await update.message.reply_text(f"❌ Tweet çok uzun ({tweet_length(text)}/280).")
+        return
+    pl = planner_of(context)
+    names = [pl.save_image(b, "jpg") for b in images]
+    pid = db.add_post(text, "", names)
+    pl.wake()
+    p = db.post(pid)
+    when = fmt_when(p["scheduled_at"]) if p["scheduled_at"] else "saat bekleniyor"
+    await update.message.reply_text(f"🗓 Sıraya eklendi{' (📷 ' + str(len(names)) + ')' if names else ''}. Planlanan: {when}\n"
+                                    "Saat, sıra ve düzenleme: /panel → Plan")
+
+
+@admin_only
+async def on_photo(update: Update, context):
+    photo = update.message.photo[-1]
+    f = await photo.get_file()
+    data = bytes(await f.download_as_bytearray())
+    await _queue(update, context, (update.message.caption or "").strip(), [data])
+
+
+@admin_only
+async def plan_cmd(update: Update, context):
+    q = sorted(db.queued_posts(), key=lambda r: r["scheduled_at"] or 9e18)
+    if not q:
+        await update.message.reply_text("Sırada tweet yok. Eklemek için: /tweet metin  ya da fotoğraf gönder.")
+        return
+    lines = [f"• {fmt_when(p['scheduled_at']) if p['scheduled_at'] else '⏳'}{' 🧪' if p['explore'] else ''}{' 📌' if p['manual_at'] else ''}"
+             f"{' 📷' if p['images'] else ''} — {(p['text'] or p['link'] or '')[:70]}" for p in q[:20]]
+    on = planner_of(context).setting("post_running")
+    await update.message.reply_text(f"🗓 Sıradaki tweetler ({len(q)}){'' if on else ' — ⏸ otomatik paylaşım KAPALI'}:\n"
+                                    + "\n".join(lines) + "\n\n🧪 deneme saati · 📌 senin seçtiğin saat")
+
+
+BUTTONS = {"🗓 Plan": plan_cmd, "📋 Liste": list_targets, "📊 Durum": status, "💬 Yanıtlar": list_replies,
            "🕑 Son yanıtlar": recent, "▶️ Başlat": resume, "⏸ Durdur": pause}
 
 
@@ -372,21 +428,24 @@ async def post_init(app: Application):
 
     x = XAccount(db, vault, DATA_DIR / "x_cookies.json", notify)
     engine = Engine(db, x, notify)
+    planner = Planner(db, engine, DATA_DIR / "media", notify)
     app.bot_data["engine"] = engine
+    app.bot_data["planner"] = planner
     await app.bot.set_my_commands([
         BotCommand("panel", "Kontrol paneli"), BotCommand("start", "Menü ve yardım"),
         BotCommand("ekle", "Takibe ekle"), BotCommand("sil", "Takipten çıkar"), BotCommand("liste", "Takip listesi"),
         BotCommand("yanitekle", "Yanıt ekle"), BotCommand("yanitlar", "Yanıt havuzu"), BotCommand("yanitsil", "Yanıt sil"),
         BotCommand("aralik", "Hesaplar arası bekleme (sn)"), BotCommand("limit", "Günlük yanıt limiti"),
         BotCommand("baslat", "Botu başlat"), BotCommand("durdur", "Botu durdur"), BotCommand("kontrol", "Şimdi kontrol et"),
-        BotCommand("durum", "Durum"), BotCommand("son", "Son yanıtlar"), BotCommand("cerez", "Çerezle X girişi"),
+        BotCommand("durum", "Durum"), BotCommand("tweet", "Planlı tweet ekle"), BotCommand("plan", "Sıradaki tweetler"), BotCommand("son", "Son yanıtlar"), BotCommand("cerez", "Çerezle X girişi"),
         BotCommand("giris", "X'e yeniden giriş"), BotCommand("kod", "X doğrulama kodu"), BotCommand("log", "Son sistem kayıtları"),
     ])
-    app.bot_data["web"] = await start_web(build_app(db=db, engine=engine, bot_token=TOKEN, admin_ids=ADMIN_IDS),
+    app.bot_data["web"] = await start_web(build_app(db=db, engine=engine, planner=planner, bot_token=TOKEN, admin_ids=ADMIN_IDS),
                                           WEB_HOST, WEB_PORT)
     if WEBAPP_URL:
         await app.bot.set_chat_menu_button(menu_button=MenuButtonWebApp("Panel", WebAppInfo(WEBAPP_URL + "/")))
     app.bot_data["task"] = asyncio.create_task(engine.run_forever())
+    app.bot_data["ptask"] = asyncio.create_task(planner.run_forever())
 
 
 def main():
@@ -397,9 +456,11 @@ def main():
         ("yanitekle", add_reply), ("yanitlar", list_replies), ("yanitsil", remove_reply),
         ("aralik", interval), ("limit", limit), ("baslat", resume), ("durdur", pause),
         ("kontrol", check_now), ("durum", status), ("son", recent),
+        ("tweet", tweet_cmd), ("plan", plan_cmd),
         ("cerez", cookie_login), ("giris", relogin), ("kod", code), ("log", logs),
     ]:
         app.add_handler(CommandHandler(name, fn))
+    app.add_handler(MessageHandler(filters.PHOTO, on_photo))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, admin_only(on_button)))
     log.info("Bot başlatıldı")
     app.run_polling(allowed_updates=Update.ALL_TYPES)

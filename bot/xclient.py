@@ -349,5 +349,74 @@ class XAccount:
         await self.call(self.client.favorite_tweet, tweet_id)
 
 
+    # ---------- profil ----------
+    def _form_headers(self) -> dict:
+        h = dict(self.client._base_headers)
+        h.pop("content-type", None)
+        return h
+
+    async def _api_post(self, path: str, data: dict):
+        resp, _ = await self.call(self.client.post, f"https://x.com/i/api/1.1/{path}", data=data,
+                                  headers=self._form_headers())
+        return resp
+
+    async def profile(self) -> dict:
+        u = await self.call(self.client.get_user_by_id, self.me["id"])
+        url = ""
+        if u.urls:
+            url = u.urls[0].get("expanded_url") or u.url or ""
+        img = (u.profile_image_url or "").replace("_normal.", "_400x400.")
+        self.me.update(username=u.screen_name, name=u.name, followers=u.followers_count)
+        return {"username": u.screen_name, "name": u.name, "bio": u.description or "", "url": url,
+                "location": u.location or "", "image": img, "banner": u.profile_banner_url or "",
+                "followers": u.followers_count, "following": u.following_count, "tweets": u.statuses_count}
+
+    async def update_profile(self, name: str, bio: str, url: str, location: str):
+        await self._api_post("account/update_profile.json",
+                             {"name": name, "description": bio, "url": url, "location": location})
+        self.me["name"] = name
+
+    async def upload_image(self, data: bytes, category: str | None = None) -> str:
+        return str(await self.call(self.client.upload_media, data, wait_for_completion=True,
+                                   media_category=category, timeout=180))
+
+    async def update_avatar(self, data: bytes):
+        mid = await self.upload_image(data)
+        await self._api_post("account/update_profile_image.json",
+                             {"media_id": mid, "skip_status": "1", "return_user": "true"})
+
+    async def update_banner(self, data: bytes):
+        mid = await self.upload_image(data)
+        await self._api_post("account/update_profile_banner.json", {"media_id": mid, "skip_status": "1"})
+
+    async def username_available(self, username: str) -> tuple[bool, str]:
+        resp, _ = await self.call(self.client.get, "https://x.com/i/api/i/users/username_available.json",
+                                  params={"username": username, "full_name": "", "email": ""},
+                                  headers=self.client._base_headers)
+        if isinstance(resp, dict):
+            return bool(resp.get("valid")), resp.get("desc") or resp.get("msg") or resp.get("reason") or ""
+        return True, ""
+
+    async def change_username(self, new: str):
+        ok, why = await self.username_available(new)
+        if not ok:
+            raise ValueError(f"@{new} alınamıyor: {why or 'kullanımda ya da geçersiz'}")
+        await self._api_post("account/settings.json", {"screen_name": new})
+        self.me["username"] = new
+        if self.db.get("x_method") == "password":
+            self.db.set("x_user", new)
+
+    # ---------- tweet ----------
+    async def post_tweet(self, text: str, images: list[bytes] | None = None) -> str:
+        media_ids = [await self.upload_image(b, "tweet_image") for b in (images or [])]
+        t = await self.call(self.client.create_tweet, text=text, media_ids=media_ids or None, timeout=90)
+        return str(getattr(t, "id", "") or "")
+
+    async def tweet_metrics(self, tweet_id: str) -> dict:
+        t = await self.call(self.client.get_tweet_by_id, tweet_id)
+        return {"views": int(t.view_count or 0), "likes": t.favorite_count or 0, "replies": t.reply_count or 0,
+                "retweets": t.retweet_count or 0, "quotes": t.quote_count or 0, "bookmarks": t.bookmark_count or 0}
+
+
 __all__ = ["XAccount", "LoginError", "explain", "TwitterException", "TooManyRequests", "AccountLocked",
            "AccountSuspended", "Unauthorized", "Forbidden"]
