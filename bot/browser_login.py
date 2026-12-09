@@ -65,6 +65,25 @@ async def _visible_text(page, limit=600) -> str:
 
 
 _events: list = []
+_SIZES = [(1366, 768), (1440, 900), (1536, 864), (1280, 800), (1600, 900), (1920, 1080), (1280, 720)]
+_xvfb = None
+
+
+def _ensure_display() -> str | None:
+    """Sunucuda sanal ekran (Xvfb) başlatır: Chrome gerçek pencereyle çalışır, 'headless' izi kalmaz."""
+    global _xvfb
+    import os
+    import shutil
+    import subprocess
+    if os.environ.get("DISPLAY"):
+        return os.environ["DISPLAY"]
+    if not shutil.which("Xvfb"):
+        return None
+    if _xvfb is None or _xvfb.poll() is not None:
+        _xvfb = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1920x1200x24", "-nolisten", "tcp"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(1.5)
+    return ":99"
 
 
 async def _dump(page, name, caption=""):
@@ -138,11 +157,20 @@ async def login(user: str, email: str | None, password: str, totp: str | None, p
     async with async_playwright() as pw:
         import os
         exe = os.getenv("XBOT_CHROMIUM") or None
-        opts = dict(headless=True, proxy=_proxy_arg(proxy), executable_path=exe,
-                    args=["--disable-blink-features=AutomationControlled", "--no-sandbox"])
-        ctx_opts = dict(locale="tr-TR", timezone_id="Europe/Istanbul", user_agent=UA,
-                        viewport={"width": 1280, "height": 860})
-        channel = None if exe else "chromium"   # yeni headless kipi (tam Chromium): tespit edilmesi daha zor
+        display = _ensure_display()
+        headed = display is not None
+        seed = sum(map(ord, str(profile_dir or user)))
+        w, h = _SIZES[seed % len(_SIZES)]
+        opts = dict(headless=not headed, proxy=_proxy_arg(proxy), executable_path=exe,
+                    args=["--disable-blink-features=AutomationControlled", "--no-sandbox",
+                          f"--window-size={w},{h + 120}", "--lang=tr-TR"],
+                    ignore_default_args=["--enable-automation"],
+                    env={**os.environ, **({"DISPLAY": display} if display else {})})
+        ctx_opts = dict(locale="tr-TR", timezone_id="Europe/Istanbul", viewport={"width": w, "height": h})
+        if not headed:
+            ctx_opts["user_agent"] = UA      # ekransızda "HeadlessChrome" kimliğini gizle
+        channel = None if (exe or headed) else "chromium"
+        log.info("Tarayıcı girişi: %s, %dx%d", "ekranlı (Xvfb)" if headed else "ekransız", w, h)
         if profile_dir:
             # Kalıcı profil: X her denemede AYNI cihazı görür (çerezler, depolama korunur)
             profile_dir.mkdir(parents=True, exist_ok=True)
