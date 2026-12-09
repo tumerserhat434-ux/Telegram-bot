@@ -33,6 +33,13 @@ Kendi açtığın hesabı panele ekle, **Hesaplar → Hesap hazırla** bölümü
 - **Kaç saate yay / Günde en fazla**: takip hızı (yeni hesapta günde 100-150 önerilir)
 - **Yoruma başla**: bu kadar kişiyi takip edince hesap yorum görevine de katılır, takip etmeye devam eder
 
+## Gönderi / hikaye paylaşma
+**Hesaplar → Gönderi / hikaye paylaş** bölümünden hesapları seç, fotoğraf yükle:
+- **Hikaye**: üstüne yazı ve bağlantı (link çıkartması) eklenebilir. Fotoğraf 9:16'ya otomatik yerleştirilir.
+- **Gönderi**: açıklamalı fotoğraf gönderisi.
+- Birden çok hesapta paylaşımlar birkaç dakika arayla yapılır, her hesabın fotoğrafı çok az farklılaştırılır.
+- Hesap hazırlarken gizlilik için **Gizli / Herkese açık / Değiştirme** seçilebilir.
+
 ## Kurulum (VPS — Ubuntu 22.04 / 24.04)
 
 ### 1) Telegram botu oluştur

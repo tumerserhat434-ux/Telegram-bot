@@ -116,6 +116,19 @@ class DB:
                     target_pk  TEXT NOT NULL,
                     PRIMARY KEY (source, target_pk)
                 );
+                CREATE TABLE IF NOT EXISTS shares (
+                    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username    TEXT NOT NULL,
+                    kind        TEXT NOT NULL,          -- post | story
+                    photo       TEXT NOT NULL,
+                    caption     TEXT DEFAULT '',
+                    text        TEXT DEFAULT '',
+                    link        TEXT DEFAULT '',
+                    status      TEXT DEFAULT 'pending', -- pending | done | failed
+                    result      TEXT DEFAULT '',
+                    created_at  INTEGER,
+                    done_at     INTEGER
+                );
                 CREATE TABLE IF NOT EXISTS settings (
                     key   TEXT PRIMARY KEY,
                     value TEXT
@@ -191,6 +204,30 @@ class DB:
             self._conn.executemany(self._UPSERT_TARGET, self._target_rows(users))
             self._conn.execute("UPDATE ig_accounts SET follows_synced=? WHERE username=?",
                                (int(time.time()), ig_user))
+
+    # ---------- paylaşımlar ----------
+    def share_add(self, username, kind, photo, caption="", text="", link=""):
+        self._q("INSERT INTO shares(username, kind, photo, caption, text, link, created_at) VALUES (?,?,?,?,?,?,?)",
+                (username, kind, photo, caption, text, link, int(time.time())))
+
+    def shares_pending(self):
+        return self._q("SELECT * FROM shares WHERE status='pending' ORDER BY id")
+
+    def share_finish(self, share_id, status, result=""):
+        self._q("UPDATE shares SET status=?, result=?, done_at=? WHERE id=?",
+                (status, result, int(time.time()), share_id))
+
+    def shares_recent(self, limit=20):
+        return self._q("SELECT * FROM shares ORDER BY id DESC LIMIT ?", (limit,))
+
+    def share_delete(self, share_id) -> bool:
+        row = self._q("SELECT photo FROM shares WHERE id=?", (share_id,), one=True)
+        existed = row is not None
+        if row and not self._q("SELECT 1 FROM shares WHERE photo=? AND id!=? AND status='pending'",
+                               (row["photo"], share_id), one=True):
+            Path(row["photo"]).unlink(missing_ok=True)
+        self._q("DELETE FROM shares WHERE id=?", (share_id,))
+        return existed
 
     # ---------- kaynak profiller ----------
     def source_add(self, username) -> bool:

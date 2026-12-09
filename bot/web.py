@@ -173,6 +173,11 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "error": r["last_error"],
             } for r in db.sources()],
             "queue": queue,
+            "shares": [{
+                "id": r["id"], "username": r["username"], "kind": r["kind"], "status": r["status"],
+                "result": r["result"], "caption": r["caption"] or r["text"], "link": r["link"],
+                "age": int(now - r["created_at"]),
+            } for r in db.shares_recent(15)],
             "comments": [{"id": c["id"], "text": c["text"]} for c in db.comments()],
             "activity": [{
                 "ig_user": r["ig_user"], "target": r["target"], "code": r["code"],
@@ -345,9 +350,52 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                     return bad("Fotoğraf okunamadı (JPG veya PNG yükle)")
 
         db.setup_save(u, photo=photo_path, full_name=full_name, new_username=new_username, bio=bio,
-                      private=int(str(form.get("private", "1")) in ("1", "true", "on")), source=source,
+                      private={"1": 1, "true": 1, "on": 1, "2": 2, "public": 2}.get(str(form.get("private", "1")), 0),
+                      source=source,
                       follow_hours=follow_hours, daily_max=daily_max, start_after=start_after)
         engine.ensure_setups()
+        return ok()
+
+    # ----- gönderi / hikaye paylaşımı -----
+    async def share_create(request):
+        form = await request.post()
+        kind = str(form.get("kind", "story"))
+        if kind not in ("post", "story"):
+            return bad("Geçersiz paylaşım türü")
+        users = [clean_username(x) for x in str(form.get("users", "")).split(",") if x.strip()]
+        users = [u for u in dict.fromkeys(users) if u and db.ig_get(u)]
+        if not users:
+            return bad("En az bir hesap seç")
+        caption = str(form.get("caption", "")).strip()[:2200]
+        text = str(form.get("text", "")).strip()[:200]
+        link = str(form.get("link", "")).strip()[:500]
+        if link and kind == "story":
+            if not link.startswith(("http://", "https://")):
+                link = "https://" + link
+            if " " in link or "." not in link:
+                return bad("Bağlantı geçersiz")
+        photo = form.get("photo")
+        data = photo.file.read() if photo is not None and hasattr(photo, "file") else b""
+        if not data:
+            return bad("Fotoğraf seç")
+        try:
+            from PIL import Image, ImageOps
+            img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+            img.thumbnail((2160, 2160))
+            photos_dir.mkdir(parents=True, exist_ok=True)
+            path = photos_dir / f"share_{int(time.time() * 1000)}.jpg"
+            img.save(path, "JPEG", quality=95)
+        except Exception:  # noqa: BLE001
+            return bad("Fotoğraf okunamadı (JPG veya PNG yükle)")
+        for u in users:
+            db.share_add(u, kind, str(path.resolve()), caption if kind == "post" else "",
+                         text if kind == "story" else "", link if kind == "story" else "")
+        engine.wake_shares()
+        return ok(count=len(users))
+
+    async def share_delete(request):
+        if not db.share_delete(int(request.match_info["id"])):
+            return bad("Bulunamadı")
         return ok()
 
     async def setup_retry(request):
@@ -419,6 +467,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         web.post("/api/sources/{u}/refresh", source_refresh),
         web.delete("/api/sources/{u}", source_delete),
         web.post("/api/setup", setup_create),
+        web.post("/api/share", share_create),
+        web.delete("/api/share/{id:\\d+}", share_delete),
         web.delete("/api/setup/{u}", setup_cancel),
         web.post("/api/setup/{u}/retry", setup_retry),
         web.post("/api/comments", add_comments),

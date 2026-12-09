@@ -348,6 +348,21 @@ class Insta:
     def set_private(self):
         return self._call(self.cl.account_set_private)
 
+    def set_public(self):
+        return self._call(self.cl.account_set_public)
+
+    def upload_post(self, path: str, caption: str = ""):
+        """Fotoğraf gönderisi paylaşır. Dönüş: gönderi kodu."""
+        m = self._call(self.cl.photo_upload, Path(path), caption)
+        return getattr(m, "code", "") or ""
+
+    def upload_story(self, path: str, link: str = ""):
+        """Hikaye paylaşır; link verilirse bağlantı çıkartması eklenir."""
+        from instagrapi.types import StoryLink
+        links = [StoryLink(webUri=link, x=0.5, y=0.78, width=0.6, height=0.08)] if link else []
+        m = self._call(self.cl.photo_upload_to_story, Path(path), "", links=links)
+        return str(getattr(m, "pk", "") or "")
+
     def pending_requests(self, max_pages: int = 40) -> tuple[int, bool]:
         """Hesaba gelen, onay bekleyen takip isteği sayısı. (sayı, daha_fazlası_var_mı)
 

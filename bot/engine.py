@@ -14,12 +14,14 @@ import asyncio
 import logging
 import random
 import time
+from pathlib import Path
 from typing import Callable
 
 from instagrapi.exceptions import FeedbackRequired, PleaseWaitFewMinutes
 
 from .db import DB
 from .insta import is_post
+from .media import prepare_post, prepare_story
 
 log = logging.getLogger(__name__)
 
@@ -127,6 +129,8 @@ class Engine:
         self._sources_wake = asyncio.Event()
         self.post_tried: dict[str, set[str]] = {}   # post -> hata alan hesaplar
         self._source_retry: dict[str, float] = {}
+        self._shares_wake = asyncio.Event()
+        self._share_next: dict[str, float] = {}
         if not db.get("mig_q60"):          # kuyruk süresi 2 saatten 1 saate indirildi
             db.set("queue_max_min", 60)
             db.set("mig_q60", 1)
@@ -283,8 +287,10 @@ class Engine:
             await step("ad soyad", w.insta.set_full_name, s["full_name"])
         if s["bio"]:
             await step("biyografi", w.insta.set_bio, s["bio"])
-        if s["private"]:
+        if s["private"] == 1:
             await step("gizli profil", w.insta.set_private)
+        elif s["private"] == 2:
+            await step("herkese açık profil", w.insta.set_public)
 
         new = (s["new_username"] or "").strip().lower()
         renamed = False
@@ -668,6 +674,72 @@ class Engine:
             log.info("Yeni post: @%s %s (%s buldu)", t["username"], m["code"], found_by)
             self.wake()
 
+    # ---------- gönderi / hikaye paylaşımı ----------
+    def wake_shares(self):
+        self._shares_wake.set()
+
+    async def _shares_loop(self):
+        while True:
+            self._shares_wake.clear()
+            try:
+                await self._do_shares()
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001
+                log.exception("Paylaşım hatası")
+            try:
+                await asyncio.wait_for(self._shares_wake.wait(), timeout=30)
+            except asyncio.TimeoutError:
+                pass
+
+    def _cleanup_share_photo(self, path: str):
+        if not any(r["photo"] == path for r in self.db.shares_pending()):
+            Path(path).unlink(missing_ok=True)
+
+    async def _do_shares(self):
+        for sh in self.db.shares_pending():
+            u = sh["username"]
+            w = self.workers.get(u)
+            if w is None:
+                self.db.share_finish(sh["id"], "failed", "hesap panelde yok")
+                continue
+            if not (self.setting("running") and w.ready) or time.time() < self._share_next.get(u, 0):
+                continue
+            src = Path(sh["photo"])
+            if not src.exists():
+                self.db.share_finish(sh["id"], "failed", "fotoğraf bulunamadı")
+                continue
+            kind = "gönderi" if sh["kind"] == "post" else "hikaye"
+            dst = src.with_name(f"{src.stem}_{u}_{sh['id']}.jpg")
+            seed = f"{u}-{sh['id']}"
+            try:
+                if sh["kind"] == "post":
+                    await asyncio.to_thread(prepare_post, str(src), str(dst), seed)
+                    code = await w.call(w.insta.upload_post, str(dst), sh["caption"] or "")
+                    result = f"https://www.instagram.com/p/{code}/" if code else ""
+                else:
+                    await asyncio.to_thread(prepare_story, str(src), str(dst), sh["text"] or "", seed,
+                                            bool(sh["link"]))
+                    await w.call(w.insta.upload_story, str(dst), sh["link"] or "")
+                    result = ""
+            except Exception as e:  # noqa: BLE001
+                if _limited(e):
+                    await self._on_limit(w, kind)
+                    continue                      # sırada kalır, mola bitince tekrar denenir
+                log.warning("@%s %s paylaşılamadı: %s", u, kind, e)
+                self.db.share_finish(sh["id"], "failed", _explain(e)[:200])
+                self._cleanup_share_photo(sh["photo"])
+                await self.notify(f"⚠️ @{u} {kind} paylaşamadı: {_explain(e)}")
+                continue
+            finally:
+                dst.unlink(missing_ok=True)
+            self.db.share_finish(sh["id"], "done", result)
+            self._cleanup_share_photo(sh["photo"])
+            await self.notify(f"{'📸' if sh['kind'] == 'post' else '📖'} @{u} {kind} paylaştı."
+                              + (f"\n{result}" if result else ""))
+            self._share_next[u] = time.time() + random.uniform(60, 180)
+            await asyncio.sleep(random.uniform(20, 60))   # hesaplar aynı anda paylaşmasın
+
     # ---------- kaynak profiller ----------
     def refresh_source(self, username: str | None = None):
         for s in self.db.sources():
@@ -681,13 +753,13 @@ class Engine:
 
     async def _sources_loop(self):
         while True:
+            self._sources_wake.clear()
             try:
                 await self._sync_sources()
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001
                 log.exception("Kaynak profil hatası")
-            self._sources_wake.clear()
             try:
                 await asyncio.wait_for(self._sources_wake.wait(), timeout=60)
             except asyncio.TimeoutError:
@@ -751,6 +823,7 @@ class Engine:
     async def run_forever(self):
         self.sync()
         self._spawn(self._sources_loop())
+        self._spawn(self._shares_loop())
         while True:
             try:
                 if self.setting("running"):

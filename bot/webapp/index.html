@@ -233,6 +233,13 @@
   .set-h .switch { margin-left: 12px; }
   .tag.setup { background: color-mix(in srgb, #0ea5e9 16%, transparent); color: #0ea5e9; }
   select.field { appearance: none; -webkit-appearance: none; }
+  .seg { display: flex; background: var(--soft); border-radius: 12px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; height: 36px; border-radius: 10px; font-weight: 600; color: var(--hint); }
+  .seg button.on { background: var(--card, #fff); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .accpick { display: flex; flex-wrap: wrap; gap: 6px; }
+  .accpick button { padding: 7px 12px; border-radius: 999px; background: var(--soft); font-weight: 600; font-size: 13.5px; }
+  .accpick button.on { background: var(--accent, #7c3aed); color: #fff; }
+  .sharepv { width: 100%; max-height: 260px; object-fit: contain; border-radius: 14px; background: var(--soft); }
   .photo-pick { display: flex; align-items: center; gap: 12px; }
   .photo-pick .pv { width: 56px; height: 56px; border-radius: 50%; background: var(--soft) center/cover no-repeat;
     display: grid; place-items: center; color: var(--hint); flex-shrink: 0; }
@@ -405,7 +412,7 @@
         <input class="field" id="suName" placeholder="Ad soyad (boş = değiştirme)" maxlength="30">
         <input class="field" id="suNewUser" placeholder="Yeni kullanıcı adı (boş = değiştirme)" autocapitalize="off" autocorrect="off" spellcheck="false">
         <textarea class="field" id="suBio" placeholder="Biyografi (boş = değiştirme)" maxlength="150" style="min-height:70px"></textarea>
-        <div class="rowsw"><b style="font-weight:600">Profili gizliye al</b><button class="switch on" id="suPrivate" type="button" aria-label="Gizli"></button></div>
+        <div class="seg" id="suPrivacy" style="font-size:13.5px"><button type="button" data-pv="1" class="on">🔒 Gizli</button><button type="button" data-pv="2">🌍 Herkese açık</button><button type="button" data-pv="0">Değiştirme</button></div>
         <input class="field" id="suSource" list="suSources" placeholder="Takipleri kopyalanacak hesap (ör. eski hesabın)" autocapitalize="off" autocorrect="off" spellcheck="false">
         <datalist id="suSources"></datalist>
         <div class="grid3">
@@ -414,8 +421,27 @@
           <label>Yoruma başla<input class="field" id="suStart" type="number" inputmode="numeric" value="150" min="0" max="7500"></label>
         </div>
         <button class="btn block" id="suGo" style="margin-top:2px"><svg><use href="#i-check"/></svg>Hazırlığı başlat</button>
-        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Bot önce profili düzenler (fotoğraf, ad, biyografi, gizli, en son kullanıcı adı), sonra kaynak hesabın takip ettiklerini yavaş yavaş takip eder. "Yoruma başla" sayısına ulaşınca yorum görevine de katılır. Yeni hesapta günde 100-150 takip daha güvenli.</span></div>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Bot önce profili düzenler (fotoğraf, ad, biyografi, gizli/herkese açık, en son kullanıcı adı), sonra kaynak hesabın takip ettiklerini yavaş yavaş takip eder. "Yoruma başla" sayısına ulaşınca yorum görevine de katılır. Yeni hesapta günde 100-150 takip daha güvenli.</span></div>
       </div>
+    </div>
+  </section>
+
+  <!-- Paylaşım -->
+  <section data-page="ig" class="fade">
+    <div class="card">
+      <div class="card-h">Gönderi / hikaye paylaş</div>
+      <div class="pad form-grid">
+        <div class="seg" id="shKind"><button type="button" data-kind="story" class="on">📖 Hikaye</button><button type="button" data-kind="post">📸 Gönderi</button></div>
+        <div class="accpick" id="shUsers"></div>
+        <img class="sharepv" id="shPv" hidden alt="">
+        <label class="btn ghost" style="margin:0"><svg><use href="#i-plus"/></svg><span id="shPhotoLbl">Fotoğraf seç</span><input type="file" id="shPhoto" accept="image/*" hidden></label>
+        <textarea class="field" id="shCaption" placeholder="Gönderi açıklaması" maxlength="2200" style="min-height:70px" hidden></textarea>
+        <textarea class="field" id="shText" placeholder="Hikayenin üstüne yazı (isteğe bağlı, emoji görünmez)" maxlength="200" style="min-height:60px"></textarea>
+        <input class="field" id="shLink" placeholder="Bağlantı (isteğe bağlı, ör. site.com)" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button class="btn block" id="shGo"><svg><use href="#i-check"/></svg>Paylaş</button>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Birden çok hesap seçersen paylaşımlar birkaç dakika arayla yapılır ve her hesabın fotoğrafı çok az farklılaştırılır. Hikayeye bağlantı eklemek için hesabın bağlantı çıkartması kullanabiliyor olması gerekir.</span></div>
+      </div>
+      <div id="shList" class="list"></div>
     </div>
   </section>
 
@@ -662,7 +688,7 @@ function render() {
   $("#sQueue").innerHTML = `${S.stats.queue} <small>post</small>`;
   $("#sIg").innerHTML = `${S.stats.ig_ready} <small>/ ${S.stats.ig_total}</small>`;
 
-  renderAlerts(); renderIG(); renderSources(); renderSetupForm(); renderQueue(); renderComments(); renderActivity(); renderSettings();
+  renderAlerts(); renderIG(); renderSources(); renderShare(); renderSetupForm(); renderQueue(); renderComments(); renderActivity(); renderSettings();
 }
 
 function keepInputs(box, html) {
@@ -802,6 +828,28 @@ function renderSources() {
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
 }
 
+const shSel = new Set();
+function renderShare() {
+  const names = S.ig_accounts.map(a => a.username);
+  [...shSel].forEach(n => { if (!names.includes(n)) shSel.delete(n); });
+  const html = names.length > 1 ? `<button type="button" data-shall="1" class="${shSel.size === names.length ? "on" : ""}">Tümü</button>` : "";
+  const box = $("#shUsers");
+  const h = html + names.map(n => `<button type="button" data-shu="${esc(n)}" class="${shSel.has(n) ? "on" : ""}">@${esc(n)}</button>`).join("");
+  if (box.dataset.h !== h) { box.innerHTML = h; box.dataset.h = h; }
+  const ST = { pending: ["wait", "Sırada"], done: ["ok", "Paylaşıldı"], failed: ["err", "Hata"] };
+  const list = (S.shares || []).map(r => {
+    const [cls, lbl] = ST[r.status] || ST.pending;
+    return `<div class="item">
+      <div class="avatar"><span>${r.kind === "post" ? "📸" : "📖"}</span></div>
+      <div class="meta" style="flex:1;min-width:0"><div class="name">@${esc(r.username)} · ${r.kind === "post" ? "gönderi" : "hikaye"}</div>
+        <div class="desc" style="white-space:normal;overflow:visible"><span class="tag ${cls}">${lbl}</span>${ago(r.age)}${r.link ? " · 🔗" : ""}${r.status === "failed" && r.result ? `<br><span style="color:var(--danger)">${esc(r.result)}</span>` : ""}</div></div>
+      ${r.status === "done" && r.result ? `<button class="open" data-url="${esc(r.result)}" style="margin:0">${icon("ext")}Aç</button>` : ""}
+      ${r.status !== "done" ? `<button class="iconbtn del" data-delshare="${r.id}" aria-label="Sil">${icon("trash")}</button>` : ""}
+    </div>`;
+  }).join("");
+  if ($("#shList").dataset.h !== list) { $("#shList").innerHTML = list; $("#shList").dataset.h = list; }
+}
+
 function renderSetupForm() {
   const names = S.ig_accounts.map(a => a.username);
   const key = names.join(",");
@@ -883,7 +931,10 @@ $$(".tab").forEach(t => t.onclick = () => {
   if (S) renderSetupForm();
 });
 
-$("#suPrivate").onclick = () => { haptic("soft"); $("#suPrivate").classList.toggle("on"); };
+$$("#suPrivacy button").forEach(b => b.onclick = e => {
+  e.stopPropagation(); haptic("soft");
+  $$("#suPrivacy button").forEach(x => x.classList.toggle("on", x === b));
+});
 $("#suPhoto").onchange = () => {
   const f = $("#suPhoto").files[0];
   $("#suPv").style.backgroundImage = f ? `url(${URL.createObjectURL(f)})` : "";
@@ -897,7 +948,7 @@ $("#suGo").onclick = () => {
   fd.append("full_name", $("#suName").value.trim());
   fd.append("new_username", $("#suNewUser").value.trim());
   fd.append("bio", $("#suBio").value.trim());
-  fd.append("private", $("#suPrivate").classList.contains("on") ? "1" : "0");
+  fd.append("private", $("#suPrivacy button.on")?.dataset.pv ?? "1");
   fd.append("source", $("#suSource").value.trim());
   fd.append("follow_hours", $("#suHours").value);
   fd.append("daily_max", $("#suDaily").value);
@@ -910,6 +961,36 @@ $("#suGo").onclick = () => {
     ["#suName", "#suNewUser", "#suBio", "#suSource"].forEach(id => $(id).value = "");
     $("#suPhoto").value = ""; $("#suPhoto").onchange();
     toast(`@${u} hazırlanıyor`);
+  });
+};
+
+$$("#shKind button").forEach(b => b.onclick = e => {
+  e.stopPropagation(); haptic("soft");
+  $$("#shKind button").forEach(x => x.classList.toggle("on", x === b));
+  const story = b.dataset.kind === "story";
+  $("#shCaption").hidden = story; $("#shText").hidden = !story; $("#shLink").hidden = !story;
+});
+$("#shPhoto").onchange = () => {
+  const f = $("#shPhoto").files[0];
+  $("#shPv").hidden = !f; if (f) $("#shPv").src = URL.createObjectURL(f);
+  $("#shPhotoLbl").textContent = f ? "Fotoğrafı değiştir" : "Fotoğraf seç";
+};
+$("#shGo").onclick = () => {
+  const kind = $("#shKind button.on").dataset.kind;
+  const f = $("#shPhoto").files[0];
+  if (!shSel.size) return toast("En az bir hesap seç", "err");
+  if (!f) return toast("Fotoğraf seç", "err");
+  const fd = new FormData();
+  fd.append("kind", kind); fd.append("users", [...shSel].join(","));
+  fd.append("caption", $("#shCaption").value.trim()); fd.append("text", $("#shText").value.trim());
+  fd.append("link", $("#shLink").value.trim()); fd.append("photo", f);
+  run(async () => {
+    const res = await fetch("/api/share", { method: "POST", headers: { "X-Init-Data": tg?.initData || "" }, body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Hata ${res.status}`);
+    ["#shCaption", "#shText", "#shLink"].forEach(id => $(id).value = "");
+    $("#shPhoto").value = ""; $("#shPhoto").onchange();
+    toast(`${data.count} hesapta ${kind === "post" ? "gönderi" : "hikaye"} sıraya alındı`);
   });
 };
 
@@ -973,6 +1054,16 @@ document.addEventListener("click", async e => {
     b.classList.toggle("on");
     run(() => post(`/api/ig/${enc(a.username)}`, { scan_own: !a.scan_own }),
       a.scan_own ? `@${a.username} kendi takiplerini taramayacak` : `@${a.username} kendi takiplerini tarayacak`);
+  } else if (d.shu) {
+    shSel.has(d.shu) ? shSel.delete(d.shu) : shSel.add(d.shu); haptic("soft"); renderShare();
+  } else if (d.shall) {
+    const names = S.ig_accounts.map(a => a.username);
+    if (shSel.size === names.length) shSel.clear(); else names.forEach(n => shSel.add(n));
+    haptic("soft"); renderShare();
+  } else if (d.delshare) {
+    run(() => api(`/api/share/${d.delshare}`, { method: "DELETE" }), "Silindi");
+  } else if (d.url) {
+    tg?.openLink ? tg.openLink(d.url) : window.open(d.url, "_blank");
   } else if (d.srctoggle) {
     const r = S.sources.find(x => x.username === d.srctoggle);
     b.classList.toggle("on");
