@@ -245,10 +245,10 @@ class Insta:
             log.info("@%s takip sayısı okunamadı: %s", self.username, e)
             return None
 
-    def _following_pages(self, user_pk: str, order: str = "", max_pages: int = 40) -> dict[str, str]:
+    def _following_pages(self, user_pk: str, order: str = "", max_pages: int = 40) -> dict[str, tuple]:
         """Takip listesini sayfa sayfa çeker. Instagram devam kodu vermezse
         kaldığı yerden (sayı ile) devam etmeyi dener."""
-        found: dict[str, str] = {}
+        found: dict[str, tuple] = {}
         max_id = ""
         for _ in range(max_pages):
             params = {"count": 200, "rank_token": self.cl.rank_token,
@@ -262,7 +262,8 @@ class Insta:
             for u in res.get("users", []) or []:
                 pk = str(u.get("pk") or u.get("pk_id") or "")
                 if pk:
-                    found[pk] = (u.get("username") or "").lower()
+                    priv = u.get("is_private")
+                    found[pk] = ((u.get("username") or "").lower(), None if priv is None else bool(priv))
             if len(found) == before:
                 break
             nxt = res.get("next_max_id")
@@ -275,11 +276,11 @@ class Insta:
             time.sleep(random.uniform(1, 2.5))
         return found
 
-    def following_of_full(self, user_pk: str) -> list[tuple[str, str]]:
+    def following_of_full(self, user_pk: str) -> list[tuple[str, str, Optional[bool]]]:
         """Takip listesi; profildeki sayıdan eksik gelirse farklı sıralamalarla
         tekrar çekip birleştirir (Instagram listeyi bazen yarım gönderiyor)."""
         expected = self.following_count(user_pk)
-        found: dict[str, str] = {}
+        found: dict[str, tuple] = {}
         for order in ("", "date_followed_earliest", "date_followed_latest"):
             try:
                 found.update(self._call(self._following_pages, user_pk, order))
@@ -292,14 +293,19 @@ class Insta:
             if not expected or len(found) >= expected * 0.98:
                 break
             time.sleep(random.uniform(2, 4))
-        return list(found.items())
+        return [(pk, un, priv) for pk, (un, priv) in found.items()]
 
-    def following(self) -> list[tuple[str, str]]:
+    def following(self) -> list[tuple[str, str, Optional[bool]]]:
         """Bu hesabın takip ettiği kişiler: [(pk, username)]"""
         return self.following_of_full(str(self.cl.user_id))
 
-    def following_of(self, user_pk: str) -> list[tuple[str, str]]:
+    def following_of(self, user_pk: str) -> list[tuple[str, str, Optional[bool]]]:
         return self.following_of_full(str(user_pk))
+
+    def profile(self, username: str) -> dict:
+        """Kullanıcı adından pk, gizlilik ve takip sayısı."""
+        u = self._call(self.cl.user_info_by_username_v1, username)
+        return {"pk": str(u.pk), "is_private": bool(u.is_private), "following": int(u.following_count or 0)}
 
     def user_pk(self, username: str) -> str:
         return str(self._call(self.cl.user_id_from_username, username))

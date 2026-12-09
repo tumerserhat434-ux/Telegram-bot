@@ -367,13 +367,28 @@
         <div id="igProxyResult" hidden></div>
         <input class="field" id="igSession" placeholder="Session ID (isteğe bağlı — giriş sorununda)" autocapitalize="off" autocorrect="off" spellcheck="false">
         <button class="btn block" id="igAdd" style="margin-top:2px"><svg><use href="#i-plus"/></svg>Hesabı ekle</button>
-        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Hesap eklenince takip ettiği kişiler Instagram'dan otomatik çekilir ve taranmaya başlar. Her hesaba ayrı proxy önerilir.</span></div>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Yeni hesap kendi takiplerini taramaz; kaynak profilleri tarar ve gizli olmayan hesaplara yorum atar. Kendi takiplerini taraması için hesap kartından aç. Her hesaba ayrı proxy önerilir.</span></div>
       </div>
     </div>
     <div class="card">
       <div class="card-h"><span>Hesaplar <span id="igCount" style="opacity:.7"></span></span><button id="testAll" style="color:var(--link);font-weight:600;text-transform:none;letter-spacing:0">Tüm proxy'leri test et</button></div>
       <div class="hint" style="margin:0 16px 4px"><svg><use href="#i-info"/></svg><span>Proxy, şifre, takip yenileme veya silme için hesabın üstüne dokun.</span></div>
       <div id="igList"></div>
+    </div>
+  </section>
+
+  <!-- Kaynak profiller -->
+  <section data-page="ig" class="fade">
+    <div class="card">
+      <div class="card-h"><span>Kaynak profiller <span id="srcCount" style="opacity:.7"></span></span></div>
+      <div class="pad form-grid">
+        <div class="proxyrow">
+          <input class="field" id="srcUser" placeholder="Profil adı (ör. ornekhesap)" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button class="btn" id="srcAdd"><svg><use href="#i-plus"/></svg>Ekle</button>
+        </div>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Bot bu profilin takip ettiği kişilerden <b>gizli olmayanları</b> sürekli tarar. Yeni post atan olursa hesaplarından biri yorum atar. Hesapların bu kişileri takip etmesi gerekmez.</span></div>
+      </div>
+      <div id="srcList" class="list"></div>
     </div>
   </section>
 
@@ -522,7 +537,9 @@
     <div class="card">
       <div class="card-h">Nasıl çalışır?</div>
       <div class="pad" style="color:var(--hint);font-size:13.5px;padding-top:6px">
-        • Her hesap kendi takip ettiklerini gezer: önce ana akış, sonra profiller tek tek.<br>
+        • Her hesap kendi takip ettiklerini gezer: önce ana akış, sonra profiller tek tek (hesap kartından kapatılabilir; yeni eklenen hesaplarda kapalıdır).<br>
+        • Kaynak profillerin takip ettiği gizli olmayan kişileri tüm hesaplar paylaşarak tarar.<br>
+        • Gizli olmayan profillerin postlarına takip etmeyen hesaplar da yorum atabilir.<br>
         • Sadece fotoğraf ve carousel postlarına yorum atılır, Reels'e atılmaz.<br>
         • Her posta tek hesap yorum atar. Aynı kişiyi birden çok hesap takip ediyorsa sıra döner.<br>
         • Arka arkaya post atan kişinin 1 saatte en fazla 2 postuna yorum atılır (ayarlanabilir).<br>
@@ -645,7 +662,7 @@ function render() {
   $("#sQueue").innerHTML = `${S.stats.queue} <small>post</small>`;
   $("#sIg").innerHTML = `${S.stats.ig_ready} <small>/ ${S.stats.ig_total}</small>`;
 
-  renderAlerts(); renderIG(); renderSetupForm(); renderQueue(); renderComments(); renderActivity(); renderSettings();
+  renderAlerts(); renderIG(); renderSources(); renderSetupForm(); renderQueue(); renderComments(); renderActivity(); renderSettings();
 }
 
 function keepInputs(box, html) {
@@ -702,7 +719,8 @@ function renderIG() {
     }
     const pct = Math.min(100, a.hour / a.limit * 100);
     const scanPct = a.scan_total ? Math.min(100, a.scan_pos / a.scan_total * 100) : 0;
-    const scanTxt = !a.follows_synced ? "takip listesi bekleniyor"
+    const scanTxt = !a.scan_own && !S.sources.some(x => x.active && x.public) ? "sadece yorum atıyor (tarama kapalı)"
+      : !a.follows_synced ? "takip listesi bekleniyor"
       : a.scanning ? `taranıyor ${a.scan_pos}/${a.scan_total}`
       : a.last_pass != null ? `son tur ${ago(a.last_pass)}` : "";
     const open = openCards.has(a.username);
@@ -748,6 +766,8 @@ function renderIG() {
           <button class="btn ghost" data-pass="${esc(a.username)}" style="height:40px">Kaydet</button></div>
         <div class="row"><input class="field" data-k="sess-${esc(a.username)}" placeholder="Session ID ile giriş" autocapitalize="off" autocorrect="off" spellcheck="false" style="height:40px">
           <button class="btn ghost" data-sess="${esc(a.username)}" style="height:40px">Kaydet</button></div>
+        <div class="rowsw" style="margin-top:8px"><span><b style="font-weight:600">Kendi takiplerini tara</b><br><span class="desc" style="font-size:12px">Kapalıyken sadece kaynak profilleri tarar ve gizli olmayan hesaplara yorum atar.</span></span>
+          <button class="switch ${a.scan_own ? "on" : ""}" data-scanown="${esc(a.username)}" aria-label="Kendi takiplerini tara"></button></div>
         <div class="btns">
           <button class="btn ghost" data-login="${esc(a.username)}">${icon("key")}Giriş</button>
           <button class="btn ghost" data-ptest="${esc(a.username)}">${icon("activity")}Proxy test</button>
@@ -762,6 +782,24 @@ function renderIG() {
     </div>`;
   }).join("");
   keepInputs(el, html);
+}
+
+function renderSources() {
+  const el = $("#srcList");
+  $("#srcCount").textContent = S.sources.length || "";
+  const html = S.sources.length ? S.sources.map(r => {
+    const info = r.error ? `<span style="color:var(--danger)">${esc(r.error)}</span>`
+      : r.synced ? `${r.total} takip · <b>${r.public}</b> gizli değil · ${ago(r.synced_ago)} yenilendi`
+      : "takip listesi çekiliyor…";
+    return `<div class="item">
+      <div class="avatar ${r.active ? "" : "off"}"><span>${esc(r.username[0])}</span></div>
+      <div class="meta" style="flex:1;min-width:0"><div class="name">@${esc(r.username)}</div><div class="desc" style="white-space:normal;overflow:visible">${info}</div></div>
+      <button class="iconbtn" data-srcrefresh="${esc(r.username)}" aria-label="Yenile" style="flex:none">${icon("refresh")}</button>
+      <button class="iconbtn del" data-srcdel="${esc(r.username)}" aria-label="Sil">${icon("trash")}</button>
+      <button class="switch ${r.active ? "on" : ""}" data-srctoggle="${esc(r.username)}" aria-label="Aktif"></button>
+    </div>`;
+  }).join("") : "";
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
 }
 
 function renderSetupForm() {
@@ -904,6 +942,11 @@ $("#testAll").onclick = () => {
   S.ig_accounts.forEach(a => runTest(a.username, { username: a.username }, rerenderIG));
 };
 
+$("#srcAdd").onclick = () => {
+  const v = $("#srcUser").value.trim(); if (!v) return;
+  run(async () => { const r = await post("/api/sources", { username: v }); $("#srcUser").value = ""; toast(`@${r.username} eklendi, takip listesi çekiliyor`); });
+};
+
 $("#cAdd").onclick = () => {
   const v = $("#cInput").value.trim(); if (!v) return;
   run(async () => {
@@ -924,6 +967,21 @@ document.addEventListener("click", async e => {
     const a = S.ig_accounts.find(x => x.username === d.igtoggle);
     b.classList.toggle("on");
     run(() => post(`/api/ig/${enc(a.username)}`, { active: !a.active }), a.active ? `@${a.username} kapatıldı` : `@${a.username} açıldı`);
+  } else if (d.scanown) {
+    e.stopPropagation();
+    const a = S.ig_accounts.find(x => x.username === d.scanown);
+    b.classList.toggle("on");
+    run(() => post(`/api/ig/${enc(a.username)}`, { scan_own: !a.scan_own }),
+      a.scan_own ? `@${a.username} kendi takiplerini taramayacak` : `@${a.username} kendi takiplerini tarayacak`);
+  } else if (d.srctoggle) {
+    const r = S.sources.find(x => x.username === d.srctoggle);
+    b.classList.toggle("on");
+    run(() => post(`/api/sources/${enc(r.username)}`, { active: !r.active }), r.active ? `@${r.username} durduruldu` : `@${r.username} açıldı`);
+  } else if (d.srcrefresh) {
+    run(() => post(`/api/sources/${enc(d.srcrefresh)}/refresh`, {}), `@${d.srcrefresh} yenilenecek`);
+  } else if (d.srcdel) {
+    if (await confirmBox(`Kaynak @${d.srcdel} silinsin mi?`))
+      run(() => api(`/api/sources/${enc(d.srcdel)}`, { method: "DELETE" }), "Kaynak silindi");
   } else if (d.card) {
     haptic("soft");
     openCards.has(d.card) ? openCards.delete(d.card) : openCards.add(d.card);

@@ -18,6 +18,14 @@ yorum yapar. Her şeyi telefondan Telegram botu ve butonlu panel ile yönetirsin
 
 Bu sürelerin hepsi panelin **Ayarlar** sekmesinden değiştirilebilir.
 
+## Kaynak profiller ve takip etmeden yorum
+- **Hesaplar → Kaynak profiller** bölümüne bir profil adı yaz. Bot o profilin **takip ettiği** kişileri çeker
+  (12 saatte bir yeniler), içlerinden **gizli olmayanları** tüm hesaplar paylaşarak tarar.
+- **Gizli olmayan** bir profilin postuna, onu takip etmeyen hesaplar da yorum atabilir. Sıra yine döner.
+  Gizli profillerin postlarına sadece onları takip eden hesaplar yorum atar.
+- **Yeni eklenen hesaplar kendi takiplerini taramaz.** Sadece kaynak profilleri tarar ve yorum atar.
+  Açmak için hesap kartında **Kendi takiplerini tara** anahtarını aç. (Önceden ekli hesaplarda açıktır.)
+
 ## Hesap hazırlama (yeni hesaplar için)
 Kendi açtığın hesabı panele ekle, **Hesaplar → Hesap hazırla** bölümünden:
 - Profil fotoğrafı, ad soyad, biyografi, gizli profil ve yeni kullanıcı adı (boş bırakılan değişmez)

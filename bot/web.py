@@ -140,6 +140,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "device": w.insta.device_name(),
                 "requests": w.requests,
                 "requests_more": w.requests_more,
+                "scan_own": w.scan_own,
             })
 
         max_age = engine.setting("queue_max_min") * 60
@@ -165,6 +166,12 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "ig_total": len(workers),
             },
             "ig_accounts": ig,
+            "sources": [{
+                "username": r["username"], "active": bool(r["active"]), "total": r["total"],
+                "public": r["public"], "synced": bool(r["synced_at"]),
+                "synced_ago": int(now - r["synced_at"]) if r["synced_at"] else None,
+                "error": r["last_error"],
+            } for r in db.sources()],
             "queue": queue,
             "comments": [{"id": c["id"], "text": c["text"]} for c in db.comments()],
             "activity": [{
@@ -203,6 +210,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 fields["proxy"] = normalize_proxy(str(body["proxy"]))
             except ValueError as e:
                 return bad(str(e))
+        if "scan_own" in body:
+            fields["scan_own"] = int(bool(body["scan_own"]))
         if body.get("password"):
             fields["password"] = str(body["password"])
         if body.get("sessionid"):
@@ -217,6 +226,36 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         if not db.ig_remove(u):
             return bad("Hesap bulunamadı")
         engine.sync()
+        return ok()
+
+    # ----- kaynak profiller -----
+    async def source_add(request):
+        u = clean_username(str((await request.json()).get("username", "")))
+        if not u:
+            return bad("Geçersiz kullanıcı adı")
+        if not db.source_add(u):
+            return bad("Bu profil zaten ekli")
+        engine.wake_sources()
+        return ok(username=u)
+
+    async def source_update(request):
+        u = request.match_info["u"]
+        body = await request.json()
+        if not db.source_get(u):
+            return bad("Profil bulunamadı")
+        if "active" in body:
+            db.source_update(u, active=int(bool(body["active"])))
+        engine.wake_all()
+        engine.wake_sources()
+        return ok()
+
+    async def source_refresh(request):
+        engine.refresh_source(request.match_info["u"])
+        return ok()
+
+    async def source_delete(request):
+        if not db.source_remove(request.match_info["u"]):
+            return bad("Profil bulunamadı")
         return ok()
 
     async def ig_login(request):
@@ -375,6 +414,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         web.post("/api/ig/{u}/follows", ig_follows),
         web.post("/api/ig/{u}/code", ig_code),
         web.post("/api/proxy/test", proxy_test),
+        web.post("/api/sources", source_add),
+        web.post("/api/sources/{u}", source_update),
+        web.post("/api/sources/{u}/refresh", source_refresh),
+        web.delete("/api/sources/{u}", source_delete),
         web.post("/api/setup", setup_create),
         web.delete("/api/setup/{u}", setup_cancel),
         web.post("/api/setup/{u}/retry", setup_retry),

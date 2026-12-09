@@ -101,12 +101,36 @@ class DB:
                     at               INTEGER,
                     PRIMARY KEY (username, target_pk)
                 );
+                CREATE TABLE IF NOT EXISTS sources (
+                    username      TEXT PRIMARY KEY,
+                    pk            TEXT,
+                    active        INTEGER DEFAULT 1,
+                    synced_at     INTEGER DEFAULT 0,
+                    total         INTEGER DEFAULT 0,
+                    public        INTEGER DEFAULT 0,
+                    last_error    TEXT,
+                    added_at      INTEGER
+                );
+                CREATE TABLE IF NOT EXISTS source_targets (
+                    source     TEXT NOT NULL,
+                    target_pk  TEXT NOT NULL,
+                    PRIMARY KEY (source, target_pk)
+                );
                 CREATE TABLE IF NOT EXISTS settings (
                     key   TEXT PRIMARY KEY,
                     value TEXT
                 );
                 """
             )
+            # Eski veritabanlarına yeni sütunlar
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(ig_accounts)")}
+            if "scan_own" not in cols:   # mevcut hesaplar kendi takiplerini taramaya devam eder
+                self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN scan_own INTEGER DEFAULT 1")
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(targets)")}
+            if "is_private" not in cols:  # NULL = bilinmiyor (gizli sayılır)
+                self._conn.execute("ALTER TABLE targets ADD COLUMN is_private INTEGER")
+                # gizlilik bilgisi gelsin diye takip listeleri kısa sürede yenilensin
+                self._conn.execute("UPDATE ig_accounts SET follows_synced=1 WHERE follows_synced>0")
 
     def _q(self, sql, args=(), one=False):
         with self._lock, self._conn:
@@ -117,11 +141,11 @@ class DB:
         return self._q(f"SELECT 1 FROM {table} WHERE {key}=?", (value,), one=True) is not None
 
     # ---------- Instagram hesapları ----------
-    def ig_add(self, username, password, proxy="", sessionid="") -> bool:
+    def ig_add(self, username, password, proxy="", sessionid="", scan_own=False) -> bool:
         try:
             self._q(
-                "INSERT INTO ig_accounts(username, password, proxy, sessionid) VALUES (?,?,?,?)",
-                (username, password, proxy or "", sessionid or ""),
+                "INSERT INTO ig_accounts(username, password, proxy, sessionid, scan_own) VALUES (?,?,?,?,?)",
+                (username, password, proxy or "", sessionid or "", int(bool(scan_own))),
             )
             return True
         except sqlite3.IntegrityError:
@@ -149,19 +173,66 @@ class DB:
         return existed
 
     # ---------- takip listeleri ----------
-    def set_follows(self, ig_user: str, users: list[tuple[str, str]]):
-        """Hesabın takip listesini Instagram'dan gelen listeyle değiştirir. users: [(pk, username)]"""
+    @staticmethod
+    def _target_rows(users):
+        """[(pk, username[, is_private])] -> targets tablosu için satırlar"""
+        return [(u[0], u[1], (None if len(u) < 3 or u[2] is None else int(bool(u[2])))) for u in users]
+
+    _UPSERT_TARGET = ("INSERT INTO targets(pk, username, is_private) VALUES (?,?,?) "
+                      "ON CONFLICT(pk) DO UPDATE SET username=excluded.username, "
+                      "is_private=COALESCE(excluded.is_private, targets.is_private)")
+
+    def set_follows(self, ig_user: str, users: list[tuple]):
+        """Hesabın takip listesini Instagram'dan gelen listeyle değiştirir. users: [(pk, username[, is_private])]"""
         with self._lock, self._conn:
             self._conn.execute("DELETE FROM follows WHERE ig_user=?", (ig_user,))
             self._conn.executemany("INSERT OR IGNORE INTO follows(ig_user, target_pk) VALUES (?,?)",
-                                   [(ig_user, pk) for pk, _ in users])
-            self._conn.executemany(
-                "INSERT INTO targets(pk, username) VALUES (?,?) "
-                "ON CONFLICT(pk) DO UPDATE SET username=excluded.username",
-                users,
-            )
+                                   [(ig_user, u[0]) for u in users])
+            self._conn.executemany(self._UPSERT_TARGET, self._target_rows(users))
             self._conn.execute("UPDATE ig_accounts SET follows_synced=? WHERE username=?",
                                (int(time.time()), ig_user))
+
+    # ---------- kaynak profiller ----------
+    def source_add(self, username) -> bool:
+        try:
+            self._q("INSERT INTO sources(username, added_at) VALUES (?,?)", (username, int(time.time())))
+            return True
+        except sqlite3.IntegrityError:
+            return False
+
+    def sources(self):
+        return self._q("SELECT * FROM sources ORDER BY added_at, username")
+
+    def source_get(self, username):
+        return self._q("SELECT * FROM sources WHERE username=?", (username,), one=True)
+
+    def source_update(self, username, **fields):
+        cols = ", ".join(f"{k}=?" for k in fields)
+        self._q(f"UPDATE sources SET {cols} WHERE username=?", (*fields.values(), username))
+
+    def source_remove(self, username) -> bool:
+        existed = self._exists("sources", "username", username)
+        self._q("DELETE FROM sources WHERE username=?", (username,))
+        self._q("DELETE FROM source_targets WHERE source=?", (username,))
+        return existed
+
+    def set_source_targets(self, source: str, users: list[tuple]):
+        rows = self._target_rows(users)
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM source_targets WHERE source=?", (source,))
+            self._conn.executemany("INSERT OR IGNORE INTO source_targets(source, target_pk) VALUES (?,?)",
+                                   [(source, r[0]) for r in rows])
+            self._conn.executemany(self._UPSERT_TARGET, rows)
+            self._conn.execute(
+                "UPDATE sources SET synced_at=?, total=?, public=?, last_error=NULL WHERE username=?",
+                (int(time.time()), len(rows), sum(1 for r in rows if r[2] == 0), source))
+
+    def source_targets(self):
+        """Aktif kaynak profillerin takip ettiği, gizli OLMAYAN kişiler."""
+        return self._q(
+            "SELECT DISTINCT t.* FROM source_targets st "
+            "JOIN sources s ON s.username=st.source AND s.active=1 "
+            "JOIN targets t ON t.pk=st.target_pk WHERE t.is_private=0")
 
     def follows_of(self, ig_user: str):
         return self._q(
@@ -178,7 +249,10 @@ class DB:
         return [r["ig_user"] for r in self._q("SELECT ig_user FROM follows WHERE target_pk=?", (target_pk,))]
 
     def target_count(self) -> int:
-        return self._q("SELECT COUNT(DISTINCT target_pk) c FROM follows", one=True)["c"]
+        return self._q(
+            "SELECT COUNT(*) c FROM (SELECT target_pk FROM follows UNION "
+            "SELECT st.target_pk FROM source_targets st JOIN sources s ON s.username=st.source AND s.active=1 "
+            "JOIN targets t ON t.pk=st.target_pk WHERE t.is_private=0)", one=True)["c"]
 
     # ---------- hedefler ----------
     def target(self, pk: str):

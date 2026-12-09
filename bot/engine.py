@@ -36,6 +36,7 @@ DEFAULTS = {
 }
 LIMIT_PAUSE = 60 * 60          # Instagram kısıtlarsa hesap bu kadar dinlenir
 FOLLOW_REFRESH = 12 * 3600     # takip listesi bu sıklıkla yenilenir
+SOURCE_REFRESH = 12 * 3600     # kaynak profillerin takip listesi bu sıklıkla yenilenir
 SHARED_SKIP = 3 * 60           # bir kişiyi başka hesap az önce kontrol ettiyse atla
 MAX_SLOW = 8.0
 REQUESTS_EVERY = 10 * 60       # gelen takip istekleri bu sıklıkla sayılır                 # kısıt gelince tarama en fazla bu kat yavaşlar
@@ -70,6 +71,7 @@ class Worker:
     def __init__(self, row, insta):
         self.username = row["username"]
         self.active = bool(row["active"])
+        self.scan_own = bool(row["scan_own"]) if "scan_own" in row.keys() else True
         self.proxy = row["proxy"] or ""
         self.fingerprint = (row["password"], row["proxy"], row["sessionid"])
         self.insta = insta
@@ -118,6 +120,8 @@ class Engine:
         self._wake = asyncio.Event()
         self._tasks: set[asyncio.Task] = set()
         self._warned_empty = False
+        self._sources_wake = asyncio.Event()
+        self._source_retry: dict[str, float] = {}
         if not db.get("mig_q60"):          # kuyruk süresi 2 saatten 1 saate indirildi
             db.set("queue_max_min", 60)
             db.set("mig_q60", 1)
@@ -326,9 +330,9 @@ class Engine:
         else:
             pk = await w.call(w.insta.user_pk, source)
             await asyncio.sleep(random.uniform(2, 5))
-            users = await w.call(w.insta.following_of, pk)
+            users = [(x[0], x[1]) for x in await w.call(w.insta.following_of, pk)]
         await asyncio.sleep(random.uniform(2, 5))
-        mine = {pk for pk, _ in await w.call(w.insta.following)}
+        mine = {x[0] for x in await w.call(w.insta.following)}
         me = w.insta.my_pk()
         todo = [(pk, un) for pk, un in users if pk not in mine and pk != me]
         random.shuffle(todo)
@@ -406,6 +410,7 @@ class Engine:
                 w.setup_task = None
             else:
                 w.active = bool(row["active"])
+                w.scan_own = bool(row["scan_own"])
             new[u] = w
         self.workers = new
         self.ensure_logins()
@@ -589,9 +594,13 @@ class Engine:
             await asyncio.sleep(random.uniform(2, 5))
 
         w.scanning = True
-        await self._check_feed(w)
-
-        targets = list(self.db.follows_of(w.username))
+        targets: dict[str, object] = {}
+        if w.scan_own:   # kendi takip ettikleri (izin verildiyse)
+            await self._check_feed(w)
+            targets.update((t["pk"], t) for t in self.db.follows_of(w.username))
+        # kaynak profillerin takip ettiği gizli olmayan kişiler: tüm hesaplar paylaşır
+        targets.update((t["pk"], t) for t in self.db.source_targets())
+        targets = list(targets.values())
         random.shuffle(targets)
         w.scan_total, w.scan_pos = len(targets), 0
         for t in targets:
@@ -654,6 +663,72 @@ class Engine:
             log.info("Yeni post: @%s %s (%s buldu)", t["username"], m["code"], found_by)
             self.wake()
 
+    # ---------- kaynak profiller ----------
+    def refresh_source(self, username: str | None = None):
+        for s in self.db.sources():
+            if username in (None, s["username"]):
+                self.db.source_update(s["username"], synced_at=0, last_error=None)
+                self._source_retry.pop(s["username"], None)
+        self.wake_sources()
+
+    def wake_sources(self):
+        self._sources_wake.set()
+
+    async def _sources_loop(self):
+        while True:
+            try:
+                await self._sync_sources()
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001
+                log.exception("Kaynak profil hatası")
+            self._sources_wake.clear()
+            try:
+                await asyncio.wait_for(self._sources_wake.wait(), timeout=60)
+            except asyncio.TimeoutError:
+                pass
+
+    async def _sync_sources(self):
+        now = time.time()
+        for s in self.db.sources():
+            u = s["username"]
+            if not s["active"] or now - (s["synced_at"] or 0) < SOURCE_REFRESH:
+                continue
+            if now < self._source_retry.get(u, 0):
+                continue
+            ready = [w for w in self.workers.values() if w.ready and self.setting("running")]
+            if not ready:
+                return
+            w = random.choice(ready)
+            try:
+                info = await w.call(w.insta.profile, u)
+                if info["is_private"] and not any(info["pk"] in self.db.follow_pks(x.username)
+                                                  for x in self.workers.values()):
+                    raise ValueError("bu profil gizli; takip listesi görülemiyor")
+                await asyncio.sleep(random.uniform(2, 5))
+                users = await w.call(w.insta.following_of, info["pk"])
+            except Exception as e:  # noqa: BLE001
+                if _limited(e):
+                    await self._on_limit(w, "kaynak profil")
+                    self._source_retry[u] = time.time() + 600
+                    continue
+                msg = _explain(e) if not isinstance(e, ValueError) else str(e)
+                self.db.source_update(u, last_error=msg[:200])
+                self._source_retry[u] = time.time() + 1800
+                if not s["last_error"]:
+                    await self.notify(f"⚠️ Kaynak @{u} okunamadı: {msg}")
+                continue
+            first = not s["synced_at"] and not s["total"]
+            self.db.source_update(u, pk=info["pk"])
+            self.db.set_source_targets(u, users)
+            pub = sum(1 for x in users if x[2] is False)
+            log.info("Kaynak @%s: %d kişi, %d gizli olmayan (@%s okudu)", u, len(users), pub, w.username)
+            if first or not s["total"]:
+                await self.notify(f"📋 Kaynak @{u}: takip ettiği {len(users)} kişiden {pub} tanesi gizli değil, "
+                                  "bunlar taranmaya başlıyor.")
+            self.wake_all()
+            await asyncio.sleep(random.uniform(5, 15))
+
     # ---------- dağıtım ----------
     def can_comment(self, w: Worker, limit: int) -> bool:
         return (w.ready and not w.commenting and self.working(w) and self.comment_ready(w)
@@ -670,6 +745,7 @@ class Engine:
 
     async def run_forever(self):
         self.sync()
+        self._spawn(self._sources_loop())
         while True:
             try:
                 if self.setting("running"):
@@ -703,12 +779,16 @@ class Engine:
             done = self.db.target_count_since(p["target_pk"], 3600) + inflight.get(p["target_pk"], 0)
             if done >= per_target:
                 continue
-            followers = [u for u in self.db.followers_of(p["target_pk"])
-                         if u in self.workers and self.workers[u].active]
+            target = self.db.target(p["target_pk"])
+            if target and target["is_private"] == 0:
+                # gizli olmayan profil: takip etmeyen hesaplar da yorum atabilir
+                followers = [u for u, w in self.workers.items() if w.active]
+            else:
+                followers = [u for u in self.db.followers_of(p["target_pk"])
+                             if u in self.workers and self.workers[u].active]
             if not followers:
                 self.db.finish_post(p["media_pk"], "skipped", error="Takip eden aktif hesap yok")
                 continue
-            target = self.db.target(p["target_pk"])
             for u in self.rotation(followers, target["last_commenter"] if target else None):
                 w = self.workers[u]
                 if self.can_comment(w, limit):
