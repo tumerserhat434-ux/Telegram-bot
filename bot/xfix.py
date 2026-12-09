@@ -26,7 +26,6 @@ _URL = "https://abs.twimg.com/responsive-web/client-web/ondemand.s.{}a.js"
 _DIRECT = re.compile(r"""ondemand\.s\.([0-9a-f]+)a\.js""")
 _NEW = re.compile(r"""[,{](\d+):["']ondemand\.s["']""")
 _OLD = re.compile(r"""['"]ondemand\.s['"]\s*:\s*['"](\w+)['"]""")
-_SCRIPTS = re.compile(r"""https://abs\.twimg\.com/responsive-web/client-web[^"'\s]*/(?:main|runtime|vendor)[^"'\s]*\.js""")
 
 
 def ondemand_url(text: str) -> str | None:
@@ -67,6 +66,76 @@ async def _home_page(session, headers) -> bs4.BeautifulSoup:
     return page
 
 
+_JS_ABS = re.compile(r"""https://abs\.twimg\.com/[^"'\s()]+?\.js""")
+_JS_REL = re.compile(r"""["'`]((?:\.{1,2}/|/x-web/|/responsive-web/|assets/)[\w\-./]+?\.js)["'`]""")
+_IDX = re.compile(r"""\(\s*\w+\[(\d{1,2})\]\s*,\s*16\s*\)""")
+
+
+def best_indices(js: str) -> list[int]:
+    """KEY_BYTE indeksleri: '(x[12],16)' kalıplarının en yoğun kümesi (yanlış eşleşmeleri ayıklar)."""
+    ms = list(_IDX.finditer(js))
+    best: list = []
+    cur: list = []
+    for m in ms:
+        if cur and m.start() - cur[-1].end() > 400:
+            cur = []
+        cur.append(m)
+        if len(cur) > len(best):
+            best = list(cur)
+    return [int(m.group(1)) for m in best]
+
+
+class _Gen(_XCT):
+    def get_indices(self, ondemand_file_response):
+        idx = best_indices(str(ondemand_file_response))
+        if len(idx) < 2:
+            raise Exception("Couldn't get KEY_BYTE indices")
+        return idx[0], idx[1:]
+
+
+async def find_ondemand(session, headers, page_text: str, report: list | None = None, limit: int = 150):
+    """ondemand.s (ya da indeksleri içeren) JS'i bulur: (js_text, url) ya da (None, None)."""
+    url = ondemand_url(page_text)
+    if url:
+        r = await session.request(method="GET", url=url, headers=headers)
+        if report is not None:
+            report.append(f"ondemand (sayfadan) {url} -> {len(best_indices(r.text))} indeks")
+        if best_indices(r.text):
+            return r.text, url
+    from urllib.parse import urljoin
+    queue = list(dict.fromkeys(_JS_ABS.findall(page_text)))
+    seen: set = set()
+    best = (0, None, None)
+    while queue and len(seen) < limit:
+        js_url = queue.pop(0)
+        if js_url in seen:
+            continue
+        seen.add(js_url)
+        try:
+            r = await session.request(method="GET", url=js_url, headers=headers)
+            js = r.text if r.status_code == 200 else ""
+        except Exception as e:  # noqa: BLE001
+            if report is not None:
+                report.append(f"HATA {js_url}: {e}")
+            continue
+        od = ondemand_url(js)
+        idx = best_indices(js)
+        if report is not None:
+            report.append(f"{len(js):>8} B  indeks:{len(idx):>2}  {'ondemand ' + od if od else ''} {js_url}")
+        if od and od not in seen:
+            queue.insert(0, od)
+        if len(idx) > best[0]:
+            best = (len(idx), js, js_url)
+            if len(idx) >= 4 and ("ondemand" in js_url or len(idx) >= 6):
+                break
+        for ref in _JS_ABS.findall(js) + [urljoin(js_url, m) for m in _JS_REL.findall(js)]:
+            if ref not in seen and ref.startswith("https://abs.twimg.com/"):
+                queue.append(ref)
+    if best[0] >= 2:
+        return best[1], best[2]
+    return None, None
+
+
 async def _init(self, session, headers):
     global last_problem
     headers = dict(headers)
@@ -74,32 +143,24 @@ async def _init(self, session, headers):
                                      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
     page = await _home_page(session, headers)
     text = str(page)
-    url = ondemand_url(text)
-    if not url:   # harita ana JS dosyalarına taşınmış olabilir
-        for js_url in dict.fromkeys(_SCRIPTS.findall(text)):
-            try:
-                js = (await session.request(method="GET", url=js_url, headers=headers)).text
-            except Exception:  # noqa: BLE001
-                continue
-            url = ondemand_url(js)
-            if url:
-                break
-    if not url:
+    report: list = []
+    js, url = await find_ondemand(session, headers, text, report)
+    _dump("x_probe.txt", "\n".join(report))
+    if not js:
         _dump("x_home.html", text)
         last_problem = "ondemand.s bulunamadı"
         raise Exception("X kimlik dosyası (ondemand.s) bulunamadı; X sayfa yapısı değişmiş. "
-                        "Sayfa data/debug/x_home.html içine kaydedildi.")
-    js = await session.request(method="GET", url=url, headers=headers)
+                        "Rapor: data/debug/x_probe.txt")
     try:
-        self._xct = _XCT(page, js.text)
+        self._xct = _Gen(page, js)
     except Exception as e:  # noqa: BLE001
         _dump("x_home.html", text)
-        _dump("x_ondemand.js", js.text)
+        _dump("x_ondemand.js", js)
         last_problem = str(e)
         raise Exception(f"X kimliği üretilemedi: {e}. Sayfalar data/debug/ içine kaydedildi.") from e
     self.home_page_response = page
     last_problem = None
-    log.info("X-Client-Transaction-Id üreticisi hazır (%s)", url.rsplit("/", 1)[-1])
+    log.info("X-Client-Transaction-Id üreticisi hazır (%s)", url)
 
 
 def _generate(self, method, path, *a, **k):
