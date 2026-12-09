@@ -124,6 +124,11 @@ def explain(e: Exception) -> str:
         return "X istek sınırına takıldı (429). Bot otomatik mola verecek."
     if isinstance(e, Forbidden) and "226" in s:
         return "X bu işlemi otomatik/spam sandı (hata 226). Bir süre yanıt atılmayacak."
+    if "<html" in s.lower() or "<!doctype" in s.lower():
+        code = getattr(getattr(e, "response", None), "status_code", None) or (403 if isinstance(e, Forbidden) else "?")
+        return (f"X bu IP adresini engelledi (HTTP {code}, Cloudflare engel sayfası). Hesap bilgilerinde sorun yok: "
+                "sunucu/proxy IP'si X tarafından kara listede. Bu hesaba Türkiye'den, **residential (ev tipi)** "
+                "bir proxy ver (Ayarlar → hesaba dokun → Proxy), sonra Yeniden giriş'e bas.")
     if isinstance(e, TimeoutError):
         return s
     if isinstance(e, OSError) or "proxy" in s.lower() or "ConnectError" in type(e).__name__:
