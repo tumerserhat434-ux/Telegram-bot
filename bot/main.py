@@ -419,6 +419,11 @@ def main():
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, admin_only(on_button)))
     log.info("Bot başlatıldı")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
+    # Instagram istekleri arka plan iş parçacıklarında sürüyor olabilir; onları beklemeden çık
+    # (yoksa "systemctl restart" dakikalarca takılır)
+    log.info("Bot durduruldu")
+    logging.shutdown()
+    os._exit(0)
 
 
 if __name__ == "__main__":

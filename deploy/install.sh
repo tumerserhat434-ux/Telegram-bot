@@ -61,6 +61,7 @@ WorkingDirectory=$REPO_DIR
 ExecStart=$REPO_DIR/.venv/bin/python -m bot.main
 Restart=always
 RestartSec=5
+TimeoutStopSec=20
 Environment=PYTHONUNBUFFERED=1
 
 [Install]
