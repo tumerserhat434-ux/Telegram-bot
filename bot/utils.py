@@ -11,6 +11,25 @@ def clean_username(raw: str) -> str | None:
     return raw if re.fullmatch(r"[a-z0-9._]{1,30}", raw) else None
 
 
+def clean_sessionid(raw: str) -> str:
+    """Yapıştırılan Session ID'yi temizler. Kabul edilenler: sadece değer, 'sessionid=...',
+    tüm çerez satırı ('...; sessionid=...; ...'), tırnaklı değer. Geçersizse ValueError."""
+    s = (raw or "").strip().strip('"\'').strip()
+    if not s:
+        return ""
+    m = re.search(r"sessionid\s*[=:]\s*\"?([^;\s\"]+)", s, re.I)
+    if m:
+        s = m.group(1)
+    s = s.strip().strip('"\'').replace(" ", "")
+    s = s.replace("%3a", "%3A")
+    if ":" in s and "%3A" not in s:      # çözülmüş haliyle yapıştırılmış
+        s = s.replace(":", "%3A")
+    if not re.match(r"^\d+%3A", s) or len(s) < 30:
+        raise ValueError("Session ID geçersiz görünüyor. Doğrusu rakamla başlar, içinde %3A geçer "
+                         "(örn. 1234567890%3AAbCd...%3A12%3A...). Çerezlerdeki 'sessionid' değerini tam kopyala.")
+    return s
+
+
 def normalize_proxy(raw: str) -> str:
     """Yaygın proxy biçimlerini instagrapi'nin istediği URL'ye çevirir.
 

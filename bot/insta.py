@@ -235,9 +235,16 @@ class Insta:
                     self.cl.set_uuids(old_uuids)  # aynı "cihaz" gibi görünmek için
 
         if self.sessionid:
-            self.cl.login_by_sessionid(self.sessionid)
-            self._after_login()
-            return True
+            from .utils import clean_sessionid
+            try:
+                sid = clean_sessionid(self.sessionid)
+            except ValueError as e:
+                sid = ""
+                self.notify(f"⚠️ @{self.username}: {e} Şifreyle girilmeye çalışılacak.")
+            if sid:
+                self.cl.login_by_sessionid(sid)
+                self._after_login()
+                return True
 
         try:
             try:

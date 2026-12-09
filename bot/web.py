@@ -16,7 +16,7 @@ from urllib.parse import parse_qsl
 from aiohttp import web
 
 from .proxycheck import test_proxy
-from .utils import clean_username, mask_proxy, normalize_proxy
+from .utils import clean_sessionid, clean_username, mask_proxy, normalize_proxy
 
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "webapp"
@@ -203,7 +203,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             proxy = normalize_proxy(str(body.get("proxy", "")))
         except ValueError as e:
             return bad(str(e))
-        sessionid = str(body.get("sessionid", "")).strip()
+        try:
+            sessionid = clean_sessionid(str(body.get("sessionid", "")))
+        except ValueError as e:
+            return bad(str(e))
         if not db.ig_add(u, pw, proxy, sessionid):
             return bad("Bu hesap zaten ekli")
         engine.sync()
@@ -235,7 +238,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         if body.get("password"):
             fields["password"] = str(body["password"])
         if body.get("sessionid"):
-            fields["sessionid"] = str(body["sessionid"]).strip()
+            try:
+                fields["sessionid"] = clean_sessionid(str(body["sessionid"]))
+            except ValueError as e:
+                return bad(str(e))
         if not db.ig_update(u, **fields):
             return bad("Hesap bulunamadı")
         engine.sync()
