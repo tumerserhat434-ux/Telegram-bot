@@ -266,7 +266,9 @@ class Engine:
                 return
             # Profil düzenleme ve takip listesi hazırlığı molayı beklemez; sadece takip etme molaya uyar
             need_work = s["status"] == "follow"
-            if not (self.setting("running") and w.ready and (self.working(w) or not need_work)):
+            # Hesap hazırlığı bekletmeyi dinlemez: elle istenen iş olduğu için bekletmedeyken de yapılır
+            can = w.connected and time.time() >= w.paused_until
+            if not (self.setting("running") and can and (self.working(w) or not need_work)):
                 await self._wsleep(w, 20)
                 continue
             try:
