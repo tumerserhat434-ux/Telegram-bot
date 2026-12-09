@@ -93,20 +93,37 @@ class _Gen(_XCT):
         return idx[0], idx[1:]
 
 
-async def find_ondemand(session, headers, page_text: str, report: list | None = None, limit: int = 150):
-    """ondemand.s (ya da indeksleri içeren) JS'i bulur: (js_text, url) ya da (None, None)."""
+_HINTS = ("loading-x-anim", "twitter-site-verification", "obfiowerehiring")
+
+
+def _candidates(js_url: str, ref: str) -> list[str]:
+    """Göreli JS yolunu olası tam adreslere çevirir (Vite: site köküne göre, eski: dosyaya göre)."""
+    from urllib.parse import urljoin
+    if ref.startswith("http"):
+        return [ref]
+    out = [urljoin(js_url, ref)]
+    m = re.match(r"(https://abs\.twimg\.com/(?:x-web/x-web|responsive-web/client-web[^/]*)/)", js_url)
+    if m:
+        out.insert(0, urljoin(m.group(1), ref.lstrip("./") if not ref.startswith("../") else ref))
+    return list(dict.fromkeys(out))
+
+
+async def find_ondemand(session, headers, page_text: str, report: list | None = None, limit: int = 250):
+    """Kimlik kodunu içeren JS'i bulur: (js_text, url) ya da (None, None)."""
+    headers = {**headers, "Referer": "https://x.com/", "Origin": "https://x.com"}
     url = ondemand_url(page_text)
     if url:
         r = await session.request(method="GET", url=url, headers=headers)
         if report is not None:
-            report.append(f"ondemand (sayfadan) {url} -> {len(best_indices(r.text))} indeks")
+            report.append(f"ondemand (sayfadan) HTTP {r.status_code} {url} -> {len(best_indices(r.text))} indeks")
         if best_indices(r.text):
             return r.text, url
-    from urllib.parse import urljoin
     queue = list(dict.fromkeys(_JS_ABS.findall(page_text)))
     seen: set = set()
     best = (0, None, None)
+    hinted = None
     while queue and len(seen) < limit:
+        queue.sort(key=lambda u: ("messages-" in u or "/i18n" in u, ))   # dil dosyaları en sona
         js_url = queue.pop(0)
         if js_url in seen:
             continue
@@ -114,24 +131,33 @@ async def find_ondemand(session, headers, page_text: str, report: list | None = 
         try:
             r = await session.request(method="GET", url=js_url, headers=headers)
             js = r.text if r.status_code == 200 else ""
+            code = r.status_code
         except Exception as e:  # noqa: BLE001
             if report is not None:
                 report.append(f"HATA {js_url}: {e}")
             continue
         od = ondemand_url(js)
         idx = best_indices(js)
+        hint = [h for h in _HINTS if h in js]
         if report is not None:
-            report.append(f"{len(js):>8} B  indeks:{len(idx):>2}  {'ondemand ' + od if od else ''} {js_url}")
+            report.append(f"HTTP {code} {len(js):>8} B  indeks:{len(idx):>2} {'İPUCU:' + ','.join(hint) if hint else ''}"
+                          f"{' ondemand ' + od if od else ''}  {js_url}")
+        if hint and hinted is None:
+            hinted = (js, js_url)
+            _dump("x_txn_candidate.js", js)
         if od and od not in seen:
             queue.insert(0, od)
-        if len(idx) > best[0]:
-            best = (len(idx), js, js_url)
-            if len(idx) >= 4 and ("ondemand" in js_url or len(idx) >= 6):
+        score = len(idx) + (10 if hint else 0)
+        if idx and score > best[0]:
+            best = (score, js, js_url)
+            if len(idx) >= 4 and (hint or "ondemand" in js_url):
                 break
-        for ref in _JS_ABS.findall(js) + [urljoin(js_url, m) for m in _JS_REL.findall(js)]:
-            if ref not in seen and ref.startswith("https://abs.twimg.com/"):
-                queue.append(ref)
-    if best[0] >= 2:
+        if code == 200:
+            refs = _JS_ABS.findall(js) + [c for m in _JS_REL.findall(js) for c in _candidates(js_url, m)]
+            for ref in refs:
+                if ref not in seen and ref.startswith("https://abs.twimg.com/") and ref not in queue:
+                    queue.append(ref)
+    if best[1] and len(best_indices(best[1])) >= 2:
         return best[1], best[2]
     return None, None
 

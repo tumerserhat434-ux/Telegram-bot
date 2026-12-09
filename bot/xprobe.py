@@ -31,7 +31,13 @@ async def main():
               "| animasyon kareleri:", len(page.select("[id^='loading-x-anim']")))
         report: list = []
         js, url = await xfix.find_ondemand(s, headers, text, report)
-        print("\n".join(report[-40:]))
+        ok = [r for r in report if r.startswith("HTTP 200") or "İPUCU" in r or "ondemand" in r]
+        bad = [r for r in report if r not in ok]
+        print(f"Taranan: {len(report)} dosya, başarılı: {len(ok)}, başarısız: {len(bad)}")
+        print("--- başarısızlardan örnek:"); print("\n".join(bad[:5]))
+        print("--- başarılılar (indeks / ipucu olanlar önce):")
+        ok.sort(key=lambda r: ("İPUCU" not in r, "indeks: 0" in r))
+        print("\n".join(ok[:25]))
         print("\nSONUÇ:", f"BULUNDU {url} indeksler={xfix.best_indices(js)}" if js else "BULUNAMADI")
         if js:
             try:
