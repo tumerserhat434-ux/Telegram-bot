@@ -116,6 +116,7 @@ class Worker:
         self.active = bool(row["active"])
         self.scan_own = bool(row["scan_own"]) if "scan_own" in row.keys() else True
         self.reels_mode = bool(row["reels_mode"]) if "reels_mode" in row.keys() else False
+        self.cycle_start = int(row["cycle_start"] or 0) if "cycle_start" in row.keys() else 0
         self.idle_until = int(row["idle_until"] or 0) if "idle_until" in row.keys() else 0
         self.proxy = row["proxy"] or ""
         self.fingerprint = (row["password"], row["proxy"], row["sessionid"])
@@ -230,10 +231,8 @@ class Engine:
         if rest <= 0:
             return "work", None
         cycle = work + rest
-        active = [x for x in self.workers.values() if x.active]
-        n = max(1, len(active))
-        i = active.index(w) if w in active else 0
-        pos = (time.time() - self.anchor + i * cycle / n) % cycle
+        # Her hesabın kendi saati var: eklendiği an çalışarak başlar, başka hesap eklenince kaymaz
+        pos = (time.time() - (w.cycle_start or self.anchor)) % cycle
         if pos < work:
             return "work", int(work - pos)
         return "rest", int(cycle - pos)
@@ -252,10 +251,10 @@ class Engine:
             return "idle"
         if time.time() < w.paused_until:
             return "limited"
+        if not self.comment_ready(w):
+            return "setup"      # hazırlıkta: mola yok, takip devam eder
         if not self.working(w):
             return "rest"
-        if not self.comment_ready(w):
-            return "setup"
         return "ready"
 
     # ---------- hesap hazırlama ----------
@@ -299,11 +298,10 @@ class Engine:
             s = self.db.setup_get(w.username)
             if not s or s["status"] in ("done", "cancelled"):
                 return
-            # Profil düzenleme ve takip listesi hazırlığı molayı beklemez; sadece takip etme molaya uyar
-            need_work = s["status"] == "follow"
-            # Hesap hazırlığı bekletmeyi dinlemez: elle istenen iş olduğu için bekletmedeyken de yapılır
+            # Hesap hazırlığı (profil, takip listesi, takip etme) molayı ve bekletmeyi beklemez:
+            # takip zaten kendi aralığıyla (günlük sınır, takipler arası bekleme) yavaş yapılır
             can = w.connected and time.time() >= w.paused_until
-            if not (self.setting("running") and can and (self.working(w) or not need_work)):
+            if not (self.setting("running") and can):
                 await self._wsleep(w, 20)
                 continue
             try:
@@ -453,9 +451,25 @@ class Engine:
             self.wake_all()
 
     # ---------- hesaplar ----------
+    def _assign_cycles(self, rows):
+        """Saati olmayan hesaplara başlangıç verir. Yeni hesap hemen çalışarak başlar;
+        eski kurulumdan gelen hesaplar dinlenmeleri çakışmasın diye aralıklı dağıtılır."""
+        missing = [r["username"] for r in rows if not (r["cycle_start"] or 0)]
+        if not missing:
+            return False
+        now = int(time.time())
+        cycle = (self.setting("work_min") + self.setting("rest_min")) * 60 or 1
+        first = not self.workers and len(missing) > 1
+        for i, u in enumerate(missing):
+            start = now - int(i * cycle / len(missing)) if first else now
+            self.db.ig_update(u, cycle_start=start)
+        return True
+
     def sync(self):
         """Veritabanındaki hesap listesiyle çalışan hesapları eşitler."""
         rows = list(self.db.ig_accounts())
+        if self._assign_cycles(rows):
+            rows = list(self.db.ig_accounts())
         names = {r["username"] for r in rows}
         for u in list(self.workers):
             if u not in names:
@@ -481,6 +495,7 @@ class Engine:
                 w.active = bool(row["active"])
                 w.scan_own = bool(row["scan_own"])
                 w.reels_mode = bool(row["reels_mode"])
+                w.cycle_start = int(row["cycle_start"] or 0)
                 w.idle_until = int(row["idle_until"] or 0)
             new[u] = w
         self.workers = new

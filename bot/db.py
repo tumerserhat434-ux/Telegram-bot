@@ -139,6 +139,8 @@ class DB:
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(ig_accounts)")}
             if "idle_until" not in cols:   # bekletme: bağlı kalır ama hiçbir işlem yapmaz
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN idle_until INTEGER DEFAULT 0")
+            if "cycle_start" not in cols:   # hesabın kendi çalışma/dinlenme saatinin başlangıcı
+                self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN cycle_start INTEGER DEFAULT 0")
             if "reels_mode" not in cols:   # açıksa sadece kendi takiplerinin yeni reels'lerine yorum atar
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN reels_mode INTEGER DEFAULT 0")
             if "scan_own" not in cols:   # mevcut hesaplar kendi takiplerini taramaya devam eder

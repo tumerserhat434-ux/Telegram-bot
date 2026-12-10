@@ -762,7 +762,7 @@ function renderIG() {
     }
     const pct = Math.min(100, a.hour / a.limit * 100);
     const scanPct = a.scan_total ? Math.min(100, a.scan_pos / a.scan_total * 100) : 0;
-    const scanTxt = a.reels_mode ? (!a.follows_synced ? "takip listesi bekleniyor"
+    const scanTxt = a.status === "setup" ? "" : a.reels_mode ? (!a.follows_synced ? "takip listesi bekleniyor"
         : a.scanning ? `🎬 reels taranıyor ${a.scan_pos}/${a.scan_total}`
         : "🎬 Reels modu: sadece kendi takiplerinin yeni reels'leri" + (a.last_pass != null ? ` · son tur ${ago(a.last_pass)}` : ""))
       : !a.scan_own && !S.sources.some(x => x.active && x.public) ? "sadece yorum atıyor (tarama kapalı)"
