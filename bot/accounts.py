@@ -7,6 +7,7 @@ from pathlib import Path
 from .utils import mask_proxy, normalize_proxy
 from .xapi import XApi
 from .xclient import (
+    Forbidden,
     AccountLocked,
     AccountSuspended,
     LoginCancelled,
@@ -174,6 +175,18 @@ class Manager:
         api = XApi(ck, cs)
         try:
             token, secret, url = await api.request_token()
+        except Unauthorized as e:
+            log.warning("request_token 401: %s", e)
+            raise ValueError(
+                "X API anahtarlarını kabul etmedi (401). developer.x.com → uygulaman → Keys and tokens → "
+                "'Consumer Keys' bölümündeki API Key ve API Key Secret'ı gir (OAuth 2.0 Client ID/Secret ya da "
+                "Bearer Token değil). Anahtarı yeniden oluşturduysan yenisini gir. X: " + str(e)[:150]) from e
+        except Forbidden as e:
+            log.warning("request_token 403: %s", e)
+            raise ValueError(
+                "X izin vermedi (403). developer.x.com → uygulaman → User authentication settings'i kur: "
+                "App permissions = Read and write, Type of App = Native App, Callback URI = https://example.com, "
+                "Website URL = https://example.com. Kaydet, sonra tekrar dene. X: " + str(e)[:150]) from e
         except Exception as e:  # noqa: BLE001
             raise ValueError(explain(e)) from e
         finally:
