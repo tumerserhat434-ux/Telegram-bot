@@ -139,8 +139,13 @@ class DB:
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(ig_accounts)")}
             if "idle_until" not in cols:   # bekletme: bağlı kalır ama hiçbir işlem yapmaz
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN idle_until INTEGER DEFAULT 0")
+            if "reels_mode" not in cols:   # açıksa sadece kendi takiplerinin yeni reels'lerine yorum atar
+                self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN reels_mode INTEGER DEFAULT 0")
             if "scan_own" not in cols:   # mevcut hesaplar kendi takiplerini taramaya devam eder
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN scan_own INTEGER DEFAULT 1")
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(posts)")}
+            if "kind" not in cols:   # post | reel
+                self._conn.execute("ALTER TABLE posts ADD COLUMN kind TEXT DEFAULT 'post'")
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(setups)")}
             if "professional" not in cols:
                 self._conn.execute("ALTER TABLE setups ADD COLUMN professional INTEGER DEFAULT 0")
@@ -298,6 +303,11 @@ class DB:
             "JOIN sources s ON s.username=st.source AND s.active=1 "
             "JOIN targets t ON t.pk=st.target_pk WHERE t.is_private=0")
 
+    def is_source_target(self, target_pk: str) -> bool:
+        return self._q(
+            "SELECT 1 FROM source_targets st JOIN sources s ON s.username=st.source AND s.active=1 "
+            "JOIN targets t ON t.pk=st.target_pk WHERE st.target_pk=? AND t.is_private=0", (target_pk,), one=True) is not None
+
     def follows_of(self, ig_user: str):
         return self._q(
             "SELECT t.* FROM follows f JOIN targets t ON t.pk=f.target_pk WHERE f.ig_user=?", (ig_user,))
@@ -327,12 +337,12 @@ class DB:
         self._q(f"UPDATE targets SET {cols} WHERE pk=?", (*fields.values(), pk))
 
     # ---------- post kuyruğu ----------
-    def add_post(self, media_pk, media_id, target_pk, target, code, taken_at, found_by) -> bool:
+    def add_post(self, media_pk, media_id, target_pk, target, code, taken_at, found_by, kind="post") -> bool:
         try:
             self._q(
-                "INSERT INTO posts(media_pk, media_id, target_pk, target, code, taken_at, found_at, found_by) "
-                "VALUES (?,?,?,?,?,?,?,?)",
-                (media_pk, media_id, target_pk, target, code, taken_at, int(time.time()), found_by),
+                "INSERT INTO posts(media_pk, media_id, target_pk, target, code, taken_at, found_at, found_by, kind) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
+                (media_pk, media_id, target_pk, target, code, taken_at, int(time.time()), found_by, kind),
             )
             return True
         except sqlite3.IntegrityError:

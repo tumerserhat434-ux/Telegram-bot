@@ -192,6 +192,7 @@
   .igcard .btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   .igcard .btns .btn { height: 40px; padding: 0 8px; font-size: 13.5px; }
   .btn.danger { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .btn.reelon { background: linear-gradient(135deg, #f58529, #dd2a7b 50%, #8134af); color: #fff; }
   .usage { height: 4px; border-radius: 2px; background: var(--soft); margin-top: 6px; overflow: hidden; max-width: 160px; }
   .usage > i { display: block; height: 100%; background: var(--grad); }
   .desc.err { color: var(--danger); }
@@ -761,7 +762,10 @@ function renderIG() {
     }
     const pct = Math.min(100, a.hour / a.limit * 100);
     const scanPct = a.scan_total ? Math.min(100, a.scan_pos / a.scan_total * 100) : 0;
-    const scanTxt = !a.scan_own && !S.sources.some(x => x.active && x.public) ? "sadece yorum atıyor (tarama kapalı)"
+    const scanTxt = a.reels_mode ? (!a.follows_synced ? "takip listesi bekleniyor"
+        : a.scanning ? `🎬 reels taranıyor ${a.scan_pos}/${a.scan_total}`
+        : "🎬 Reels modu: sadece kendi takiplerinin yeni reels'leri" + (a.last_pass != null ? ` · son tur ${ago(a.last_pass)}` : ""))
+      : !a.scan_own && !S.sources.some(x => x.active && x.public) ? "sadece yorum atıyor (tarama kapalı)"
       : !a.follows_synced ? "takip listesi bekleniyor"
       : a.scanning ? `taranıyor ${a.scan_pos}/${a.scan_total}`
       : a.last_pass != null ? `son tur ${ago(a.last_pass)}` : "";
@@ -821,10 +825,14 @@ function renderIG() {
           <button class="btn ghost" data-follows="${esc(a.username)}">${icon("refresh")}Takip yenile</button>
           <button class="btn danger" data-deligu="${esc(a.username)}">${icon("trash")}Sil</button>
         </div>
-        ${su ? `<div class="btns">
-          <button class="btn ghost" data-retryprofile="${esc(a.username)}" style="height:40px">${icon("refresh")}Profili tekrar dene</button>
-          ${su.status !== "done" ? `<button class="btn danger" data-cancelsetup="${esc(a.username)}" style="height:40px">Hazırlığı iptal et</button>` : ""}
-        </div>` : ""}
+        <div class="btns">
+          ${su ? `<button class="btn ghost" data-retryprofile="${esc(a.username)}" style="height:40px">${icon("refresh")}Profili tekrar dene</button>` : ""}
+          <button class="btn ${a.reels_mode ? "reelon" : "ghost"}" data-reels="${esc(a.username)}" style="height:40px">🎬 Reels modu: ${a.reels_mode ? "Açık" : "Kapalı"}</button>
+          ${su && su.status !== "done" ? `<button class="btn danger" data-cancelsetup="${esc(a.username)}" style="height:40px">Hazırlığı iptal et</button>` : ""}
+        </div>
+        <div class="desc" style="font-size:12px;margin-top:4px">${a.reels_mode
+          ? "Açık: bu hesap sadece kendi takip ettiklerinin yeni attığı reels videolarına yorum atar. Kaynak profil postlarına ve normal postlara yorum atmaz."
+          : "Reels modu açılırsa bu hesap sadece kendi takip ettiklerinin yeni reels videolarına yorum atar. Kapalıyken her şey eskisi gibi çalışır."}</div>
       </div>
     </div>`;
   }).join("");
@@ -912,7 +920,7 @@ function renderQueue() {
   $("#qList").innerHTML = S.queue.length ? S.queue.map(q => `<div class="qitem">
       <div class="avatar"><span>${esc(q.target[0])}</span></div>
       <div class="meta"><div class="name">@${esc(q.target)}</div>
-        <div class="desc">${q.working ? `<span class="tag ok">Yorum atılıyor</span>` : `<span class="tag wait">Sırada</span>`}${ago(q.age)} bulundu · ${mins(q.left)} kaldı</div></div>
+        <div class="desc">${q.kind === "reel" ? `<span class="tag blue">🎬 Reels</span>` : ""}${q.working ? `<span class="tag ok">Yorum atılıyor</span>` : `<span class="tag wait">Sırada</span>`}${ago(q.age)} bulundu · ${mins(q.left)} kaldı</div></div>
       <button class="open" data-post="${esc(q.code)}" style="margin:0">${icon("ext")}Aç</button></div>`).join("")
     : `<div class="empty"><div class="eic">${icon("inbox")}</div><b>Kuyruk boş</b>Takip edilenler yeni post atınca burada görünür.</div>`;
 }
@@ -1132,6 +1140,11 @@ document.addEventListener("click", async e => {
     const h = +d.idle;
     run(() => post(`/api/ig/${enc(d.u)}`, { idle_hours: h }),
       h === 0 ? `@${d.u} tekrar çalışıyor` : `@${d.u} ${h < 0 ? "süresiz" : b.textContent} bekletiliyor`);
+  } else if (d.reels) {
+    e.stopPropagation();
+    const a = S.ig_accounts.find(x => x.username === d.reels);
+    run(() => post(`/api/ig/${enc(a.username)}`, { reels_mode: !a.reels_mode }),
+      a.reels_mode ? `@${a.username} Reels modu kapandı, normal çalışmaya döndü` : `@${a.username} artık sadece takiplerinin yeni reels'lerine yorum atacak`);
   } else if (d.scanown) {
     e.stopPropagation();
     const a = S.ig_accounts.find(x => x.username === d.scanown);

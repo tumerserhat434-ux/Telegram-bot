@@ -37,6 +37,12 @@ Kendi açtığın hesabı panele ekle, **Hesaplar → Hesap hazırla** bölümü
 Hesap kartına dokun → **Beklet**: 24 sa / 48 sa / 3 gün / 7 gün / Süresiz. Hesap bağlı kalır ama tarama, yorum,
 takip, paylaşım hiçbir işlem yapmaz (yeni proxy/IP'ye alıştırmak için). Süre dolunca kendiliğinden çalışmaya başlar.
 
+## Reels modu
+
+Hesabın detayındaki **🎬 Reels modu** butonu açılınca o hesap sadece **kendi takip ettiği** kişilerin
+**yeni attığı reels videolarına** yorum atar (kuyruk süresi ve saatlik limitler aynı). Kaynak profil
+postlarına ve normal postlara yorum atmaz. Kapalıyken her şey eskisi gibi çalışır.
+
 ## Gönderi / hikaye paylaşma
 **Hesaplar → Gönderi / hikaye paylaş** bölümünden hesapları seç, fotoğraf yükle:
 - **Hikaye**: üstüne yazı ve bağlantı (link çıkartması) eklenebilir. Fotoğraf 9:16'ya otomatik yerleştirilir.

@@ -157,6 +157,11 @@ def is_post(m: dict) -> bool:
     return m["media_type"] in (PHOTO, ALBUM) and m["product_type"] != "clips"
 
 
+def is_reel(m: dict) -> bool:
+    """Reels videosu."""
+    return m["product_type"] == "clips"
+
+
 class CodeWaiter:
     """Panelden ya da /kod ile gelecek doğrulama kodunu bekler."""
 

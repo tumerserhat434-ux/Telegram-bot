@@ -21,7 +21,7 @@ from typing import Callable
 from instagrapi.exceptions import FeedbackRequired, PleaseWaitFewMinutes
 
 from .db import DB
-from .insta import is_post
+from .insta import is_post, is_reel
 from .media import prepare_post, prepare_story
 
 log = logging.getLogger(__name__)
@@ -115,6 +115,7 @@ class Worker:
         self.username = row["username"]
         self.active = bool(row["active"])
         self.scan_own = bool(row["scan_own"]) if "scan_own" in row.keys() else True
+        self.reels_mode = bool(row["reels_mode"]) if "reels_mode" in row.keys() else False
         self.idle_until = int(row["idle_until"] or 0) if "idle_until" in row.keys() else 0
         self.proxy = row["proxy"] or ""
         self.fingerprint = (row["password"], row["proxy"], row["sessionid"])
@@ -479,6 +480,7 @@ class Engine:
             else:
                 w.active = bool(row["active"])
                 w.scan_own = bool(row["scan_own"])
+                w.reels_mode = bool(row["reels_mode"])
                 w.idle_until = int(row["idle_until"] or 0)
             new[u] = w
         self.workers = new
@@ -667,17 +669,22 @@ class Engine:
             await asyncio.sleep(random.uniform(2, 5))
 
         w.scanning = True
+        reels = w.reels_mode
         targets: dict[str, object] = {}
-        if w.scan_own:   # kendi takip ettikleri (izin verildiyse)
+        if reels:   # Reels modu: sadece kendi takip ettikleri, sadece yeni reels'ler
             await self._check_feed(w)
             targets.update((t["pk"], t) for t in self.db.follows_of(w.username))
-        # kaynak profillerin takip ettiği gizli olmayan kişiler: tüm hesaplar paylaşır
-        targets.update((t["pk"], t) for t in self.db.source_targets())
+        else:
+            if w.scan_own:   # kendi takip ettikleri (izin verildiyse)
+                await self._check_feed(w)
+                targets.update((t["pk"], t) for t in self.db.follows_of(w.username))
+            # kaynak profillerin takip ettiği gizli olmayan kişiler: tüm hesaplar paylaşır
+            targets.update((t["pk"], t) for t in self.db.source_targets())
         targets = list(targets.values())
         random.shuffle(targets)
         w.scan_total, w.scan_pos = len(targets), 0
         for t in targets:
-            if not self._can_scan(w) or w.force_follows:
+            if not self._can_scan(w) or w.force_follows or w.reels_mode != reels:
                 return
             w.scan_pos += 1
             fresh = self.db.target(t["pk"])
@@ -707,12 +714,14 @@ class Engine:
         window = self.setting("queue_max_min") * 60
         now = time.time()
         for m in medias:
-            if m["user_pk"] not in mine or not is_post(m) or now - m["taken_at"] > window:
+            if m["user_pk"] not in mine or now - m["taken_at"] > window:
                 continue
             t = self.db.target(m["user_pk"])
             # last_pk henüz yoksa kişi ilk kez profil kontrolünde kaydedilecek
             if t and t["last_pk"] is not None and int(m["pk"]) > int(t["last_pk"]):
-                self._register(m, t, w.username)
+                kind = self._wanted_kind(m, t["pk"])
+                if kind:
+                    self._register(m, t, w.username, kind)
 
     async def _check_target(self, w: Worker, t):
         medias = await w.call(w.insta.user_posts, t["pk"])
@@ -726,14 +735,33 @@ class Engine:
             return
         window = self.setting("queue_max_min") * 60
         for m in sorted(medias, key=lambda x: int(x["pk"])):
-            if int(m["pk"]) > int(last) and is_post(m) and now - m["taken_at"] <= window:
-                self._register(m, t, w.username)
+            if int(m["pk"]) > int(last) and now - m["taken_at"] <= window:
+                kind = self._wanted_kind(m, t["pk"])
+                if kind:
+                    self._register(m, t, w.username, kind)
         if newest > int(last):
             self.db.update_target(t["pk"], last_pk=str(newest))
 
-    def _register(self, m: dict, t, found_by: str):
-        if self.db.add_post(m["pk"], m["id"], t["pk"], t["username"], m["code"], m["taken_at"], found_by):
-            log.info("Yeni post: @%s %s (%s buldu)", t["username"], m["code"], found_by)
+    def _reel_followers(self, target_pk: str) -> list[str]:
+        """Bu kişiyi takip eden, Reels modu açık aktif hesaplar."""
+        return [u for u in self.db.followers_of(target_pk)
+                if u in self.workers and self.workers[u].active and self.workers[u].reels_mode]
+
+    def _wanted_kind(self, m: dict, target_pk: str) -> str | None:
+        """Bulunan medya kuyruğa girecek mi: 'post', 'reel' ya da None."""
+        if is_reel(m):
+            return "reel" if self._reel_followers(target_pk) else None
+        if not is_post(m):
+            return None
+        # Normal post: Reels modu kapalı bir hesap takip ediyorsa ya da kaynak profilden geliyorsa
+        if any(u in self.workers and self.workers[u].active and not self.workers[u].reels_mode
+               for u in self.db.followers_of(target_pk)):
+            return "post"
+        return "post" if self.db.is_source_target(target_pk) else None
+
+    def _register(self, m: dict, t, found_by: str, kind: str = "post"):
+        if self.db.add_post(m["pk"], m["id"], t["pk"], t["username"], m["code"], m["taken_at"], found_by, kind):
+            log.info("Yeni %s: @%s %s (%s buldu)", "reels" if kind == "reel" else "post", t["username"], m["code"], found_by)
             self.wake()
 
     # ---------- gönderi / hikaye paylaşımı ----------
@@ -1046,15 +1074,22 @@ class Engine:
                                     error="Bu kişinin postlarına yorum atılamıyor (yorumları kısıtlı olabilir)")
                 continue
             target = self.db.target(p["target_pk"])
-            if target and target["is_private"] == 0:
-                # gizli olmayan profil: takip etmeyen hesaplar da yorum atabilir
-                followers = [u for u, w in self.workers.items() if w.active]
+            if (p["kind"] or "post") == "reel":
+                # reels: sadece bu kişiyi takip eden, Reels modu açık hesaplar
+                followers = self._reel_followers(p["target_pk"])
+                if not followers:
+                    self.db.finish_post(p["media_pk"], "skipped", error="Reels modu açık takip eden hesap yok")
+                    continue
             else:
-                followers = [u for u in self.db.followers_of(p["target_pk"])
-                             if u in self.workers and self.workers[u].active]
-            if not followers:
-                self.db.finish_post(p["media_pk"], "skipped", error="Takip eden aktif hesap yok")
-                continue
+                if target and target["is_private"] == 0:
+                    # gizli olmayan profil: takip etmeyen hesaplar da yorum atabilir
+                    followers = [u for u, w in self.workers.items() if w.active and not w.reels_mode]
+                else:
+                    followers = [u for u in self.db.followers_of(p["target_pk"])
+                                 if u in self.workers and self.workers[u].active and not self.workers[u].reels_mode]
+                if not followers:
+                    self.db.finish_post(p["media_pk"], "skipped", error="Takip eden aktif hesap yok")
+                    continue
             tried = self.post_tried.get(p["media_pk"], set())
             followers = [u for u in followers if u not in tried]
             if not followers:

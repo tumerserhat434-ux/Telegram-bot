@@ -141,13 +141,14 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "requests": w.requests,
                 "requests_more": w.requests_more,
                 "scan_own": w.scan_own,
+                "reels_mode": w.reels_mode,
                 "idle_left": max(0, int(w.idle_until - now)) if w.idle else 0,
                 "idle_forever": w.idle and w.idle_until >= 4102444800,
             })
 
         max_age = engine.setting("queue_max_min") * 60
         queue = [{
-            "target": p["target"], "code": p["code"], "found_by": p["found_by"],
+            "target": p["target"], "code": p["code"], "found_by": p["found_by"], "kind": p["kind"] or "post",
             "age": int(now - p["found_at"]), "left": max(0, int(p["found_at"] + max_age - now)),
             "working": p["media_pk"] in engine.processing,
         } for p in db.pending_posts()]
@@ -235,6 +236,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             return ok()
         if "scan_own" in body:
             fields["scan_own"] = int(bool(body["scan_own"]))
+        if "reels_mode" in body:
+            fields["reels_mode"] = int(bool(body["reels_mode"]))
         if body.get("password"):
             fields["password"] = str(body["password"])
         if body.get("sessionid"):
