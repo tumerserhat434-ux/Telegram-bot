@@ -25,7 +25,28 @@ apt-get update -qq >/dev/null
 apt-get install -y -qq python3 python3-venv python3-pip ffmpeg curl tzdata fonts-dejavu-core >/dev/null
 
 echo "🐍 Python ortamı..."
-[ -d .venv ] || python3 -m venv .venv
+# instagrapi Python 3.11+ istiyor; sunucuda yoksa kurulur (Ubuntu 22.04'te varsayılan 3.10)
+py_ok() { "$1" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; }
+PY=""
+for c in python3.13 python3.12 python3.11 python3; do
+  if command -v "$c" >/dev/null && py_ok "$c"; then PY="$(command -v "$c")"; break; fi
+done
+if [ -z "$PY" ]; then
+  echo "   Python 3.11 kuruluyor..."
+  if ! apt-get install -y -qq python3.11 python3.11-venv >/dev/null 2>&1; then
+    apt-get install -y -qq software-properties-common >/dev/null
+    add-apt-repository -y ppa:deadsnakes/ppa >/dev/null
+    apt-get update -qq >/dev/null
+    apt-get install -y -qq python3.11 python3.11-venv >/dev/null
+  fi
+  PY="$(command -v python3.11)"
+fi
+VENV_PY_MINOR="$("$PY" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+apt-get install -y -qq "python${VENV_PY_MINOR}-venv" >/dev/null 2>&1 || true
+echo "   Python: $("$PY" --version)"
+# Eski / yanlış sürümle oluşmuş ortamı yeniden kur
+if [ -d .venv ] && ! py_ok .venv/bin/python; then rm -rf "$REPO_DIR/.venv"; fi
+[ -d .venv ] || "$PY" -m venv .venv
 .venv/bin/pip install -q --upgrade pip
 .venv/bin/pip install -q -r requirements.txt
 
