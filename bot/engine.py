@@ -100,6 +100,10 @@ def _explain(e: Exception) -> str:
         return ("Instagram girişi \"uygulama eski\" diyerek reddetti. Bu hata sık giriş denemesi yapılan "
                 "IP/proxy'lere de verilir. Bot 3 saat bekleyip tekrar deneyecek. En garantisi: hesaba telefondan "
                 "girip panelde Session ID ile giriş yapmak")
+    if "JSONDecodeError" in s or "Expecting value" in s:
+        return ("Instagram boş/anlamsız cevap verdi (genelde oturum düşmüş, hesaptan çıkış yapılmış ya da IP/proxy "
+                "Instagram tarafından engellenmiş demek). Telefondan hesaba girip panelde yeni Session ID ile giriş yap; "
+                "olmazsa proxy'yi değiştir")
     if "ContactPoint" in s or "email or confirmed phone" in s:
         return ("hesapta onaylı e-posta/telefon yok. Instagram uygulamasından "
                 "Ayarlar → Hesap Merkezi → Kişisel bilgiler kısmına e-posta veya telefon ekleyip onayla")

@@ -266,9 +266,21 @@ class Insta:
                 sid = ""
                 self.notify(f"⚠️ @{self.username}: {e} Şifreyle girilmeye çalışılacak.")
             if sid:
-                self.cl.login_by_sessionid(sid)
-                self._after_login()
-                return True
+                try:
+                    self.cl.login_by_sessionid(sid)
+                    self.cl.account_info()   # Session ID gerçekten çalışıyor mu?
+                    self._after_login()
+                    return True
+                except Exception as e:  # noqa: BLE001
+                    if isinstance(e, PleaseWaitFewMinutes) or "429" in str(e) or isinstance(e, OSError):
+                        raise  # geçici hata: sonra tekrar dene
+                    # Session ID'nin süresi dolmuş / çıkış yapılmış: şifreyle girmeyi dene
+                    log.warning("@%s Session ID ile girilemedi: %s", self.username, e)
+                    self.notify(f"⚠️ @{self.username}: Session ID artık geçerli değil (süresi dolmuş ya da "
+                                "hesaptan çıkış yapılmış). Şifreyle girilmeye çalışılıyor. Olmazsa telefondan "
+                                "yeni Session ID alıp panele gir.")
+                    self.cl.set_settings({})
+                    self.sessionid = ""
 
         try:
             try:
