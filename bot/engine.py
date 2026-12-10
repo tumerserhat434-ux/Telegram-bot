@@ -91,7 +91,8 @@ class Engine:
         for u, r in rows.items():
             if u not in self.workers:
                 insta = Insta(u, self.vault.dec(r["password"]), self.sessions / f"{u}.json",
-                              self.notify, self.proxy())
+                              self.notify, self.proxy(),
+                              sessionid=self.vault.dec(r["sessionid"]) if r["sessionid"] else "")
                 self.workers[u] = Worker(insta)
         self.wake()
 
@@ -99,6 +100,9 @@ class Engine:
         w, r = self.workers.get(u), self.db.account(u)
         if w and r:
             w.insta.password = self.vault.dec(r["password"])
+            sid = self.vault.dec(r["sessionid"]) if r["sessionid"] else ""
+            if sid != w.insta.sessionid:
+                w.insta.sessionid, w.insta.sessionid_new = sid, bool(sid)
             w.blocked = False
             w.fail_count = 0
             w.next_login_at = 0
@@ -147,7 +151,7 @@ class Engine:
             msg = explain(e)
             w.last_error = msg
             w.fail_count += 1
-            if "Şifre yanlış" in msg or "doğrulama istiyor" in msg:
+            if "Şifre yanlış" in msg or "doğrulama istiyor" in msg or "essionid" in msg:
                 w.blocked = True
             w.next_login_at = time.time() + min(6 * 3600, 1800 * 2 ** (w.fail_count - 1))
             log.warning("@%s giriş hatası: %s", u, e)

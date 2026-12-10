@@ -28,6 +28,9 @@ saatlerini analiz eder ve videoyu o saatte, yoğunluk başlamadan birkaç dakika
   hızı, IP'nin sabit olup olmadığını ve Instagram erişimini gösterir.
 - **Birden çok hesap:** hesaplar aynı anda işlem yapmaz, paylaşımlar arasında en az 25 dk olur.
 - Video Telegram'dan (20 MB'a kadar) ya da panelden (1 GB'a kadar) eklenir.
+- **Sessionid ile giriş:** hesap eklerken "🍪 Sessionid ile" seç, tarayıcıdaki `sessionid` çerezini yapıştır
+  (Chrome → F12 → Application → Cookies → instagram.com → sessionid). Şifre isteğe bağlı; yazarsan
+  sessionid'nin süresi dolunca bot şifreyle girer. Hesap menüsünden yeni sessionid de girilebilir.
 - Doğrulama kodu (SMS, e-posta, 2FA) gerekirse bot Telegram'dan haber verir, kodu panelden girersin.
 - Şifreler sunucuda şifreli saklanır, oturum kaydedilir (her seferinde baştan giriş yapmaz).
 

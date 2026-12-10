@@ -18,11 +18,12 @@ from aiohttp import web
 
 from . import effects
 from .analysis import score_from_metrics
-from .insta import explain
+from .insta import clean_sessionid, explain
 from .media import MediaError, check_reel, ensure_mp4, make_thumb, probe
 from .proxycheck import test_proxy
 from .utils import clean_username, local, mask_proxy, normalize_proxy
 
+SID_RE = re.compile(r"^\d{5,}:\S{20,}$")  # tarayıcıdaki sessionid çerezi: 123456789:xxxx:..
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "webapp"
 MAX_AGE = 24 * 3600
@@ -204,6 +205,7 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
                 "today": len(db.posted_since(u, today_start)),
                 "per_day": engine.per_day(u, local(now).date()),
                 "posted_total": len(db.posted(u, 10000)),
+                "has_password": bool(vault.dec(a["password"])), "has_sessionid": bool(a["sessionid"]),
             })
         all_metrics = db.all_metrics()
         return web.json_response({
@@ -241,12 +243,15 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         body = await request.json()
         u = clean_username(str(body.get("username", "")))
         pw = str(body.get("password", ""))
+        sid = clean_sessionid(str(body.get("sessionid", "")))
         if not u:
             return bad("Geçersiz kullanıcı adı")
-        if not pw:
-            return bad("Şifre gerekli")
+        if not pw and not sid:
+            return bad("Şifre ya da sessionid gerekli")
+        if sid and not SID_RE.match(sid):
+            return bad("Sessionid hatalı görünüyor: rakamla başlayan uzun değeri tam kopyala")
         start_h = max(0, min(24 * 14, float(body.get("start_hours") or 0)))
-        if not db.add_account(u, vault.enc(pw), time.time() + start_h * 3600):
+        if not db.add_account(u, vault.enc(pw), time.time() + start_h * 3600, vault.enc(sid) if sid else None):
             return bad("Bu hesap zaten ekli")
         engine.sync()
         return ok(username=u)
@@ -259,11 +264,16 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             fields["active"] = int(bool(body["active"]))
         if body.get("password"):
             fields["password"] = vault.enc(str(body["password"]))
+        if body.get("sessionid"):
+            sid = clean_sessionid(str(body["sessionid"]))
+            if not SID_RE.match(sid):
+                return bad("Sessionid hatalı görünüyor: rakamla başlayan uzun değeri tam kopyala")
+            fields["sessionid"] = vault.enc(sid)
         if "start_hours" in body:
             fields["start_at"] = time.time() + max(0, float(body["start_hours"] or 0)) * 3600
         if not db.update_account(u, **fields):
             return bad("Hesap bulunamadı")
-        if "password" in fields:
+        if "password" in fields or "sessionid" in fields:
             engine.reload_password(u)
         engine.wake()
         return ok()

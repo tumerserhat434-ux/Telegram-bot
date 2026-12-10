@@ -47,9 +47,26 @@ class CodeWaiter:
             self.waiting = False
 
 
+class SessionInvalid(Exception):
+    """Sessionid geçersiz / süresi dolmuş ya da başka hesaba ait."""
+
+
+def clean_sessionid(raw: str) -> str:
+    """Tarayıcıdan kopyalanan sessionid'yi temizler (tüm çerez satırı yapıştırılsa bile)."""
+    import re
+    from urllib.parse import unquote
+    raw = (raw or "").strip().strip('"').strip("'")
+    m = re.search(r"sessionid=([^;\s]+)", raw)
+    if m:
+        raw = m.group(1)
+    return unquote(raw).strip()
+
+
 def explain(e: Exception) -> str:
     """Instagram hatalarını anlaşılır Türkçeye çevirir."""
     s = str(e)
+    if isinstance(e, SessionInvalid):
+        return s
     if isinstance(e, BadPassword) or "password" in s.lower() and "incorrect" in s.lower():
         return "Şifre yanlış"
     if isinstance(e, PleaseWaitFewMinutes) or "wait a few minutes" in s.lower():
@@ -67,9 +84,11 @@ def explain(e: Exception) -> str:
 
 class Insta:
     def __init__(self, username: str, password: str, session_file: Path,
-                 notify: Callable[[str], None], proxy: str = ""):
+                 notify: Callable[[str], None], proxy: str = "", sessionid: str = ""):
         self.username = username
         self.password = password
+        self.sessionid = sessionid
+        self.sessionid_new = bool(sessionid)  # yeni girildiyse önce onunla gir
         self.session_file = session_file
         self.notify = notify
         self.codes = CodeWaiter()
@@ -111,6 +130,11 @@ class Insta:
             except Exception as e:  # noqa: BLE001
                 log.warning("@%s oturum dosyası okunamadı: %s", self.username, e)
         self.cl.relogin_attempt = 0
+        if self.sessionid and (self.sessionid_new or not self.session_file.exists() or not self.password):
+            if self._login_sessionid():
+                return True
+        if not self.password:
+            raise SessionInvalid("Sessionid geçersiz ya da süresi dolmuş: panelden yeni sessionid gir (ya da şifre ekle)")
         try:
             self.cl.login(self.username, self.password)
         except TwoFactorRequired:
@@ -123,6 +147,32 @@ class Insta:
                 self.notify(f"⏰ @{self.username}: kod gelmedi, giriş iptal edildi.")
                 return False
             self.cl.login(self.username, self.password, verification_code=code)
+        self._save()
+        self.logged_in = True
+        return True
+
+    def _login_sessionid(self) -> bool:
+        """Önce kayıtlı oturum hâlâ geçerli mi bakar, değilse sessionid ile girer."""
+        if not self.sessionid_new and self.session_file.exists():
+            try:
+                self.cl.account_info()
+                self.logged_in = True
+                return True
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            self.cl.login_by_sessionid(self.sessionid)
+        except AssertionError:
+            raise SessionInvalid("Sessionid hatalı görünüyor: rakamla başlayan uzun değeri tam kopyala")
+        except Exception as e:  # noqa: BLE001
+            if not self.password:
+                raise SessionInvalid(f"Sessionid ile girilemedi (süresi dolmuş olabilir): {explain(e)}")
+            log.warning("@%s sessionid ile girilemedi, şifre denenecek: %s", self.username, e)
+            return False
+        got = (self.cl.username or "").lower()
+        if got and got != self.username.lower():
+            raise SessionInvalid(f"Bu sessionid @{got} hesabına ait, @{self.username} değil")
+        self.sessionid_new = False
         self._save()
         self.logged_in = True
         return True

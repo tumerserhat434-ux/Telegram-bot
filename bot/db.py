@@ -104,6 +104,9 @@ class DB:
                              ("processed_key", "TEXT")):              # hangi ayarlarla hazırlandığı
                 if col not in cols:
                     self._conn.execute(f"ALTER TABLE posts ADD COLUMN {col} {typ}")
+            acols = {r[1] for r in self._conn.execute("PRAGMA table_info(accounts)")}
+            if "sessionid" not in acols:  # şifreli sessionid (çerezle giriş)
+                self._conn.execute("ALTER TABLE accounts ADD COLUMN sessionid TEXT")
 
     def _q(self, sql, args=(), one=False):
         with self._lock, self._conn:
@@ -134,11 +137,11 @@ class DB:
     def account(self, u):
         return self._q("SELECT * FROM accounts WHERE username=?", (u,), one=True)
 
-    def add_account(self, u, password_enc, start_at) -> bool:
+    def add_account(self, u, password_enc, start_at, sessionid_enc=None) -> bool:
         if self.account(u):
             return False
-        self._x("INSERT INTO accounts(username,password,start_at,added_at) VALUES(?,?,?,?)",
-                (u, password_enc, start_at, time.time()))
+        self._x("INSERT INTO accounts(username,password,start_at,added_at,sessionid) VALUES(?,?,?,?,?)",
+                (u, password_enc, start_at, time.time(), sessionid_enc))
         return True
 
     def update_account(self, u, **fields) -> bool:

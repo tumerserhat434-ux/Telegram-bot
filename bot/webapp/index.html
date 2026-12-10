@@ -439,8 +439,11 @@
     <div class="card">
       <div class="card-h">Hesap ekle</div>
       <div class="pad form-grid">
+        <div class="seg" id="addMode"><button type="button" data-m="pw" class="on">🔑 Şifre ile</button><button type="button" data-m="sid">🍪 Sessionid ile</button></div>
         <input class="field" id="addUser" placeholder="Kullanıcı adı" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <textarea class="field" id="addSid" hidden placeholder="sessionid (örn. 1234567890%3AaBcD…)" autocapitalize="off" autocorrect="off" spellcheck="false" style="min-height:70px;font-family:monospace;font-size:12.5px"></textarea>
         <input class="field" id="addPass" type="password" placeholder="Şifre" autocomplete="new-password">
+        <div class="note" id="addSidHelp" hidden>🍪 <b>Sessionid nasıl alınır:</b> bilgisayarda Chrome'dan instagram.com'a bu hesapla gir → <b>F12</b> → <b>Application</b> → <b>Cookies</b> → instagram.com → <b>sessionid</b> satırının değerini kopyala, buraya yapıştır. Şifre isteğe bağlı: yazarsan sessionid'nin süresi dolunca bot şifreyle girer. Hesaptan <b>çıkış yaparsan</b> sessionid geçersiz olur; tarayıcıyı kapatman sorun değil.</div>
         <div class="row">
           <span class="note" style="flex:1">İlk paylaşımı kaç saat sonra başlat?</span>
           <input class="field" id="addStart" type="number" min="0" max="336" value="24" style="max-width:90px;flex:none">
@@ -849,9 +852,19 @@ $("#upBtn").onclick = async () => {
 };
 
 // hesap ekleme
+let addMode = "pw";
+$("#addMode").onclick = e => {
+  const b = e.target.closest("[data-m]"); if (!b) return;
+  addMode = b.dataset.m;
+  $("#addMode").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  $("#addSid").hidden = $("#addSidHelp").hidden = addMode !== "sid";
+  $("#addPass").placeholder = addMode === "sid" ? "Şifre (isteğe bağlı)" : "Şifre";
+};
 $("#addBtn").onclick = e => act(e.currentTarget, async () => {
-  const r = await post("/api/accounts", { username: $("#addUser").value, password: $("#addPass").value, start_hours: +$("#addStart").value || 0 });
-  $("#addUser").value = ""; $("#addPass").value = "";
+  const body = { username: $("#addUser").value, password: $("#addPass").value, start_hours: +$("#addStart").value || 0 };
+  if (addMode === "sid") { body.sessionid = $("#addSid").value.trim(); if (!body.sessionid) throw new Error("Sessionid yapıştır"); }
+  const r = await post("/api/accounts", body);
+  $("#addUser").value = ""; $("#addPass").value = ""; $("#addSid").value = "";
   return r;
 }, "Hesap eklendi, giriş yapılıyor…");
 
@@ -973,8 +986,10 @@ function openAccSheet(u) {
         <div class="row"><span class="note" style="flex:1">İlk paylaşımı ertele (saat)</span>
           <input class="field" id="accStart" type="number" min="0" value="0" style="max-width:80px;flex:none">
           <button class="btn ghost sm" id="accStartSave">Ayarla</button></div>
-        <div class="row"><input class="field" id="accPass" type="password" placeholder="Yeni şifre" autocomplete="new-password">
-          <button class="btn ghost sm" id="accPassSave">Değiştir</button></div>
+        <div class="row"><input class="field" id="accPass" type="password" placeholder="${a.has_password ? "Yeni şifre" : "Şifre ekle (yok)"}" autocomplete="new-password">
+          <button class="btn ghost sm" id="accPassSave">${a.has_password ? "Değiştir" : "Ekle"}</button></div>
+        <div class="row"><input class="field" id="accSid" placeholder="${a.has_sessionid ? "Yeni sessionid" : "Sessionid ile gir"}" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-family:monospace;font-size:12.5px">
+          <button class="btn ghost sm" id="accSidSave">Kaydet</button></div>
         <div class="grid2">
           <button class="btn ghost sm" id="accLogin"><svg><use href="#i-refresh"/></svg>Tekrar giriş</button>
           <button class="btn danger sm" id="accDel"><svg><use href="#i-trash"/></svg>Hesabı sil</button>
@@ -1024,6 +1039,8 @@ function openAccSheet(u) {
   $("#accActive").onclick = e => { const on = !e.currentTarget.classList.contains("on"); e.currentTarget.classList.toggle("on", on);
     act(null, () => post(A, { active: on }), on ? "Otomatik paylaşım açık" : "Bu hesap için kapatıldı"); };
   $("#accStartSave").onclick = e => act(e.currentTarget, () => post(A, { start_hours: +$("#accStart").value || 0 }), "Ayarlandı");
+  $("#accSidSave").onclick = e => { if (!$("#accSid").value.trim()) return toast("Sessionid yapıştır", "err");
+    act(e.currentTarget, async () => { await post(A, { sessionid: $("#accSid").value.trim() }); await post(`${A}/login`); $("#accSid").value = ""; }, "Sessionid kaydedildi, giriş deneniyor"); };
   $("#accPassSave").onclick = e => { if (!$("#accPass").value) return toast("Şifre yaz", "err");
     act(e.currentTarget, async () => { await post(A, { password: $("#accPass").value }); await post(`${A}/login`); $("#accPass").value = ""; }, "Şifre değişti, giriş deneniyor"); };
   $("#accLogin").onclick = e => act(e.currentTarget, () => post(`${A}/login`), "Giriş deneniyor…");
