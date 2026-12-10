@@ -57,6 +57,27 @@ def _limited(e: Exception) -> bool:
             or "been limited" in s or "feedback_required" in s or "we restrict certain" in s)
 
 
+def _ig_message(e: Exception | None) -> str:
+    """Instagram'ın hata cevabındaki asıl mesaj (feedback_message vb.)."""
+    if e is None:
+        return ""
+    parts = []
+    for attr in ("feedback_title", "feedback_message", "message"):
+        v = getattr(e, attr, None)
+        if isinstance(v, str) and v and v not in parts:
+            parts.append(v)
+    resp = getattr(e, "response", None)
+    try:
+        data = resp.json() if resp is not None else {}
+    except Exception:  # noqa: BLE001
+        data = {}
+    for k in ("feedback_title", "feedback_message", "message", "spam"):
+        v = data.get(k) if isinstance(data, dict) else None
+        if isinstance(v, str) and v and v not in parts:
+            parts.append(v)
+    return (" | ".join(parts) or _short(e))[:300]
+
+
 def _short(e: Exception) -> str:
     return f"{type(e).__name__}: {e}"[:200]
 
@@ -115,6 +136,7 @@ class Worker:
         self.last_pass_at = 0.0
         self.force_follows = False
         self.comment_fails = 0              # art arda başarısız yorum sayısı
+        self.feedback_hits: list[float] = []  # son 1 saatte Instagram'ın "kısıtlama" cevapları
 
     @property
     def connected(self) -> bool:
@@ -539,13 +561,14 @@ class Engine:
                 f"⏳ {minutes} dk sonra tekrar denenecek (panelden hemen deneyebilirsin)."
             )
 
-    async def _on_limit(self, w: Worker, where: str):
+    async def _on_limit(self, w: Worker, where: str, err: Exception | None = None):
         w.paused_until = time.time() + LIMIT_PAUSE
         w.slow = min(MAX_SLOW, w.slow * 2)
-        w.last_error = f"Instagram kısıtladı ({where}), 1 saat mola"
+        detail = f"\nInstagram'ın cevabı: {_ig_message(err)}" if err is not None else ""
+        w.last_error = f"Instagram kısıtladı ({where}), 1 saat mola" + (f" — {_ig_message(err)[:120]}" if err else "")
         await self.notify(
             f"🛑 @{w.username} Instagram tarafından kısıtlandı ({where}). 1 saat dinlenecek, "
-            f"sonra tarama {w.slow:g} kat yavaş devam edecek. Diğer hesaplar çalışıyor."
+            f"sonra tarama {w.slow:g} kat yavaş devam edecek. Diğer hesaplar çalışıyor.{detail}"
         )
 
     # ---------- gelen takip istekleri ----------
@@ -1057,7 +1080,19 @@ class Engine:
                 await w.call(w.insta.comment, p["media_id"], text)
             except Exception as e:  # noqa: BLE001
                 if _limited(e):
-                    await self._on_limit(w, "yorum")   # post kuyrukta kalır, başka hesap alabilir
+                    # post kuyrukta kalır, başka hesap alabilir
+                    self.post_tried.setdefault(pk, set()).add(w.username)
+                    now = time.time()
+                    hard = isinstance(e, PleaseWaitFewMinutes) or "429" in str(e) or "please wait" in str(e).lower()
+                    w.feedback_hits = [t for t in w.feedback_hits if now - t < 3600] + [now]
+                    if hard or len(w.feedback_hits) >= 2:
+                        w.feedback_hits = []
+                        await self._on_limit(w, "yorum", e)
+                    else:
+                        # tek seferlik ret çoğu zaman o posta/yoruma özel: hesabı hemen dinlendirme
+                        w.next_comment_at = now + 15 * 60
+                        log.warning("@%s yorumu reddedildi (%s): %s", w.username, p["code"], _ig_message(e))
+                        w.last_error = f"Bir yorum reddedildi, 15 dk sonra tekrar dener — {_ig_message(e)[:120]}"
                     return
                 log.warning("@%s yorum hatası (%s): %s", w.username, p["code"], e)
                 w.next_comment_at = time.time() + 120
