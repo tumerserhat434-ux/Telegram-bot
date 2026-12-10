@@ -184,8 +184,21 @@ class Model:
             if len(picked) == n or gap == 1:
                 break
         top = set(best_by_mean[:6])
-        return [{"at": when(h), "hour": h, "explore": h not in top, "estimate": est[h][0]}
-                for h in sorted(picked, key=lambda x: x or 24)]
+        out = [{"at": when(h), "hour": h, "explore": h not in top, "estimate": est[h][0]} for h in picked]
+        # Günde saat sayısından fazla paylaşım istenirse (ör. 20-30) en iyi saatlere yarım saatlik ek dilimler
+        if len(out) < n:
+            times = taken + [o["at"] for o in out]
+            for back in (30, 45, 15):
+                for h in candidates:
+                    if len(out) >= n:
+                        break
+                    t = when(h) - timedelta(minutes=back)
+                    if t < not_before or not allowed(t.hour):
+                        continue
+                    if all(abs((t - x).total_seconds()) >= 14 * 60 for x in times):
+                        out.append({"at": t, "hour": h, "explore": h not in top, "estimate": est[h][0]})
+                        times.append(t)
+        return sorted(out, key=lambda o: o["at"])
 
     def report(self, account: str | None) -> dict:
         """Panel için: saat saat tahminler ve en iyi saatler."""

@@ -32,7 +32,7 @@ STATIC = Path(__file__).parent / "webapp"
 MAX_AGE = 24 * 3600
 MAX_UPLOAD = 1024 * 1024 * 1024  # 1 GB
 SETTING_LIMITS = {
-    "per_day_start": (1, 10), "per_day_after": (1, 10), "ramp_days": (0, 60),
+    "per_day_start": (1, 30), "per_day_after": (1, 30), "ramp_days": (0, 60),
     "min_gap_hours": (1, 8), "quiet_start": (0, 23), "quiet_end": (0, 23), "default_volume": (0, 100),
 }
 
@@ -381,7 +381,15 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             viewers = []
         return {"id": st["id"], "username": st["username"], "kind": st["kind"], "link": st["link"],
                 "posted_at": st["posted_at"], "views": st["views"], "likes": st["likes"], "viewers": viewers,
-                "checked_at": st["checked_at"], "final": bool(st["final"]), "thumb": thumb_url(st["thumb"])}
+                "checked_at": st["checked_at"], "final": bool(st["final"]), "thumb": thumb_url(st["thumb"]),
+                "link_ok": None if st["link_ok"] is None else bool(st["link_ok"])}
+
+    async def story_delete(request):
+        sid = int(request.match_info["id"])
+        if not db.story(sid):
+            return bad("Hikaye bulunamadı")
+        await engine.delete_story(sid)
+        return ok()
 
     async def story_refresh(request):
         sid = int(request.match_info["id"])
@@ -747,6 +755,7 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         web.post("/api/accounts/{u}/public", acc_public),
         web.post("/api/accounts/{u}/private", acc_private),
         web.post("/api/stories/{id:\\d+}/refresh", story_refresh),
+        web.delete("/api/stories/{id:\\d+}", story_delete),
         web.post("/api/accounts/{u}/story", acc_story),
         web.post("/api/posts", post_add),
         web.post("/api/posts/{id:\\d+}", post_update),

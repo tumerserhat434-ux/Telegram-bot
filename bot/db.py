@@ -106,6 +106,9 @@ class DB:
                 if col not in cols:
                     self._conn.execute(f"ALTER TABLE posts ADD COLUMN {col} {typ}")
             acols = {r[1] for r in self._conn.execute("PRAGMA table_info(accounts)")}
+            scols = {r[1] for r in self._conn.execute("PRAGMA table_info(stories)")}
+            if "link_ok" not in scols:  # Instagram bağlantı çıkartmasını kabul etti mi (1/0/NULL)
+                self._conn.execute("ALTER TABLE stories ADD COLUMN link_ok INTEGER")
             if "sessionid" not in acols:  # şifreli sessionid (çerezle giriş)
                 self._conn.execute("ALTER TABLE accounts ADD COLUMN sessionid TEXT")
 
@@ -247,6 +250,9 @@ class DB:
         if u:
             return self._q("SELECT * FROM stories WHERE username=? ORDER BY posted_at DESC LIMIT ?", (u, limit))
         return self._q("SELECT * FROM stories ORDER BY posted_at DESC LIMIT ?", (limit,))
+
+    def delete_story(self, sid):
+        return self._x("DELETE FROM stories WHERE id=?", (sid,)) > 0
 
     def update_story(self, sid, **fields):
         cols = ", ".join(f"{k}=?" for k in fields)

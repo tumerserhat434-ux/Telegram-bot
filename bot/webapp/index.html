@@ -788,9 +788,9 @@ function renderSettings() {
   $("#pxNow").textContent = S.proxy || "yok (sunucu IP'si)";
   const s = S.settings;
   const rows = [
-    ["per_day_start", "İlk günler günlük reels", "Hesap yeniyken", 1, 10, ""],
+    ["per_day_start", "İlk günler günlük reels", "Hesap yeniyken", 1, 30, ""],
     ["ramp_days", "Kaç gün sonra artsın", "İlk paylaşımdan itibaren", 0, 60, " gün"],
-    ["per_day_after", "Sonrasında günlük reels", "Isınma bittikten sonra", 1, 10, ""],
+    ["per_day_after", "Sonrasında günlük reels", "Isınma bittikten sonra", 1, 30, ""],
     ["min_gap_hours", "İki paylaşım arası en az", "Aynı hesapta", 1, 8, " sa"],
     ["quiet_start", "Gece sessiz saat başlangıcı", "Bu saatte paylaşma", 0, 23, ":00"],
     ["quiet_end", "Gece sessiz saat bitişi", "Bu saatten sonra başla", 0, 23, ":00"],
@@ -1103,7 +1103,12 @@ function openAccSheet(u) {
     if (!await confirmBox("Hesap gizli yapılsın mı? Gizli hesabın videoları keşfete düşmez.")) return;
     act(e.currentTarget, () => post(`${A}/private`), "Hesap gizli").then(() => updateAccSheetHead(S.accounts.find(x => x.username === u)));
   };
-  $("#ashStories").onclick = e => {
+  $("#ashStories").onclick = async e => {
+    const d = e.target.closest("[data-sdel]");
+    if (d) {
+      if (!await confirmBox("Hikaye Instagram'dan silinsin mi?")) return;
+      return act(d, async () => { await del(`/api/stories/${d.dataset.sdel}`); await load(); }, "Hikaye silindi");
+    }
     const b = e.target.closest("[data-srefresh]"); if (!b) return;
     act(b, async () => { await post(`/api/stories/${b.dataset.srefresh}/refresh`); await load(); }, "Güncellendi");
   };
@@ -1214,9 +1219,11 @@ function renderAccStories(u) {
     const who = st.viewers?.length ? st.viewers.slice(0, 12).map(v => "@" + esc(v)).join(", ") + (st.views > 12 ? "…" : "") : (st.checked_at ? "Henüz gören yok" : "İlk sayım birkaç dakika içinde");
     return `<div class="story">${st.thumb ? `<img src="${st.thumb}" loading="lazy">` : `<div class="sth"></div>`}
       <div class="sb"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="note">${fmtTs(st.posted_at)}</span>${live}</div>
-        <div class="sn"><span>👁 ${views}</span><span>❤️ ${likes}</span>${st.link ? `<span title="${esc(st.link)}">🔗</span>` : ""}</div>
+        <div class="sn"><span>👁 ${views}</span><span>❤️ ${likes}</span>${st.link ? `<span title="${esc(st.link)}">🔗${st.link_ok === false ? "❌" : st.link_ok ? "✓" : ""}</span>` : ""}</div>
+        ${st.link_ok === false ? `<div class="sv" style="color:var(--danger)">Instagram bağlantıyı koymadı</div>` : ""}
         <div class="sv">${who}</div></div>
-      ${st.final ? "" : `<button class="iconbtn" data-srefresh="${st.id}"><svg><use href="#i-refresh"/></svg></button>`}</div>`;
+      <div style="display:flex;flex-direction:column;gap:2px">${st.final ? "" : `<button class="iconbtn" data-srefresh="${st.id}"><svg><use href="#i-refresh"/></svg></button>`}
+        <button class="iconbtn" data-sdel="${st.id}" style="color:var(--danger)"><svg><use href="#i-trash"/></svg></button></div></div>`;
   }).join("") : `<div class="pad note">Henüz hikaye yok. Paylaştığın hikayeleri kaç kişinin gördüğü burada görünür (30 dakikada bir güncellenir).</div>`;
   if (box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; }
 }

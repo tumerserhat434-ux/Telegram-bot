@@ -455,9 +455,29 @@ class Engine:
                     Path(f).unlink(missing_ok=True)
         sid = self.db.add_story(u, str(getattr(story, "pk", "") or ""), kind, link or None,
                                 str(keep_thumb) if keep_thumb else None)
-        self.notify(f"📸 @{u} hikaye paylaşıldı." + (f"\n🔗 {link}" if link else "")
-                    + "\n👁 İzlenmeler panelde ve 24 saat sonra burada.")
+        link_note = ""
+        if link:
+            ok_link = await self.ig(f"@{u} hikaye bağlantısı kontrol ediliyor", w.insta.story_has_link, story)
+            self.db.update_story(sid, link_ok=int(ok_link))
+            link_note = (f"\n🔗 {link}" if ok_link else
+                         f"\n⚠️ Instagram bağlantıyı hikayeye koymadı ({link}). Hesapta bağlantı çıkartması kısıtlı olabilir: "
+                         "Instagram uygulamasında hikaye oluştur → çıkartmalar → 'Bağlantı' var mı bak.")
+        self.notify(f"📸 @{u} hikaye paylaşıldı." + link_note + "\n👁 İzlenmeler panelde ve 24 saat sonra burada.")
         return sid
+
+    async def delete_story(self, sid):
+        """Hikayeyi Instagram'dan siler ve listeden kaldırır."""
+        st = self.db.story(sid)
+        if not st:
+            return
+        if st["media_pk"]:
+            w = self.workers.get(st["username"])
+            if not w or not w.ready:
+                raise RuntimeError("Hesap giriş yapmamış")
+            await self.ig(f"@{st['username']} hikaye siliyor", w.insta.delete_story, st["media_pk"])
+        if st["thumb"]:
+            Path(st["thumb"]).unlink(missing_ok=True)
+        self.db.delete_story(sid)
 
     async def refresh_story(self, sid) -> dict | None:
         st = self.db.story(sid)

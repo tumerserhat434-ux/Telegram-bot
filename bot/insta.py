@@ -262,6 +262,20 @@ class Insta:
                               thumbnail=Path(thumb) if thumb else None, links=links)
         return self._call(self.cl.photo_upload_to_story, Path(path), links=links)
 
+    def story_has_link(self, story) -> bool:
+        """Instagram bağlantı çıkartmasını hikayeye gerçekten koydu mu?"""
+        if getattr(story, "links", None):
+            return True
+        try:
+            info = self._call(self.cl.story_info, str(story.pk), False)
+            return bool(getattr(info, "links", None))
+        except Exception as e:  # noqa: BLE001
+            log.warning("@%s hikaye bağlantısı kontrol edilemedi: %s", self.username, e)
+            return True  # kontrol edemiyorsak yanlış alarm verme
+
+    def delete_story(self, story_pk: str):
+        return self._call(self.cl.story_delete, str(story_pk))
+
     def story_views(self, story_pk: str) -> dict:
         """Hikayeyi kaç kişi gördü, kaç kişi beğendi ve ilk görenler."""
         import json as _json
