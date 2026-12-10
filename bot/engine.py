@@ -1,12 +1,12 @@
-"""Takip ve yanıt motoru (tek hesap: panelden seçilen yanıt hesabı).
+"""Takip ve yanıt motoru (tek hesap: panelden seçilen yanıt hesabı), resmi X API ile.
 
-Tarama iki şekilde olur (panelden seçilir):
-  tek tek (varsayılan)  girilen hesaplara sırayla bakılır, aralarında `each_gap_sec` (5 sn) beklenir,
-                        liste bitince hemen baştan başlanır.
-  liste                 hesaplar X'te gizli bir listeye eklenir, listenin akışı tek istekle okunur
-                        (`list_gap_sec` saniyede bir). Hesap sayısı çoksa X sınırına daha az takılır.
-Yanıt: yeni tweet bulununca (varsayılan) beklemeden, isteğe bağlı beğeni ve havuzdan seçilen yanıt
-atılır. Yanıtlar arasında en az `min_gap_sec` boşluk, günlük limit vardır.
+Girilen hesaplara sırayla bakılır (aralarında `each_gap_sec` bekleme); her hesap için sadece son bakıştan
+sonraki tweetler istenir (since_id), böylece boş turlar ücretsiz/ucuz kalır.
+Yeni tweet bulununca:
+  bildirim (varsayılan)  Telegram'a anında bildirim gider: havuzdan seçilen yanıt hazır yazılı
+                         "Yanıtla" bağlantısıyla gelir, yanıtı sen gönderirsin (yarı otomatik).
+  API ile yanıt          `api_reply` açıksa bot yanıtı API ile atmayı dener; X izin vermezse (403)
+                         bildirime döner. X API, bahsedilmediğin tweetlere yanıtı kısıtlayabilir.
 """
 import asyncio
 import logging
@@ -15,7 +15,7 @@ import random
 import time
 from datetime import datetime, timedelta, timezone
 
-from twikit.errors import DuplicateTweet, NotFound, UserNotFound, UserUnavailable
+from urllib.parse import quote
 
 from .db import DB
 from .utils import render_reply
@@ -23,8 +23,13 @@ from .accounts import Account
 from .xclient import (
     AccountLocked,
     AccountSuspended,
+    DuplicateTweet,
     Forbidden,
+    NotFound,
+    UserNotFound,
+    UserUnavailable,
     LoginError,
+    PaymentRequired,
     TooManyRequests,
     Unauthorized,
     explain,
@@ -37,17 +42,16 @@ DEFAULTS = {
     "scan_each": 1,         # 1: hesaplara tek tek bak, 0: gizli liste ile tara
     "each_gap_sec": 5,      # tek tek modda iki hesap arası bekleme (sn)
     "list_gap_sec": 10,     # liste modunda iki okuma arası (sn)
-    "daily_limit": 30,      # 24 saatte en fazla yanıt
+    "daily_limit": 30,      # 24 saatte en fazla yanıt / bildirim
     "delay_min": 0,         # yeni tweetten sonra yanıt öncesi bekleme (sn) alt sınır (0 = anında)
     "delay_max": 0,         # üst sınır
     "min_gap_sec": 5,       # iki yanıt arası en az (sn)
     "max_age_min": 60,      # bundan eski tweete yanıt atılmaz (dk)
-    "like": 1,              # yanıttan önce beğen
+    "like": 0,              # (kullanılmıyor)
+    "api_reply": 0,         # 1: yanıtı API ile atmayı dene, olmazsa bildirim
     "skip_replies": 1,      # hedefin başkasına yazdığı yanıtları atla
     "skip_quotes": 0,       # alıntı tweetleri atla
 }
-LIST_NAME = "takip"
-MAX_PAGES = 3
 FATAL = (AccountLocked, AccountSuspended, Unauthorized, LoginError)
 
 
@@ -165,8 +169,7 @@ class Engine:
             wait = max(60, (reset - time.time() + 15) if reset else 15 * 60)
             self.scan_paused_until = time.time() + wait
             self.scan_pause_reason = "X okuma sınırına takıldı (429)"
-            hint = ("Hesap başına bekleme süresini artır ya da Ayarlar'dan 'Hesaplara tek tek bak'ı kapat "
-                    "(tüm hesaplar tek istekle okunur)." if self.each_mode else "")
+            hint = "Hesaplar arası beklemeyi artır (Ayarlar → Hesaplar arası bekleme)."
             await self.notify(f"🛑 X okuma sınırına takıldı. Tarama {max(1, int(wait / 60))} dk duracak, "
                               f"yanıt atma devam ediyor.\n{hint}")
             return
@@ -190,6 +193,11 @@ class Engine:
                 await self.handle_fatal(e)
             except TooManyRequests as e:
                 await self.rate_limited(e, "tarama")
+            except PaymentRequired as e:
+                self.scan_paused_until = time.time() + 30 * 60
+                self.scan_pause_reason = "X API kredisi bitti"
+                self.last_error = explain(e)
+                await self.notify("💳 " + explain(e) + "\nTarama 30 dk sonra tekrar denenecek.")
             except Exception as e:  # noqa: BLE001
                 log.exception("Tarama hatası")
                 self.last_error = explain(e)
@@ -204,7 +212,7 @@ class Engine:
 
     @property
     def each_mode(self) -> bool:
-        return bool(self.setting("scan_each")) or self.list_failed
+        return True   # API sürümünde sadece tek tek tarama var
 
     async def watchdog(self):
         """Tarama uzun süre hiç bitmezse süreci kapatır; systemd 10 sn'de yeniden başlatır."""
@@ -224,116 +232,21 @@ class Engine:
                 os._exit(1)
 
     # ---------- tarama ----------
-    async def resolve_targets(self, limit=5):
-        """user_id'si bilinmeyen hedefleri çözer, listeye ekler (tur başına birkaç tane)."""
-        list_id = await self.ensure_list()
-        done = 0
-        for t in self.db.targets(only_active=True):
-            if done >= limit:
-                break
-            if t["user_id"] and (t["in_list"] or not list_id):
-                continue
-            done += 1
-            try:
-                if not t["user_id"]:
-                    user = await self.x.user_by_name(t["username"])
-                    self.db.update_target(t["username"], user_id=str(user.id), name=user.name, last_error=None)
-                    t = self.db.target(t["username"])
-                if list_id and not t["in_list"]:
-                    await self.x.add_list_member(list_id, t["user_id"])
-                    self.db.update_target(t["username"], in_list=1)
-                await asyncio.sleep(random.uniform(2, 4))
-            except (UserNotFound, UserUnavailable, NotFound):
-                self.db.update_target(t["username"], active=0, last_error="Hesap bulunamadı / erişilemiyor")
-                await self.notify(f"🚫 @{t['username']} bulunamadı, pasife alındı.")
-            except (TooManyRequests, *FATAL):
-                raise
-            except Exception as e:  # noqa: BLE001
-                log.exception("@%s çözülemedi", t["username"])
-                self.db.update_target(t["username"], last_error=explain(e)[:200])
-
-    async def ensure_list(self) -> str | None:
-        if self.list_failed:
-            return None
-        list_id = self.db.get("list_id")
-        owner = self.db.get("list_owner")
-        if list_id and owner == self.x.me["id"]:
-            return list_id
-        try:
-            list_id = await self.x.create_private_list(LIST_NAME)
-        except (TooManyRequests, *FATAL):
-            raise
-        except Exception as e:  # noqa: BLE001
-            log.exception("Liste oluşturulamadı")
-            self.list_failed = True
-            await self.notify(f"ℹ️ X'te gizli liste oluşturulamadı ({explain(e)[:120]}). "
-                              "Hesaplar tek tek taranacak (biraz daha yavaş).")
-            return None
-        self.db.set("list_id", list_id)
-        self.db.set("list_owner", self.x.me["id"])
-        self.db.reset_in_list()
-        log.info("Gizli takip listesi oluşturuldu: %s", list_id)
-        return list_id
-
     async def remove_from_list(self, user_id: str | None):
-        list_id = self.db.get("list_id")
-        if not (list_id and user_id and self.ready):
-            return
-        try:
-            await self.x.remove_list_member(list_id, user_id)
-        except Exception:  # noqa: BLE001
-            log.warning("Listeden çıkarılamadı: %s", user_id)
+        """Eski liste modundan kalma; API sürümünde liste yok."""
+        return
 
     async def check_round(self):
         self.checking = True
         try:
-            if self.each_mode:
-                await self._scan_each()
-                self.last_round = time.time()
-                return
-            await self.resolve_targets()
-            targets = {t["user_id"]: t for t in self.db.targets(only_active=True) if t["user_id"]}
-            if not targets:
-                return
-            list_id = self.db.get("list_id")
-            if not list_id:
-                return
-            try:
-                await self._scan_list(list_id, targets)
-            except NotFound:
-                # liste X'te silinmiş: bir sonraki turda yeniden kurulur
-                self.db.delete("list_id")
-                return
+            await self._scan_each()
             self.last_round = time.time()
-            if self.acc:
-                self.acc.strikes = 0
         finally:
             self.checking = False
         self.db.expire_pending(max(1, self.setting("max_age_min") // 60 + 1))
 
     def _cutoff(self) -> datetime:
         return _utcnow() - timedelta(minutes=self.setting("max_age_min"))
-
-    async def _scan_list(self, list_id, targets):
-        cutoff = self._cutoff()
-        if self.last_round:
-            cutoff = max(cutoff, datetime.fromtimestamp(self.last_round - 300, timezone.utc))
-        cursor = None
-        for _ in range(MAX_PAGES):
-            page = await self.x.list_tweets(list_id, count=40, cursor=cursor)
-            tweets = list(page)
-            for tw in tweets:
-                uid = str(getattr(tw.user, "id", "") or "")
-                if uid in targets:
-                    self._consider(tw, targets[uid])
-            now = _now_str()
-            for t in targets.values():
-                self.db.update_target(t["username"], last_checked=now)
-            dated = [tw.created_at_datetime for tw in tweets if getattr(tw, "created_at", None)]
-            cursor = getattr(page, "next_cursor", None)
-            if not dated or min(dated) < cutoff or not cursor:
-                break
-            await asyncio.sleep(random.uniform(2, 4))
 
     async def _scan_each(self):
         """Hesaplara sırayla bakar: bir hesap, `each_gap_sec` bekle, sonraki hesap."""
@@ -352,15 +265,21 @@ class Engine:
                     user = await self.x.user_by_name(t["username"])
                     self.db.update_target(t["username"], user_id=str(user.id), name=user.name, last_error=None)
                     t = self.db.target(t["username"])
-                for tw in await self.x.user_tweets(t["user_id"]):
+                key = f"since.{t['username']}"
+                since = self.db.get(key) or None
+                tweets, newest = await self.x.user_tweets(t["user_id"], since,
+                                                          exclude_replies=bool(self.setting("skip_replies")))
+                for tw in tweets:
                     self._consider(tw, t)
+                if newest:
+                    self.db.set(key, newest)
                 self.db.update_target(t["username"], last_checked=_now_str(), last_error=None)
                 if self.acc:
                     self.acc.strikes = 0
             except (UserNotFound, UserUnavailable, NotFound):
                 self.db.update_target(t["username"], active=0, last_error="Hesap bulunamadı / erişilemiyor")
                 await self.notify(f"🚫 @{t['username']} bulunamadı, pasife alındı.")
-            except (TooManyRequests, *FATAL):
+            except (TooManyRequests, PaymentRequired, *FATAL):
                 raise
             except Exception as e:  # noqa: BLE001
                 log.exception("@%s taranamadı", t["username"])
@@ -397,6 +316,16 @@ class Engine:
             if cands:
                 return random.choice(cands)
         return None
+
+    async def _notify_reply(self, tid, target, text, link, note=""):
+        """Yarı otomatik: yanıt hazır yazılı bağlantıyla Telegram'a bildirim."""
+        intent = f"https://x.com/intent/post?in_reply_to={tid}&text={quote(text)}"
+        self.db.tweet_replied(tid, "", text)
+        today = self.db.reply_count_since(24)
+        acc = self.acc.label if self.acc else ""
+        await self.notify(f"{note}🐦 @{target} yeni tweet attı ({today}/{self.setting('daily_limit')})\n"
+                          f"Hazır yanıt: “{text}”\n\n“Yanıtla”ya bas, X'te {acc} hesabıyla gönder.",
+                          buttons=[("✍️ Yanıtla", intent), ("🔗 Tweeti aç", link)])
 
     async def reply_loop(self):
         while True:
@@ -437,7 +366,7 @@ class Engine:
             await self.notify(f"🐦 @{target} yeni tweet attı ama yanıt havuzu boş!\n{link}")
             return
 
-        # İnsan gibi: yeni tweetten sonra biraz bekle, iki yanıt arasında boşluk bırak
+        # API ile yanıtta: yeni tweetten sonra biraz bekle, iki yanıt arasında boşluk bırak
         lo, hi = sorted((self.setting("delay_min"), self.setting("delay_max")))
         wait = (random.uniform(lo, hi) if hi else 0) - (_utcnow() - _parse(row["found_at"])).total_seconds()
         last = self.db.last_reply_at()
@@ -445,54 +374,35 @@ class Engine:
             gap = self.setting("min_gap_sec")
             gap += random.uniform(0, min(20, gap * 0.3))
             wait = max(wait, gap - (_utcnow() - _parse(last)).total_seconds())
-        if wait > 0:
+        if wait > 0 and self.setting("api_reply"):
             await asyncio.sleep(wait)
             if not self.ready or not self.setting("running"):
                 return
 
         self.replying = tid
         try:
-            if self.setting("like"):
-                try:
-                    await self.x.like(tid)
-                    await asyncio.sleep(random.uniform(3, 8))
-                except (TooManyRequests, *FATAL):
-                    raise
-                except Exception as e:  # noqa: BLE001
-                    log.warning("Beğenilemedi %s: %s", tid, e)
             t = self.db.target(target)
             name = t["name"] if t else ""
-            tried: set[str] = set()
-            for _ in range(3):
-                tried.add(tmpl)
-                text = render_reply(tmpl, name, target)
+            text = render_reply(tmpl, name, target)
+            if self.setting("api_reply"):
                 try:
                     reply_id = await self.x.reply(tid, text)
-                    break
-                except DuplicateTweet:
-                    tmpl = self.pick_reply(tried)
-                    if not tmpl or tmpl in tried:
-                        raise
+                except Forbidden as e:
+                    log.info("API yanıtına izin verilmedi, bildirime dönülüyor: %s", e)
+                    await self._notify_reply(tid, target, text, link, note="⚠️ X, API ile yanıta izin vermedi.\n")
+                    return
+                self.db.tweet_replied(tid, reply_id, text)
+                today = self.db.reply_count_since(24)
+                await self.notify(f"[{self.acc.label}] 💬 @{target} tweet attı → yanıt verildi ({today}/{self.setting('daily_limit')})\n"
+                                  f"“{text}”\n{link}")
             else:
-                raise RuntimeError("yanıt gönderilemedi")
-            self.db.tweet_replied(tid, reply_id, text)
+                await self._notify_reply(tid, target, text, link)
             if self.acc:
                 self.acc.strikes = 0
-            today = self.db.reply_count_since(24)
-            await self.notify(f"[{self.acc.label}] 💬 @{target} tweet attı → yanıt verildi ({today}/{self.setting('daily_limit')})\n"
-                              f"“{text}”\n{link}")
         except TooManyRequests as e:
             await self.rate_limited(e, "yanıt")
         except FATAL as e:
             await self.handle_fatal(e)
-        except Forbidden as e:
-            msg = explain(e)
-            if "226" in str(e):
-                self.db.tweet_failed(tid, msg)
-                await self.pause(6 * 3600, msg + " Yanıt havuzuna daha çok ve farklı yanıt ekle, günlük limiti düşür.")
-            else:
-                self.db.tweet_failed(tid, msg)
-                await self.notify(f"⚠️ @{target} tweetine yanıt atılamadı (yanıtlar kısıtlı ya da tweet gizli).\n{link}")
         except (NotFound, DuplicateTweet) as e:
             self.db.tweet_failed(tid, explain(e))
         except Exception as e:  # noqa: BLE001

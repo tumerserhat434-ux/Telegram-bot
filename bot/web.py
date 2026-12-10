@@ -26,7 +26,7 @@ MAX_AGE = 24 * 3600
 SETTING_RANGES = {
     "scan_each": (0, 1), "each_gap_sec": (1, 600), "list_gap_sec": (5, 3600),
     "daily_limit": (1, 500), "delay_min": (0, 1800), "delay_max": (0, 3600),
-    "min_gap_sec": (0, 3600), "max_age_min": (5, 1440), "like": (0, 1), "skip_replies": (0, 1),
+    "min_gap_sec": (0, 3600), "max_age_min": (5, 1440), "api_reply": (0, 1), "skip_replies": (0, 1),
     "skip_quotes": (0, 1),
     "post_running": (0, 1), "posts_per_day": (1, 20), "quiet_start": (0, 23), "quiet_end": (0, 23),
     "post_gap_h": (0, 12),
@@ -105,13 +105,11 @@ def build_app(*, db, engine, planner, manager, bot_token: str, admin_ids: set[in
         now = time.time()
         return {
             "id": acc.id, "label": acc.label, "status": acc.status(), "configured": x.configured,
-            "logged_in": x.logged_in, "me": x.me, "method": x.get("x_method"), "user": x.get("x_user"),
-            "email": x.get("x_email"), "error": acc.last_error,
+            "logged_in": x.logged_in, "me": x.me, "error": acc.last_error,
             "pause_left": max(0, int(acc.paused_until - now)),
             "pause_reason": acc.pause_reason if acc.paused_until > now else None,
             "login_left": 0 if x.logged_in else max(0, int(acc.next_login_at - now)),
             "proxy": mask_proxy(x.proxy()),
-            "code_wait": {"kind": x.codes.kind, "prompt": x.codes.prompt} if x.codes.waiting else None,
             "queued": len(db.queued_posts(acc.id)),
         }
 
@@ -126,6 +124,7 @@ def build_app(*, db, engine, planner, manager, bot_token: str, admin_ids: set[in
             "settings": {k: _setting(k) for k in SETTING_RANGES},
             "accounts": [account_json(a) for a in manager.all()],
             "reply_account": racc.id if racc else None,
+            "api": {"keys": manager.has_keys, "pending": bool(manager.pending)},
             "plan": {a.id: plan_state(a.id) for a in manager.all()},
             "account": {   # yanıt hesabı (ana ekran)
                 "me": racc.x.me if racc else None, "label": racc.label if racc else None,
@@ -260,68 +259,41 @@ def build_app(*, db, engine, planner, manager, bot_token: str, admin_ids: set[in
         return ok()
 
     # ----- hesaplar -----
-    def login_error(b) -> str | None:
-        if b.get("method") == "cookie":
-            if len(str(b.get("auth_token", "")).strip().strip('"')) < 20:
-                return "auth_token eksik ya da hatalı görünüyor (40 karakter civarı olmalı)."
-        elif not (str(b.get("user", "")).strip() and b.get("password")):
-            return "Kullanıcı adı ve şifre gerekli."
-        return None
-
-    def apply_login(acc, b):
-        if b.get("method") == "cookie":
-            acc.x.save_cookie_login(str(b.get("auth_token", "")).strip().strip('"'),
-                                    str(b.get("ct0", "")).strip().strip('"'))
-        else:
-            acc.x.save_password_login(str(b.get("user", "")).strip(), str(b.get("email", "")),
-                                      str(b.get("password", "")), str(b.get("totp", "")))
-        acc.force_login()
-
-    async def accounts_add(request):
+    async def api_keys(request):
         b = await body(request)
-        err = login_error(b)
-        if err:
-            return bad(err)
-        if b.get("method") != "cookie":
-            u = str(b.get("user", "")).strip().lstrip("@").lower()
-            if manager.by_username(u):
-                return bad(f"@{u} zaten ekli.")
         try:
-            proxy, warn = manager.check_proxy(str(b.get("proxy", "")))
+            manager.set_app_keys(str(b.get("key", "")), str(b.get("secret", "")))
         except ValueError as e:
             return bad(str(e))
-        aid = db.add_account(proxy)
-        manager.sync()
-        apply_login(manager.get(aid), b)
-        return ok(id=aid, warning=warn)
-
-    async def account_credentials(request):
-        b = await body(request)
-        acc = account_of(b.get("id"))
-        err = login_error(b)
-        if err:
-            return bad(err)
-        apply_login(acc, b)
         return ok()
+
+    async def connect_start(request):
+        b = await body(request)
+        aid = b.get("id")
+        if aid is not None:
+            account_of(aid)
+        try:
+            url = await manager.start_connect(int(aid) if aid is not None else None)
+        except ValueError as e:
+            return bad(str(e))
+        return ok(url=url)
+
+    async def connect_finish(request):
+        b = await body(request)
+        try:
+            acc = await manager.finish_connect(str(b.get("pin", "")))
+        except ValueError as e:
+            return bad(str(e))
+        engine.wake()
+        planner.wake()
+        return ok(id=acc.id, label=acc.label)
 
     async def account_login(request):
         b = await body(request)
         acc = account_of(b.get("id"))
         if not acc.x.configured:
-            return bad("Önce hesap bilgilerini gir.")
-        if b.get("fresh"):
-            acc.x.forget_session()
+            return bad("Bu hesap X'e bağlanmamış. 'Yeniden bağla' ile bağla.")
         acc.force_login()
-        return ok()
-
-    async def account_code(request):
-        b = await body(request)
-        acc = account_of(b.get("id"))
-        code = str(b.get("code", "")).strip()
-        if not code:
-            return bad("Kodu yaz.")
-        if not acc.x.codes.provide(code):
-            return bad("Şu an kod beklenmiyor.")
         return ok()
 
     async def account_remove(request):
@@ -343,7 +315,7 @@ def build_app(*, db, engine, planner, manager, bot_token: str, admin_ids: set[in
         except ValueError as e:
             return bad(str(e))
         db.update_account(acc.id, proxy=proxy)
-        acc.x.client = None
+        acc.x.forget_session()
         if acc.x.configured:
             acc.force_login()     # yeni proxy ile yeniden bağlan (kayıtlı oturum korunur)
         return ok(proxy=mask_proxy(proxy), warning=warn)
@@ -544,8 +516,8 @@ def build_app(*, db, engine, planner, manager, bot_token: str, admin_ids: set[in
         ("targets", add_targets), ("targets/remove", remove_target), ("targets/toggle", toggle_target),
         ("replies", add_replies), ("replies/remove", remove_reply),
         ("settings", save_settings), ("run", set_running), ("check", check_now),
-        ("accounts/add", accounts_add), ("account/credentials", account_credentials),
-        ("account/login", account_login), ("account/code", account_code), ("account/remove", account_remove),
+        ("api/keys", api_keys), ("connect/start", connect_start), ("connect/finish", connect_finish),
+        ("account/login", account_login), ("account/remove", account_remove),
         ("account/proxy", account_proxy),
         ("profile", profile_save), ("profile/username", profile_username), ("profile/image", profile_image),
         ("posts", posts_add), ("posts/edit", posts_edit), ("posts/remove", posts_remove),

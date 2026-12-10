@@ -32,10 +32,6 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("bot")
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
-from . import xfix
-xfix.DEBUG_DIR = DATA_DIR / "debug"
-from . import browser_login  # noqa: E402
-browser_login.DEBUG_DIR = DATA_DIR / "debug"
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 ADMIN_IDS = {int(x) for x in os.environ["ADMIN_IDS"].replace(" ", "").split(",") if x}
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip().rstrip("/")
@@ -52,12 +48,18 @@ MENU = ReplyKeyboardMarkup(
     resize_keyboard=True,
 )
 
-HELP = """🐦 *X Yanıt Botu*
+HELP = """🐦 *X Yanıt Botu* (resmi X API)
 
-Listendeki hesaplar yeni tweet atınca seçtiğin X hesabından otomatik yanıt verir.
-Birden fazla X hesabı ekleyebilirsin (her biri kendi proxy'siyle); planlı tweet ve profil her hesapta ayrı çalışır.
+Listendeki hesaplar yeni tweet atınca Telegram'a anında haber verir; yanıt hazır yazılı gelir, "Yanıtla"ya basıp gönderirsin.
+Birden fazla X hesabı bağlayabilirsin; planlı tweet ve profil her hesapta ayrı çalışır.
 
-📱 /panel — kontrol paneli (hesap ekleme, ayarlar)
+📱 /panel — kontrol paneli (hesap bağlama, ayarlar)
+
+*X API kurulumu*
+/api API\\_KEY API\\_KEY\\_SECRET — geliştirici uygulamasının anahtarları (mesaj otomatik silinir)
+/bagla — yeni X hesabı bağla (izin bağlantısı gelir)
+/pin 1234567 — X'in gösterdiği PIN
+/giris [@hesap] — bağlantıyı yenile (boşsa hepsi)
 
 *Takip listesi*
 /ekle kullanici1 kullanici2 … — takibe ekle
@@ -74,22 +76,15 @@ Birden fazla X hesabı ekleyebilirsin (her biri kendi proxy'siyle); planlı twee
 📷 Fotoğraf gönder — açıklaması (başında @hesap) tweet metni olur
 Tek hesabın varsa @hesap yazmana gerek yok.
 /plan — sıradaki tweetler ve saatleri
-Profil (foto, ad, kullanıcı adı, biyografi, bağlantı): /panel → Ayarlar
+Profil (foto, kapak, ad, biyografi, bağlantı): /panel → Ayarlar
 
 *Ayarlar*
 /aralik 5 — hesaplar arası bekleme (sn)
-/limit 30 — 24 saatte en fazla yanıt
+/limit 30 — 24 saatte en fazla bildirim/yanıt
 /baslat · /durdur — botu aç/kapat
 /kontrol — şimdi kontrol et
 /durum — durum
-/son — son yanıtlar
-
-*X hesapları*
-Hesaplar panelden eklenir (kullanıcı adı + şifre ya da çerez, ve proxy).
-Yanıt atacak hesap: /panel → Takip
-/giris [@hesap] — yeniden giriş yap (boşsa hepsi)
-/kod 123456 — X'in istediği e-posta / 2FA kodu (çok hesap bekliyorsa /kod @hesap 123456)
-/cerez @hesap auth\\_token ct0 — çerezle giriş (mesaj otomatik silinir)
+/son — son bildirimler
 /log — sunucudaki son kayıtlar"""
 
 
@@ -262,13 +257,13 @@ async def check_now(update: Update, context):
     await update.message.reply_text("🔄 Kontrol başlatıldı...")
 
 
-STATUS_TEXT = {"code": "🔐 kod bekliyor (/kod 123456)", "noacc": "➕ X hesabı eklenmedi", "login": "🔑 giriş yapılıyor", "error": "🔴 giriş hatası",
+STATUS_TEXT = {"code": "🔐 kod bekliyor", "noacc": "➕ X hesabı bağlanmadı", "login": "🔑 bağlanıyor", "error": "🔴 giriş hatası",
                "limited": "🛑 molada", "stopped": "⏸ durduruldu", "replying": "💬 yanıt yazıyor",
                "checking": "🔄 tarıyor", "running": "🟢 çalışıyor"}
 
 
-ACC_STATUS = {"ready": "🟢 bağlı", "code": "🔐 kod bekliyor", "login": "🔑 giriş yapılıyor", "error": "🔴 giriş hatası",
-              "limited": "🛑 molada", "noacc": "➕ bilgi yok"}
+ACC_STATUS = {"ready": "🟢 bağlı", "code": "🔐 kod bekliyor", "login": "🔑 bağlanıyor", "error": "🔴 bağlantı hatası",
+              "limited": "🛑 molada", "noacc": "➕ bağlı değil (/bagla @hesap)"}
 
 
 def mgr(context) -> Manager:
@@ -284,8 +279,8 @@ async def status(update: Update, context):
         f"Yanıt botu: {STATUS_TEXT[e.status()]}" + (f" ({e.acc.label})" if e.acc else ""),
         f"Takip edilen: {len(db.targets(only_active=True))} · yanıt havuzu: {len(db.replies())}",
         f"Son 24 saat: {db.reply_count_since(24)}/{e.setting('daily_limit')} yanıt",
-        (f"Tarama: tek tek, hesap başı {e.setting('each_gap_sec')} sn" if e.each_mode
-         else f"Tarama: gizli liste, {e.setting('list_gap_sec')} sn'de bir") + f" · son tur: {last}",
+        f"Tarama: hesap başı {e.setting('each_gap_sec')} sn · son tur: {last}",
+        "Yanıt: " + ("API ile (olmazsa bildirim)" if e.setting("api_reply") else "bildirim (Yanıtla düğmesiyle sen gönderirsin)"),
     ]
     if e.scan_paused_until > time.time():
         lines.append(f"🛑 Tarama molası: {int((e.scan_paused_until - time.time()) / 60) + 1} dk")
@@ -299,8 +294,10 @@ async def status(update: Update, context):
         if a.last_error and st in ("error", "login"):
             line += f"\n   ⚠️ {a.last_error[:150]}"
         lines.append(line)
-    if not mgr(context).accounts:
-        lines.append("Henüz hesap yok. /panel → Ayarlar → Hesap ekle")
+    if not mgr(context).has_keys:
+        lines.append("⚠️ X API anahtarları girilmedi: /api API_KEY API_KEY_SECRET")
+    elif not mgr(context).accounts:
+        lines.append("Henüz hesap yok: /bagla")
     await update.message.reply_text("\n".join(lines))
 
 
@@ -330,48 +327,55 @@ def _pick_account(context, args: list[str]):
 
 
 @admin_only
-async def cookie_login(update: Update, context):
+async def api_keys_cmd(update: Update, context):
     try:
-        await update.message.delete()  # çerezler sohbette kalmasın
+        await update.message.delete()  # anahtarlar sohbette kalmasın
     except Exception:  # noqa: BLE001
         pass
-    acc, args, err = _pick_account(context, context.args or [])
-    if err or not args or len(args[0]) < 20:
-        await update.effective_chat.send_message(
-            (err + "\n" if err else "") + "Kullanım: /cerez [@hesap] AUTH_TOKEN CT0\n(Yeni hesap eklemek için panel daha kolay.)")
+    args = context.args or []
+    if len(args) < 2:
+        await update.effective_chat.send_message("Kullanım: /api API_KEY API_KEY_SECRET\n(developer.x.com → uygulaman → Keys and tokens)")
         return
-    acc.x.save_cookie_login(args[0], args[1] if len(args) > 1 else "")
-    acc.force_login()
-    await update.effective_chat.send_message(f"🔑 {acc.label}: çerezler kaydedildi (mesajın silindi), giriş deneniyor...")
+    try:
+        mgr(context).set_app_keys(args[0], args[1])
+    except ValueError as e:
+        await update.effective_chat.send_message("❌ " + str(e))
+        return
+    await update.effective_chat.send_message("🔑 X API anahtarları kaydedildi (mesajın silindi).\nŞimdi hesap bağla: /bagla")
 
 
 @admin_only
-async def code(update: Update, context):
-    args = context.args or []
-    waiting = [a for a in mgr(context).all() if a.x.codes.waiting]
-    if not args:
-        await update.message.reply_text("Kullanım: /kod 123456  (birden fazla hesap kod bekliyorsa: /kod @hesap 123456)")
-        return
-    if args[0].startswith("@"):
-        acc = mgr(context).by_username(args[0])
-        waiting = [acc] if acc and acc.x.codes.waiting else []
-        args = args[1:]
-    if not waiting:
-        await update.message.reply_text("Şu an kod bekleyen hesap yok. Giriş için: /giris")
-        return
-    if len(waiting) > 1:
-        await update.message.reply_text("Birden fazla hesap kod bekliyor, hangisi olduğunu yaz:\n"
-                                        + "\n".join(f"/kod {a.label} 123456" for a in waiting))
-        return
-    if not args:
-        await update.message.reply_text("Kodu da yaz: /kod 123456")
-        return
-    waiting[0].x.codes.provide(" ".join(args))
+async def connect_cmd(update: Update, context):
+    acc = None
+    if context.args and context.args[0].startswith("@"):
+        acc = mgr(context).by_username(context.args[0])
     try:
-        await update.message.delete()
-    except Exception:  # noqa: BLE001
-        pass
-    await update.effective_chat.send_message(f"📨 {waiting[0].label}: kod X'e gönderildi, giriş deneniyor...")
+        url = await mgr(context).start_connect(acc.id if acc else None)
+    except ValueError as e:
+        await update.message.reply_text("❌ " + str(e))
+        return
+    await update.message.reply_text(
+        "🔗 X hesabını bağla:\n"
+        "1) Aşağıdaki düğmeye dokun. Telefonda gizli/özel sekmede açman en iyisi.\n"
+        "2) Bağlayacağın X hesabıyla giriş yap, “Uygulamayı yetkilendir”e bas.\n"
+        "3) X'in gösterdiği PIN'i buraya yaz: /pin 1234567\n"
+        "Bağlantı 1 saat geçerli.",
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔐 X'te izin ver", url=url)]]),
+        disable_web_page_preview=True)
+
+
+@admin_only
+async def pin_cmd(update: Update, context):
+    if not context.args:
+        await update.message.reply_text("Kullanım: /pin 1234567 (önce /bagla)")
+        return
+    try:
+        acc = await mgr(context).finish_connect(" ".join(context.args))
+    except ValueError as e:
+        await update.message.reply_text("❌ " + str(e))
+        return
+    await update.message.reply_text(f"✅ {acc.label} bağlandı, kontrol ediliyor...")
+    eng(context).wake()
 
 
 @admin_only
@@ -383,11 +387,11 @@ async def relogin(update: Update, context):
         accs = [acc] if acc else []
     accs = [a for a in accs if a.x.configured]
     if not accs:
-        await update.message.reply_text("Giriş yapılacak hesap yok. /panel → Ayarlar → Hesaplar")
+        await update.message.reply_text("Bağlı hesap yok. Hesap bağlamak için: /bagla")
         return
     for a in accs:
         a.force_login()
-    await update.message.reply_text("🔑 Yeniden giriş başlatıldı: " + ", ".join(a.label for a in accs))
+    await update.message.reply_text("🔑 Bağlantı yenileniyor: " + ", ".join(a.label for a in accs))
 
 
 @admin_only
@@ -489,22 +493,14 @@ async def on_button(update: Update, context):
 
 
 async def post_init(app: Application):
-    async def notify(text: str):
+    async def notify(text: str, buttons=None):
+        markup = InlineKeyboardMarkup([[InlineKeyboardButton(t, url=u) for t, u in buttons]]) if buttons else None
         for uid in ADMIN_IDS:
             try:
-                await app.bot.send_message(uid, text, disable_web_page_preview=True)
+                await app.bot.send_message(uid, text, disable_web_page_preview=True, reply_markup=markup)
             except Exception as e:  # noqa: BLE001
                 log.warning("Bildirim gönderilemedi (%s): %s", uid, e)
 
-    async def send_shot(png, caption):
-        for uid in ADMIN_IDS:
-            try:
-                with open(png, "rb") as f:
-                    await app.bot.send_photo(uid, f, caption=caption)
-            except Exception as e:  # noqa: BLE001
-                log.warning("Ekran görüntüsü gönderilemedi (%s): %s", uid, e)
-
-    browser_login.on_screenshot = send_shot
     manager = Manager(db, vault, DATA_DIR / "sessions", notify)
     manager.sync()
     engine = Engine(db, manager, notify)
@@ -518,8 +514,9 @@ async def post_init(app: Application):
         BotCommand("yanitekle", "Yanıt ekle"), BotCommand("yanitlar", "Yanıt havuzu"), BotCommand("yanitsil", "Yanıt sil"),
         BotCommand("aralik", "Hesaplar arası bekleme (sn)"), BotCommand("limit", "Günlük yanıt limiti"),
         BotCommand("baslat", "Botu başlat"), BotCommand("durdur", "Botu durdur"), BotCommand("kontrol", "Şimdi kontrol et"),
-        BotCommand("durum", "Durum"), BotCommand("tweet", "Planlı tweet ekle"), BotCommand("plan", "Sıradaki tweetler"), BotCommand("son", "Son yanıtlar"), BotCommand("cerez", "Çerezle X girişi"),
-        BotCommand("giris", "X'e yeniden giriş"), BotCommand("kod", "X doğrulama kodu"), BotCommand("log", "Son sistem kayıtları"),
+        BotCommand("durum", "Durum"), BotCommand("tweet", "Planlı tweet ekle"), BotCommand("plan", "Sıradaki tweetler"), BotCommand("son", "Son bildirimler"),
+        BotCommand("bagla", "X hesabı bağla"), BotCommand("pin", "X PIN kodu"), BotCommand("api", "X API anahtarları"),
+        BotCommand("giris", "Bağlantıyı yenile"), BotCommand("log", "Son sistem kayıtları"),
     ])
     app.bot_data["web"] = await start_web(build_app(db=db, engine=engine, planner=planner, manager=manager, bot_token=TOKEN, admin_ids=ADMIN_IDS),
                                           WEB_HOST, WEB_PORT)
@@ -538,7 +535,7 @@ def main():
         ("aralik", interval), ("limit", limit), ("baslat", resume), ("durdur", pause),
         ("kontrol", check_now), ("durum", status), ("son", recent),
         ("tweet", tweet_cmd), ("plan", plan_cmd),
-        ("cerez", cookie_login), ("giris", relogin), ("kod", code), ("log", logs),
+        ("api", api_keys_cmd), ("bagla", connect_cmd), ("pin", pin_cmd), ("giris", relogin), ("log", logs),
     ]:
         app.add_handler(CommandHandler(name, fn))
     app.add_handler(MessageHandler(filters.PHOTO, on_photo))

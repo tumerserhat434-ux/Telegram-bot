@@ -192,13 +192,13 @@
     <div class="pad">
       <div class="row"><input class="field" id="newTargets" placeholder="kullanici1 kullanici2 veya x.com/link" autocapitalize="off" autocorrect="off">
         <button class="btn" onclick="addTargets()">Ekle</button></div>
-      <div class="hint">Sadece eklendikten SONRA atılan tweetlere yanıt verilir. Birden fazla hesabı boşlukla ayır.</div>
+      <div class="hint">Sadece eklendikten SONRA atılan tweetler bildirilir. Birden fazla hesabı boşlukla ayır.</div>
     </div>
   </div>
   <div class="card">
-    <div class="card-h">Yanıt atan hesap</div>
+    <div class="card-h">Takip eden hesap</div>
     <div class="pad"><select class="field" id="replyAcc" onchange="setReplyAcc(this.value)"></select>
-      <div class="hint">Takip listesindeki tweetlere bu hesap yanıt verir. Diğer hesaplar sadece planlı tweet ve profil için kullanılır.</div></div>
+      <div class="hint">Takip listesini bu hesap tarar (API ile yanıt açıksa yanıtı da bu hesap atar). Diğer hesaplar planlı tweet ve profil için.</div></div>
   </div>
   <div class="card"><div class="card-h"><span>Takip edilenler</span><span id="tCount"></span></div><div class="list" id="targets"></div></div>
 </section>
@@ -265,36 +265,31 @@
 <!-- AYARLAR -->
 <section id="t-settings" class="hidden">
   <div class="card">
-    <div class="card-h"><span>X hesapları</span><button style="color:var(--accent);font-weight:600;text-transform:none" onclick="openForm('add')">+ Hesap ekle</button></div>
+    <div class="card-h"><span>X hesapları</span><button style="color:var(--accent);font-weight:600;text-transform:none" onclick="openForm()">+ Hesap bağla</button></div>
     <div class="list" id="accList"></div>
   </div>
 
-  <div class="card hidden" id="formCard">
-    <div class="card-h"><span id="formTitle">Hesap ekle</span><button style="color:var(--accent);font-weight:600;text-transform:none" onclick="closeForm()">Vazgeç</button></div>
+  <div class="card" id="keysCard">
+    <div class="card-h"><span>X API anahtarları</span><span id="keysState" style="text-transform:none;font-weight:500"></span></div>
     <div class="pad">
-      <div class="seg"><button id="mPass" class="on" onclick="setMethod('password')">Kullanıcı adı + şifre</button><button id="mCookie" onclick="setMethod('cookie')">Çerezle</button></div>
-      <div id="fCookie" class="hidden">
-        <label class="lbl">auth_token</label><input class="field" id="authToken" autocapitalize="off" autocorrect="off" placeholder="40 karakterlik kod">
-        <label class="lbl">ct0</label><input class="field" id="ct0" autocapitalize="off" autocorrect="off" placeholder="uzun kod (isteğe bağlı ama önerilir)">
-        <div class="hint">Bilgisayarda Chrome ile x.com'a giriş yap → F12 → <b>Application</b> → <b>Cookies</b> → https://x.com →
-          <code>auth_token</code> ve <code>ct0</code> değerlerini kopyala. Sonra tarayıcıda X'ten <b>çıkış yapma</b>, yoksa çerez geçersiz olur.</div>
-      </div>
-      <div id="fPass">
-        <label class="lbl">Kullanıcı adı</label><input class="field" id="xUser" autocapitalize="off" autocorrect="off" placeholder="kullaniciadi">
-        <label class="lbl">E-posta ya da telefon (önerilir)</label><input class="field" id="xEmail" type="email" autocapitalize="off" placeholder="ornek@mail.com">
-        <label class="lbl">Şifre</label><input class="field" id="xPass" type="password">
-        <label class="lbl">2FA gizli anahtarı (isteğe bağlı)</label><input class="field" id="xTotp" autocapitalize="off" placeholder="Boş bırakabilirsin">
-        <div class="hint">X e-posta ya da 2FA kodu isterse bot <b>Telegram'dan yazar</b>; kodu <code>/kod 123456</code> ile ya da panelin üstündeki kutudan girersin.
-          2FA gizli anahtarını girersen kod hiç sorulmaz.</div>
-      </div>
-      <div id="fProxy">
-        <label class="lbl">Proxy (bu hesaba özel)</label>
-        <input class="field" id="newProxy" placeholder="ip:port:kullanici:sifre" autocapitalize="off" autocorrect="off">
-        <div class="row" style="margin-top:8px"><button class="btn ghost" style="flex:1" onclick="testProxy('newProxy','newProxyRes')">Proxy'yi test et</button></div>
-        <div class="proxy-res" id="newProxyRes"></div>
-        <div class="hint">Her hesaba <b>ayrı</b> proxy ver: aynı IP'den birden fazla hesap X'in dikkatini çeker. Aynı proxy iki hesaba girilemez.</div>
-      </div>
-      <button class="btn block" id="formSave" onclick="saveAccount()">Ekle ve giriş yap</button>
+      <label class="lbl">API Key</label><input class="field" id="apiKey" autocapitalize="off" autocorrect="off" placeholder="Consumer Key">
+      <label class="lbl">API Key Secret</label><input class="field" id="apiSecret" type="password" autocapitalize="off" autocorrect="off" placeholder="Consumer Secret">
+      <button class="btn block" onclick="saveKeys()">Anahtarları kaydet</button>
+      <div class="hint">developer.x.com → uygulaman → <b>Keys and tokens</b> → <b>API Key and Secret</b>. Önce uygulamanın
+        <b>User authentication settings</b> kısmında izni <b>Read and write</b> yap. Geliştirici hesabının şifresi gerekmez.</div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="formCard">
+    <div class="card-h"><span id="formTitle">Hesap bağla</span><button style="color:var(--accent);font-weight:600;text-transform:none" onclick="closeForm()">Vazgeç</button></div>
+    <div class="pad">
+      <div class="hint" style="margin-top:0">1) <b>İzin bağlantısını aç</b>'a bas. Telefonda <b>gizli/özel sekmede</b> açman en iyisi.<br>
+        2) Bağlayacağın X hesabıyla giriş yap, <b>Uygulamayı yetkilendir</b>'e bas.<br>
+        3) X'in gösterdiği <b>PIN</b>'i aşağı yaz. Sonra sekmeyi kapatabilirsin.</div>
+      <button class="btn block" id="connBtn" onclick="startConnect()">İzin bağlantısını aç</button>
+      <div class="hint" id="connLink"></div>
+      <label class="lbl">PIN</label>
+      <div class="row"><input class="field" id="pinIn" inputmode="numeric" autocomplete="one-time-code" placeholder="1234567"><button class="btn" onclick="finishConnect()">Bağla</button></div>
     </div>
   </div>
 
@@ -302,13 +297,8 @@
     <div class="card-h"><span id="detTitle"></span><span id="detState" style="text-transform:none;font-weight:500"></span></div>
     <div class="pad">
       <div id="detInfo"></div>
-      <div class="row" style="margin-top:10px"><button class="btn ghost" style="flex:1" onclick="reLogin()">Yeniden giriş</button>
-        <button class="btn ghost" style="flex:1" onclick="openForm('edit')">Bilgileri değiştir</button></div>
-      <label class="lbl">Proxy</label>
-      <div class="hint" style="margin-top:0" id="proxyNow"></div>
-      <input class="field" id="proxy" placeholder="yeni proxy: ip:port:kullanici:sifre  (boş = proxy'yi kaldır)" autocapitalize="off" autocorrect="off">
-      <div class="row" style="margin-top:8px"><button class="btn ghost" style="flex:1" onclick="testProxy('proxy','proxyRes')">Test et</button><button class="btn" style="flex:1" onclick="saveProxy()">Kaydet</button></div>
-      <div class="proxy-res" id="proxyRes"></div>
+      <div class="row" style="margin-top:10px"><button class="btn ghost" style="flex:1" onclick="reLogin()">Bağlantıyı yenile</button>
+        <button class="btn ghost" style="flex:1" onclick="openForm(cur)">Yeniden bağla</button></div>
       <button class="btn danger block" style="margin-top:14px" onclick="removeAcc()">Hesabı kaldır</button>
     </div>
   </div>
@@ -321,27 +311,25 @@
       <input type="file" id="pfAvatarIn" accept="image/*" class="hidden" onchange="uploadProfileImage(this, 'avatar')">
       <input type="file" id="pfBannerIn" accept="image/*" class="hidden" onchange="uploadProfileImage(this, 'banner')">
       <label class="lbl">Kullanıcı adı</label>
-      <div class="row"><input class="field" id="pfUser" autocapitalize="off" autocorrect="off" placeholder="kullaniciadi"><button class="btn ghost" onclick="changeUsername()">Değiştir</button></div>
+      <input class="field" id="pfUser" readonly>
       <label class="lbl">Ad</label><input class="field" id="pfName" maxlength="50">
       <label class="lbl">Biyografi</label><textarea class="field" id="pfBio" maxlength="160" oninput="$('pfBioC').textContent=this.value.length+' / 160'"></textarea>
       <div class="counter" id="pfBioC">0 / 160</div>
       <label class="lbl">Konum</label><input class="field" id="pfLoc" maxlength="30" placeholder="İstanbul, Türkiye">
       <label class="lbl">Bağlantı</label><input class="field" id="pfUrl" autocapitalize="off" autocorrect="off" placeholder="https://…">
       <button class="btn block" onclick="saveProfile()">Profili kaydet</button>
-      <div class="hint">Fotoğrafa ya da kapağa dokunarak değiştir. X kullanıcı adı değişikliklerini sınırlayabilir; çok sık değiştirme.</div>
+      <div class="hint">Fotoğrafa ya da kapağa dokunarak değiştir. Kullanıcı adı API ile değiştirilemez, x.com'dan değiştirilir.</div>
     </div>
   </div>
 
   <div class="card">
     <div class="card-h">Çalışma ayarları</div>
-    <div class="set"><div class="meta"><div class="name">Hesaplara tek tek bak</div><div class="desc">Açık: sırayla her hesaba bakar. Kapalı: tüm hesapları X'te gizli bir listeyle tek seferde okur (çok hesapta X sınırına daha az takılır).</div></div><label class="switch"><input type="checkbox" data-k="scan_each" onchange="modeUI()"><span></span></label></div>
     <div class="set" id="sEach"><div class="meta"><div class="name">Hesaplar arası bekleme</div><div class="desc" id="cycleInfo">Bir hesaba bak, bu kadar bekle, sonrakine geç</div></div><input class="num" type="number" data-k="each_gap_sec" oninput="modeUI()"> <span class="hint">sn</span></div>
-    <div class="set" id="sList"><div class="meta"><div class="name">Liste okuma aralığı</div><div class="desc">Gizli liste kaç saniyede bir okunsun</div></div><input class="num" type="number" data-k="list_gap_sec"> <span class="hint">sn</span></div>
-    <div class="set"><div class="meta"><div class="name">Günlük yanıt limiti</div><div class="desc">24 saatte en fazla. Yeni hesapta 15-20 ile başla.</div></div><input class="num" type="number" data-k="daily_limit"></div>
-    <div class="set"><div class="meta"><div class="name">Yanıt öncesi bekleme</div><div class="desc">Tweet görüldükten sonra (sn): en az / en çok. 0 / 0 = anında</div></div><input class="num" type="number" data-k="delay_min"><input class="num" type="number" data-k="delay_max"></div>
-    <div class="set"><div class="meta"><div class="name">İki yanıt arası en az</div><div class="desc">Art arda yanıt atmayı engeller</div></div><input class="num" type="number" data-k="min_gap_sec"> <span class="hint">sn</span></div>
+    <div class="set"><div class="meta"><div class="name">Günlük bildirim limiti</div><div class="desc">24 saatte en fazla bildirim/yanıt</div></div><input class="num" type="number" data-k="daily_limit"></div>
+    <div class="set"><div class="meta"><div class="name">Yanıt öncesi bekleme</div><div class="desc">Sadece API ile yanıtta (sn): en az / en çok. 0 / 0 = anında</div></div><input class="num" type="number" data-k="delay_min"><input class="num" type="number" data-k="delay_max"></div>
+    <div class="set"><div class="meta"><div class="name">İki yanıt arası en az</div><div class="desc">Sadece API ile yanıtta</div></div><input class="num" type="number" data-k="min_gap_sec"> <span class="hint">sn</span></div>
     <div class="set"><div class="meta"><div class="name">En eski tweet</div><div class="desc">Bundan eski tweetlere yanıt atılmaz</div></div><input class="num" type="number" data-k="max_age_min"> <span class="hint">dk</span></div>
-    <div class="set"><div class="meta"><div class="name">Yanıttan önce beğen</div></div><label class="switch"><input type="checkbox" data-k="like"><span></span></label></div>
+    <div class="set"><div class="meta"><div class="name">API ile yanıtı dene</div><div class="desc">Kapalı (önerilen): yeni tweette Telegram'a "Yanıtla" düğmeli bildirim gelir, sen gönderirsin. Açık: bot API ile yanıt atmayı dener, X izin vermezse bildirim gönderir.</div></div><label class="switch"><input type="checkbox" data-k="api_reply"><span></span></label></div>
     <div class="set"><div class="meta"><div class="name">Yanıt tweetlerini atla</div><div class="desc">Hedefin başkasına yazdığı yanıtlara cevap verme</div></div><label class="switch"><input type="checkbox" data-k="skip_replies"><span></span></label></div>
     <div class="set"><div class="meta"><div class="name">Alıntı tweetleri atla</div></div><label class="switch"><input type="checkbox" data-k="skip_quotes"><span></span></label></div>
     <div class="pad"><button class="btn block" onclick="saveSettings()">Ayarları kaydet</button></div>
@@ -353,8 +341,8 @@
 
 <script>
 const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand();
-let S = null, method = 'password', settingsDirty = false, cur = null, formMode = 'add', profFor = null;
-const ACC = { ready: 'Bağlı', code: 'Kod bekliyor', login: 'Giriş yapılıyor', error: 'Giriş hatası', limited: 'Molada', noacc: 'Bilgi yok' };
+let S = null, connFor = null, settingsDirty = false, cur = null, formMode = 'add', profFor = null;
+const ACC = { ready: 'Bağlı', code: 'Kod bekliyor', login: 'Bağlanıyor', error: 'Bağlantı hatası', limited: 'Molada', noacc: 'Bağlı değil' };
 const accById = id => S?.accounts.find(a => a.id === id);
 const curAcc = () => accById(cur);
 const $ = id => document.getElementById(id);
@@ -379,8 +367,8 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
 });
 document.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => settingsDirty = true));
 
-const ST = { code: ['Kod bekliyor', 'warn'], running: ['Çalışıyor', 'live'], checking: ['Tarıyor', 'live'], replying: ['Yanıt yazıyor', 'live'], stopped: ['Durduruldu', ''],
-  limited: ['Molada', 'warn'], login: ['Giriş yapılıyor', 'warn'], error: ['Giriş hatası', 'bad'], noacc: ['Hesap yok', 'bad'] };
+const ST = { code: ['Kod bekliyor', 'warn'], running: ['Çalışıyor', 'live'], checking: ['Tarıyor', 'live'], replying: ['Bildiriyor', 'live'], stopped: ['Durduruldu', ''],
+  limited: ['Molada', 'warn'], login: ['Bağlanıyor', 'warn'], error: ['Bağlantı hatası', 'bad'], noacc: ['Hesap yok', 'bad'] };
 
 function render() {
   const a = S.account;
@@ -399,20 +387,18 @@ function render() {
 
   // uyarılar
   const al = [];
-  if (!S.accounts.length) al.push(['danger', 'X hesabı ekle', 'Ayarlar sekmesinden X hesabını bağla.', null]);
+  if (!S.api.keys) al.push(['danger', 'X API anahtarlarını gir', 'Ayarlar → X API anahtarları.', null]);
+  else if (!S.accounts.length) al.push(['danger', 'X hesabı bağla', 'Ayarlar → + Hesap bağla.', null]);
   S.accounts.forEach(x => {
-    if (x.configured && !x.logged_in && x.error && !x.code_wait)
+    if (!x.configured) al.push(['danger', x.label + ': X\'e bağlı değil', 'Ayarlar → hesaba dokun → Yeniden bağla.', null]);
+    else if (!x.logged_in && x.error)
       al.push(['danger', x.label + ': bağlantı yok', x.error + (x.login_left > 0 && x.login_left < 86400 ? '\nTekrar deneme: ' + mins(x.login_left) + ' sonra' : ''), x.id]);
     if (x.pause_left > 0) al.push(['', x.label + ' molada: ' + mins(x.pause_left), x.pause_reason || '', null]);
   });
   if (a.pause_left > 0 && !(S.accounts.find(x => x.id === S.reply_account)?.pause_left > 0)) al.push(['', 'Tarama molası: ' + mins(a.pause_left), a.pause_reason || '', null]);
   if (!S.replies.length) al.push(['', 'Yanıt havuzu boş', 'Yanıtlar sekmesinden yanıt ekle.', null]);
   if (!S.targets.length) al.push(['', 'Takip listesi boş', 'Takip sekmesinden hesap ekle.', null]);
-  const codeBoxes = S.accounts.filter(x => x.code_wait).map(x => { const cw = x.code_wait; return `<div class="alert"><div style="flex:1"><b>${x.label} · ${cw.kind === '2fa' ? '🔐 X 2FA kodu istiyor' : cw.kind === 'alt' ? '🪪 X ek bilgi istiyor' : '📧 X doğrulama kodu istiyor'}</b>
-      <p>${esc(cw.prompt)}</p><div class="row" style="margin-top:10px"><input class="field" id="codeIn${x.id}" inputmode="${cw.kind === 'alt' ? 'text' : 'numeric'}" autocomplete="one-time-code" placeholder="${cw.kind === 'alt' ? 'Cevap' : 'Kod'}">
-      <button class="btn" onclick="sendCode(${x.id})">Gönder</button></div></div></div>`; }).join('');
-  if (!(document.activeElement && String(document.activeElement.id).startsWith('codeIn')))
-  $('alerts').innerHTML = codeBoxes + al.map(([c, t, p, id]) => `<div class="alert ${c}"><div><b>${esc(t)}</b><p>${esc(p)}</p>${id != null ? `<button class="btn ghost" style="margin-top:10px;height:38px" onclick="post('account/login',{id:${id}}).then(()=>toast('Giriş deneniyor'))">Tekrar giriş yap</button>` : ''}</div></div>`).join('');
+  $('alerts').innerHTML = al.map(([c, t, p, id]) => `<div class="alert ${c}"><div><b>${esc(t)}</b><p>${esc(p)}</p>${id != null ? `<button class="btn ghost" style="margin-top:10px;height:38px" onclick="post('account/login',{id:${id}}).then(()=>toast('Bağlanıyor'))">Bağlantıyı yenile</button>` : ''}</div></div>`).join('');
 
   // akış
   $('activity').innerHTML = S.activity.length ? S.activity.map(t => {
@@ -444,32 +430,30 @@ function render() {
 
   // hesaplar
   $('accList').innerHTML = S.accounts.length ? S.accounts.map(x => `<div class="item ${x.id === cur ? 'sel' : ''}" onclick="pickAcc(${x.id})">
-      <div class="avatar ${x.logged_in ? '' : 'off'}">${esc((x.me?.username || x.user || '#')[0])}</div>
-      <div class="meta"><div class="name">${esc(x.label)}${x.id === S.reply_account ? '<span class="chip">💬 yanıt hesabı</span>' : ''}</div>
-        <div class="desc"><span class="sdot ${x.status}"></span>${ACC[x.status] || x.status} · ${x.proxy ? '🌐 ' + esc(x.proxy) : '⚠️ proxy yok'} · ${x.queued} tweet sırada</div></div></div>`).join('')
-    : '<div class="empty">Henüz hesap yok. “+ Hesap ekle” ile başla.</div>';
+      <div class="avatar ${x.logged_in ? '' : 'off'}">${esc((x.me?.username || '#')[0])}</div>
+      <div class="meta"><div class="name">${esc(x.label)}${x.id === S.reply_account ? '<span class="chip">👁 takip hesabı</span>' : ''}</div>
+        <div class="desc"><span class="sdot ${x.status}"></span>${ACC[x.status] || x.status} · ${x.queued} tweet sırada</div></div></div>`).join('')
+    : '<div class="empty">Henüz hesap yok. “+ Hesap bağla” ile başla.</div>';
+  $('keysState').innerHTML = S.api.keys ? '<span class="sdot ready"></span>Kayıtlı' : '<span class="sdot error"></span>Girilmedi';
   const c = curAcc();
   $('detCard').classList.toggle('hidden', !c);
   if (c) {
     $('detTitle').textContent = c.label; $('detState').innerHTML = `<span class="sdot ${c.status}"></span>${ACC[c.status] || c.status}`;
-    $('detInfo').innerHTML = `<div class="hint" style="margin-top:0">${c.method === 'cookie' ? 'Çerezle giriş' : 'Şifreyle giriş' + (c.user ? ' · @' + esc(c.user) : '')}${c.me ? ' · ' + fmtN(c.me.followers) + ' takipçi' : ''}</div>`
+    $('detInfo').innerHTML = `<div class="hint" style="margin-top:0">X API ile bağlı${c.me ? ' · ' + fmtN(c.me.followers) + ' takipçi' : ''}</div>`
       + (c.error && !c.logged_in ? `<div class="hint" style="color:var(--danger)">⚠️ ${esc(c.error)}</div>` : '');
-    $('proxyNow').textContent = c.proxy ? 'Kayıtlı proxy: ' + c.proxy : 'Proxy yok (sunucunun kendi IP\'si kullanılıyor)';
   }
   $('profCard').classList.toggle('hidden', !(c && c.logged_in));
   if (c) $('profTitle').textContent = 'Profil · ' + c.label;
   if (c && c.logged_in && profFor !== c.id && !$('t-settings').classList.contains('hidden')) loadProfile(true);
 
   renderPlan();
-  $('profCard').classList.toggle('hidden', !a.logged_in);
   if (!settingsDirty) document.querySelectorAll('[data-k]').forEach(el => {
     const v = S.settings[el.dataset.k]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
   modeUI();
 }
 
-async function sendCode(id) { const v = $('codeIn' + id).value.trim(); if (!v) return; document.activeElement.blur(); await post('account/code', { id, code: v }); toast('📨 Kod gönderildi, giriş deneniyor'); }
 function pickAcc(id) { cur = id; closeForm(); render(); }
-async function setReplyAcc(v) { await post('settings', { reply_account: Number(v) }); toast('💬 Yanıtlar artık ' + (accById(Number(v))?.label || '') + ' ile atılacak'); }
+async function setReplyAcc(v) { await post('settings', { reply_account: Number(v) }); toast('💬 Takip artık ' + (accById(Number(v))?.label || '') + ' ile yapılacak'); }
 // ---------- PLAN ----------
 let pImages = [], whenMode = 'auto', editId = null;
 const fmtN = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n ?? 0);
@@ -565,9 +549,6 @@ function clearProfile() { ['pfUser', 'pfName', 'pfBio', 'pfLoc', 'pfUrl'].forEac
 async function loadProfile(force) { const c = curAcc(); if (!c || !c.logged_in) return; if (profFor !== c.id) clearProfile(); profFor = c.id;
   try { const id = c.id, r = (await api('profile?id=' + id)).profile; if (cur === id) showProfile(r); } catch (e) { toast('⚠️ Profil okunamadı: ' + e.message); } }
 async function saveProfile() { try { showProfile((await api('profile', { id: cur, name: $('pfName').value, bio: $('pfBio').value, location: $('pfLoc').value, url: $('pfUrl').value })).profile); toast('✅ Profil güncellendi'); } catch (e) { toast('⚠️ ' + e.message); } }
-async function changeUsername() { const u = $('pfUser').value.trim().replace(/^@/, ''); if (!u) return;
-  const go = async () => { try { showProfile((await api('profile/username', { id: cur, username: u })).profile); toast('✅ Kullanıcı adı: @' + u); load(); } catch (e) { toast('⚠️ ' + e.message); } };
-  tg?.showConfirm ? tg.showConfirm('Kullanıcı adı @' + u + ' olarak değişsin mi?', ok => ok && go()) : go(); }
 async function uploadProfileImage(inp, kind) { const f = inp.files[0]; inp.value = ''; if (!f) return;
   toast('⏳ Yükleniyor…');
   const b = kind === 'banner' ? await shrink(f, 1500, 500, true) : await shrink(f, 800, 800, true);
@@ -586,60 +567,37 @@ async function addTargets() {
 function delTarget(u) { tg?.showConfirm ? tg.showConfirm('@' + u + ' takipten çıkarılsın mı?', ok => ok && post('targets/remove', { username: u })) : post('targets/remove', { username: u }); }
 async function addReplies() { const v = $('newReplies').value.trim(); if (!v) return; const j = await post('replies', { text: v }); $('newReplies').value = ''; toast('✅ ' + j.added + ' yanıt eklendi'); }
 function modeUI() {
-  const each = document.querySelector('[data-k=scan_each]').checked;
-  $('sEach').classList.toggle('hidden', !each); $('sList').classList.toggle('hidden', each);
   const n = S ? S.targets.filter(t => t.active).length : 0, g = Number(document.querySelector('[data-k=each_gap_sec]').value) || 0;
   $('cycleInfo').textContent = n ? `${n} hesap × ${g} sn ≈ her hesaba ${Math.round(n * (g + 0.5) / 60 * 10) / 10} dk'da bir bakılır` : 'Bir hesaba bak, bu kadar bekle, sonrakine geç';
 }
-function setMethod(m) { method = m; $('mCookie').classList.toggle('on', m === 'cookie'); $('mPass').classList.toggle('on', m === 'password');
-  $('fCookie').classList.toggle('hidden', m !== 'cookie'); $('fPass').classList.toggle('hidden', m !== 'password'); }
-function openForm(mode) {
-  formMode = mode; const c = curAcc();
-  $('formCard').classList.remove('hidden'); $('fProxy').classList.toggle('hidden', mode !== 'add');
-  $('formTitle').textContent = mode === 'add' ? 'Hesap ekle' : 'Bilgileri değiştir · ' + (c?.label || '');
-  $('formSave').textContent = mode === 'add' ? 'Ekle ve giriş yap' : 'Kaydet ve giriş yap';
-  $('authToken').value = $('ct0').value = $('xPass').value = $('xTotp').value = $('newProxy').value = ''; $('newProxyRes').textContent = '';
-  if (mode === 'edit' && c) { setMethod(c.method === 'cookie' ? 'cookie' : 'password'); $('xUser').value = c.user || ''; $('xEmail').value = c.email || ''; }
-  else { setMethod('password'); $('xUser').value = $('xEmail').value = ''; }
+function openForm(id) {
+  connFor = id ?? null; const c = id != null ? accById(id) : null;
+  if (!S.api.keys) { toast('⚠️ Önce X API anahtarlarını gir'); $('keysCard').scrollIntoView({ behavior: 'smooth' }); return; }
+  $('formCard').classList.remove('hidden'); $('formTitle').textContent = c ? 'Yeniden bağla · ' + c.label : 'Hesap bağla';
+  $('pinIn').value = ''; $('connLink').innerHTML = '';
   $('formCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function closeForm() { $('formCard').classList.add('hidden'); }
-async function saveAccount() {
-  const b = method === 'cookie' ? { method, auth_token: $('authToken').value, ct0: $('ct0').value }
-    : { method, user: $('xUser').value, email: $('xEmail').value, password: $('xPass').value, totp: $('xTotp').value };
-  $('formSave').disabled = true;
-  try {
-    if (formMode === 'add') {
-      b.proxy = $('newProxy').value;
-      if (!b.proxy.trim() && S.accounts.length && !confirm('Proxy girmedin. Hesap sunucunun kendi IP\'sini kullanacak. Devam edilsin mi?')) return;
-      const j = await post('accounts/add', b); cur = j.id;
-      if (j.warning) alert('⚠️ ' + j.warning);
-    } else await post('account/credentials', { ...b, id: cur });
-    closeForm(); toast('🔑 Kaydedildi, giriş deneniyor. Kod isterse Telegram\'a yazar.');
-  } catch (e) { /* post toast gösterdi */ } finally { $('formSave').disabled = false; }
+async function startConnect() {
+  $('connBtn').disabled = true;
+  try { const j = await api('connect/start', connFor != null ? { id: connFor } : {});
+    $('connLink').innerHTML = `Açılmadıysa: <a href="${esc(j.url)}" target="_blank" style="color:var(--accent)">bağlantıya dokun</a> (1 saat geçerli)`;
+    tg?.openLink ? tg.openLink(j.url) : window.open(j.url, '_blank');
+  } catch (e) { toast('⚠️ ' + e.message); } finally { $('connBtn').disabled = false; }
 }
-function reLogin() { post('account/login', { id: cur, fresh: true }).then(() => toast('Giriş deneniyor')); }
+async function finishConnect() { const v = $('pinIn').value.trim(); if (!v) return toast('PIN\'i yaz');
+  try { const j = await post('connect/finish', { pin: v }); cur = j.id; closeForm(); toast('✅ ' + j.label + ' bağlandı'); } catch (e) { /* toast gösterildi */ } }
+async function saveKeys() { const k = $('apiKey').value.trim(), sct = $('apiSecret').value.trim(); if (!k || !sct) return toast('İki anahtarı da yaz');
+  try { await post('api/keys', { key: k, secret: sct }); $('apiKey').value = $('apiSecret').value = ''; toast('🔑 Anahtarlar kaydedildi'); } catch (e) { /* */ } }
+function reLogin() { post('account/login', { id: cur }).then(() => toast('Bağlanıyor')); }
 function removeAcc() { const c = curAcc(); if (!c) return; const id = c.id;
   const go = () => post('account/remove', { id }).then(() => { cur = null; profFor = null; toast('Hesap kaldırıldı'); });
-  tg?.showConfirm ? tg.showConfirm(c.label + ' kaldırılsın mı? Oturumu ve sıradaki tweetleri silinir.', ok => ok && go()) : go(); }
+  tg?.showConfirm ? tg.showConfirm(c.label + ' kaldırılsın mı? Bağlantısı ve sıradaki tweetleri silinir.', ok => ok && go()) : go(); }
 async function saveSettings() {
   const b = {}; document.querySelectorAll('[data-k]').forEach(el => b[el.dataset.k] = el.type === 'checkbox' ? (el.checked ? 1 : 0) : Number(el.value));
   if (b.delay_min > b.delay_max) return toast('⚠️ Bekleme: en az, en çoktan büyük olamaz');
   await post('settings', b); settingsDirty = false; toast('✅ Kaydedildi');
 }
-async function testProxy(inp, out) {
-  $(out).textContent = 'Test ediliyor…';
-  const raw = $(inp).value.trim(), b = raw ? { proxy: raw } : (inp === 'proxy' && cur != null ? { id: cur } : { proxy: '' });
-  try { const { result: r } = await api('proxy/test', b);
-    if (!r.ok) { $(out).innerHTML = '❌ ' + esc(r.error); return; }
-    $(out).innerHTML = `${r.proxy ? '' : 'ℹ️ Proxy yok, sunucu IP\'si test edildi<br>'}🌐 IP: <b>${esc(r.ip)}</b> ${r.flag} ${esc(r.city)} ${esc(r.country)}<br>🏢 ${esc(r.org)}<br>⚡ ${r.latency_ms} ms<br>`
-      + (r.rotating ? '⚠️ IP her istekte değişiyor (rotating). Sabit IP\'li proxy kullan.<br>' : '✅ IP sabit<br>')
-      + (r.x === 'ok' ? '✅ X erişimi var' : '❌ X erişimi: ' + esc(r.x_error || r.x));
-  } catch (e) { $(out).textContent = '⚠️ ' + e.message; }
-}
-async function saveProxy() { const j = await post('account/proxy', { id: cur, proxy: $('proxy').value }); $('proxy').value = ''; $('proxyRes').textContent = '';
-  toast(j.proxy ? '✅ Proxy kaydedildi: ' + j.proxy : '✅ Proxy kaldırıldı'); if (j.warning) alert('⚠️ ' + j.warning); }
-
 drawThumbs(); load(); setInterval(() => { if (!document.hidden) load(); }, 5000);
 </script>
 </body>

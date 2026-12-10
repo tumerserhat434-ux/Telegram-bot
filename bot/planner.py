@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from twikit.errors import Forbidden, TooManyRequests
+from .xclient import PaymentRequired, TooManyRequests
 
 from .analysis import CHECKPOINTS, Model
 from .utils import TZ, local
@@ -187,11 +187,12 @@ class Planner:
         except FATAL as e:
             self.db.update_post(pid, status="queued", scheduled_at=time.time() + 15 * 60)
             await acc.handle_fatal(e)
+        except PaymentRequired as e:
+            self.db.update_post(pid, status="queued", scheduled_at=time.time() + 60 * 60)
+            await acc.notify("💳 " + explain(e) + "\nTweet 1 saat sonra tekrar denenecek.")
         except Exception as e:  # noqa: BLE001
             log.exception("Tweet atılamadı")
             msg = explain(e)
-            if isinstance(e, Forbidden) and "226" in str(e):
-                await acc.pause(6 * 3600, msg)
             self.db.update_post(pid, status="failed", error=msg[:300])
             await acc.notify(f"⚠️ Planlı tweet atılamadı: {msg[:200]}\n“{text[:120]}”\nPanelden tekrar sıraya alabilirsin.")
         finally:

@@ -1,38 +1,40 @@
 # 🐦 X (Twitter) Yanıt Botu (Telegram ile Yönetim)
 
 Listeye eklediğin X hesaplarını sürekli izler, **yeni bir tweet attıklarında kendi X hesabından
-yanıt verir** ve sana Telegram'dan haber verir. Instagram Reels yorum botuyla aynı mantık:
+Telegram'dan anında haber verir** (yanıt hazır yazılı gelir). Instagram Reels yorum botuyla aynı mantık:
 her şey telefondan, Telegram botu ve Mini App paneliyle yönetilir.
 
 ## Nasıl çalışır?
-1. Panelden **X hesaplarını** bağlarsın (çerezle ya da şifreyle, her biri kendi proxy'siyle).
-   Otomatik yanıtları **seçtiğin tek hesap** atar (Takip sekmesi → Yanıt atan hesap).
-2. **Takip listesine** hesap adlarını sen yazarsın (senin X'te kimi takip ettiğinin önemi yok).
-3. Bot hesaplara **tek tek** bakar: 1. hesaba bakar, **5 sn** bekler, 2. hesaba bakar… Liste bitince hemen baştan başlar.
-4. Bir hesap yeni tweet atmışsa **beklemeden** (isteğe bağlı önce beğenip) havuzdan bir yanıtla yanıtlar
-   ve sana Telegram'dan haber verir.
-5. Sadece hesap listeye eklendikten **sonra** atılan ve **en fazla 60 dk eski** tweetlere yanıt verilir.
-   Retweetlere hiç, hedefin başkasına yazdığı yanıtlara (varsayılan olarak) yanıt verilmez.
-6. 24 saatte en fazla 30 yanıt, iki yanıt arası en az 5 sn (hepsi panelden değişir).
+Bot **resmi X API**'yi kullanır: şifre, çerez, tarayıcı yok; X hesapları kilitlenme/giriş sorunu yaşamaz.
+1. **developer.x.com**'da bir uygulama açarsın, **API Key** ve **API Key Secret**'ı panele girersin (bir kere).
+2. Her X hesabı uygulamaya **bir kere PIN ile izin verir** (aşağıda). Bot sadece X'in verdiği izin anahtarını şifreli saklar.
+3. **Takip listesine** hesap adlarını yazarsın. Bot seçtiğin hesapla bunlara **tek tek** bakar (aralarında 5 sn).
+   Her bakışta sadece son bakıştan sonraki tweetler istenir.
+4. Biri yeni tweet atınca Telegram'a **anında bildirim** gelir: havuzdan seçilen yanıt hazır yazılı,
+   **✍️ Yanıtla** düğmesine basınca X'te yanıt yazılı açılır, sen gönderirsin (yarı otomatik).
+   Ayarlar'da **API ile yanıtı dene** açılırsa bot yanıtı API ile atmayı dener; X izin vermezse bildirim gönderir.
+5. Sadece hesap listeye eklendikten **sonra** atılan ve **en fazla 60 dk eski** tweetler bildirilir.
+   Retweetler hiç, hedefin başkasına yazdığı yanıtlar (varsayılan olarak) bildirilmez.
 
-### X okuma sınırı (önemli)
-X, bir hesabın başka hesapların tweetlerini okumasını sınırlar (yaklaşık **15 dakikada 50 hesap kontrolü**).
-5 sn arayla bakınca bu sınır ~4 dakikada dolar; bot o zaman taramaya ~10-15 dk ara verir
-(yanıt atma devam eder) ve sana Telegram'dan haber verir. Bunun için iki seçenek var:
-- **Bekleme süresini artır:** hesaplar arası ~18-20 sn ile sınıra pek takılmaz (100 hesapta her hesaba ~30 dk'da bir bakılır).
-- **"Hesaplara tek tek bak"ı kapat (liste modu):** bot hesapları senin X hesabında **gizli bir listeye** ekler
-  (kimse göremez, bildirim gitmez) ve tüm hesapların tweetlerini **tek istekle** okur, 10 sn'de bir.
-  100 hesap için en hızlı yol budur.
+### X API kurulumu
+1. Geliştirici hesabınla **developer.x.com**'a gir, bir **uygulama (App)** oluştur, hesaba **kredi** yükle.
+2. Uygulama → **User authentication settings** → izin türü **Read and write**, uygulama türü **Native App / Web App**.
+   Callback URL istenirse herhangi bir adres yazabilirsin (ör. `https://example.com`), bot PIN yöntemini kullanır.
+3. **Keys and tokens** → **API Key and Secret** → panelde **Ayarlar → X API anahtarları**'na yapıştır
+   (ya da Telegram'da `/api API_KEY API_KEY_SECRET`, mesaj otomatik silinir).
+   İzin türünü anahtarları oluşturduktan sonra değiştirdiysen anahtarları yeniden oluştur.
 
-## 👥 Çoklu hesap ve proxy
-- Panel → **Ayarlar** → **+ Hesap ekle**: kullanıcı adı + şifre (ya da çerez) ve **o hesaba özel proxy**.
-- **Aynı proxy iki hesaba girilemez** (yazılış farklı olsa bile aynı IP:port + kullanıcı yakalanır).
-  İki hesap proxy'siz eklenirse uyarı verir: ikisi de sunucunun IP'sinden bağlanır.
-- Her hesabın kendi oturumu, girişi, molası, planlı tweet sırası, saat analizi ve profili vardır.
-  Bir hesap kod isterse Telegram'a `[@hesap] 📧 ...` diye yazar; tek hesap bekliyorsa `/kod 123456`,
-  birden fazla bekliyorsa `/kod @hesap 123456`.
-- Listeden hesaba dokun: yeniden giriş, bilgileri değiştir, proxy değiştir/test et, kaldır ve profil düzenleme.
-- Eski tek hesaplı kurulumdan güncellersen mevcut hesabın, oturumun ve tweetlerin otomatik olarak **Hesap 1**'e taşınır.
+### Hesap bağlama (her hesap için bir kere, ~1 dk)
+1. Panel → Ayarlar → **+ Hesap bağla** → **İzin bağlantısını aç** (ya da Telegram'da `/bagla`).
+2. Bağlantıyı telefonda **gizli/özel sekmede** aç, o X hesabıyla giriş yap, **Uygulamayı yetkilendir**'e bas.
+3. X'in gösterdiği **PIN**'i panele yaz (ya da `/pin 1234567`). Gizli sekmeyi kapatabilirsin; izin sen kaldırana kadar geçerli.
+- Telefondaki X uygulamasında bu hesapların açık olması gerekmez. Geliştirici hesabının bota eklenmesi gerekmez.
+- İzin biterse (uygulama izni X ayarlarından kaldırılırsa ya da API anahtarları değişirse) bot haber verir:
+  hesaba dokun → **Yeniden bağla**.
+
+### Maliyet (kullandıkça öde)
+Yaklaşık: tweet ~$0.015, bağlantılı tweet ~$0.20, okunan tweet ~$0.005. Takip taramasında sadece yeni tweetler istenir.
+Güncel fiyatlar ve harcama: developer.x.com → Billing. Kredi biterse bot haber verir ve kredi yüklenince kendiliğinden devam eder.
 
 ## 🗓 Planlı tweet (en iyi saatte otomatik paylaşım)
 - Panel → **Plan**: tweet metnini yaz, istersen **fotoğraf** (en fazla 4) ve **bağlantı** ekle → **Sıraya ekle**.
@@ -47,7 +49,8 @@ X, bir hesabın başka hesapların tweetlerini okumasını sınırlar (yaklaşı
   Tweet, yoğun saatin başından 3-15 dk önce atılır. 24. saat sonucu Telegram'a gelir.
 
 ## 👤 Profil düzenleme
-Panel → **Ayarlar** → hesaba dokun → **Profil**: profil fotoğrafı, kapak fotoğrafı, ad, kullanıcı adı, biyografi, konum ve bağlantı.
+Panel → **Ayarlar** → hesaba dokun → **Profil**: profil fotoğrafı, kapak fotoğrafı, ad, biyografi, konum ve bağlantı
+(kullanıcı adı API ile değiştirilemez, x.com'dan değiştirilir).
 Fotoğraflar sunucuya gönderilmeden önce telefonda uygun boyuta getirilir (profil 800×800, kapak 1500×500).
 
 ## Kurulum (VPS, Ubuntu)
@@ -68,28 +71,10 @@ bash deploy/install.sh     # token ve ID'yi sorar, gerisini kendisi kurar
 **Loglar:** `journalctl -u xbot -f` (ya da Telegram'da `/log`)
 
 ## İlk kullanım
-1. **Ayarlar → + Hesap ekle**: kullanıcı adı, şifre ve proxy'yi yaz (proxy'yi **Test et**), kod isterse `/kod 123456` (aşağıda). "✅ X hesabına bağlandı" mesajı gelir. Diğer hesaplar için tekrarla.
-2. **Takip → Yanıt atan hesap**: yanıtları hangi hesabın atacağını seç.
-3. **Yanıtlar**: en az 15-20 **birbirinden farklı** yanıt ekle. `{ad}` tweet sahibinin adına,
-   `{kullanici}` @kullanıcı adına dönüşür. Örnek: `Çok doğru söylemişsin {ad} 👏`
+1. **Ayarlar → X API anahtarları**'nı gir, sonra **+ Hesap bağla** ile hesapları bağla (yukarıda).
+2. **Takip → Takip eden hesap**: takip listesini hangi hesabın tarayacağını seç.
+3. **Yanıtlar**: farklı yanıtlar ekle. `{ad}` tweet sahibinin adına, `{kullanici}` @kullanıcı adına dönüşür.
 4. **Takip**: hesapları ekle (`ali veli` ya da `x.com/ali` linki).
-
-### Kullanıcı adı + şifre ile giriş
-1. Panel → Ayarlar → **+ Hesap ekle** → **Kullanıcı adı + şifre**.
-2. Kullanıcı adı, e-posta (ya da telefon) ve şifreyi yaz → **Kaydet ve giriş yap**.
-3. X **e-posta kodu** ya da **2FA kodu** isterse bot Telegram'dan yazar:
-   `📧 X e-posta/SMS doğrulama kodu istiyor`. Kodu `/kod 123456` ile gönder
-   (ya da panelin üstünde çıkan kutuya yaz). 15 dakika içinde girmen lazım.
-4. Bağlanınca "✅ X hesabına bağlandı" mesajı gelir. Oturum kaydedilir, her açılışta tekrar kod istemez.
-
-> 💡 2FA gizli anahtarını (Google Authenticator kurulurken verilen uzun kod) girersen 2FA kodu otomatik üretilir.
-> X bulmaca (captcha) isterse ya da girişe hiç izin vermezse telefondan bir kere x.com'a gir, olmazsa çerezle giriş yap.
-
-### Çerezle giriş (alternatif)
-1. Bilgisayarda Chrome ile **x.com**'a giriş yap → `F12` → **Application** → **Cookies** → `https://x.com`
-2. `auth_token` ve `ct0` değerlerini kopyala → Panel → Ayarlar → + Hesap ekle → **Çerezle** → yapıştır.
-   (Var olan hesap için Telegram'da `/cerez @hesap AUTH_TOKEN CT0`.)
-3. Tarayıcıda X'ten **çıkış yapma**, yoksa çerez geçersiz olur.
 
 ## Telegram komutları
 | Komut | Ne yapar |
@@ -98,29 +83,27 @@ bash deploy/install.sh     # token ve ID'yi sorar, gerisini kendisi kurar
 | `/ekle ali veli` · `/sil ali` · `/liste` | Takip listesi |
 | `/yanitekle Harika {ad} 🔥` | Yanıt ekle (her satır ayrı yanıt) |
 | `/yanitlar` · `/yanitsil 3` | Yanıt havuzu |
-| `/aralik 5` · `/limit 30` | Hesaplar arası bekleme (sn) · günlük yanıt limiti |
+| `/aralik 5` · `/limit 30` | Hesaplar arası bekleme (sn) · günlük bildirim limiti |
 | `/baslat` · `/durdur` · `/kontrol` | Aç / kapat / şimdi kontrol et |
-| `/durum` · `/son` | Durum / son yanıtlar |
+| `/durum` · `/son` | Durum / son bildirimler |
 | `/tweet @hesap metin` · 📷 fotoğraf · `/plan` | Planlı tweet ekle / tüm hesapların sırası |
-| `/kod [@hesap] 123456` · `/giris [@hesap]` · `/cerez @hesap auth_token ct0` | Doğrulama kodu · yeniden giriş · çerezle giriş |
+| `/api KEY SECRET` · `/bagla [@hesap]` · `/pin 1234567` | API anahtarları · hesap bağla · PIN |
+| `/giris [@hesap]` | Bağlantıyı yenile |
 | `/log` | Sunucudaki son kayıtlar |
 
-## ⚠️ Önemli uyarılar
-- Bot X'in resmi olmayan arayüzünü (**twikit**) kullanır. Otomatik yanıt X kurallarına aykırıdır:
-  hesabın **kilitlenebilir, yanıtları gizlenebilir ya da askıya alınabilir**. Ana hesabın yerine yedek bir hesap kullan.
-- Riski azaltmak için: günlük limiti düşük tut (yeni hesapta 15-20), yanıt havuzunu kalabalık ve çeşitli tut,
-  aynı kişiye sürekli yanıt atma. Tweet atılır atılmaz gelen yanıtlar X'in spam filtresine daha kolay takılır;
-  sorun yaşarsan Ayarlar'dan yanıt öncesi beklemeyi 10-30 sn yap.
-- X bir yanıtı "otomatik/spam" sayarsa (hata 226) bot 6 saat yanıt atmayı bırakır ve haber verir.
-- Hesap kilitlenirse x.com'a girip doğrulamayı yap, sonra panelden **Yeniden giriş**'e bas.
-- X, twikit'in kullandığı arayüzü zaman zaman değiştirir. Bot bir gün giriş/okuma hatası verirse
-  `cd ~/xbot && .venv/bin/pip install -U twikit && systemctl restart xbot` ile güncelle.
+## ⚠️ Önemli notlar
+- X'in otomasyon kurallarına uy: her hesap **farklı içerik** paylaşmalı, aynı tweet birden fazla hesaptan atılmamalı,
+  hesaplar birbirinin tweetlerini topluca beğenip/retweetleyip gündem oluşturmamalı.
+- X API, bahsedilmediğin tweetlere API ile yanıtı kısıtlayabilir; bu yüzden varsayılan yöntem bildirim + **Yanıtla** düğmesidir.
+- Yanıtla düğmesi X'te hangi hesap açıksa onunla gönderir; yanıtı takip eden hesapla göndermek için o hesabın
+  açık olduğu tarayıcıda/uygulamada aç.
 
 ## Dosyalar
 - `bot/main.py`: Telegram botu
-- `bot/accounts.py`: hesap havuzu (oturum, proxy, giriş döngüsü)
+- `bot/accounts.py`: hesap havuzu (API izni, PIN ile bağlama, bağlantı döngüsü)
 - `bot/engine.py`: tarama ve yanıt motoru
 - `bot/planner.py` + `bot/analysis.py`: planlı tweet ve saat analizi
-- `bot/xclient.py`: X işlemleri (twikit)
+- `bot/xapi.py`: resmi X API istemcisi (OAuth 1.0a)
+- `bot/xclient.py`: hesap başına X işlemleri
 - `bot/web.py` + `bot/webapp/index.html`: Mini App paneli
-- `data/`: veritabanı, X oturumu, şifreleme anahtarı (git'e girmez)
+- `data/`: veritabanı, şifreleme anahtarı (git'e girmez)

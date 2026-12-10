@@ -1,15 +1,17 @@
-"""X hesap havuzu: her hesabın kendi oturumu, proxy'si, giriş döngüsü, molası ve hata durumu."""
+"""X hesap havuzu: her hesabın kendi API izni, bağlantı döngüsü, molası ve hata durumu."""
 import asyncio
 import logging
 import time
 from pathlib import Path
 
 from .utils import mask_proxy, normalize_proxy
+from .xapi import XApi
 from .xclient import (
     AccountLocked,
     AccountSuspended,
     LoginCancelled,
     LoginError,
+    PaymentRequired,
     TooManyRequests,
     Unauthorized,
     XAccount,
@@ -118,6 +120,8 @@ class Account:
                     continue
                 self.login_failures += 1
                 minutes = min(30 * 2 ** (self.login_failures - 1), 360)
+                if isinstance(e, PaymentRequired):
+                    minutes = max(minutes, 60)
                 if getattr(e, "retry_after", None):
                     minutes = max(minutes, int(e.retry_after / 60))
                 self.next_login_at = time.time() + minutes * 60
@@ -138,6 +142,78 @@ class Manager:
         self.notify = notify
         self.accounts: dict[int, Account] = {}
         self.listeners: list = []          # giriş olunca çağrılır (motor/planlayıcıyı uyandırmak için)
+        self.pending: dict[str, tuple[str, int | None, float]] = {}   # PIN bekleyen bağlantılar
+
+    # ---------- X API uygulama anahtarları ----------
+    def app_keys(self) -> tuple[str, str]:
+        return self.vault.dec(self.db.get("api_key", "") or ""), self.vault.dec(self.db.get("api_key_secret", "") or "")
+
+    @property
+    def has_keys(self) -> bool:
+        return all(self.app_keys())
+
+    def set_app_keys(self, key: str, secret: str):
+        key, secret = key.strip().strip('"'), secret.strip().strip('"')
+        if len(key) < 10 or len(secret) < 20:
+            raise ValueError("API Key ya da API Key Secret eksik/hatalı görünüyor.")
+        changed = self.app_keys() != (key, secret)
+        self.db.set("api_key", self.vault.enc(key))
+        self.db.set("api_key_secret", self.vault.enc(secret))
+        self.pending.clear()
+        for a in self.all():
+            if a.x.configured:
+                a.force_login()
+        return changed
+
+    # ---------- PIN ile hesap bağlama ----------
+    async def start_connect(self, account_id: int | None = None) -> str:
+        """İzin bağlantısını döner. Hesap o bağlantıda giriş yapıp 'Yetkilendir'e basınca X bir PIN gösterir."""
+        ck, cs = self.app_keys()
+        if not (ck and cs):
+            raise ValueError("Önce X API anahtarlarını gir (Ayarlar → X API anahtarları).")
+        api = XApi(ck, cs)
+        try:
+            token, secret, url = await api.request_token()
+        except Exception as e:  # noqa: BLE001
+            raise ValueError(explain(e)) from e
+        finally:
+            await api.close()
+        now = time.time()
+        self.pending = {k: v for k, v in self.pending.items() if now - v[2] < 3600}
+        self.pending[token] = (secret, account_id, now)
+        return url
+
+    async def finish_connect(self, pin: str, token: str | None = None) -> "Account":
+        """PIN'i X'e verir, erişim anahtarını kaydeder. Aynı X hesabı zaten varsa onu günceller."""
+        pin = "".join(ch for ch in str(pin) if ch.isdigit())
+        if not pin:
+            raise ValueError("PIN'i yaz (X'in gösterdiği 7 haneli sayı).")
+        if token is None:
+            if not self.pending:
+                raise ValueError("Bekleyen bağlantı yok. Önce 'Hesap bağla' ile yeni bağlantı al.")
+            token = max(self.pending, key=lambda k: self.pending[k][2])
+        if token not in self.pending:
+            raise ValueError("Bu bağlantının süresi dolmuş. Yeni bağlantı al.")
+        secret, aid, _ = self.pending[token]
+        ck, cs = self.app_keys()
+        api = XApi(ck, cs)
+        try:
+            q = await api.access_token(token, secret, pin)
+        except Exception as e:  # noqa: BLE001
+            raise ValueError(explain(e) if not isinstance(e, Unauthorized) else str(e)) from e
+        finally:
+            await api.close()
+        self.pending.pop(token, None)
+        uid, uname = q.get("user_id", ""), q.get("screen_name", "")
+        acc = next((a for a in self.all() if uid and a.x.get("x_user_id") == uid), None) or self.get(aid)
+        if acc is None:
+            aid = self.db.add_account("")
+            self.sync()
+            acc = self.get(aid)
+        acc.x.save_tokens(q["oauth_token"], q["oauth_token_secret"], uid, uname)
+        acc.login_failures, acc.last_error = 0, None
+        acc.force_login()
+        return acc
 
     def _on_login(self, acc: Account):
         for fn in self.listeners:
@@ -154,7 +230,7 @@ class Manager:
                     acc.task.cancel()
         for aid in rows:
             if aid not in self.accounts:
-                x = XAccount(aid, self.db, self.vault, self.sessions_dir / f"{aid}.json", self.notify)
+                x = XAccount(aid, self.db, self.vault, self.app_keys, self.notify)
                 acc = Account(aid, x, self.notify, self._on_login)
                 self.accounts[aid] = acc
                 try:
@@ -180,28 +256,15 @@ class Manager:
     def by_username(self, username: str) -> Account | None:
         u = username.lstrip("@").lower()
         for a in self.all():
-            names = {(a.x.me or {}).get("username", "").lower(), (a.x.get("last_username") or "").lower(),
-                     (a.x.get("x_user") or "").lower()}
+            names = {(a.x.me or {}).get("username", "").lower(), (a.x.get("last_username") or "").lower()}
             if u and u in names:
                 return a
         return None
 
-    # ---------- proxy ----------
+    # ---------- proxy (isteğe bağlı) ----------
     def check_proxy(self, raw: str, for_id: int | None = None) -> tuple[str, str | None]:
-        """Proxy'yi normalleştirir. Başka hesapta kullanılıyorsa ValueError; proxy'siz ikinci hesapta uyarı döner."""
-        p = normalize_proxy(raw)
-        key = _proxy_key(p)
-        warn = None
-        for a in self.all():
-            if a.id == for_id:
-                continue
-            other = a.x.proxy()
-            if p and _proxy_key(other) == key:
-                raise ValueError(f"Bu proxy {a.label} hesabında kullanılıyor. Her hesaba farklı proxy gir.")
-            if not p and not other:
-                warn = (f"⚠️ {a.label} hesabı da proxy'siz: iki hesap aynı IP'den (sunucu IP'si) bağlanacak. "
-                        "Her hesaba ayrı proxy önerilir.")
-        return p, warn
+        """Proxy'yi normalleştirir. Resmi API'de proxy gerekmez; sadece sunucunun ağı X'e ulaşamıyorsa kullanılır."""
+        return normalize_proxy(raw), None
 
 
 def _proxy_key(p: str) -> str:
