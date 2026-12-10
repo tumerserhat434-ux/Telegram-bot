@@ -196,7 +196,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "clicks": clicks.get(r["id"], (0, 0))[0], "click_people": clicks.get(r["id"], (0, 0))[1],
                 "highlight": r["highlight"] or "",
             } for r in db.shares_recent(15)],
-            "comments": [{"id": c["id"], "text": c["text"]} for c in db.comments()],
+            "comments": [{"id": c["id"], "text": c["text"]} for c in db.comments("post")],
+            "reel_comments": [{"id": c["id"], "text": c["text"]} for c in db.comments("reel")],
             "activity": [{
                 "ig_user": r["ig_user"], "target": r["target"], "code": r["code"],
                 "comment": r["comment"], "at": r["at"],
@@ -528,8 +529,9 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         lines = [ln.strip() for ln in str(body.get("text", "")).splitlines() if ln.strip()]
         if not lines:
             return bad("Yorum boş olamaz")
+        pool = "reel" if body.get("pool") == "reel" else "post"
         for ln in lines:
-            db.add_comment(ln[:300])
+            db.add_comment(ln[:300], pool)
         engine.wake()
         return ok(added=len(lines))
 
@@ -537,7 +539,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         return ok() if db.remove_comment(int(request.match_info["id"])) else bad("Yorum bulunamadı")
 
     async def clear_comments(request):
-        return ok(removed=db.clear_comments())
+        body = await request.json() if request.can_read_body else {}
+        return ok(removed=db.clear_comments("reel" if body.get("pool") == "reel" else "post"))
 
     # ----- ayarlar & kontrol -----
     async def settings(request):

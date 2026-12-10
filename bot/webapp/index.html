@@ -475,6 +475,8 @@
     <div class="card">
       <div class="card-h">Yorum ekle</div>
       <div class="pad">
+        <div class="seg" id="cPool" style="margin-bottom:10px"><button type="button" data-pool="post" class="on">📸 Post yorumları</button><button type="button" data-pool="reel">🎬 Reels modu yorumları</button></div>
+        <div class="desc" id="cPoolHint" style="font-size:12.5px;margin-bottom:8px;white-space:normal"></div>
         <textarea class="field" id="cInput" style="width:100%" placeholder="Harika olmuş 🔥&#10;Çok güzel 👏&#10;(her satır ayrı bir yorum)"></textarea>
         <button class="btn block" id="cAdd"><svg><use href="#i-plus"/></svg>Yorumları ekle</button>
         <div class="hint"><svg><use href="#i-shield"/></svg><span>Bot bu listeden rastgele seçer; aynı hesap arka arkaya aynı yorumu, aynı kişiye de son yorumları tekrar atmaz. 20+ farklı yorum önerilir.</span></div>
@@ -737,6 +739,10 @@ function renderAlerts() {
     html += `<div class="alert"><div class="ic">${icon("msg")}</div><div><b>Yorum sayısı az</b>
       <p>Havuzda ${S.comments.length} yorum var. Tekrar etmesin diye en az 20 farklı yorum ekle.</p></div></div>`;
   }
+  if (S.ig_accounts.some(a => a.reels_mode) && !(S.reel_comments || []).length) {
+    html += `<div class="alert"><div class="ic">${icon("msg")}</div><div><b>Reels yorum havuzu boş</b>
+      <p>Reels modu açık hesap var. Reels'lere yorum atılabilmesi için Yorumlar → 🎬 Reels modu yorumları kısmına yorum ekle.</p></div></div>`;
+  }
   keepInputs($("#alerts"), html);
 }
 
@@ -941,13 +947,24 @@ function renderQueue() {
     : `<div class="empty"><div class="eic">${icon("inbox")}</div><b>Kuyruk boş</b>Takip edilenler yeni post atınca burada görünür.</div>`;
 }
 
+let cPool = "post";
 function renderComments() {
-  $("#cCount").textContent = S.comments.length || "";
-  $("#cClear").hidden = !S.comments.length;
-  $("#cList").innerHTML = S.comments.length ? S.comments.map((c, i) => `<div class="item">
+  const reel = cPool === "reel";
+  const list = (reel ? S.reel_comments : S.comments) || [];
+  $$("#cPool button").forEach(b => {
+    const n = ((b.dataset.pool === "reel" ? S.reel_comments : S.comments) || []).length;
+    b.classList.toggle("on", b.dataset.pool === cPool);
+    b.textContent = (b.dataset.pool === "reel" ? "🎬 Reels modu" : "📸 Post") + (n ? ` (${n})` : "");
+  });
+  $("#cPoolHint").textContent = reel
+    ? "Reels modu açık hesaplar bulduğu reels videolarına sadece bu listeden yorum atar."
+    : "Normal postlara (kaynak profil ve kendi takipleri) bu listeden yorum atılır.";
+  $("#cCount").textContent = list.length || "";
+  $("#cClear").hidden = !list.length;
+  $("#cList").innerHTML = list.length ? list.map((c, i) => `<div class="item">
       <div class="num">${i + 1}</div><div class="ctext">${esc(c.text)}</div>
       <button class="iconbtn del" data-delc="${c.id}" aria-label="Sil">${icon("trash")}</button></div>`).join("")
-    : `<div class="empty"><div class="eic">${icon("msg")}</div><b>Yorum havuzu boş</b>Yukarıdan birkaç farklı yorum ekle.</div>`;
+    : `<div class="empty"><div class="eic">${icon("msg")}</div><b>${reel ? "Reels yorum havuzu boş" : "Yorum havuzu boş"}</b>Yukarıdan birkaç farklı yorum ekle.</div>`;
 }
 
 function renderActivity() {
@@ -1137,14 +1154,16 @@ $("#srcAdd").onclick = () => {
 $("#cAdd").onclick = () => {
   const v = $("#cInput").value.trim(); if (!v) return;
   run(async () => {
-    const r = await post("/api/comments", { text: v });
-    $("#cInput").value = ""; toast(`${r.added} yorum eklendi`);
+    const r = await post("/api/comments", { text: v, pool: cPool });
+    $("#cInput").value = ""; toast(cPool === "reel" ? `${r.added} yorum Reels havuzuna eklendi` : `${r.added} yorum eklendi`);
   });
 };
 $("#cClear").onclick = async () => {
-  if (await confirmBox("Yorum havuzundaki TÜM yorumlar silinsin mi?"))
-    run(() => post("/api/comments/clear", {}), "Yorum havuzu temizlendi");
+  const reel = cPool === "reel";
+  if (await confirmBox(reel ? "Reels yorum havuzundaki TÜM yorumlar silinsin mi?" : "Post yorum havuzundaki TÜM yorumlar silinsin mi?"))
+    run(() => post("/api/comments/clear", { pool: cPool }), reel ? "Reels yorum havuzu temizlendi" : "Yorum havuzu temizlendi");
 };
+$$("#cPool button").forEach(b => b.onclick = e => { e.stopPropagation(); haptic("soft"); cPool = b.dataset.pool; renderComments(); });
 
 document.addEventListener("click", async e => {
   if (e.target.closest("[data-nt]") && !e.target.closest("button")) return;   // kutunun içine basınca kart kapanmasın

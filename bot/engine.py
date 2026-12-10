@@ -177,7 +177,7 @@ class Engine:
         self.anchor = time.time()       # çalışma/dinlenme döngüsünün başlangıcı
         self._wake = asyncio.Event()
         self._tasks: set[asyncio.Task] = set()
-        self._warned_empty = False
+        self._warned_empty: set[str] = set()
         self._sources_wake = asyncio.Event()
         self.post_tried: dict[str, set[str]] = {}   # post -> hata alan hesaplar
         self._source_retry: dict[str, float] = {}
@@ -1091,12 +1091,18 @@ class Engine:
         self.post_tried = {k: v for k, v in self.post_tried.items() if k in live}
         if not pending:
             return
-        if not self.db.comments():
-            if not self._warned_empty:
-                self._warned_empty = True
-                await self.notify("💬 Yeni postlar var ama yorum havuzu boş! Panelden yorum ekle.")
-            return
-        self._warned_empty = False
+        # Postlar normal havuzdan, reels'ler "Reels modu yorumları" havuzundan yorum alır
+        has_pool = {k: bool(self.db.comments(k)) for k in ("post", "reel")}
+        for k in ("post", "reel"):
+            waiting = any((p["kind"] or "post") == k for p in pending)
+            if waiting and not has_pool[k]:
+                if k not in self._warned_empty:
+                    self._warned_empty.add(k)
+                    await self.notify("💬 Yeni postlar var ama yorum havuzu boş! Panelden yorum ekle." if k == "post" else
+                                      "🎬 Yeni reels'ler var ama Reels yorum havuzu boş! Panelde Yorumlar → "
+                                      "🎬 Reels modu yorumları kısmına yorum ekle.")
+            elif has_pool[k]:
+                self._warned_empty.discard(k)
         limit = self.setting("hourly_limit")
         per_target = self.setting("target_hourly_max")
         inflight: dict[str, int] = {}
@@ -1104,7 +1110,7 @@ class Engine:
             if p["media_pk"] in self.processing:
                 inflight[p["target_pk"]] = inflight.get(p["target_pk"], 0) + 1
         for p in pending:
-            if p["media_pk"] in self.processing:
+            if p["media_pk"] in self.processing or not has_pool[p["kind"] or "post"]:
                 continue
             # Arka arkaya post atan kişi: 1 saatte en fazla `per_target` postuna yorum
             done = self.db.target_count_since(p["target_pk"], 3600) + inflight.get(p["target_pk"], 0)
@@ -1160,7 +1166,7 @@ class Engine:
         link = f"https://www.instagram.com/p/{p['code']}/"
         try:
             await asyncio.sleep(random.uniform(3, 12))
-            pool = [c["text"] for c in self.db.comments()]
+            pool = [c["text"] for c in self.db.comments(p["kind"] or "post")]
             if not pool:
                 return
             avoid = set(self.db.recent_comments_on_target(p["target_pk"], 5))

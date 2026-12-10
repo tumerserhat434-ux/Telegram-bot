@@ -42,6 +42,7 @@ takip, paylaşım hiçbir işlem yapmaz (yeni proxy/IP'ye alıştırmak için). 
 Hesabın detayındaki **🎬 Reels modu** butonu açılınca o hesap sadece **kendi takip ettiği** kişilerin
 **yeni attığı reels videolarına** yorum atar (kuyruk süresi ve saatlik limitler aynı). Kaynak profil
 postlarına ve normal postlara yorum atmaz. Kapalıyken her şey eskisi gibi çalışır.
+Reels'lere atılacak yorumlar ayrıdır: **Yorumlar → 🎬 Reels modu** sekmesine eklenir. Bu havuz boşsa reels'lere yorum atılmaz ve bot uyarır.
 
 ## Gönderi / hikaye paylaşma
 **Hesaplar → Gönderi / hikaye paylaş** bölümünden hesapları seç, fotoğraf yükle:

@@ -151,6 +151,9 @@ class DB:
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN reels_mode INTEGER DEFAULT 0")
             if "scan_own" not in cols:   # mevcut hesaplar kendi takiplerini taramaya devam eder
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN scan_own INTEGER DEFAULT 1")
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(comments)")}
+            if "pool" not in cols:   # post | reel (Reels modu hesaplarının ayrı yorumları)
+                self._conn.execute("ALTER TABLE comments ADD COLUMN pool TEXT DEFAULT 'post'")
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(posts)")}
             if "kind" not in cols:   # post | reel
                 self._conn.execute("ALTER TABLE posts ADD COLUMN kind TEXT DEFAULT 'post'")
@@ -407,20 +410,20 @@ class DB:
                 self._q("SELECT status, COUNT(*) c FROM posts WHERE found_at >= ? GROUP BY status", (cutoff,))}
 
     # ---------- yorum havuzu ----------
-    def add_comment(self, text: str):
-        self._q("INSERT INTO comments(text) VALUES (?)", (text,))
+    def add_comment(self, text: str, pool: str = "post"):
+        self._q("INSERT INTO comments(text, pool) VALUES (?,?)", (text, pool))
 
-    def comments(self):
-        return self._q("SELECT * FROM comments ORDER BY id")
+    def comments(self, pool: str = "post"):
+        return self._q("SELECT * FROM comments WHERE COALESCE(pool, 'post')=? ORDER BY id", (pool,))
 
     def remove_comment(self, cid: int) -> bool:
         existed = self._exists("comments", "id", cid)
         self._q("DELETE FROM comments WHERE id=?", (cid,))
         return existed
 
-    def clear_comments(self) -> int:
-        n = self._q("SELECT COUNT(*) c FROM comments", one=True)["c"]
-        self._q("DELETE FROM comments")
+    def clear_comments(self, pool: str = "post") -> int:
+        n = self._q("SELECT COUNT(*) c FROM comments WHERE COALESCE(pool, 'post')=?", (pool,), one=True)["c"]
+        self._q("DELETE FROM comments WHERE COALESCE(pool, 'post')=?", (pool,))
         return n
 
     # ---------- yorum kaydı ----------
