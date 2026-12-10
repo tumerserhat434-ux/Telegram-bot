@@ -122,6 +122,24 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             out["orig_volume"] = max(0, min(100, int(float(src["orig_volume"]))))
         return out
 
+    def parse_at(raw: str) -> float | None:
+        """'2026-12-10T21:47' (Türkiye saati) -> zaman damgası. Boşsa None."""
+        raw = (raw or "").strip()
+        if not raw:
+            return None
+        from datetime import datetime
+        from .utils import TZ
+        try:
+            dt = datetime.fromisoformat(raw[:16]).replace(tzinfo=TZ)
+        except ValueError:
+            raise ValueError("Tarih/saat anlaşılamadı")
+        ts = dt.timestamp()
+        if ts < time.time() - 60:
+            raise ValueError("Seçtiğin saat geçmişte kaldı")
+        if ts > time.time() + 60 * 86400:
+            raise ValueError("En fazla 60 gün sonrası seçilebilir")
+        return max(ts, time.time() + 30)
+
     def thumb_url(path):
         return f"/thumb/{Path(path).name}" if path else None
 
@@ -199,6 +217,7 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             "accounts": accounts,
             "queue": [post_json(p) for p in db.queue()],
             "posted": [post_json(p, all_metrics.get(p["id"], {})) for p in db.posted(limit=60)],
+            "stories": [story_json(st) for st in db.stories(limit=60)],
         })
 
     async def analysis(request):
@@ -322,12 +341,43 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         await engine.refresh_profile(u, quiet=True)
         return ok()
 
+    async def acc_private(request):
+        u = request.match_info["u"]
+        w = worker(u)
+        await engine.ig(f"@{u} gizli hesap yapılıyor", w.insta.set_private)
+        await engine.refresh_profile(u, quiet=True)
+        return ok()
+
+    # ---------- hikayeler ----------
+    def story_json(st):
+        try:
+            viewers = json.loads(st["viewers"] or "[]")
+        except ValueError:
+            viewers = []
+        return {"id": st["id"], "username": st["username"], "kind": st["kind"], "link": st["link"],
+                "posted_at": st["posted_at"], "views": st["views"], "likes": st["likes"], "viewers": viewers,
+                "checked_at": st["checked_at"], "final": bool(st["final"]), "thumb": thumb_url(st["thumb"])}
+
+    async def story_refresh(request):
+        sid = int(request.match_info["id"])
+        if not db.story(sid):
+            return bad("Hikaye bulunamadı")
+        await engine.refresh_story(sid)
+        return ok(story=story_json(db.story(sid)))
+
     async def acc_story(request):
         u = request.match_info["u"]
         worker(u)
-        _, path = await save_upload(request, (".jpg", ".jpeg", ".png", ".webp", ".mp4", ".mov", ".m4v"))
+        fields, path = await save_upload(request, (".jpg", ".jpeg", ".png", ".webp", ".mp4", ".mov", ".m4v"))
         if not path:
             return bad("Dosya seçilmedi")
+        link = (fields.get("link") or "").strip()
+        if link and not re.match(r"^https?://[^\s]+\.[^\s]+", link):
+            if re.match(r"^[^\s]+\.[^\s]+$", link):
+                fields["link"] = "https://" + link
+            else:
+                path.unlink(missing_ok=True)
+                return bad("Bağlantı geçersiz. Örnek: https://site.com")
         thumb = None
         try:
             if path.suffix in (".mp4", ".mov", ".m4v"):
@@ -344,13 +394,25 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         except Exception:
             path.unlink(missing_ok=True)
             raise
-        await engine.post_story(u, path, kind, thumb)
-        return ok()
+        link = (fields.get("link") or "").strip()
+        keep = media_dir / f"{uuid.uuid4().hex}.jpg"
+        try:
+            await asyncio.to_thread(_small_jpg, thumb or path, keep)
+        except Exception:  # noqa: BLE001
+            keep = None
+        sid = await engine.post_story(u, path, kind, thumb, link, keep)
+        return ok(id=sid)
 
     # ---------- videolar ----------
     async def post_add(request):
         fields, path = await save_upload(request, (".mp4", ".mov", ".m4v", ".webm", ".mkv"))
         u = clean_username(fields.get("username", ""))
+        try:
+            manual_at = parse_at(fields.get("at", ""))
+        except ValueError as e:
+            if path:
+                path.unlink(missing_ok=True)
+            return bad(str(e))
         if not path:
             return bad("Video seçilmedi")
         if not u or not db.account(u):
@@ -377,6 +439,8 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         pid = db.add_post(u, str(path), str(thumb), caption,
                           music_mode=mf.get("music_mode", db.get("default_music")), music=mf.get("music"),
                           orig_volume=mf.get("orig_volume", db.get("default_volume")), effect=eff)
+        if manual_at:
+            db.update_post(pid, planned_at=manual_at, slot_hour=-1, explore=0)
         await asyncio.to_thread(engine.plan)
         p = db.post(pid)
         return ok(id=pid, planned_at=p["planned_at"], warnings=check_reel(info))
@@ -411,6 +475,16 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             db.update_post(pid, status="queued", planned_at=None, slot_hour=None, tries=0, error=None)
         elif action == "auto":
             db.update_post(pid, slot_hour=None, planned_at=None)
+        elif action == "time":
+            if p["status"] == "posted":
+                return bad("Bu video zaten paylaşıldı")
+            try:
+                at = parse_at(str(body.get("at", "")))
+            except ValueError as e:
+                return bad(str(e))
+            if not at:
+                return bad("Tarih ve saat seç")
+            db.update_post(pid, status="queued", planned_at=at, slot_hour=-1, explore=0, tries=0)
         engine.wake()
         return ok()
 
@@ -576,6 +650,8 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         web.post("/api/accounts/{u}/avatar", acc_avatar),
         web.post("/api/accounts/{u}/pro", acc_pro),
         web.post("/api/accounts/{u}/public", acc_public),
+        web.post("/api/accounts/{u}/private", acc_private),
+        web.post("/api/stories/{id:\\d+}/refresh", story_refresh),
         web.post("/api/accounts/{u}/story", acc_story),
         web.post("/api/posts", post_add),
         web.post("/api/posts/{id:\\d+}", post_update),
@@ -591,6 +667,14 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         web.post("/api/effects/settings", fx_settings),
     ])
     return app
+
+
+def _small_jpg(src: Path, dst: Path, width: int = 360):
+    from PIL import Image
+    with Image.open(src) as im:
+        im = im.convert("RGB")
+        im.thumbnail((width, width * 2))
+        im.save(dst, "JPEG", quality=82)
 
 
 def _to_jpg(src: Path, dst: Path):

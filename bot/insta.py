@@ -8,7 +8,7 @@ from typing import Callable, Optional
 import requests
 from instagrapi import Client
 from instagrapi.extractors import extract_track
-from instagrapi.types import Track
+from instagrapi.types import StoryLink, Track
 from instagrapi.exceptions import (
     BadPassword,
     ChallengeRequired,
@@ -201,10 +201,26 @@ class Insta:
     def search_tracks(self, query: str) -> list[dict]:
         return [t.model_dump(mode="json") for t in self._call(self.cl.search_music, query)]
 
-    def upload_story(self, path: Path, kind: str, thumb: Optional[Path] = None):
+    def upload_story(self, path: Path, kind: str, thumb: Optional[Path] = None, link: str = ""):
+        """Hikaye paylaşır; link verilirse hikayeye bağlantı çıkartması eklenir."""
+        links = [StoryLink(webUri=link)] if link else []
         if kind == "video":
-            return self._call(self.cl.video_upload_to_story, Path(path), thumbnail=Path(thumb) if thumb else None)
-        return self._call(self.cl.photo_upload_to_story, Path(path))
+            return self._call(self.cl.video_upload_to_story, Path(path),
+                              thumbnail=Path(thumb) if thumb else None, links=links)
+        return self._call(self.cl.photo_upload_to_story, Path(path), links=links)
+
+    def story_views(self, story_pk: str) -> dict:
+        """Hikayeyi kaç kişi gördü, kaç kişi beğendi ve ilk görenler."""
+        import json as _json
+        from instagrapi import config as _config
+        pk = self.cl.media_pk(story_pk)
+        params = {"supported_capabilities_new": _json.dumps(_config.SUPPORTED_CAPABILITIES)}
+        res = self._call(self.cl.private_request, f"media/{pk}/list_reel_media_viewer/", params=params)
+        viewers = res.get("viewers") or []
+        names = [v.get("user", v).get("username") for v in viewers if isinstance(v, dict)]
+        likes = sum(1 for v in viewers if isinstance(v, dict) and v.get("has_liked"))
+        total = res.get("total_viewer_count") or res.get("user_count") or len(names)
+        return {"views": int(total), "likes": likes, "viewers": [n for n in names if n][:50]}
 
     # ---------- profil ----------
     def profile(self) -> dict:
@@ -237,13 +253,19 @@ class Insta:
     def change_picture(self, path: Path):
         return self._call(self.cl.account_change_picture, Path(path))
 
+    # Instagram kategori kimliği: "Dijital içerik üreticisi" (Digital creator)
+    DIGITAL_CREATOR = "2347428775505624"
+
     def make_professional(self, kind: str):
         if kind == "business":
             return self._call(self.cl.account_convert_to_business)
-        return self._call(self.cl.account_convert_to_creator)
+        return self._call(self.cl.account_convert_to_creator, category_id=self.DIGITAL_CREATOR)
 
     def set_public(self):
         return self._call(self.cl.account_set_public)
+
+    def set_private(self):
+        return self._call(self.cl.account_set_private)
 
     # ---------- istatistik ----------
     def media_stats(self, media_pk: str) -> dict:

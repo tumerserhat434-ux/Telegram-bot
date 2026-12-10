@@ -408,16 +408,66 @@ class Engine:
         fresh = [t for t in tracks[:15] if str(t["audio_cluster_id"]) not in used] or tracks[:15]
         return random.choice(fresh)
 
-    async def post_story(self, u, path: Path, kind: str, thumb: Path | None):
+    async def post_story(self, u, path: Path, kind: str, thumb: Path | None, link: str = "", keep_thumb: Path | None = None):
+        """Hikayeyi paylaşır ve izlenme takibi için kaydeder. keep_thumb: panelde gösterilecek küçük resim."""
         w = self.workers.get(u)
         if not w or not w.ready:
             raise RuntimeError("Hesap giriş yapmamış")
         try:
-            await self.ig(f"@{u} hikaye paylaşıyor", w.insta.upload_story, path, kind, thumb)
+            story = await self.ig(f"@{u} hikaye paylaşıyor", w.insta.upload_story, path, kind, thumb, link)
+        except Exception:
+            if keep_thumb:
+                Path(keep_thumb).unlink(missing_ok=True)
+            raise
         finally:
             for f in (path, thumb):
                 if f:
                     Path(f).unlink(missing_ok=True)
+        sid = self.db.add_story(u, str(getattr(story, "pk", "") or ""), kind, link or None,
+                                str(keep_thumb) if keep_thumb else None)
+        self.notify(f"📸 @{u} hikaye paylaşıldı." + (f"\n🔗 {link}" if link else "")
+                    + "\n👁 İzlenmeler panelde ve 24 saat sonra burada.")
+        return sid
+
+    async def refresh_story(self, sid) -> dict | None:
+        st = self.db.story(sid)
+        if not st or not st["media_pk"]:
+            return None
+        w = self.workers.get(st["username"])
+        if not w or not w.ready:
+            raise RuntimeError("Hesap giriş yapmamış")
+        v = await self.ig(f"@{st['username']} hikaye izlenmeleri okunuyor", w.insta.story_views, st["media_pk"])
+        final = int(time.time() - st["posted_at"] >= 24 * 3600)
+        self.db.update_story(sid, views=v["views"], likes=v["likes"], viewers=json.dumps(v["viewers"]),
+                             checked_at=time.time(), final=final)
+        return v
+
+    async def collect_story_views(self, limit=2):
+        """Son 24 saatteki hikayelerin izlenmelerini 30 dakikada bir günceller, 24. saatte özet gönderir."""
+        now, done = time.time(), 0
+        for st in self.db.stories(limit=50):
+            if st["final"] or not st["media_pk"] or now - st["posted_at"] > 30 * 3600:
+                continue
+            age = now - st["posted_at"]
+            due_final = age >= 23.5 * 3600
+            if st["checked_at"] and now - st["checked_at"] < 30 * 60 and not due_final:
+                continue
+            w = self.workers.get(st["username"])
+            if not w or not w.ready:
+                continue
+            try:
+                v = await self.refresh_story(st["id"])
+            except Exception as e:  # noqa: BLE001
+                log.info("Hikaye izlenmesi alınamadı (%s): %s", st["id"], e)
+                self.db.update_story(st["id"], checked_at=now)
+                continue
+            if due_final and v is not None:
+                self.db.update_story(st["id"], final=1)
+                self.notify(f"📸 @{st['username']} hikayesi ({fmt_time(st['posted_at'])}) 24 saatte:\n"
+                            f"👁 {v['views']} kişi gördü  ❤️ {v['likes']} beğeni")
+            done += 1
+            if done >= limit:
+                break
 
     # ---------- istatistik ----------
     async def collect_metrics(self, limit=3):
@@ -498,9 +548,12 @@ class Engine:
             return
 
         # 3) zamanı gelen paylaşım (turda bir tane)
-        if now - self.last_ig_post >= 10 * 60 or self.last_ig_post == 0:
+        if now - self.last_ig_post >= 2 * 60 or self.last_ig_post == 0:
             for p in self.db.queue():
                 if p["status"] != "queued" or not p["planned_at"] or p["planned_at"] > now:
+                    continue
+                # Elle saat verilen video tam zamanında (2 dk aralıkla) atılır; otomatikler arasında 10 dk olur
+                if p["slot_hour"] != -1 and self.last_ig_post and now - self.last_ig_post < 10 * 60:
                     continue
                 acc = self.db.account(p["username"])
                 if not acc or not acc["active"]:
@@ -511,6 +564,7 @@ class Engine:
 
         # 4) istatistik
         await self.collect_metrics()
+        await self.collect_story_views()
 
         # 5) yaklaşan videoların efektini arka planda hazırla
         if self._fx_task is None or self._fx_task.done():

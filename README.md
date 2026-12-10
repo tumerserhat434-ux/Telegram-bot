@@ -17,8 +17,13 @@ saatlerini analiz eder ve videoyu o saatte, yoğunluk başlamadan birkaç dakika
 - **@kullanıcıadı filigranı (varsayılan açık):** Videonu çalan kişi senin adını da taşımak zorunda kalır.
   "Hareketli" seçenekte yazı 4 saniyede bir yer değiştirir, tek köşe kırpılarak silinemez.
   Efekt ve filigran paylaşım saatinden önce (6 saat içinde) arka planda hazırlanır, paylaşım gecikmez.
-- **Hesap yönetimi:** profil resmi, ad, biyografi, bağlantı, hikaye paylaşma,
-  profesyonel hesaba geçiş (içerik üreticisi / işletme), gizli hesabı açma
+- **Saati kendin seç:** video eklerken ya da düzenlerken "🕐 Ben seçeyim" de, gün/saat/dakika ver,
+  bot tam o dakikada atar (Türkiye saati). Seçmezsen analiz en iyi saati bulur.
+- **Hesap yönetimi:** profil resmi, ad, biyografi, bağlantı, hikaye paylaşma (hikayeye bağlantı
+  çıkartması eklenebilir), profesyonel hesaba geçiş (dijital içerik üreticisi / işletme),
+  hesabı gizli ya da herkese açık yapma
+- **Hikaye izlenmeleri:** paylaşılan her hikayenin kaç kişi gördüğü, beğeni ve görenlerin listesi
+  panelde görünür; 30 dakikada bir güncellenir, 24. saatte Telegram'a özet gelir.
 - **Tek proxy:** bütün hesaplar için tek bir Türkiye proxy'si. Test butonu IP'yi, ülkeyi,
   hızı, IP'nin sabit olup olmadığını ve Instagram erişimini gösterir.
 - **Birden çok hesap:** hesaplar aynı anda işlem yapmaz, paylaşımlar arasında en az 25 dk olur.

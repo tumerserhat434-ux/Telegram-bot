@@ -255,6 +255,14 @@
   .best-hours { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
   .best-hours .bh { padding: 8px 12px; border-radius: 12px; background: var(--soft); font-weight: 700; }
   .best-hours .bh small { display: block; font-size: 11px; color: var(--hint); font-weight: 600; }
+  .tw .seg { margin-bottom: 8px; }
+  .tw input[type=datetime-local] { width: 100%; }
+  .stories { display: flex; flex-direction: column; }
+  .story { display: flex; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--sep); align-items: center; }
+  .story img, .story .sth { width: 46px; height: 76px; border-radius: 8px; object-fit: cover; background: var(--soft); flex: none; }
+  .story .sb { flex: 1; min-width: 0; font-size: 13px; }
+  .story .sn { display: flex; gap: 12px; font-weight: 600; font-size: 14.5px; margin: 2px 0; }
+  .story .sv { color: var(--hint); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; background: var(--soft); border-radius: 11px; }
   .seg button { padding: 7px; border-radius: 9px; font-weight: 600; font-size: 13px; color: var(--hint); }
   .seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
@@ -406,13 +414,14 @@
         <div class="counter"><span id="upCapN">0</span>/2200</div>
         <div id="upMusic"></div>
         <div id="upFx"></div>
+        <div id="upTime"></div>
         <div class="row">
           <span class="note" style="flex:1">Kapak karesi (saniye)</span>
           <input class="field" id="upCover" type="number" min="0" step="0.5" value="1" style="max-width:90px;flex:none">
         </div>
         <button class="btn block" id="upBtn" style="margin-top:2px"><svg><use href="#i-plus"/></svg>Sıraya ekle</button>
         <div class="prog" id="upProg" hidden><i></i></div>
-        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Saatini bot seçer: hesabın en iyi saatine, yoğunluk başlamadan birkaç dakika önceye koyar. İstersen "Şimdi paylaş" ile beklemeden de atabilirsin.</span></div>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Saat seçmezsen bot seçer: hesabın en iyi saatine, yoğunluk başlamadan birkaç dakika önceye koyar. "Ben seçeyim" dersen tam o gün, saat ve dakikada atar.</span></div>
       </div>
     </div>
     <div class="card">
@@ -624,6 +633,7 @@ function render() {
 
   if (!upMusic) upMusic = musicWidget($("#upMusic"), { mode: S.settings.default_music || "auto", volume: S.settings.default_volume ?? 30 });
   if (!upFx) upFx = fxWidget($("#upFx"), { effect: S.settings.default_effect || "", src: "sample" });
+  if (!upTime) upTime = timeWidget($("#upTime"), {});
   if (!FX) fxCatalog().then(() => renderWatermark()).catch(() => {});
   renderAlerts(); renderPlan(); renderDone(); renderQueue(); renderAccounts(); renderSettings(); renderWatermark();
   if (sheetFor?.type === "acc") { const a = S.accounts.find(x => x.username === sheetFor.u); if (a) updateAccSheetHead(a); }
@@ -667,7 +677,7 @@ function postCard(p, opts = {}) {
   else when = d ? (opts.actions ? fmtTs(d) : hm(d)) : "Plan bekleniyor";
   const tags = [];
   if (opts.showUser) tags.push(`<span class="tag blue">@${esc(p.username)}</span>`);
-  if (p.status === "queued" && p.pinned) tags.push(`<span class="tag wait">elle</span>`);
+  if (p.status === "queued" && p.pinned) tags.push(`<span class="tag wait">🕐 senin saatin</span>`);
   else if (p.status === "queued" && p.explore) tags.push(`<span class="tag wait">🧪 deneme saati</span>`);
   else if (p.status === "queued" && p.hour != null && p.hour >= 0) tags.push(`<span class="tag ok">en iyi saat ${pad(p.hour)}:00</span>`);
   const m = p.metrics;
@@ -821,6 +831,7 @@ $("#upBtn").onclick = async () => {
   fd.append("music_mode", mp.music_mode); fd.append("orig_volume", mp.orig_volume);
   if (mp.music) fd.append("music", JSON.stringify(mp.music));
   fd.append("effect", upFx?.effect || "");
+  if (upTime?.manual) { if (!upTime.at) return toast("Tarih ve saat seç", "err"); fd.append("at", upTime.at); }
   fd.append("file", f);
   const btn = $("#upBtn"), prog = $("#upProg");
   btn.disabled = true; prog.hidden = false;
@@ -831,7 +842,7 @@ $("#upBtn").onclick = async () => {
     });
     toast(`Sıraya eklendi · ${fmtTs(r.planned_at)}`);
     if (r.warnings?.length) setTimeout(() => toast("⚠️ " + r.warnings.join(", "), "err"), 2900);
-    $("#upFile").value = ""; $("#upFile").onchange(); $("#upCap").value = ""; $("#upCapN").textContent = "0";
+    $("#upFile").value = ""; $("#upFile").onchange(); upTime.manual = false; upTime.at = ""; upTime = timeWidget($("#upTime"), {}); $("#upCap").value = ""; $("#upCapN").textContent = "0";
     await load();
   } catch (e) { toast(e.message, "err"); }
   finally { btn.disabled = false; btn.innerHTML = `<svg><use href="#i-plus"/></svg>Sıraya ekle`; prog.hidden = true; prog.firstElementChild.style.width = 0; }
@@ -891,19 +902,27 @@ function openPostSheet(id) {
       <textarea class="field" id="edCap" maxlength="2200" style="min-height:160px">${esc(p.caption)}</textarea>
       <div id="edMusic"></div>
       <div id="edFx"></div>
+      <div id="edTime"></div>
       <button class="btn block" id="edSave">Kaydet</button>
       <button class="btn ghost block" style="margin-top:0" id="edClose">Vazgeç</button>
     </div></div>`, { type: "post", id });
   const ms = musicWidget($("#edMusic"), { mode: p.music_mode || "none", volume: p.orig_volume ?? 30,
     short: p.music_mode === "track" ? p.music : null, track: null });
   const fs = fxWidget($("#edFx"), { effect: p.effect || "", src: fxSrc(p.thumb) });
+  const ts = timeWidget($("#edTime"), { manual: p.pinned, at: p.pinned ? p.planned_at : null });
   $("#edClose").onclick = closeSheet;
   $("#edSave").onclick = e => {
     const body = { caption: $("#edCap").value, effect: fs.effect || "" };
     // Şarkı değişmediyse müzik alanlarını yine gönder ama eski şarkıyı koru
     if (ms.mode === "track" && !ms.track) { if (!p.music) return toast("Şarkı seç", "err"); body.orig_volume = ms.volume; }
     else Object.assign(body, musicPayload(ms));
-    act(e.currentTarget, async () => { await post(`/api/posts/${id}`, body); closeSheet(); }, "Kaydedildi");
+    if (ts.manual && !ts.at) return toast("Tarih ve saat seç", "err");
+    act(e.currentTarget, async () => {
+      await post(`/api/posts/${id}`, body);
+      if (ts.manual) await post(`/api/posts/${id}`, { action: "time", at: ts.at });
+      else if (p.pinned) await post(`/api/posts/${id}`, { action: "auto" });
+      closeSheet();
+    }, "Kaydedildi");
   };
 }
 
@@ -928,19 +947,23 @@ function openAccSheet(u) {
     <div class="card"><div class="card-h">Profil resmi & hikaye</div><div class="pad form-grid">
       <label class="btn ghost" style="position:relative"><svg><use href="#i-image"/></svg>Profil resmi değiştir
         <input type="file" id="pfPic" accept="image/*" style="position:absolute;inset:0;opacity:0"></label>
+      <input class="field" id="pfStoryLink" placeholder="Hikayeye bağlantı (isteğe bağlı, https://…)" autocapitalize="off" inputmode="url">
       <label class="btn ghost" style="position:relative"><svg><use href="#i-story"/></svg>Hikaye paylaş (foto / video)
         <input type="file" id="pfStory" accept="image/*,video/*" style="position:absolute;inset:0;opacity:0"></label>
-      <div class="note">Hikaye seçtiğin anda hemen paylaşılır.</div>
+      <div class="note">Önce bağlantıyı yaz (istersen), sonra dosyayı seç: hikaye hemen paylaşılır, bağlantı çıkartması eklenir.</div>
     </div></div>
+
+    <div class="card"><div class="card-h"><span>Hikayeler · kaç kişi gördü</span></div><div class="stories" id="ashStories"></div></div>
 
     <div class="card"><div class="card-h">Hesap türü</div><div class="pad form-grid">
       <div class="note" id="ashType"></div>
       <div class="grid2">
-        <button class="btn ghost sm" id="proCreator"><svg><use href="#i-star"/></svg>İçerik üreticisi</button>
+        <button class="btn ghost sm" id="proCreator"><svg><use href="#i-star"/></svg>Dijital içerik üreticisi</button>
         <button class="btn ghost sm" id="proBusiness"><svg><use href="#i-brief"/></svg>İşletme</button>
       </div>
       <button class="btn ghost sm" id="setPublic" hidden><svg><use href="#i-globe"/></svg>Hesabı herkese açık yap</button>
-      <div class="note">Reels için <b>İçerik üreticisi</b> önerilir. Profesyonel hesapta kaydetme, paylaşım ve erişim verileri de gelir, analiz daha isabetli olur.</div>
+      <button class="btn ghost sm" id="setPrivate" hidden>🔒 Hesabı gizli yap</button>
+      <div class="note">Gizli hesap keşfete düşmez; profesyonel hesap gizli yapılamaz. Reels için <b>Dijital içerik üreticisi</b> önerilir. Profesyonel hesapta kaydetme, paylaşım ve erişim verileri de gelir, analiz daha isabetli olur.</div>
     </div></div>
 
     <div class="card"><div class="card-h">Bot ayarları</div>
@@ -974,19 +997,30 @@ function openAccSheet(u) {
   $("#pfStory").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     if (!await confirmBox("Hikaye şimdi paylaşılsın mı?")) { e.target.value = ""; return; }
-    const fd = new FormData(); fd.append("file", f);
+    const fd = new FormData(); fd.append("file", f); fd.append("link", $("#pfStoryLink").value.trim());
     toast("Hikaye yükleniyor…");
-    try { await upload(`${A}/story`, fd, x => x >= 1 && toast("Instagram'a gönderiliyor…")); toast("Hikaye paylaşıldı"); }
+    try {
+      await upload(`${A}/story`, fd, x => x >= 1 && toast("Instagram'a gönderiliyor…"));
+      toast("Hikaye paylaşıldı"); $("#pfStoryLink").value = ""; await load();
+    }
     catch (err) { toast(err.message, "err"); }
     e.target.value = "";
   };
   const pro = kind => async e => {
-    if (!await confirmBox(kind === "creator" ? "İçerik üreticisi hesabına geçilsin mi?" : "İşletme hesabına geçilsin mi?")) return;
+    if (!await confirmBox(kind === "creator" ? "Dijital içerik üreticisi hesabına geçilsin mi?" : "İşletme hesabına geçilsin mi?")) return;
     act(e.currentTarget, () => post(`${A}/pro`, { kind }), "Hesap türü değişti").then(() => updateAccSheetHead(S.accounts.find(x => x.username === u)));
   };
   $("#proCreator").onclick = pro("creator");
   $("#proBusiness").onclick = pro("business");
-  $("#setPublic").onclick = e => act(e.currentTarget, () => post(`${A}/public`), "Hesap herkese açık");
+  $("#setPublic").onclick = e => act(e.currentTarget, () => post(`${A}/public`), "Hesap herkese açık").then(() => updateAccSheetHead(S.accounts.find(x => x.username === u)));
+  $("#setPrivate").onclick = async e => {
+    if (!await confirmBox("Hesap gizli yapılsın mı? Gizli hesabın videoları keşfete düşmez.")) return;
+    act(e.currentTarget, () => post(`${A}/private`), "Hesap gizli").then(() => updateAccSheetHead(S.accounts.find(x => x.username === u)));
+  };
+  $("#ashStories").onclick = e => {
+    const b = e.target.closest("[data-srefresh]"); if (!b) return;
+    act(b, async () => { await post(`/api/stories/${b.dataset.srefresh}/refresh`); await load(); }, "Güncellendi");
+  };
   $("#accActive").onclick = e => { const on = !e.currentTarget.classList.contains("on"); e.currentTarget.classList.toggle("on", on);
     act(null, () => post(A, { active: on }), on ? "Otomatik paylaşım açık" : "Bu hesap için kapatıldı"); };
   $("#accStartSave").onclick = e => act(e.currentTarget, () => post(A, { start_hours: +$("#accStart").value || 0 }), "Ayarlandı");
@@ -1010,6 +1044,25 @@ function updateAccSheetHead(a) {
   const type = i.account_type === 3 ? "İçerik üreticisi ✓" : i.account_type === 2 ? "İşletme ✓" : i.account_type === 1 ? "Kişisel hesap" : "bilinmiyor";
   $("#ashType").innerHTML = `Şu an: <b>${type}</b>${i.is_private ? " · <b>gizli hesap</b> (keşfete düşmez!)" : ""}`;
   $("#setPublic").hidden = !i.is_private;
+  $("#setPrivate").hidden = !!i.is_private || i.account_type === 2 || i.account_type === 3;
+  renderAccStories(a.username);
+}
+
+function renderAccStories(u) {
+  const box = $("#ashStories"); if (!box) return;
+  const list = (S.stories || []).filter(x => x.username === u);
+  const html = list.length ? list.map(st => {
+    const age = (Date.now() / 1000 - st.posted_at) / 3600;
+    const live = age < 24 ? `<span class="tag ok">yayında · ${Math.max(0, Math.floor(24 - age))} sa kaldı</span>` : `<span class="tag off">bitti</span>`;
+    const views = st.views != null ? n(st.views) : "–", likes = st.likes != null ? n(st.likes) : "–";
+    const who = st.viewers?.length ? st.viewers.slice(0, 12).map(v => "@" + esc(v)).join(", ") + (st.views > 12 ? "…" : "") : (st.checked_at ? "Henüz gören yok" : "İlk sayım birkaç dakika içinde");
+    return `<div class="story">${st.thumb ? `<img src="${st.thumb}" loading="lazy">` : `<div class="sth"></div>`}
+      <div class="sb"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="note">${fmtTs(st.posted_at)}</span>${live}</div>
+        <div class="sn"><span>👁 ${views}</span><span>❤️ ${likes}</span>${st.link ? `<span title="${esc(st.link)}">🔗</span>` : ""}</div>
+        <div class="sv">${who}</div></div>
+      ${st.final ? "" : `<button class="iconbtn" data-srefresh="${st.id}"><svg><use href="#i-refresh"/></svg></button>`}</div>`;
+  }).join("") : `<div class="pad note">Henüz hikaye yok. Paylaştığın hikayeleri kaç kişinin gördüğü burada görünür (30 dakikada bir güncellenir).</div>`;
+  if (box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; }
 }
 
 // ---------- analiz ----------
@@ -1161,6 +1214,33 @@ async function openFxPicker(st, after) {
   sh.querySelectorAll("[data-fx]").forEach(b => b.onclick = () => { st.effect = b.dataset.fx; haptic(); close(); });
 }
 let upFx = null;
+let upTime = null;
+// İstanbul saatine göre "YYYY-MM-DDTHH:MM"
+function istInput(ts) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(ts * 1000)).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+function timeWidget(el, o) {
+  const st = { manual: !!o.manual, at: o.at ? istInput(o.at) : "" };
+  const draw = () => {
+    el.innerHTML = `<div class="tw"><div class="note" style="margin-bottom:6px">Ne zaman paylaşılsın?</div>
+      <div class="seg"><button type="button" data-m="0" class="${st.manual ? "" : "on"}">🤖 Bot seçsin</button>
+      <button type="button" data-m="1" class="${st.manual ? "on" : ""}">🕐 Ben seçeyim</button></div>
+      ${st.manual ? `<input class="field" type="datetime-local" value="${st.at}" min="${istInput(Date.now() / 1000)}">
+        <div class="note" style="margin-top:6px">Türkiye saati. Bot tam bu dakikada paylaşır.</div>`
+        : `<div class="note">Analiz en iyi saati ve dakikayı bulur.</div>`}</div>`;
+    el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
+      st.manual = b.dataset.m === "1";
+      if (st.manual && !st.at) st.at = istInput(Date.now() / 1000 + 3600);
+      draw();
+    });
+    const inp = el.querySelector("input");
+    if (inp) inp.oninput = () => st.at = inp.value;
+  };
+  draw();
+  return st;
+}
 function renderWatermark() {
   const s = S.settings, u = S.accounts[0]?.username || "kullanici";
   const html = `<div class="set"><div class="set-h"><div><b>@kullanıcıadı filigranı</b><div class="desc">Videonu çalanlar senin adını da taşır</div></div>

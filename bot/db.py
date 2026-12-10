@@ -79,6 +79,20 @@ class DB:
                     PRIMARY KEY (post_id, checkpoint)
                 );
                 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+                CREATE TABLE IF NOT EXISTS stories (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username   TEXT NOT NULL,
+                    media_pk   TEXT,
+                    kind       TEXT,          -- photo | video
+                    link       TEXT,
+                    thumb      TEXT,
+                    posted_at  REAL,
+                    views      INTEGER,
+                    likes      INTEGER,
+                    viewers    TEXT,          -- ilk görenlerin kullanıcı adları (JSON)
+                    checked_at REAL,
+                    final      INTEGER DEFAULT 0  -- 24 saat doldu, son sayı alındı
+                );
                 """
             )
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(posts)")}
@@ -134,6 +148,7 @@ class DB:
         return self._x(f"UPDATE accounts SET {cols} WHERE username=?", (*fields.values(), u)) > 0
 
     def remove_account(self, u) -> bool:
+        self._x("DELETE FROM stories WHERE username=?", (u,))
         self._x("DELETE FROM metrics WHERE post_id IN (SELECT id FROM posts WHERE username=?)", (u,))
         self._x("DELETE FROM posts WHERE username=?", (u,))
         return self._x("DELETE FROM accounts WHERE username=?", (u,)) > 0
@@ -209,6 +224,23 @@ class DB:
 
     def metrics(self, pid):
         return {r["checkpoint"]: dict(r) for r in self._q("SELECT * FROM metrics WHERE post_id=?", (pid,))}
+
+    # ---------- hikayeler ----------
+    def add_story(self, u, media_pk, kind, link, thumb) -> int:
+        return self._x("INSERT INTO stories(username,media_pk,kind,link,thumb,posted_at) VALUES(?,?,?,?,?,?)",
+                       (u, media_pk, kind, link, thumb, time.time()))
+
+    def story(self, sid):
+        return self._q("SELECT * FROM stories WHERE id=?", (sid,), one=True)
+
+    def stories(self, u=None, limit=30):
+        if u:
+            return self._q("SELECT * FROM stories WHERE username=? ORDER BY posted_at DESC LIMIT ?", (u, limit))
+        return self._q("SELECT * FROM stories ORDER BY posted_at DESC LIMIT ?", (limit,))
+
+    def update_story(self, sid, **fields):
+        cols = ", ".join(f"{k}=?" for k in fields)
+        return self._x(f"UPDATE stories SET {cols} WHERE id=?", (*fields.values(), sid)) > 0
 
     def all_metrics(self):
         out: dict[int, dict] = {}
