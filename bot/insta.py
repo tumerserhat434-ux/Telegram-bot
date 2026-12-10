@@ -254,9 +254,11 @@ class Insta:
     def search_tracks(self, query: str) -> list[dict]:
         return [t.model_dump(mode="json") for t in self._call(self.cl.search_music, query)]
 
-    def upload_story(self, path: Path, kind: str, thumb: Optional[Path] = None, link: str = "", link_y: float = 0.78):
-        """Hikaye paylaşır; link verilirse hikayeye bağlantı çıkartması eklenir (link_y: dikey konum 0-1)."""
-        links = [StoryLink(webUri=link, x=0.5, y=link_y)] if link else []
+    def upload_story(self, path: Path, kind: str, thumb: Optional[Path] = None, link: str = "", link_y: float = 0.78,
+                     link_box: tuple = (0.5, 0.06)):
+        """Hikaye paylaşır. Bağlantı çıkartmasının görüntüsü görsele basılmış olur (uygulama da böyle yapar);
+        burada sadece aynı yere tıklanabilir alan eklenir. link_y: dikey merkez, link_box: (genişlik, yükseklik) oranı."""
+        links = [StoryLink(webUri=link, x=0.5, y=link_y, width=link_box[0], height=link_box[1])] if link else []
         if kind == "video":
             return self._call(self.cl.video_upload_to_story, Path(path),
                               thumbnail=Path(thumb) if thumb else None, links=links)

@@ -438,13 +438,13 @@ class Engine:
         self.wake()
 
     async def post_story(self, u, path: Path, kind: str, thumb: Path | None, link: str = "", keep_thumb: Path | None = None,
-                         link_y: float = 0.78):
+                         link_y: float = 0.78, link_box: tuple = (0.5, 0.06)):
         """Hikayeyi paylaşır ve izlenme takibi için kaydeder. keep_thumb: panelde gösterilecek küçük resim."""
         w = self.workers.get(u)
         if not w or not w.ready:
             raise RuntimeError("Hesap giriş yapmamış")
         try:
-            story = await self.ig(f"@{u} hikaye paylaşıyor", w.insta.upload_story, path, kind, thumb, link, link_y)
+            story = await self.ig(f"@{u} hikaye paylaşıyor", w.insta.upload_story, path, kind, thumb, link, link_y, link_box)
         except Exception:
             if keep_thumb:
                 Path(keep_thumb).unlink(missing_ok=True)

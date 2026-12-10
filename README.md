@@ -26,7 +26,8 @@ saatlerini analiz eder ve videoyu o saatte, yoğunluk başlamadan birkaç dakika
   ortadan kırpılır) ya da videodan istediğin saniyedeki kareyi seç.
 - **Kullanıcı adı değiştirme:** hesap menüsünden; bottaki sıra, istatistik ve hikayeler yeni ada taşınır.
 - **Hikaye editörü:** dosyayı seçince 9:16 önizleme açılır; yazı (üst / orta / alt, 3 stil) ve bağlantı
-  çıkartması (üst / orta / alt) eklenir, "Paylaş"a basınca hemen paylaşılır. (Emoji yazıya basılamaz.)
+  butonu (üst / orta / alt, istersen kendi yazınla) eklenir, "Paylaş"a basınca hemen paylaşılır.
+  Buton görsele basılır, Instagram aynı yere tıklanabilir bağlantıyı koyar. (Emoji yazıya basılamaz.)
 - **Hikaye izlenmeleri:** paylaşılan her hikayenin kaç kişi gördüğü, beğeni ve görenlerin listesi
   panelde görünür; 30 dakikada bir güncellenir, 24. saatte Telegram'a özet gelir.
 - **Tek proxy:** bütün hesaplar için tek bir Türkiye proxy'si. Test butonu IP'yi, ülkeyi,

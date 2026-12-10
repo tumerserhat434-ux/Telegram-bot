@@ -85,18 +85,78 @@ def _frame(img: Image.Image) -> Image.Image:
     return bg
 
 
-def compose_photo(src: Path, out: Path, text: str = "", pos: str = "bottom", style: str = "dark") -> Path:
+def link_label(url: str, custom: str = "") -> str:
+    """Çıkartmada yazacak metin: istenen yazı ya da https:// ve www. olmadan bağlantı (büyük harf)."""
+    import re
+    t = strip_emoji(custom or "") or re.sub(r"^(https?://)?(www\.)?", "", url or "").rstrip("/")
+    t = t.upper() if not custom else t
+    return t if len(t) <= 26 else t[:25] + "…"
+
+
+def _link_icon(size: int, color) -> Image.Image:
+    """Zincir bağlantı simgesi (iki yuvarlak halka, 45°)."""
+    big = size * 4
+    im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    w = int(big * 0.13)
+    d.rounded_rectangle((big * 0.04, big * 0.33, big * 0.58, big * 0.67), radius=int(big * 0.17), outline=color, width=w)
+    d.rounded_rectangle((big * 0.42, big * 0.33, big * 0.96, big * 0.67), radius=int(big * 0.17), outline=color, width=w)
+    return im.rotate(45, resample=Image.BICUBIC).resize((size, size), Image.LANCZOS)
+
+
+def link_sticker(label: str) -> Image.Image:
+    """Instagram'ın bağlantı çıkartmasına benzeyen beyaz kutu (uygulama da çıkartmayı görsele basar)."""
+    blue = (56, 120, 238, 255)
+    font = ImageFont.truetype(_font(), 40)
+    tmp = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    tw = int(tmp.textlength(label, font=font))
+    icon = 46
+    pad, gap, h = 34, 16, 104
+    w = min(int(W * 0.86), pad + icon + gap + tw + pad)
+    im = Image.new("RGBA", (w + 16, h + 16), (0, 0, 0, 0))
+    sh = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((8, 12, w + 8, h + 12), radius=26, fill=(0, 0, 0, 70))
+    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(6)))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((8, 8, w + 8, h + 8), radius=26, fill=(255, 255, 255, 255))
+    im.alpha_composite(_link_icon(icon, blue), (8 + pad, 8 + (h - icon) // 2))
+    tx = 8 + pad + icon + gap
+    while tw > w - (tx - 8) - pad and len(label) > 4:
+        label = label[:-2] + "…"
+        tw = int(d.textlength(label, font=font))
+    bbox = d.textbbox((0, 0), label, font=font)
+    d.text((tx, 8 + (h - (bbox[3] + bbox[1])) // 2), label, font=font, fill=blue)
+    return im
+
+
+def overlay_layer(text="", pos="bottom", style="dark", label="", ly=0.78):
+    """Yazı + bağlantı çıkartması katmanı. Dönüş: (katman, çıkartmanın genişlik/yükseklik oranı)."""
+    layer = text_layer(text, pos, style)
+    box = (0.5, 0.06)
+    if label:
+        st = link_sticker(label)
+        cx, cy = W // 2, int(H * ly)
+        layer.alpha_composite(st, (cx - st.width // 2, cy - st.height // 2))
+        box = ((st.width - 16) / W, (st.height - 16) / H)
+    return layer, box
+
+
+def compose_photo(src: Path, out: Path, text: str = "", pos: str = "bottom", style: str = "dark",
+                  label: str = "", ly: float = 0.78):
     with Image.open(src) as im:
         canvas = _frame(im).convert("RGBA")
-    canvas.alpha_composite(text_layer(text, pos, style))
+    layer, box = overlay_layer(text, pos, style, label, ly)
+    canvas.alpha_composite(layer)
     canvas.convert("RGB").save(out, "JPEG", quality=93)
-    return out
+    return box
 
 
-def compose_video(src: Path, out: Path, text: str, pos: str = "bottom", style: str = "dark") -> Path:
-    """Videoyu 9:16 çerçeveye koyar ve yazıyı üstüne basar (en fazla 60 sn)."""
+def compose_video(src: Path, out: Path, text: str, pos: str = "bottom", style: str = "dark",
+                  label: str = "", ly: float = 0.78):
+    """Videoyu 9:16 çerçeveye koyar, yazıyı ve bağlantı çıkartmasını basar (en fazla 60 sn)."""
     overlay = out.with_suffix(".txt.png")
-    text_layer(text, pos, style).save(overlay)
+    layer, box = overlay_layer(text, pos, style, label, ly)
+    layer.save(overlay)
     vf = (f"[0:v]split[a][b];[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:2,"
           f"eq=brightness=-0.12[bg];[b]scale={W}:{H}:force_original_aspect_ratio=decrease[fg];"
           f"[bg][fg]overlay=(W-w)/2:(H-h)/2[v];[v][1:v]overlay=0:0,format=yuv420p[out]")
@@ -109,7 +169,7 @@ def compose_video(src: Path, out: Path, text: str, pos: str = "bottom", style: s
         )
     finally:
         overlay.unlink(missing_ok=True)
-    return out
+    return box
 
 
 def make_cover(src: Path, out: Path, ratio: float = 9 / 16) -> Path:

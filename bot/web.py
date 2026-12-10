@@ -416,33 +416,35 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         tstyle = fields.get("text_style") if fields.get("text_style") in story_mod.STYLES else "dark"
         lpos = fields.get("link_pos") if fields.get("link_pos") in story_mod.LINK_Y else "bottom"
         ly = story_mod.link_y(lpos, tpos, bool(text))
+        link = (fields.get("link") or "").strip()
+        label = story_mod.link_label(link, (fields.get("link_text") or "").strip()[:40]) if link else ""
+        box = (0.5, 0.06)
         thumb = None
         try:
             if path.suffix in (".mp4", ".mov", ".m4v"):
                 path = await asyncio.to_thread(ensure_mp4, path)
-                if text:
+                if text or label:
                     out = path.with_name(path.stem + ".story.mp4")
-                    await asyncio.to_thread(story_mod.compose_video, path, out, text, tpos, tstyle)
+                    box = await asyncio.to_thread(story_mod.compose_video, path, out, text, tpos, tstyle, label, ly)
                     path.unlink(missing_ok=True)
                     path = out
                 thumb = await asyncio.to_thread(make_thumb, path, 0.5)
                 kind = "video"
             else:
                 out = path.with_name(path.stem + ".story.jpg")
-                await asyncio.to_thread(story_mod.compose_photo, path, out, text, tpos, tstyle)
+                box = await asyncio.to_thread(story_mod.compose_photo, path, out, text, tpos, tstyle, label, ly)
                 path.unlink(missing_ok=True)
                 path = out
                 kind = "photo"
         except Exception:
             path.unlink(missing_ok=True)
             raise
-        link = (fields.get("link") or "").strip()
         keep = media_dir / f"{uuid.uuid4().hex}.jpg"
         try:
             await asyncio.to_thread(_small_jpg, thumb or path, keep)
         except Exception:  # noqa: BLE001
             keep = None
-        sid = await engine.post_story(u, path, kind, thumb, link, keep, link_y=ly)
+        sid = await engine.post_story(u, path, kind, thumb, link, keep, link_y=ly, link_box=box)
         return ok(id=sid)
 
     # ---------- videolar ----------

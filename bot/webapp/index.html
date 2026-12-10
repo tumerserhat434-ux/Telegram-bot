@@ -274,7 +274,7 @@
   .sfr .stx.light span { background: rgba(255,255,255,.92); color: #111; }
   .sfr .stx.plain span { color: #fff; text-shadow: 0.05em 0.05em 0.04em rgba(0,0,0,.6); }
   .sfr .slk { position: absolute; left: 50%; transform: translate(-50%, -50%); background: #fff; color: #2f6fed; font-weight: 700;
-    font-size: 5.2cqw; padding: 2.6cqw 4.5cqw; border-radius: 3cqw; white-space: nowrap; max-width: 80%; overflow: hidden; text-overflow: ellipsis;
+    font-size: 3.7cqw; padding: 0 3.15cqw; height: 9.6cqw; line-height: 9.6cqw; border-radius: 2.4cqw; white-space: nowrap; max-width: 80%; overflow: hidden; text-overflow: ellipsis;
     box-shadow: 0 1px 6px rgba(0,0,0,.25); font-family: -apple-system, sans-serif; }
   .tw input[type=datetime-local] { width: 100%; }
   .stories { display: flex; flex-direction: column; }
@@ -1149,7 +1149,7 @@ function storyLinkY(lp, tp, hasText) {
 }
 function openStoryEditor(u, file) {
   const url = URL.createObjectURL(file), isVid = file.type.startsWith("video");
-  const st = { text: "", tpos: "bottom", style: "dark", link: "", lpos: "bottom" };
+  const st = { text: "", tpos: "bottom", style: "dark", link: "", ltext: "", lpos: "bottom" };
   const media = cls => isVid ? `<video class="${cls}" src="${url}" muted autoplay loop playsinline></video>` : `<img class="${cls}" src="${url}">`;
   const seg = (key, opts) => `<div class="seg seg3" data-k="${key}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${st[key] === v ? "on" : ""}">${l}</button>`).join("")}</div>`;
   const POS = [["top", "⬆️ Üst"], ["middle", "↕️ Orta"], ["bottom", "⬇️ Alt"]];
@@ -1165,6 +1165,7 @@ function openStoryEditor(u, file) {
     </div></div>
     <div class="card"><div class="pad form-grid">
       <input class="field" id="stLink" placeholder="Bağlantı (isteğe bağlı, https://…)" autocapitalize="off" inputmode="url">
+      <input class="field" id="stLinkText" maxlength="40" placeholder="Butonda yazacak yazı (isteğe bağlı, ör. Telegram'a katıl)">
       <div class="note" style="margin-bottom:-4px">Bağlantının yeri</div>${seg("lpos", POS)}
     </div></div>
     <button class="btn block" id="stGo"><svg><use href="#i-story"/></svg>Paylaş</button>
@@ -1186,7 +1187,9 @@ function openStoryEditor(u, file) {
     }
     slk.hidden = !st.link;
     if (st.link) {
-      slk.textContent = "🔗 " + st.link.replace(/^https?:\/\//, "").replace(/\/.*$/, "").toUpperCase();
+      let lab = st.ltext || st.link.replace(/^(https?:\/\/)?(www\.)?/, "").replace(/\/$/, "").toUpperCase();
+      if (lab.length > 26) lab = lab.slice(0, 25) + "…";
+      slk.innerHTML = `<svg viewBox="0 0 24 24" style="width:1.15em;height:1.15em;vertical-align:-0.2em;margin-right:.35em" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 4.4"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07l1.32-1.3"/></svg>${esc(lab)}`;
       slk.style.top = (storyLinkY(st.lpos, st.tpos, !!t) * 100) + "%";
     }
   };
@@ -1196,11 +1199,12 @@ function openStoryEditor(u, file) {
   });
   q("#stText").oninput = e => { st.text = e.target.value; draw(); };
   q("#stLink").oninput = e => { st.link = e.target.value.trim(); draw(); };
+  q("#stLinkText").oninput = e => { st.ltext = e.target.value.trim(); draw(); };
   q("#stGo").onclick = async e => {
     const btn = e.currentTarget; btn.disabled = true;
     const fd = new FormData();
     fd.append("file", file); fd.append("text", st.text.trim()); fd.append("text_pos", st.tpos); fd.append("text_style", st.style);
-    fd.append("link", st.link); fd.append("link_pos", st.lpos);
+    fd.append("link", st.link); fd.append("link_text", st.ltext); fd.append("link_pos", st.lpos);
     try {
       await upload(`/api/accounts/${u}/story`, fd, x => btn.innerHTML = x < 1 ? `Yükleniyor %${(x * 100).toFixed(0)}` : "Instagram'a gönderiliyor…");
       toast("Hikaye paylaşıldı ✅"); close(); await load();
