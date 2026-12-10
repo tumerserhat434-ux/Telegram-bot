@@ -516,6 +516,17 @@ class Insta:
         return {"likes": _first_int(item, ("like_count",)), "comments": _first_int(item, ("comment_count",)),
                 "views": _first_int(item, ("view_count", "play_count", "ig_play_count"))}
 
+    def add_to_highlight(self, story_pk: str, title: str) -> str:
+        """Hikayeyi bu adlı öne çıkana ekler; yoksa yeni öne çıkan oluşturur. 'added' | 'created' döner."""
+        media_id = f"{story_pk}_{self.cl.user_id}"
+        want = title.strip().casefold()
+        for h in self._call(self.cl.user_highlights_v1, str(self.cl.user_id)):
+            if (h.title or "").strip().casefold() == want:
+                self._call(self.cl.highlight_add_stories, str(h.pk).replace("highlight:", ""), [media_id])
+                return "added"
+        self._call(self.cl.highlight_create, title.strip(), [media_id])
+        return "created"
+
     def delete_story(self, story_pk: str) -> bool:
         return bool(self._call(self.cl.story_delete, str(story_pk)))
 

@@ -129,6 +129,12 @@ class DB:
                     created_at  INTEGER,
                     done_at     INTEGER
                 );
+                CREATE TABLE IF NOT EXISTS share_clicks (
+                    share_id  INTEGER NOT NULL,
+                    visitor   TEXT,
+                    at        INTEGER
+                );
+                CREATE INDEX IF NOT EXISTS share_clicks_id ON share_clicks(share_id);
                 CREATE TABLE IF NOT EXISTS settings (
                     key   TEXT PRIMARY KEY,
                     value TEXT
@@ -154,7 +160,9 @@ class DB:
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(shares)")}
             for col, typ in (("media_pk", "TEXT DEFAULT ''"), ("text_size", "TEXT DEFAULT 'm'"),
                              ("text_pos", "TEXT DEFAULT 'top'"), ("link_pos", "TEXT DEFAULT 'bottom'"), ("stats", "TEXT DEFAULT ''"),
-                             ("stats_at", "INTEGER DEFAULT 0")):
+                             ("stats_at", "INTEGER DEFAULT 0"),
+                             ("token", "TEXT DEFAULT ''"),        # bot sayımlı kısa bağlantının anahtarı
+                             ("highlight", "TEXT DEFAULT ''")):    # eklendiği öne çıkanın adı
                 if col not in cols:
                     self._conn.execute(f"ALTER TABLE shares ADD COLUMN {col} {typ}")
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(targets)")}
@@ -227,10 +235,29 @@ class DB:
 
     # ---------- paylaşımlar ----------
     def share_add(self, username, kind, photo, caption="", text="", link="", text_size="m",
-                  text_pos="top", link_pos="bottom"):
+                  text_pos="top", link_pos="bottom", token=""):
         self._q("INSERT INTO shares(username, kind, photo, caption, text, link, text_size, text_pos, link_pos, "
-                "created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                (username, kind, photo, caption, text, link, text_size, text_pos, link_pos, int(time.time())))
+                "created_at, token) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (username, kind, photo, caption, text, link, text_size, text_pos, link_pos, int(time.time()), token))
+
+    def share_by_token(self, token: str):
+        return self._q("SELECT * FROM shares WHERE token=? AND token!=''", (token,), one=True)
+
+    def share_update(self, share_id, **fields):
+        cols = ", ".join(f"{k}=?" for k in fields)
+        self._q(f"UPDATE shares SET {cols} WHERE id=?", (*fields.values(), share_id))
+
+    def click_add(self, share_id: int, visitor: str):
+        self._q("INSERT INTO share_clicks(share_id, visitor, at) VALUES (?,?,?)", (share_id, visitor, int(time.time())))
+
+    def click_counts(self) -> dict[int, tuple[int, int]]:
+        """share_id -> (toplam tıklama, farklı kişi)"""
+        return {r["share_id"]: (r["c"], r["u"]) for r in self._q(
+            "SELECT share_id, COUNT(*) c, COUNT(DISTINCT visitor) u FROM share_clicks GROUP BY share_id")}
+
+    def highlight_names(self) -> list[str]:
+        return [r["highlight"] for r in self._q(
+            "SELECT highlight, MAX(id) m FROM shares WHERE highlight!='' GROUP BY highlight ORDER BY m DESC LIMIT 12")]
 
     def shares_for_stats(self, story_age: int, post_age: int):
         now = int(time.time())
@@ -261,6 +288,7 @@ class DB:
                                (row["photo"], share_id), one=True):
             Path(row["photo"]).unlink(missing_ok=True)
         self._q("DELETE FROM shares WHERE id=?", (share_id,))
+        self._q("DELETE FROM share_clicks WHERE share_id=?", (share_id,))
         return existed
 
     # ---------- kaynak profiller ----------

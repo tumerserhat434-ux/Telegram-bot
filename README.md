@@ -49,6 +49,9 @@ postlarına ve normal postlara yorum atmaz. Kapalıyken her şey eskisi gibi ça
 - **Gönderi**: açıklamalı fotoğraf gönderisi.
 - Birden çok hesapta paylaşımlar birkaç dakika arayla yapılır, her hesabın fotoğrafı çok az farklılaştırılır.
 - Hesap hazırlarken gizlilik için **Gizli / Herkese açık / Değiştirme** seçilebilir.
+- **Tıklamaları bot saysın** açıkken hikayeye sunucunun kısa adresi (`.../l/xxxx`) konur; tıklayan kişi hemen
+  gerçek linke yönlenir, tıklama sayısı ve kaç farklı kişi tıkladığı panelde görünür (Instagram'ın link kontrol botları sayılmaz).
+- Paylaşılan hikayeye basıp bir ad yazınca hikaye o adlı **öne çıkana** eklenir; o adda öne çıkan yoksa yenisi açılır.
 
 ## Kurulum (VPS — Ubuntu 22.04 / 24.04)
 

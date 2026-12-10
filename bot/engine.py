@@ -13,6 +13,7 @@ Mantık:
 import asyncio
 import json
 import logging
+import os
 import random
 import time
 from pathlib import Path
@@ -826,7 +827,12 @@ class Engine:
                     box = await asyncio.to_thread(prepare_story, str(src), str(dst), sh["text"] or "", seed,
                                                   sh["link"] or "", sh["text_size"] or "m",
                                                   sh["text_pos"] or "top", sh["link_pos"] or "bottom")
-                    media_pk = await w.call(w.insta.upload_story, str(dst), sh["link"] or "", box)
+                    # Bot sayımlı bağlantı: hikayeye sunucunun kısa adresi konur, tıklayan gerçek linke yönlenir.
+                    # Etiketteki yazı yine gerçek linkin adı olur.
+                    link = sh["link"] or ""
+                    if link and sh["token"] and os.getenv("WEBAPP_URL", "").strip():
+                        link = f"{os.getenv('WEBAPP_URL').strip().rstrip('/')}/l/{sh['token']}"
+                    media_pk = await w.call(w.insta.upload_story, str(dst), link, box)
                     result = ""
             except Exception as e:  # noqa: BLE001
                 if _limited(e):
@@ -937,6 +943,30 @@ class Engine:
             log.warning("@%s paylaşım silinemedi: %s", sh["username"], e)
             return f"Silinemedi: {_explain(e)}"
         self.db.share_finish(share_id, "deleted", sh["result"] or "", sh["media_pk"] or "")
+        return None
+
+    async def highlight(self, share_id: int, title: str) -> str | None:
+        """Paylaşılan hikayeyi öne çıkanlara ekler. Hata varsa açıklamasını döner."""
+        sh = self.db.share_get(share_id)
+        if sh is None or sh["kind"] != "story" or sh["status"] != "done":
+            return "Paylaşılmış hikaye bulunamadı"
+        w = self.workers.get(sh["username"])
+        if w is None or not w.connected:
+            return f"@{sh['username']} şu an bağlı değil, sonra tekrar dene"
+        try:
+            pk = sh["media_pk"] or ""
+            if not pk:
+                pk = await w.call(w.insta.find_story_near, int(sh["done_at"] or sh["created_at"]))
+                if not pk:
+                    return "Hikaye bulunamadı"
+                self.db.share_update(share_id, media_pk=pk)
+            how = await w.call(w.insta.add_to_highlight, pk, title)
+        except Exception as e:  # noqa: BLE001
+            log.warning("@%s öne çıkana eklenemedi: %s", sh["username"], e)
+            return f"Öne çıkana eklenemedi: {_explain(e)}"
+        self.db.share_update(share_id, highlight=title)
+        log.info("@%s hikaye %s öne çıkana %s: %s", sh["username"], pk,
+                 "eklendi" if how == "added" else "yeni oluşturuldu", title)
         return None
 
     # ---------- kaynak profiller ----------

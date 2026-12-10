@@ -9,6 +9,9 @@ import io
 import hmac
 import json
 import logging
+import os
+import re
+import secrets
 import time
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -58,6 +61,9 @@ def verify_init_data(init_data: str, bot_token: str) -> dict | None:
 
 def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path = Path("data")) -> web.Application:
     photos_dir = data_dir / "photos"
+
+    def public_url() -> str:
+        return os.getenv("WEBAPP_URL", "").strip().rstrip("/")
 
     @web.middleware
     async def auth(request, handler):
@@ -154,6 +160,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         } for p in db.pending_posts()]
 
         counts = db.post_counts(86400)
+        clicks = db.click_counts()
         return web.json_response({
             "status": status,
             "waiting_codes": engine.waiting_codes(),
@@ -176,6 +183,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "error": r["last_error"],
             } for r in db.sources()],
             "queue": queue,
+            "public_url": public_url(),
+            "highlight_names": db.highlight_names(),
             "shares": [{
                 "id": r["id"], "username": r["username"], "kind": r["kind"], "status": r["status"],
                 "result": r["result"], "caption": r["caption"] or r["text"], "link": r["link"],
@@ -183,6 +192,9 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "stats": json.loads(r["stats"]) if r["stats"] else None,
                 "stats_ago": int(now - r["stats_at"]) if r["stats_at"] else None,
                 "expired": r["kind"] == "story" and r["done_at"] is not None and now - r["done_at"] > 86400,
+                "tracked": bool(r["token"] and r["link"]),
+                "clicks": clicks.get(r["id"], (0, 0))[0], "click_people": clicks.get(r["id"], (0, 0))[1],
+                "highlight": r["highlight"] or "",
             } for r in db.shares_recent(15)],
             "comments": [{"id": c["id"], "text": c["text"]} for c in db.comments()],
             "activity": [{
@@ -462,15 +474,42 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         except ValueError as e:
             return bad(str(e))
         style = _story_style(form)
+        track = kind == "story" and bool(link) and str(form.get("track", "")) in ("1", "true", "on")
+        if track and not public_url():
+            return bad("Bot sayımı için panel adresi (WEBAPP_URL) gerekli; önce paneli kur")
         try:
             path = _save_share_photo(form)
         except ValueError as e:
             return bad(str(e))
         for u in users:
             db.share_add(u, kind, str(path.resolve()), caption if kind == "post" else "",
-                         text if kind == "story" else "", link if kind == "story" else "", **style)
+                         text if kind == "story" else "", link if kind == "story" else "", **style,
+                         token=secrets.token_urlsafe(6) if track else "")
         engine.wake_shares()
         return ok(count=len(users))
+
+    async def share_highlight(request):
+        body = await request.json()
+        title = " ".join(str(body.get("title", "")).split())[:30]
+        if not title:
+            return bad("Öne çıkana bir ad ver")
+        err = await engine.highlight(int(request.match_info["id"]), title)
+        return bad(err) if err else ok()
+
+    BOT_UA = re.compile(r"facebookexternalhit|facebot|meta-external|bot\b|crawler|spider|preview|curl|wget|python|"
+                        r"go-http|okhttp|headless|slurp|whatsapp|telegram", re.I)
+
+    async def link_redirect(request):
+        """Bot sayımlı hikaye bağlantısı: tıklamayı say, gerçek linke gönder (giriş gerektirmez)."""
+        sh = db.share_by_token(request.match_info["token"])
+        if sh is None or not sh["link"].startswith(("http://", "https://")):
+            raise web.HTTPNotFound()
+        ua = request.headers.get("User-Agent", "")
+        if request.method == "GET" and ua and not BOT_UA.search(ua):
+            ip = (request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote or "")
+            visitor = hashlib.sha256(f"{ip}|{ua}".encode()).hexdigest()[:16]
+            db.click_add(sh["id"], visitor)
+        raise web.HTTPFound(sh["link"], headers={"Cache-Control": "no-store"})
 
     async def share_delete(request):
         if not db.share_delete(int(request.match_info["id"])):
@@ -550,6 +589,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         web.post("/api/share/preview", share_preview),
         web.post("/api/share/{id:\\d+}/stats", share_stats),
         web.post("/api/share/{id:\\d+}/remove", share_remove),
+        web.post("/api/share/{id:\\d+}/highlight", share_highlight),
+        web.get("/l/{token}", link_redirect),
         web.delete("/api/share/{id:\\d+}", share_delete),
         web.delete("/api/setup/{u}", setup_cancel),
         web.post("/api/setup/{u}/retry", setup_retry),

@@ -444,6 +444,8 @@
         <textarea class="field" id="shCaption" placeholder="Gönderi açıklaması" maxlength="2200" style="min-height:70px" hidden></textarea>
         <textarea class="field" id="shText" placeholder="Hikayenin üstüne yazı (isteğe bağlı, emoji görünmez)" maxlength="200" style="min-height:60px"></textarea>
         <input class="field" id="shLink" placeholder="Bağlantı (isteğe bağlı, ör. site.com)" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <div class="rowsw" id="shTrackRow"><span><b style="font-weight:600">Tıklamaları bot saysın</b><br><span class="desc" style="font-size:12px">Hikayeye sunucunun kısa adresi konur, tıklayan kişi hemen senin linkine gider. Tıklama sayısı panelde anlık görünür.</span></span>
+          <button type="button" class="switch on" id="shTrack" aria-label="Tıklamaları bot saysın"></button></div>
         <div id="shStyle" class="form-grid" style="gap:8px">
           <div class="desc" style="font-size:12.5px">Yazı boyutu</div>
           <div class="seg" data-style="text_size"><button type="button" data-v="s">Küçük</button><button type="button" data-v="m" class="on">Orta</button><button type="button" data-v="l">Büyük</button></div>
@@ -876,27 +878,41 @@ function renderShare() {
       else {
         const n = v => v == null ? "—" : v;
         const parts = r.kind === "story"
-          ? [`👁 <b>${n(st.views)}</b> izlenme`, `🔗 <b>${st.link_clicks == null ? "—" : st.link_clicks}</b> bağlantı tıklaması`]
+          ? [`👁 <b>${n(st.views)}</b> izlenme`, r.tracked
+              ? `🔗 <b>${r.clicks}</b> tıklama${r.clicks ? ` (${r.click_people} kişi)` : ""}`
+              : `🔗 <b>${st.link_clicks == null ? "—" : st.link_clicks}</b> bağlantı tıklaması`]
           : [`❤️ <b>${n(st.likes)}</b>`, `💬 <b>${n(st.comments)}</b>`].concat(st.views != null ? [`👁 <b>${st.views}</b>`] : []);
         statLine = `<div class="desc" style="margin-top:4px;white-space:normal">${parts.join(" · ")}${r.stats_ago != null ? ` · <span style="opacity:.7">${ago(r.stats_ago)} yenilendi</span>` : ""}</div>`;
         if (open && r.kind === "story") {
           more = `<div class="desc" style="margin-top:6px;white-space:normal;font-size:12.5px">` +
-            (st.link_clicks == null ? `🔗 Instagram bağlantı tıklama sayısını bota vermedi (genelde sadece <b>profesyonel hesaplarda</b> veriyor). Telefondan hikayeyi açıp yukarı kaydırınca görebilirsin.<br>` : "") +
+            (st.link_clicks == null && !r.tracked ? `🔗 Instagram bağlantı tıklama sayısını bota vermedi (genelde sadece <b>profesyonel hesaplarda</b> veriyor). Telefondan hikayeyi açıp yukarı kaydırınca görebilirsin.<br>` : "") +
             (st.viewers && st.viewers.length ? `İzleyenler: ${st.viewers.map(v => "@" + esc(v)).join(", ")}${st.views > st.viewers.length ? " …" : ""}` : "Henüz izleyen yok") +
             (r.expired ? `<br>Hikaye 24 saati doldurdu; izleyenler 48 saate kadar görülebilir.` : "") + `</div>`;
         }
+        if (open && r.kind === "story") more += hlBox(r);
       }
     }
     return `<div class="item" ${r.status === "done" ? `data-shareopen="${r.id}" style="cursor:pointer"` : ""}>
       <div class="avatar"><span>${r.kind === "post" ? "📸" : "📖"}</span></div>
       <div class="meta" style="flex:1;min-width:0"><div class="name">@${esc(r.username)} · ${r.kind === "post" ? "gönderi" : "hikaye"}</div>
-        <div class="desc" style="white-space:normal;overflow:visible"><span class="tag ${cls}">${lbl}</span>${ago(r.age)}${r.link ? " · 🔗" : ""}${r.status === "failed" && r.result ? `<br><span style="color:var(--danger)">${esc(r.result)}</span>` : ""}</div>${statLine}${more}</div>
+        <div class="desc" style="white-space:normal;overflow:visible"><span class="tag ${cls}">${lbl}</span>${ago(r.age)}${r.link ? " · 🔗" : ""}${r.highlight ? ` · ⭐ ${esc(r.highlight)}` : ""}${r.status === "failed" && r.result ? `<br><span style="color:var(--danger)">${esc(r.result)}</span>` : ""}</div>${statLine}${more}</div>
       ${r.status === "done" && r.result ? `<button class="open" data-url="${esc(r.result)}" style="margin:0">${icon("ext")}Aç</button>` : ""}
       ${r.status === "done" ? `<button class="iconbtn del" data-unshare="${r.id}" data-kind="${r.kind}" data-u="${esc(r.username)}" aria-label="Instagram'dan sil">${icon("trash")}</button>`
         : `<button class="iconbtn del" data-delshare="${r.id}" aria-label="Listeden sil">${icon("trash")}</button>`}
     </div>`;
   }).join("");
-  if ($("#shList").dataset.h !== list) { $("#shList").innerHTML = list; $("#shList").dataset.h = list; }
+  keepInputs($("#shList"), list);
+}
+
+function hlBox(r) {
+  const names = (S.highlight_names || []).filter(n => n !== r.highlight);
+  return `<div data-nt="1" style="margin-top:8px">
+    ${r.highlight ? `<div class="desc" style="font-size:12.5px">⭐ Öne çıkanlarda: <b>${esc(r.highlight)}</b></div>` : ""}
+    <div class="row" style="margin-top:6px"><input class="field" data-k="hl-${r.id}" placeholder="Öne çıkan adı" maxlength="30" style="height:38px">
+      <button class="btn ghost" data-hl="${r.id}" style="height:38px;white-space:nowrap">⭐ Ekle</button></div>
+    ${names.length ? `<div class="accpick" style="margin-top:6px">${names.map(n => `<button type="button" data-hlname="${esc(n)}" data-hlid="${r.id}">⭐ ${esc(n)}</button>`).join("")}</div>` : ""}
+    <div class="desc" style="font-size:11.5px;margin-top:4px;white-space:normal">Aynı adda öne çıkan varsa hikaye ona eklenir, yoksa yeni öne çıkan açılır.</div>
+  </div>`;
 }
 
 function renderSetupForm() {
@@ -1021,6 +1037,7 @@ $$("#shKind button").forEach(b => b.onclick = e => {
   $$("#shKind button").forEach(x => x.classList.toggle("on", x === b));
   const story = b.dataset.kind === "story";
   $("#shCaption").hidden = story; $("#shText").hidden = !story; $("#shLink").hidden = !story; $("#shStyle").hidden = !story;
+  $("#shTrackRow").hidden = !story;
   updatePreview();
 });
 $$("#shStyle .seg").forEach(sg => $$("button", sg).forEach(b => b.onclick = e => {
@@ -1054,6 +1071,7 @@ function updatePreview(delay = 0) {
     } catch { if (seq === pvSeq) $("#shPvNote").textContent = "Önizleme alınamadı"; }
   }, delay);
 }
+$("#shTrack").onclick = e => { e.stopPropagation(); haptic("soft"); $("#shTrack").classList.toggle("on"); };
 $("#shText").oninput = () => updatePreview(600);
 $("#shLink").oninput = () => updatePreview(600);
 $("#shPhoto").onchange = () => {
@@ -1070,6 +1088,7 @@ $("#shGo").onclick = () => {
   fd.append("kind", kind); fd.append("users", [...shSel].join(","));
   fd.append("caption", $("#shCaption").value.trim()); fd.append("text", $("#shText").value.trim());
   fd.append("link", $("#shLink").value.trim()); fd.append("photo", f);
+  fd.append("track", $("#shTrack").classList.contains("on") ? "1" : "0");
   Object.entries(shStyle()).forEach(([k, v]) => fd.append(k, v));
   run(async () => {
     const res = await fetch("/api/share", { method: "POST", headers: { "X-Init-Data": tg?.initData || "" }, body: fd });
@@ -1128,6 +1147,7 @@ $("#cClear").onclick = async () => {
 };
 
 document.addEventListener("click", async e => {
+  if (e.target.closest("[data-nt]") && !e.target.closest("button")) return;   // kutunun içine basınca kart kapanmasın
   const b = e.target.closest("button, [data-card], [data-shareopen]"); if (!b) return;
   const d = b.dataset, enc = encodeURIComponent;
   if (d.igtoggle) {
@@ -1163,6 +1183,13 @@ document.addEventListener("click", async e => {
     if (shOpen.has(id)) shOpen.delete(id);
     else { shOpen.add(id); post(`/api/share/${id}/stats`, {}).catch(() => {}); setTimeout(load, 4000); }
     renderShare();
+  } else if (d.hl || d.hlname) {
+    e.stopPropagation();
+    const id = d.hl || d.hlid;
+    const title = d.hlname || ($(`[data-k="hl-${id}"]`)?.value || "").trim();
+    if (!title) return toast("Öne çıkana bir ad yaz", "err");
+    run(async () => { await post(`/api/share/${id}/highlight`, { title }); const i = $(`[data-k="hl-${id}"]`); if (i) i.value = ""; },
+      `Hikaye "${title}" öne çıkanına eklendi`);
   } else if (d.unshare) {
     const what = d.kind === "post" ? "gönderisi" : "hikayesi";
     if (await confirmBox(`@${d.u} ${what} Instagram'dan silinsin mi?`))
