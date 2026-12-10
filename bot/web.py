@@ -231,7 +231,8 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             "settings": {**{k: db.get(k) for k in SETTING_LIMITS},
                          **{k: db.get(k) for k in ("default_music", "default_effect", "wm_on", "wm_pos")}},
             "accounts": accounts,
-            "queue": [post_json(p) for p in db.queue()],
+            "queue": [dict(post_json(p), late=engine.why_late(p) if p["status"] == "queued" and p["planned_at"]
+                           and p["planned_at"] < now - 60 else None) for p in db.queue()],
             "posted": [post_json(p, all_metrics.get(p["id"], {})) for p in db.posted(limit=60)],
             "stories": [story_json(st) for st in db.stories(limit=60)],
         })

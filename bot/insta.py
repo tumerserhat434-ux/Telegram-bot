@@ -10,6 +10,7 @@ from instagrapi import Client
 from instagrapi.extractors import extract_track
 from instagrapi.types import StoryLink, Track
 from instagrapi.exceptions import (
+    AccountSuspended,
     BadPassword,
     ChallengeRequired,
     LoginRequired,
@@ -69,6 +70,8 @@ def explain(e: Exception) -> str:
         return s
     if isinstance(e, BadPassword) or "password" in s.lower() and "incorrect" in s.lower():
         return "Şifre yanlış"
+    if isinstance(e, AccountSuspended) or "suspended" in s.lower():
+        return "Instagram hesabı askıya aldı: Instagram uygulamasından hesaba gir, ne istediğine bak (itiraz / doğrulama)"
     if isinstance(e, PleaseWaitFewMinutes) or "wait a few minutes" in s.lower():
         return "Instagram 'birkaç dakika bekle' dedi, çok sık işlem"
     if isinstance(e, ChallengeRequired) or "challenge" in s.lower() or "checkpoint" in s.lower():

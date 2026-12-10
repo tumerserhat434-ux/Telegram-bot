@@ -723,6 +723,7 @@ function postCard(p, opts = {}) {
     acts.push(`<button class="red" data-pdel="${p.id}">Sil</button>`);
   }
   if (p.code) acts.push(`<button onclick="tg?.openLink ? tg.openLink('https://www.instagram.com/reel/${esc(p.code)}/') : open('https://www.instagram.com/reel/${esc(p.code)}/')">↗ Instagram'da aç</button>`);
+  const late = p.late ? `<div class="mrow" style="color:var(--danger);font-weight:600">⏰ Saati geçti, atılmadı: ${esc(p.late)}</div>` : "";
   const pic = p.cover || p.thumb;
   return `<div class="post">${pic ? `<img class="th" src="${pic}" loading="lazy">` : `<div class="th"></div>`}
     <div class="meta"><div class="when">${when} ${tags.join("")}</div>
@@ -731,7 +732,7 @@ function postCard(p, opts = {}) {
       : p.music_mode === "auto" && p.status !== "posted" ? `<div class="musline">🔥 Trend müzik (paylaşırken seçilecek)</div>` : ""}
     ${p.effect_name ? `<div class="musline">✨ ${esc(p.effect_name)}${p.status === "queued" ? (p.fx_ready ? " · hazır ✓" : " · paylaşımdan önce hazırlanacak") : ""}</div>` : ""}
     ${p.error && p.status !== "posted" ? `<div class="desc err" style="white-space:normal;font-size:12px;margin-top:4px">${esc(p.error)}</div>` : ""}
-    ${metrics}${acts.length ? `<div class="acts">${acts.join("")}</div>` : ""}</div></div>`;
+    ${late}${metrics}${acts.length ? `<div class="acts">${acts.join("")}</div>` : ""}</div></div>`;
 }
 
 function renderPlan() {

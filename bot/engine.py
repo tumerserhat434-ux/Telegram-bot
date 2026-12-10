@@ -62,6 +62,7 @@ class Engine:
         self.model: Model | None = None
         self.last_ig_post = 0.0
         self.busy = ""  # panelde gösterilen o anki işlem
+        self._late_notified: set[int] = set()
         self._dirty = True
         self._trend = {"at": 0.0, "tracks": []}
         self._fx_task: asyncio.Task | None = None
@@ -151,7 +152,7 @@ class Engine:
             msg = explain(e)
             w.last_error = msg
             w.fail_count += 1
-            if "Şifre yanlış" in msg or "doğrulama istiyor" in msg or "essionid" in msg:
+            if "Şifre yanlış" in msg or "doğrulama istiyor" in msg or "essionid" in msg or "askıya" in msg:
                 w.blocked = True
             w.next_login_at = time.time() + min(6 * 3600, 1800 * 2 ** (w.fail_count - 1))
             log.warning("@%s giriş hatası: %s", u, e)
@@ -558,6 +559,35 @@ class Engine:
             except asyncio.TimeoutError:
                 pass
 
+    def why_late(self, p) -> str:
+        """Saati geçmiş ama paylaşılmamış video neden bekliyor (panelde ve bildirimde gösterilir)."""
+        if not self.db.get("running"):
+            return "Bot durdurulmuş: Plan sekmesinden ya da /baslat ile başlat"
+        acc = self.db.account(p["username"])
+        if not acc or not acc["active"]:
+            return "Bu hesabın otomatik paylaşımı kapalı (Hesaplar → hesap → Otomatik paylaşım)"
+        w = self.workers.get(p["username"])
+        if not w or not w.ready:
+            if w and w.insta.codes.waiting:
+                return "Hesap doğrulama kodu bekliyor: kodu panelden gir"
+            err = (w.last_error if w else "") or "giriş bekleniyor"
+            return f"Hesap Instagram'a giriş yapamadı: {err}"
+        if self.busy:
+            return f"Sırada, şu an başka işlem var: {self.busy}"
+        return "Sırada, birazdan atılacak (paylaşımlar arası en az 2 dk)"
+
+    def _notify_late(self, now: float):
+        for p in self.db.queue():
+            if p["status"] != "queued" or not p["planned_at"] or now - p["planned_at"] < 5 * 60:
+                continue
+            if p["id"] in self._late_notified:
+                continue
+            reason = self.why_late(p)
+            if reason.startswith("Sırada"):
+                continue
+            self._late_notified.add(p["id"])
+            self.notify(f"⏰ @{p['username']} {local(p['planned_at']):%H:%M} videosu paylaşılamadı.\nSebep: {reason}")
+
     async def tick(self, replan: bool):
         now = time.time()
         # 1) giriş
@@ -573,6 +603,7 @@ class Engine:
         if replan:
             await asyncio.to_thread(self.plan)
 
+        self._notify_late(now)
         if not self.db.get("running"):
             return
 
