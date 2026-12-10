@@ -51,6 +51,14 @@ MAX_SLOW = 8.0
 REQUESTS_EVERY = 10 * 60       # gelen takip istekleri bu sıklıkla sayılır                 # kısıt gelince tarama en fazla bu kat yavaşlar
 
 
+def _post_closed(e: Exception) -> bool:
+    """Postun sahibi yorumları kapatmış/kısıtlamış: hesabın suçu değil."""
+    s = f"{e} {_ig_message(e)}".lower()
+    return any(k in s for k in ("comments on this post", "comments have been limited", "commenting has been turned off",
+                                "comments are turned off", "commenting is turned off", "comments are disabled",
+                                "comments disabled", "commenting is disabled"))
+
+
 def _limited(e: Exception) -> bool:
     s = str(e).lower()
     return (isinstance(e, (PleaseWaitFewMinutes, FeedbackRequired)) or "429" in s or "please wait" in s
@@ -1029,6 +1037,10 @@ class Engine:
             done = self.db.target_count_since(p["target_pk"], 3600) + inflight.get(p["target_pk"], 0)
             if done >= per_target:
                 continue
+            tgt = self.db.target(p["target_pk"])
+            if tgt is not None and (tgt["closed_until"] or 0) > time.time():
+                self.db.finish_post(p["media_pk"], "skipped", error="Bu kişi yorumları kısıtlamış (24 saat atlanıyor)")
+                continue
             if self.db.target_failed_since(p["target_pk"], 86400) >= TARGET_FAIL_SKIP:
                 self.db.finish_post(p["media_pk"], "skipped",
                                     error="Bu kişinin postlarına yorum atılamıyor (yorumları kısıtlı olabilir)")
@@ -1079,6 +1091,14 @@ class Engine:
             try:
                 await w.call(w.insta.comment, p["media_id"], text)
             except Exception as e:  # noqa: BLE001
+                if _post_closed(e):
+                    # postun sahibi yorumları kısıtlamış: post düşer, kişi 24 saat atlanır, hesaba ceza yok
+                    self.db.finish_post(pk, "skipped", w.username, "Postun sahibi yorumları kısıtlamış")
+                    self.db.update_target(p["target_pk"], closed_until=int(time.time()) + 86400)
+                    self.post_tried.pop(pk, None)
+                    w.next_comment_at = time.time() + 60
+                    log.info("@%s postunda yorumlar kısıtlı (%s), kişi 24 saat atlanacak", p["target"], p["code"])
+                    return
                 if _limited(e):
                     # post kuyrukta kalır, başka hesap alabilir
                     self.post_tried.setdefault(pk, set()).add(w.username)

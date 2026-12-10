@@ -151,6 +151,8 @@ class DB:
                 if col not in cols:
                     self._conn.execute(f"ALTER TABLE shares ADD COLUMN {col} {typ}")
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(targets)")}
+            if "closed_until" not in cols:   # kişi yorumları kısıtladıysa o zamana kadar atlanır
+                self._conn.execute("ALTER TABLE targets ADD COLUMN closed_until INTEGER DEFAULT 0")
             if "is_private" not in cols:  # NULL = bilinmiyor (gizli sayılır)
                 self._conn.execute("ALTER TABLE targets ADD COLUMN is_private INTEGER")
                 # gizlilik bilgisi gelsin diye takip listeleri kısa sürede yenilensin
