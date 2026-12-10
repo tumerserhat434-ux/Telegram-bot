@@ -38,6 +38,8 @@ DEFAULTS = {
     "pass_rest_min": 1,     # bir tam tur bitince yeni tura kadar bekleme (dk)
     "notify_comments": 0,   # her yorumda Telegram bildirimi
 }
+# Reels modu hesaplarının ayrı ayarlanabilen değerleri (ayarlanmamışsa normal değer kullanılır)
+REEL_KEYS = ("hourly_limit", "work_min", "rest_min", "queue_max_min", "target_hourly_max", "scan_delay", "pass_rest_min")
 LIMIT_PAUSE = 60 * 60          # Instagram kısıtlarsa hesap bu kadar dinlenir
 FOLLOW_REFRESH = 12 * 3600     # takip listesi bu sıklıkla yenilenir
 SOURCE_REFRESH = 12 * 3600     # kaynak profillerin takip listesi bu sıklıkla yenilenir
@@ -193,6 +195,18 @@ class Engine:
     def setting(self, key) -> int:
         return int(self.db.get(key, DEFAULTS[key]))
 
+    def kset(self, kind: str, key: str) -> int:
+        """'reel' için Reels modu ayarı (yoksa normal ayar), 'post' için normal ayar."""
+        if kind == "reel" and key in REEL_KEYS:
+            v = self.db.get("reel_" + key)
+            if v is not None:
+                return int(v)
+        return self.setting(key)
+
+    def wset(self, w: "Worker", key: str) -> int:
+        """Hesabın kendi modundaki ayar."""
+        return self.kset("reel" if w.reels_mode else "post", key)
+
     def wake(self):
         self._wake.set()
 
@@ -228,7 +242,7 @@ class Engine:
     # ---------- çalışma / dinlenme ----------
     def phase(self, w: Worker) -> tuple[str, int | None]:
         """('work' | 'rest', bu evrenin bitmesine kalan saniye). Dinlenmeler hesaplar arasında kaydırılır."""
-        work, rest = self.setting("work_min") * 60, self.setting("rest_min") * 60
+        work, rest = self.wset(w, "work_min") * 60, self.wset(w, "rest_min") * 60
         if rest <= 0:
             return "work", None
         cycle = work + rest
@@ -649,7 +663,7 @@ class Engine:
                 w.scanning = False
             if w.force_follows:
                 continue
-            rest = self.setting("pass_rest_min") * 60 * w.slow
+            rest = self.wset(w, "pass_rest_min") * 60 * w.slow
             await self._wsleep(w, rest + random.uniform(5, 20))
 
     async def _refresh_follows(self, w: Worker, row):
@@ -714,7 +728,7 @@ class Engine:
                     return
                 log.warning("@%s → @%s kontrol hatası: %s", w.username, fresh["username"], e)
                 self.db.update_target(fresh["pk"], last_checked=int(time.time()), last_error=_short(e))
-            await asyncio.sleep(self.setting("scan_delay") * w.slow + random.uniform(0.2, 0.8))
+            await asyncio.sleep(self.wset(w, "scan_delay") * w.slow + random.uniform(0.2, 0.8))
         w.last_pass_at = time.time()
         w.slow = max(1.0, w.slow * 0.8)   # sorunsuz tur: yavaş yavaş normal hıza dön
 
@@ -727,9 +741,9 @@ class Engine:
             log.warning("@%s ana akış okunamadı: %s", w.username, e)
             return
         mine = self.db.follow_pks(w.username)
-        window = self.setting("queue_max_min") * 60
         now = time.time()
         for m in medias:
+            window = self.kset("reel" if is_reel(m) else "post", "queue_max_min") * 60
             if m["user_pk"] not in mine or now - m["taken_at"] > window:
                 continue
             t = self.db.target(m["user_pk"])
@@ -749,8 +763,8 @@ class Engine:
             # İlk kontrol: mevcut postları kaydet, sadece bundan SONRA atılanlara yorum yap
             self.db.update_target(t["pk"], last_pk=str(newest))
             return
-        window = self.setting("queue_max_min") * 60
         for m in sorted(medias, key=lambda x: int(x["pk"])):
+            window = self.kset("reel" if is_reel(m) else "post", "queue_max_min") * 60
             if int(m["pk"]) > int(last) and now - m["taken_at"] <= window:
                 kind = self._wanted_kind(m, t["pk"])
                 if kind:
@@ -1085,7 +1099,8 @@ class Engine:
         return ok
 
     async def dispatch(self):
-        self.db.expire_posts(self.setting("queue_max_min") * 60)
+        for k in ("post", "reel"):
+            self.db.expire_posts(self.kset(k, "queue_max_min") * 60, k)
         pending = self.db.pending_posts()
         live = {p["media_pk"] for p in pending}
         self.post_tried = {k: v for k, v in self.post_tried.items() if k in live}
@@ -1103,8 +1118,6 @@ class Engine:
                                       "🎬 Reels modu yorumları kısmına yorum ekle.")
             elif has_pool[k]:
                 self._warned_empty.discard(k)
-        limit = self.setting("hourly_limit")
-        per_target = self.setting("target_hourly_max")
         inflight: dict[str, int] = {}
         for p in pending:
             if p["media_pk"] in self.processing:
@@ -1114,7 +1127,7 @@ class Engine:
                 continue
             # Arka arkaya post atan kişi: 1 saatte en fazla `per_target` postuna yorum
             done = self.db.target_count_since(p["target_pk"], 3600) + inflight.get(p["target_pk"], 0)
-            if done >= per_target:
+            if done >= self.kset(p["kind"] or "post", "target_hourly_max"):
                 continue
             tgt = self.db.target(p["target_pk"])
             if tgt is not None and (tgt["closed_until"] or 0) > time.time():
@@ -1147,7 +1160,7 @@ class Engine:
                 continue
             for u in self.rotation(followers, target["last_commenter"] if target else None):
                 w = self.workers[u]
-                if self.can_comment(w, limit):
+                if self.can_comment(w, self.wset(w, "hourly_limit")):
                     self.processing.add(p["media_pk"])
                     inflight[p["target_pk"]] = inflight.get(p["target_pk"], 0) + 1
                     w.commenting = True
@@ -1229,7 +1242,7 @@ class Engine:
             w.comment_fails = 0
             self.post_tried.pop(pk, None)
             self.db.update_target(p["target_pk"], last_commenter=w.username)
-            limit = max(1, self.setting("hourly_limit"))
+            limit = max(1, self.wset(w, "hourly_limit"))
             w.next_comment_at = time.time() + (3600 / limit) * random.uniform(0.75, 1.25)
             if self.setting("notify_comments"):
                 await self.notify(f"💬 @{w.username} → @{p['target']}: “{text}”\n{link}")

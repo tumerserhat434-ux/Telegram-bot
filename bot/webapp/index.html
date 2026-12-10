@@ -499,6 +499,12 @@
   <!-- Ayarlar -->
   <section data-page="settings" hidden class="fade">
     <div class="card">
+      <div class="pad">
+        <div class="seg" id="setMode"><button type="button" data-mode="post" class="on">📸 Normal hesaplar</button><button type="button" data-mode="reel">🎬 Reels modu</button></div>
+        <div class="desc" id="setModeHint" style="font-size:12.5px;margin-top:8px;white-space:normal"></div>
+      </div>
+    </div>
+    <div class="card">
       <div class="card-h">Yorum</div>
       <div class="set">
         <div class="set-h">
@@ -524,7 +530,7 @@
         </div>
         <div class="chips" data-key="target_hourly_max"><button class="chip" data-v="1">1</button><button class="chip" data-v="2">2</button><button class="chip" data-v="3">3</button></div>
       </div>
-      <div class="set">
+      <div class="set" id="notifyRow">
         <div class="set-h">
           <div><b>Her yorumda bildirim</b><div class="desc">Telegram'a mesaj at</div></div>
           <button class="switch" id="notifySw" aria-label="Bildirim"></button>
@@ -701,7 +707,7 @@ function render() {
   const stopped = S.status === "stopped";
   $("#toggleBtn").innerHTML = stopped ? `${icon("play")}<span>Başlat</span>` : `${icon("pause")}<span>Durdur</span>`;
 
-  const cap = Math.max(1, S.settings.hourly_limit * Math.max(1, S.stats.ig_total));
+  const cap = Math.max(1, S.ig_accounts.reduce((t, a) => t + (a.limit || S.settings.hourly_limit), 0) || S.settings.hourly_limit);
   $("#sHour").innerHTML = `${S.stats.hour} <small>/ ${cap}</small>`;
   $("#sHourBar").style.width = Math.min(100, S.stats.hour / cap * 100) + "%";
   $("#sTargets").innerHTML = `${S.stats.targets} <small>kişi</small>`;
@@ -978,9 +984,18 @@ function renderActivity() {
     : `<div class="empty"><div class="eic">${icon("activity")}</div><b>Henüz yorum atılmadı</b>Takip edilenler yeni post attığında burada görünecek.</div>`;
 }
 
+let setMode = "post";
+const REEL_SET_KEYS = ["hourly_limit", "work_min", "rest_min", "queue_max_min", "target_hourly_max", "scan_delay", "pass_rest_min"];
+const ek = k => setMode === "reel" && REEL_SET_KEYS.includes(k) ? "reel_" + k : k;
 function renderSettings() {
-  $$(".stepper").forEach(s => { if (!s.dataset.editing) s.querySelector("output").textContent = S.settings[s.dataset.key]; });
-  $$(".chips").forEach(c => $$(".chip", c).forEach(ch => ch.classList.toggle("on", +ch.dataset.v === S.settings[c.dataset.key])));
+  const reel = setMode === "reel";
+  $$("#setMode button").forEach(b => b.classList.toggle("on", b.dataset.mode === setMode));
+  $("#setModeHint").textContent = reel
+    ? "Bu ayarlar sadece Reels modu açık hesaplara uygulanır (saatlik limit, kuyruk, çalışma/dinlenme, tarama hızı)."
+    : "Bu ayarlar Reels modu kapalı normal hesaplara uygulanır.";
+  $("#notifyRow").hidden = reel;
+  $$(".stepper").forEach(s => { if (!s.dataset.editing) s.querySelector("output").textContent = S.settings[ek(s.dataset.key)]; });
+  $$(".chips").forEach(c => $$(".chip", c).forEach(ch => ch.classList.toggle("on", +ch.dataset.v === S.settings[ek(c.dataset.key)])));
   $("#notifySw").classList.toggle("on", !!S.settings.notify_comments);
 }
 
@@ -1122,6 +1137,7 @@ $("#toggleBtn").onclick = () => {
   run(() => post("/api/control", { action: stop ? "stop" : "start" }), stop ? "Bot durduruldu" : "Bot başlatıldı");
 };
 $("#followsBtn").onclick = () => run(() => post("/api/control", { action: "follows" }), "Takip listeleri yenilenecek");
+$$("#setMode button").forEach(b => b.onclick = e => { e.stopPropagation(); haptic("soft"); setMode = b.dataset.mode; renderSettings(); });
 $("#notifySw").onclick = () => run(() => post("/api/settings", { notify_comments: S.settings.notify_comments ? 0 : 1 }), "Kaydedildi");
 
 $("#igAdd").onclick = () => {
@@ -1269,15 +1285,15 @@ document.addEventListener("click", async e => {
     const url = `https://www.instagram.com/p/${d.post}/`;
     tg?.openLink ? tg.openLink(url) : window.open(url, "_blank");
   } else if (b.classList.contains("chip")) {
-    const key = b.parentElement.dataset.key;
-    run(() => post("/api/settings", { [key]: +d.v }), "Kaydedildi");
+    const key = ek(b.parentElement.dataset.key);
+    run(() => post("/api/settings", { [key]: +d.v }), setMode === "reel" ? "Reels modu ayarı kaydedildi" : "Kaydedildi");
   } else if (d.d) {
     const st = b.parentElement, out = st.querySelector("output");
     const v = Math.max(+st.dataset.min, Math.min(+st.dataset.max, +out.textContent + +d.d));
     out.textContent = v; st.dataset.editing = "1"; haptic("soft");
     clearTimeout(st._t);
     st._t = setTimeout(async () => {
-      try { await post("/api/settings", { [st.dataset.key]: v }); toast("Kaydedildi"); }
+      try { await post("/api/settings", { [ek(st.dataset.key)]: v }); toast(setMode === "reel" ? "Reels modu ayarı kaydedildi" : "Kaydedildi"); }
       catch (err) { toast(err.message, "err"); }
       delete st.dataset.editing; load();
     }, 700);

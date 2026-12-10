@@ -43,6 +43,7 @@ Hesabın detayındaki **🎬 Reels modu** butonu açılınca o hesap sadece **ke
 **yeni attığı reels videolarına** yorum atar (kuyruk süresi ve saatlik limitler aynı). Kaynak profil
 postlarına ve normal postlara yorum atmaz. Kapalıyken her şey eskisi gibi çalışır.
 Reels'lere atılacak yorumlar ayrıdır: **Yorumlar → 🎬 Reels modu** sekmesine eklenir. Bu havuz boşsa reels'lere yorum atılmaz ve bot uyarır.
+Reels modu hesaplarının ayarları da ayrıdır: **Ayarlar → 🎬 Reels modu** (saatlik limit, kuyruk süresi, kişi başı limit, çalışma/dinlenme, tarama hızı). Ayarlanmayan değerler normal ayarlarla aynı kalır.
 
 ## Gönderi / hikaye paylaşma
 **Hesaplar → Gönderi / hikaye paylaş** bölümünden hesapları seç, fotoğraf yükle:

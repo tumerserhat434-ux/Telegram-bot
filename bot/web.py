@@ -35,6 +35,9 @@ LIMITS = {
     "pass_rest_min": (0, 60),
     "notify_comments": (0, 1),
 }
+# Reels modu hesaplarının ayrı ayarları: reel_hourly_limit, reel_work_min, ...
+REEL_LIMIT_KEYS = ("hourly_limit", "work_min", "rest_min", "queue_max_min", "target_hourly_max", "scan_delay", "pass_rest_min")
+LIMITS.update({"reel_" + k: LIMITS[k] for k in REEL_LIMIT_KEYS})
 
 
 def verify_init_data(init_data: str, bot_token: str) -> dict | None:
@@ -90,7 +93,6 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
 
     async def state(request):
         now = time.time()
-        limit = engine.setting("hourly_limit")
         workers = list(engine.workers.values())
         statuses = {w.username: engine.status(w) for w in workers}
         connected = [w for w in workers if w.connected]
@@ -128,7 +130,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "proxy": mask_proxy(w.proxy),
                 "hour": db.count_since(3600, w.username),
                 "day": db.count_since(86400, w.username),
-                "limit": limit,
+                "limit": engine.wset(w, "hourly_limit"),
                 "follows": follow_counts.get(w.username, 0),
                 "follows_synced": bool(row and row["follows_synced"]),
                 "phase": ph,
@@ -152,10 +154,11 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "idle_forever": w.idle and w.idle_until >= 4102444800,
             })
 
-        max_age = engine.setting("queue_max_min") * 60
+        max_ages = {k: engine.kset(k, "queue_max_min") * 60 for k in ("post", "reel")}
         queue = [{
             "target": p["target"], "code": p["code"], "found_by": p["found_by"], "kind": p["kind"] or "post",
-            "age": int(now - p["found_at"]), "left": max(0, int(p["found_at"] + max_age - now)),
+            "age": int(now - p["found_at"]),
+            "left": max(0, int(p["found_at"] + max_ages[p["kind"] or "post"] - now)),
             "working": p["media_pk"] in engine.processing,
         } for p in db.pending_posts()]
 
@@ -164,7 +167,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         return web.json_response({
             "status": status,
             "waiting_codes": engine.waiting_codes(),
-            "settings": {k: engine.setting(k) for k in LIMITS},
+            "settings": {k: (engine.kset("reel", k[5:]) if k.startswith("reel_") else engine.setting(k)) for k in LIMITS},
             "stats": {
                 "hour": db.count_since(3600),
                 "day": db.count_since(86400),

@@ -173,7 +173,6 @@ async def ig_accounts(update: Update, context):
     if not e.workers:
         await update.message.reply_text("Henüz Instagram hesabı yok. /hesapekle ya da /panel ile ekle.")
         return
-    limit = e.setting("hourly_limit")
     counts = db.follow_counts()
     lines = []
     for w in e.workers.values():
@@ -182,7 +181,7 @@ async def ig_accounts(update: Update, context):
         extra = f" · {fmt_min(left)} sonra {'mola' if ph == 'work' else 'devam'}" if left is not None else ""
         lines.append(
             f"{STATUS_TEXT[st]} @{w.username}\n"
-            f"   son 1 saat {db.count_since(3600, w.username)}/{limit} · takip {counts.get(w.username, 0)}{extra}"
+            f"   son 1 saat {db.count_since(3600, w.username)}/{e.wset(w, 'hourly_limit')} · takip {counts.get(w.username, 0)}{extra}"
             + (f"\n   ⚠️ {w.last_error}" if w.last_error and st not in ("ready", "rest") else "")
         )
     await update.message.reply_text("👤 Instagram hesapları:\n" + "\n".join(lines))

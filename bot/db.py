@@ -381,11 +381,15 @@ class DB:
         except sqlite3.IntegrityError:
             return False
 
-    def expire_posts(self, max_age_sec: int) -> int:
+    def expire_posts(self, max_age_sec: int, kind: str | None = None) -> int:
         cutoff = int(time.time()) - max_age_sec
-        rows = self._q("SELECT media_pk FROM posts WHERE status='pending' AND found_at < ?", (cutoff,))
+        where, args = "status='pending' AND found_at < ?", [cutoff]
+        if kind:
+            where += " AND COALESCE(kind, 'post')=?"
+            args.append(kind)
+        rows = self._q(f"SELECT media_pk FROM posts WHERE {where}", args)
         if rows:
-            self._q("UPDATE posts SET status='expired' WHERE status='pending' AND found_at < ?", (cutoff,))
+            self._q(f"UPDATE posts SET status='expired' WHERE {where}", args)
         return len(rows)
 
     def pending_posts(self):
