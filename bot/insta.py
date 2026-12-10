@@ -133,6 +133,24 @@ def _find_link_clicks(obj, depth=0) -> Optional[int]:
     return None
 
 
+def _link_fields(obj, path="", depth=0, out=None) -> list[str]:
+    """Teşhis için: cevapta adı link/tap/click/sticker geçen alanlar (yol=değer)."""
+    out = [] if out is None else out
+    if depth > 7 or len(out) >= 25:
+        return out
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            p = f"{path}.{k}" if path else str(k)
+            kl = str(k).lower()
+            if any(w in kl for w in ("link", "tap", "click", "sticker")):
+                out.append(f"{p}={str(v)[:40]}" if not isinstance(v, (dict, list)) else f"{p}=<{type(v).__name__}>")
+            _link_fields(v, p, depth + 1, out)
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj[:10]):
+            _link_fields(v, f"{path}[{i}]", depth + 1, out)
+    return out
+
+
 def raw_media(item: dict) -> Optional[dict]:
     """Instagram'ın ham medya kaydından ihtiyacımız olan alanları çıkarır."""
     try:
@@ -197,6 +215,7 @@ class Insta:
         self.notify = notify  # thread-safe Telegram bildirim fonksiyonu
         self.sessionid = sessionid.strip()
         self.codes = CodeWaiter()
+        self._link_logged: set = set()   # bağlantı tıklaması bulunamayan hikayeler (bir kez günlüğe yazılır)
         self.cl = Client()
         self.cl.delay_range = [0.2, 0.6]  # her istek arasına küçük, insan benzeri gecikme
         if proxy:
@@ -466,10 +485,12 @@ class Insta:
         out["viewers"] = [(v.get("user") or v).get("username", "") for v in (res.get("viewers") or [])[:30]]
         out["viewers"] = [u for u in out["viewers"] if u]
         out["link_clicks"] = _find_link_clicks(res)
+        seen = {"viewers": _link_fields(res)}
         if out["views"] is None or out["link_clicks"] is None:
             try:
                 info = self._call(self.cl.private_request, f"media/{story_pk}/info/")
                 item = (info.get("items") or [{}])[0]
+                seen["info"] = _link_fields(item)
                 if out["views"] is None:
                     out["views"] = _first_int(item, ("total_viewer_count", "viewer_count"))
                 if out["link_clicks"] is None:
@@ -478,11 +499,15 @@ class Insta:
                 log.info("@%s hikaye bilgisi okunamadı: %s", self.username, e)
         if out["link_clicks"] is None:
             try:   # sadece profesyonel (işletme/içerik üretici) hesaplarda çalışır
-                out["link_clicks"] = _find_link_clicks(self._call(self.cl.insights_media, story_pk))
-                if out["link_clicks"] is None:
-                    out["link_clicks"] = 0
-            except Exception:  # noqa: BLE001
-                out["link_clicks"] = None
+                ins = self._call(self.cl.insights_media, story_pk)
+                out["link_clicks"] = _find_link_clicks(ins)
+                seen["insights"] = _link_fields(ins)
+            except Exception as e:  # noqa: BLE001
+                seen["insights"] = [f"hata: {str(e)[:80]}"]
+        # Sayı bulunamazsa 0 yazma ("—" gösterilir); ne geldiği günlüğe yazılsın ki düzeltilebilsin
+        if out["link_clicks"] is None and story_pk not in self._link_logged:
+            self._link_logged.add(story_pk)
+            log.info("@%s hikaye %s bağlantı tıklaması bulunamadı. Gelen alanlar: %s", self.username, story_pk, seen)
         return out
 
     def post_stats(self, media_pk: str) -> dict:

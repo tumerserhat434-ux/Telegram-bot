@@ -881,7 +881,7 @@ function renderShare() {
         statLine = `<div class="desc" style="margin-top:4px;white-space:normal">${parts.join(" · ")}${r.stats_ago != null ? ` · <span style="opacity:.7">${ago(r.stats_ago)} yenilendi</span>` : ""}</div>`;
         if (open && r.kind === "story") {
           more = `<div class="desc" style="margin-top:6px;white-space:normal;font-size:12.5px">` +
-            (st.link_clicks == null ? `🔗 Bağlantı tıklamasını Instagram sadece <b>profesyonel hesaplarda</b> (işletme / içerik üreticisi) gösteriyor.<br>` : "") +
+            (st.link_clicks == null ? `🔗 Instagram bağlantı tıklama sayısını bota vermedi (genelde sadece <b>profesyonel hesaplarda</b> veriyor). Telefondan hikayeyi açıp yukarı kaydırınca görebilirsin.<br>` : "") +
             (st.viewers && st.viewers.length ? `İzleyenler: ${st.viewers.map(v => "@" + esc(v)).join(", ")}${st.views > st.viewers.length ? " …" : ""}` : "Henüz izleyen yok") +
             (r.expired ? `<br>Hikaye 24 saati doldurdu; izleyenler 48 saate kadar görülebilir.` : "") + `</div>`;
         }
