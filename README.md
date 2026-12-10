@@ -22,6 +22,11 @@ saatlerini analiz eder ve videoyu o saatte, yoğunluk başlamadan birkaç dakika
 - **Hesap yönetimi:** profil resmi, ad, biyografi, bağlantı, hikaye paylaşma (hikayeye bağlantı
   çıkartması eklenebilir), profesyonel hesaba geçiş (dijital içerik üreticisi / işletme),
   hesabı gizli ya da herkese açık yapma
+- **Kapak fotoğrafı:** video eklerken ya da düzenlerken kendi fotoğrafını kapak yap (videonun oranına
+  ortadan kırpılır) ya da videodan istediğin saniyedeki kareyi seç.
+- **Kullanıcı adı değiştirme:** hesap menüsünden; bottaki sıra, istatistik ve hikayeler yeni ada taşınır.
+- **Hikaye editörü:** dosyayı seçince 9:16 önizleme açılır; yazı (üst / orta / alt, 3 stil) ve bağlantı
+  çıkartması (üst / orta / alt) eklenir, "Paylaş"a basınca hemen paylaşılır. (Emoji yazıya basılamaz.)
 - **Hikaye izlenmeleri:** paylaşılan her hikayenin kaç kişi gördüğü, beğeni ve görenlerin listesi
   panelde görünür; 30 dakikada bir güncellenir, 24. saatte Telegram'a özet gelir.
 - **Tek proxy:** bütün hesaplar için tek bir Türkiye proxy'si. Test butonu IP'yi, ülkeyi,

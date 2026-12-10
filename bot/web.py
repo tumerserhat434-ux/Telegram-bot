@@ -21,8 +21,11 @@ from .analysis import score_from_metrics
 from .insta import clean_sessionid, explain
 from .media import MediaError, check_reel, ensure_mp4, make_thumb, probe
 from .proxycheck import test_proxy
+from . import story as story_mod
+from .story import make_cover
 from .utils import clean_username, local, mask_proxy, normalize_proxy
 
+IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp")
 SID_RE = re.compile(r"^\d{5,}:\S{20,}$")  # tarayıcıdaki sessionid çerezi: 123456789:xxxx:..
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "webapp"
@@ -149,7 +152,7 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             "id": p["id"], "username": p["username"], "caption": p["caption"], "status": p["status"],
             "planned_at": p["planned_at"], "posted_at": p["posted_at"], "hour": p["slot_hour"],
             "explore": bool(p["explore"]), "pinned": p["slot_hour"] == -1, "code": p["code"],
-            "error": p["error"], "thumb": thumb_url(p["thumb"]),
+            "error": p["error"], "thumb": thumb_url(p["thumb"]), "cover": thumb_url(p["cover"]),
             "music_mode": p["music_mode"] or "none", "music": track_short(p["music"]),
             "orig_volume": p["orig_volume"],
             "effect": p["effect"] or "", "effect_name": effects.EFFECTS.get(p["effect"] or "", {}).get("name"),
@@ -166,9 +169,20 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
     async def save_upload(request, allowed: tuple[str, ...]) -> tuple[dict, Path | None]:
         """multipart formu okur, dosyayı diske akıtır."""
         fields, path = {}, None
+        if not request.content_type.startswith("multipart/"):
+            return {k: str(v).strip() for k, v in (await request.post()).items()}, None
         reader = await request.multipart()
         async for part in reader:
-            if part.name == "file" and part.filename:
+            if part.name == "cover" and part.filename:
+                ext = Path(part.filename).suffix.lower()
+                if ext not in IMAGE_EXT:
+                    raise MediaError(f"Kapak için fotoğraf seç ({ext} olmaz)")
+                cp = media_dir / f"{uuid.uuid4().hex}{ext}"
+                with cp.open("wb") as f:
+                    while chunk := await part.read_chunk(1 << 20):
+                        f.write(chunk)
+                fields["_cover"] = str(cp)
+            elif part.name == "file" and part.filename:
                 ext = Path(part.filename).suffix.lower() or ".bin"
                 if ext not in allowed:
                     raise MediaError(f"Desteklenmeyen dosya türü: {ext}")
@@ -388,18 +402,27 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             else:
                 path.unlink(missing_ok=True)
                 return bad("Bağlantı geçersiz. Örnek: https://site.com")
+        text = (fields.get("text") or "").strip()[:300]
+        tpos = fields.get("text_pos") if fields.get("text_pos") in story_mod.TEXT_Y else "bottom"
+        tstyle = fields.get("text_style") if fields.get("text_style") in story_mod.STYLES else "dark"
+        lpos = fields.get("link_pos") if fields.get("link_pos") in story_mod.LINK_Y else "bottom"
+        ly = story_mod.link_y(lpos, tpos, bool(text))
         thumb = None
         try:
             if path.suffix in (".mp4", ".mov", ".m4v"):
                 path = await asyncio.to_thread(ensure_mp4, path)
+                if text:
+                    out = path.with_name(path.stem + ".story.mp4")
+                    await asyncio.to_thread(story_mod.compose_video, path, out, text, tpos, tstyle)
+                    path.unlink(missing_ok=True)
+                    path = out
                 thumb = await asyncio.to_thread(make_thumb, path, 0.5)
                 kind = "video"
             else:
-                if path.suffix != ".jpg":
-                    jpg = path.with_suffix(".jpg")
-                    await asyncio.to_thread(_to_jpg, path, jpg)
-                    path.unlink(missing_ok=True)
-                    path = jpg
+                out = path.with_name(path.stem + ".story.jpg")
+                await asyncio.to_thread(story_mod.compose_photo, path, out, text, tpos, tstyle)
+                path.unlink(missing_ok=True)
+                path = out
                 kind = "photo"
         except Exception:
             path.unlink(missing_ok=True)
@@ -410,7 +433,7 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             await asyncio.to_thread(_small_jpg, thumb or path, keep)
         except Exception:  # noqa: BLE001
             keep = None
-        sid = await engine.post_story(u, path, kind, thumb, link, keep)
+        sid = await engine.post_story(u, path, kind, thumb, link, keep, link_y=ly)
         return ok(id=sid)
 
     # ---------- videolar ----------
@@ -423,10 +446,15 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             if path:
                 path.unlink(missing_ok=True)
             return bad(str(e))
+        raw_cover = Path(fields.pop("_cover")) if fields.get("_cover") else None
         if not path:
+            if raw_cover:
+                raw_cover.unlink(missing_ok=True)
             return bad("Video seçilmedi")
         if not u or not db.account(u):
             path.unlink(missing_ok=True)
+            if raw_cover:
+                raw_cover.unlink(missing_ok=True)
             return bad("Hesap seç")
         try:
             path = await asyncio.to_thread(ensure_mp4, path)
@@ -451,6 +479,13 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
                           orig_volume=mf.get("orig_volume", db.get("default_volume")), effect=eff)
         if manual_at:
             db.update_post(pid, planned_at=manual_at, slot_hour=-1, explore=0)
+        if raw_cover:
+            try:
+                db.update_post(pid, cover=str(await asyncio.to_thread(_cover_from, raw_cover, info)))
+            except Exception as e:  # noqa: BLE001
+                log.warning("kapak hazırlanamadı: %s", e)
+            finally:
+                raw_cover.unlink(missing_ok=True)
         await asyncio.to_thread(engine.plan)
         p = db.post(pid)
         return ok(id=pid, planned_at=p["planned_at"], warnings=check_reel(info))
@@ -498,6 +533,53 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         engine.wake()
         return ok()
 
+    def _cover_from(src: Path, info: dict) -> Path:
+        ratio = (info.get("width") or 9) / (info.get("height") or 16)
+        return make_cover(src, media_dir / f"{uuid.uuid4().hex}.jpg", ratio)
+
+    async def post_cover(request):
+        """Kapak: fotoğraf yükle, videodan kare seç (cover_sec) ya da kaldır (remove=1)."""
+        pid = int(request.match_info["id"])
+        p = db.post(pid)
+        if not p:
+            return bad("Video bulunamadı")
+        if p["status"] in ("posted", "posting"):
+            return bad("Paylaşılmış videonun kapağı değişmez")
+        fields, path = await save_upload(request, IMAGE_EXT)
+        raw = Path(fields.pop("_cover")) if fields.get("_cover") else path
+        old_cover = p["cover"]
+        try:
+            if raw:
+                info = await asyncio.to_thread(probe, Path(p["video"]))
+                db.update_post(pid, cover=str(await asyncio.to_thread(_cover_from, raw, info)))
+            elif fields.get("cover_sec"):
+                info = await asyncio.to_thread(probe, Path(p["video"]))
+                sec = min(max(0.0, float(fields["cover_sec"])), max(info["duration"] - 0.2, 0))
+                await asyncio.to_thread(make_thumb, Path(p["video"]), sec)  # p["thumb"] dosyasının üstüne yazar
+                db.update_post(pid, cover=None)
+            elif fields.get("remove"):
+                db.update_post(pid, cover=None)
+            else:
+                return bad("Kapak için fotoğraf ya da saniye seç")
+        finally:
+            if raw:
+                raw.unlink(missing_ok=True)
+        if old_cover and old_cover != db.post(pid)["cover"]:
+            Path(old_cover).unlink(missing_ok=True)
+        return ok(cover=thumb_url(db.post(pid)["cover"]), thumb=thumb_url(p["thumb"]) + f"?v={int(time.time())}")
+
+    async def acc_username(request):
+        u = request.match_info["u"]
+        worker(u)
+        body = await request.json()
+        new = clean_username(str(body.get("username", "")))
+        if not new or not re.fullmatch(r"[a-z0-9._]{1,30}", new) or new.startswith(".") or new.endswith(".") or ".." in new:
+            return bad("Geçersiz kullanıcı adı: harf, rakam, nokta ve alt çizgi (en fazla 30)")
+        if new == u:
+            return bad("Bu zaten şu anki kullanıcı adı")
+        await engine.rename_account(u, new)
+        return ok(username=new)
+
     async def post_delete(request):
         pid = int(request.match_info["id"])
         p = db.post(pid)
@@ -506,7 +588,7 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         if p["status"] == "posting":
             return bad("Şu an paylaşılıyor, bekle")
         if p["status"] != "posted":
-            for f in (p["video"], p["thumb"], p["processed"]):
+            for f in (p["video"], p["thumb"], p["processed"], p["cover"]):
                 if f:
                     Path(f).unlink(missing_ok=True)
         db.delete_post(pid)
@@ -657,6 +739,8 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         web.post("/api/accounts/{u}/code", acc_code),
         web.post("/api/accounts/{u}/refresh", acc_refresh),
         web.post("/api/accounts/{u}/profile", acc_profile),
+        web.post("/api/accounts/{u}/username", acc_username),
+        web.post("/api/posts/{id:\\d+}/cover", post_cover),
         web.post("/api/accounts/{u}/avatar", acc_avatar),
         web.post("/api/accounts/{u}/pro", acc_pro),
         web.post("/api/accounts/{u}/public", acc_public),

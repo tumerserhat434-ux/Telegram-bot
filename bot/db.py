@@ -101,7 +101,8 @@ class DB:
                              ("orig_volume", "INTEGER DEFAULT 30"),   # videonun kendi sesi %
                              ("effect", "TEXT DEFAULT ''"),           # efekt anahtarı (boş = yok)
                              ("processed", "TEXT"),                   # efekt/filigran uygulanmış dosya
-                             ("processed_key", "TEXT")):              # hangi ayarlarla hazırlandığı
+                             ("processed_key", "TEXT"),
+                             ("cover", "TEXT")):                      # kullanıcının seçtiği kapak fotoğrafı              # hangi ayarlarla hazırlandığı
                 if col not in cols:
                     self._conn.execute(f"ALTER TABLE posts ADD COLUMN {col} {typ}")
             acols = {r[1] for r in self._conn.execute("PRAGMA table_info(accounts)")}
@@ -149,6 +150,12 @@ class DB:
             return bool(self.account(u))
         cols = ", ".join(f"{k}=?" for k in fields)
         return self._x(f"UPDATE accounts SET {cols} WHERE username=?", (*fields.values(), u)) > 0
+
+    def rename_account(self, old, new):
+        with self._lock, self._conn:
+            self._conn.execute("UPDATE accounts SET username=? WHERE username=?", (new, old))
+            self._conn.execute("UPDATE posts SET username=? WHERE username=?", (new, old))
+            self._conn.execute("UPDATE stories SET username=? WHERE username=?", (new, old))
 
     def remove_account(self, u) -> bool:
         self._x("DELETE FROM stories WHERE username=?", (u,))

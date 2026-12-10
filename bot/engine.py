@@ -267,7 +267,9 @@ class Engine:
             self.db.update_post(p["id"], status="failed", error=msg)
             self.notify(f"❌ @{u} {msg}\nPanelden efekti değiştirip tekrar deneyebilirsin.")
             return False
-        if video != Path(p["video"]) and thumb:
+        if p["cover"] and Path(p["cover"]).exists():
+            thumb = Path(p["cover"])  # kullanıcının seçtiği kapak her zaman öncelikli
+        elif video != Path(p["video"]) and thumb:
             fx_thumb = video.with_suffix(".jpg")
             try:
                 from .media import make_thumb
@@ -412,13 +414,36 @@ class Engine:
         fresh = [t for t in tracks[:15] if str(t["audio_cluster_id"]) not in used] or tracks[:15]
         return random.choice(fresh)
 
-    async def post_story(self, u, path: Path, kind: str, thumb: Path | None, link: str = "", keep_thumb: Path | None = None):
+    async def rename_account(self, old: str, new: str):
+        """Instagram'da kullanıcı adını değiştirir, bottaki bütün kayıtları yeni ada taşır."""
+        w = self.workers.get(old)
+        if not w or not w.ready:
+            raise RuntimeError("Hesap giriş yapmamış")
+        if self.db.account(new):
+            raise RuntimeError(f"@{new} zaten botta ekli")
+        await self.ig(f"@{old} kullanıcı adı değiştiriliyor", w.insta.change_username, new)
+        self.db.rename_account(old, new)
+        new_file = self.sessions / f"{new}.json"
+        try:
+            if w.insta.session_file.exists():
+                w.insta.session_file.replace(new_file)
+        except OSError:
+            pass
+        w.insta.session_file = new_file
+        w.insta._save()
+        self.workers[new] = self.workers.pop(old)
+        self.notify(f"✏️ Kullanıcı adı değişti: @{old} → @{new}")
+        await self.refresh_profile(new, quiet=True)
+        self.wake()
+
+    async def post_story(self, u, path: Path, kind: str, thumb: Path | None, link: str = "", keep_thumb: Path | None = None,
+                         link_y: float = 0.78):
         """Hikayeyi paylaşır ve izlenme takibi için kaydeder. keep_thumb: panelde gösterilecek küçük resim."""
         w = self.workers.get(u)
         if not w or not w.ready:
             raise RuntimeError("Hesap giriş yapmamış")
         try:
-            story = await self.ig(f"@{u} hikaye paylaşıyor", w.insta.upload_story, path, kind, thumb, link)
+            story = await self.ig(f"@{u} hikaye paylaşıyor", w.insta.upload_story, path, kind, thumb, link, link_y)
         except Exception:
             if keep_thumb:
                 Path(keep_thumb).unlink(missing_ok=True)

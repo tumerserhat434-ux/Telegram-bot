@@ -65,7 +65,7 @@ def clean_sessionid(raw: str) -> str:
 def explain(e: Exception) -> str:
     """Instagram hatalarını anlaşılır Türkçeye çevirir."""
     s = str(e)
-    if isinstance(e, SessionInvalid):
+    if isinstance(e, SessionInvalid) or type(e) is RuntimeError:
         return s
     if isinstance(e, BadPassword) or "password" in s.lower() and "incorrect" in s.lower():
         return "Şifre yanlış"
@@ -251,9 +251,9 @@ class Insta:
     def search_tracks(self, query: str) -> list[dict]:
         return [t.model_dump(mode="json") for t in self._call(self.cl.search_music, query)]
 
-    def upload_story(self, path: Path, kind: str, thumb: Optional[Path] = None, link: str = ""):
-        """Hikaye paylaşır; link verilirse hikayeye bağlantı çıkartması eklenir."""
-        links = [StoryLink(webUri=link)] if link else []
+    def upload_story(self, path: Path, kind: str, thumb: Optional[Path] = None, link: str = "", link_y: float = 0.78):
+        """Hikaye paylaşır; link verilirse hikayeye bağlantı çıkartması eklenir (link_y: dikey konum 0-1)."""
+        links = [StoryLink(webUri=link, x=0.5, y=link_y)] if link else []
         if kind == "video":
             return self._call(self.cl.video_upload_to_story, Path(path),
                               thumbnail=Path(thumb) if thumb else None, links=links)
@@ -299,6 +299,11 @@ class Insta:
             self._call(self.cl.account_edit, **data)
         if biography is not None:
             self._call(self.cl.account_set_biography, biography)
+
+    def change_username(self, new: str):
+        self._call(self.cl.account_edit, username=new)
+        self.username = new
+        self.cl.username = new
 
     def change_picture(self, path: Path):
         return self._call(self.cl.account_change_picture, Path(path))

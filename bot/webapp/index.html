@@ -256,6 +256,26 @@
   .best-hours .bh { padding: 8px 12px; border-radius: 12px; background: var(--soft); font-weight: 700; }
   .best-hours .bh small { display: block; font-size: 11px; color: var(--hint); font-weight: 600; }
   .tw .seg { margin-bottom: 8px; }
+  .cov { display: flex; gap: 12px; align-items: stretch; }
+  .cov .cv { width: 74px; aspect-ratio: 9/16; border-radius: 10px; object-fit: cover; background: var(--soft); flex: none; }
+  .cov .cc { flex: 1; display: flex; flex-direction: column; gap: 8px; justify-content: center; min-width: 0; }
+  .row > .field { min-width: 0; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .cov .cc .row { min-width: 0; } .cov .cc .field { min-width: 0; width: 100%; }
+  .seg3 { grid-template-columns: 1fr 1fr 1fr !important; }
+  .sfr { position: relative; width: min(62vw, 250px); aspect-ratio: 9/16; margin: 4px auto 6px; border-radius: 14px; overflow: hidden; background: #000; container-type: inline-size; }
+  .sfr .sbg, .sfr .sfg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sfr .sbg { object-fit: cover; filter: blur(14px) brightness(.65); transform: scale(1.15); }
+  .sfr .sfg { object-fit: contain; }
+  .sfr .stx { position: absolute; left: 11%; right: 11%; transform: translateY(-50%); text-align: center; font-weight: 700;
+    font-family: "DejaVu Sans", Verdana, sans-serif; line-height: 1.28; white-space: pre-wrap; word-break: break-word; pointer-events: none; }
+  .sfr .stx span { -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0.06em 0.42em; border-radius: 0.32em; }
+  .sfr .stx.dark span { background: rgba(0,0,0,.65); color: #fff; }
+  .sfr .stx.light span { background: rgba(255,255,255,.92); color: #111; }
+  .sfr .stx.plain span { color: #fff; text-shadow: 0.05em 0.05em 0.04em rgba(0,0,0,.6); }
+  .sfr .slk { position: absolute; left: 50%; transform: translate(-50%, -50%); background: #fff; color: #2f6fed; font-weight: 700;
+    font-size: 5.2cqw; padding: 2.6cqw 4.5cqw; border-radius: 3cqw; white-space: nowrap; max-width: 80%; overflow: hidden; text-overflow: ellipsis;
+    box-shadow: 0 1px 6px rgba(0,0,0,.25); font-family: -apple-system, sans-serif; }
   .tw input[type=datetime-local] { width: 100%; }
   .stories { display: flex; flex-direction: column; }
   .story { display: flex; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--sep); align-items: center; }
@@ -415,10 +435,16 @@
         <div id="upMusic"></div>
         <div id="upFx"></div>
         <div id="upTime"></div>
-        <div class="row">
-          <span class="note" style="flex:1">Kapak karesi (saniye)</span>
-          <input class="field" id="upCover" type="number" min="0" step="0.5" value="1" style="max-width:90px;flex:none">
-        </div>
+        <div class="note" style="margin-bottom:-4px">Kapak fotoğrafı</div>
+        <div class="cov"><img class="cv" id="upCovImg" alt="">
+          <div class="cc">
+            <div class="row"><span class="note" style="flex:1">Videodan kare (saniye)</span>
+              <input class="field" id="upCover" type="number" min="0" step="0.5" value="1" style="max-width:80px;flex:none"></div>
+            <label class="btn ghost sm" style="position:relative;margin:0"><svg><use href="#i-image"/></svg><span id="upCovLbl">Kendi fotoğrafını seç</span>
+              <input type="file" id="upCovFile" accept="image/*" style="position:absolute;inset:0;opacity:0"></label>
+            <button class="btn ghost sm" id="upCovClr" hidden style="margin:0">✕ Fotoğrafı kaldır</button>
+          </div></div>
+        <video id="upCovVid" muted playsinline preload="auto" hidden></video>
         <button class="btn block" id="upBtn" style="margin-top:2px"><svg><use href="#i-plus"/></svg>Sıraya ekle</button>
         <div class="prog" id="upProg" hidden><i></i></div>
         <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Saat seçmezsen bot seçer: hesabın en iyi saatine, yoğunluk başlamadan birkaç dakika önceye koyar. "Ben seçeyim" dersen tam o gün, saat ve dakikada atar.</span></div>
@@ -697,7 +723,8 @@ function postCard(p, opts = {}) {
     acts.push(`<button class="red" data-pdel="${p.id}">Sil</button>`);
   }
   if (p.code) acts.push(`<button onclick="tg?.openLink ? tg.openLink('https://www.instagram.com/reel/${esc(p.code)}/') : open('https://www.instagram.com/reel/${esc(p.code)}/')">↗ Instagram'da aç</button>`);
-  return `<div class="post">${p.thumb ? `<img class="th" src="${p.thumb}" loading="lazy">` : `<div class="th"></div>`}
+  const pic = p.cover || p.thumb;
+  return `<div class="post">${pic ? `<img class="th" src="${pic}" loading="lazy">` : `<div class="th"></div>`}
     <div class="meta"><div class="when">${when} ${tags.join("")}</div>
     <div class="cap">${esc(p.caption) || "<i>açıklama yok</i>"}</div>
     ${p.music ? `<div class="musline">🎵 ${esc(p.music.artist)} - ${esc(p.music.title)}</div>`
@@ -816,8 +843,32 @@ $("#toggleBtn").onclick = e => act(e.currentTarget, () => post("/api/control", {
   S?.running ? "Otomatik paylaşım durduruldu" : "Otomatik paylaşım açıldı");
 
 // video yükleme
+let upVidUrl = null;
+function upCoverPreview() {
+  const img = $("#upCovImg"), cf = $("#upCovFile").files[0];
+  $("#upCovClr").hidden = !cf; $("#upCovLbl").textContent = cf ? "Başka fotoğraf seç" : "Kendi fotoğrafını seç";
+  if (cf) { img.src = URL.createObjectURL(cf); return; }
+  const v = $("#upCovVid");
+  if (!upVidUrl) { img.removeAttribute("src"); return; }
+  const t = Math.max(0, +$("#upCover").value || 0);
+  const grab = () => {
+    try {
+      const c = document.createElement("canvas"); c.width = 180; c.height = Math.round(180 * v.videoHeight / v.videoWidth) || 320;
+      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); img.src = c.toDataURL("image/jpeg", .8);
+    } catch {}
+  };
+  const seek = () => { v.onseeked = grab; v.currentTime = Math.min(t, Math.max(0, (v.duration || t) - 0.2)); };
+  if (v.readyState >= 1) seek(); else v.onloadedmetadata = seek;
+}
+$("#upCover").oninput = upCoverPreview;
+$("#upCovFile").onchange = upCoverPreview;
+$("#upCovClr").onclick = () => { $("#upCovFile").value = ""; upCoverPreview(); };
 $("#upFile").onchange = () => {
   const f = $("#upFile").files[0];
+  if (upVidUrl) URL.revokeObjectURL(upVidUrl);
+  upVidUrl = f ? URL.createObjectURL(f) : null;
+  if (upVidUrl) $("#upCovVid").src = upVidUrl; else $("#upCovVid").removeAttribute("src");
+  upCoverPreview();
   $("#upBox").classList.toggle("has", !!f);
   $("#upName").innerHTML = f ? `<b>${esc(f.name)}</b><br><span style="font-size:12.5px">${(f.size / 1048576).toFixed(1)} MB</span>`
     : `<b>Video seç</b><br><span style="font-size:12.5px">MP4 / MOV, dikey 9:16 önerilir</span>`;
@@ -834,6 +885,7 @@ $("#upBtn").onclick = async () => {
   fd.append("music_mode", mp.music_mode); fd.append("orig_volume", mp.orig_volume);
   if (mp.music) fd.append("music", JSON.stringify(mp.music));
   fd.append("effect", upFx?.effect || "");
+  if ($("#upCovFile").files[0]) fd.append("cover", $("#upCovFile").files[0]);
   if (upTime?.manual) { if (!upTime.at) return toast("Tarih ve saat seç", "err"); fd.append("at", upTime.at); }
   fd.append("file", f);
   const btn = $("#upBtn"), prog = $("#upProg");
@@ -845,7 +897,7 @@ $("#upBtn").onclick = async () => {
     });
     toast(`Sıraya eklendi · ${fmtTs(r.planned_at)}`);
     if (r.warnings?.length) setTimeout(() => toast("⚠️ " + r.warnings.join(", "), "err"), 2900);
-    $("#upFile").value = ""; $("#upFile").onchange(); upTime.manual = false; upTime.at = ""; upTime = timeWidget($("#upTime"), {}); $("#upCap").value = ""; $("#upCapN").textContent = "0";
+    $("#upFile").value = ""; $("#upCovFile").value = ""; $("#upFile").onchange(); upTime.manual = false; upTime.at = ""; upTime = timeWidget($("#upTime"), {}); $("#upCap").value = ""; $("#upCapN").textContent = "0";
     await load();
   } catch (e) { toast(e.message, "err"); }
   finally { btn.disabled = false; btn.innerHTML = `<svg><use href="#i-plus"/></svg>Sıraya ekle`; prog.hidden = true; prog.firstElementChild.style.width = 0; }
@@ -913,6 +965,15 @@ function openPostSheet(id) {
   openSheet(`<h2><svg><use href="#i-edit"/></svg>Videoyu düzenle</h2>
     <div class="card"><div class="pad form-grid">
       <textarea class="field" id="edCap" maxlength="2200" style="min-height:160px">${esc(p.caption)}</textarea>
+      <div class="note" style="margin-bottom:-4px">Kapak fotoğrafı ${p.cover ? "· <b>senin fotoğrafın</b>" : "· videodan kare"}</div>
+      <div class="cov"><img class="cv" id="edCovImg" src="${p.cover || p.thumb || ""}">
+        <div class="cc">
+          <div class="row"><input class="field" id="edCovSec" type="number" min="0" step="0.5" placeholder="saniye" style="flex:1">
+            <button class="btn ghost sm" id="edCovSecBtn" style="margin:0">Kare al</button></div>
+          <label class="btn ghost sm" style="position:relative;margin:0"><svg><use href="#i-image"/></svg>Fotoğraf seç
+            <input type="file" id="edCovFile" accept="image/*" style="position:absolute;inset:0;opacity:0"></label>
+          ${p.cover ? `<button class="btn ghost sm" id="edCovDel" style="margin:0">✕ Fotoğrafı kaldır</button>` : ""}
+        </div></div>
       <div id="edMusic"></div>
       <div id="edFx"></div>
       <div id="edTime"></div>
@@ -923,6 +984,15 @@ function openPostSheet(id) {
     short: p.music_mode === "track" ? p.music : null, track: null });
   const fs = fxWidget($("#edFx"), { effect: p.effect || "", src: fxSrc(p.thumb) });
   const ts = timeWidget($("#edTime"), { manual: p.pinned, at: p.pinned ? p.planned_at : null });
+  const setCover = async (fd, btn) => {
+    if (btn) btn.disabled = true;
+    try { const r = await upload(`/api/posts/${id}/cover`, fd); $("#edCovImg").src = r.cover || r.thumb; toast("Kapak değişti"); await load(); }
+    catch (err) { toast(err.message, "err"); } finally { if (btn) btn.disabled = false; }
+  };
+  $("#edCovFile").onchange = e => { const f = e.target.files[0]; if (!f) return; const fd = new FormData(); fd.append("cover", f); setCover(fd); e.target.value = ""; };
+  $("#edCovSecBtn").onclick = e => { const v = $("#edCovSec").value; if (v === "") return toast("Kaçıncı saniye?", "err");
+    const fd = new FormData(); fd.append("cover_sec", v); setCover(fd, e.currentTarget); };
+  if ($("#edCovDel")) $("#edCovDel").onclick = e => { const fd = new FormData(); fd.append("remove", "1"); setCover(fd, e.currentTarget).then(() => openPostSheet(id)); };
   $("#edClose").onclick = closeSheet;
   $("#edSave").onclick = e => {
     const body = { caption: $("#edCap").value, effect: fs.effect || "" };
@@ -950,6 +1020,8 @@ function openAccSheet(u) {
       <button class="iconbtn" id="ashRefresh"><svg><use href="#i-refresh"/></svg></button></div></div>
 
     <div class="card"><div class="card-h">Profil</div><div class="pad form-grid">
+      <div class="row"><input class="field" id="pfUser" value="${esc(u)}" placeholder="Kullanıcı adı" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button class="btn ghost sm" id="pfUserSave">Değiştir</button></div>
       <input class="field" id="pfName" placeholder="Ad Soyad" value="${esc(i.full_name || "")}">
       <textarea class="field" id="pfBio" maxlength="150" placeholder="Biyografi">${esc(i.biography || "")}</textarea>
       <div class="counter"><span id="pfBioN">${(i.biography || "").length}</span>/150</div>
@@ -960,10 +1032,9 @@ function openAccSheet(u) {
     <div class="card"><div class="card-h">Profil resmi & hikaye</div><div class="pad form-grid">
       <label class="btn ghost" style="position:relative"><svg><use href="#i-image"/></svg>Profil resmi değiştir
         <input type="file" id="pfPic" accept="image/*" style="position:absolute;inset:0;opacity:0"></label>
-      <input class="field" id="pfStoryLink" placeholder="Hikayeye bağlantı (isteğe bağlı, https://…)" autocapitalize="off" inputmode="url">
-      <label class="btn ghost" style="position:relative"><svg><use href="#i-story"/></svg>Hikaye paylaş (foto / video)
+      <label class="btn ghost" style="position:relative"><svg><use href="#i-story"/></svg>Hikaye oluştur (foto / video)
         <input type="file" id="pfStory" accept="image/*,video/*" style="position:absolute;inset:0;opacity:0"></label>
-      <div class="note">Önce bağlantıyı yaz (istersen), sonra dosyayı seç: hikaye hemen paylaşılır, bağlantı çıkartması eklenir.</div>
+      <div class="note">Dosyayı seçince önizleme açılır: yazı ve bağlantı ekleyip yerini (üst / orta / alt) seçersin, "Paylaş"a basınca hemen paylaşılır.</div>
     </div></div>
 
     <div class="card"><div class="card-h"><span>Hikayeler · kaç kişi gördü</span></div><div class="stories" id="ashStories"></div></div>
@@ -999,6 +1070,13 @@ function openAccSheet(u) {
   const A = `/api/accounts/${u}`;
   $("#pfBio").oninput = () => $("#pfBioN").textContent = $("#pfBio").value.length;
   $("#ashRefresh").onclick = e => act(e.currentTarget, () => post(`${A}/refresh`), "Güncellendi");
+  $("#pfUserSave").onclick = async e => {
+    const nu = $("#pfUser").value.trim().replace(/^@/, "").toLowerCase();
+    if (!nu || nu === u) return toast("Yeni kullanıcı adını yaz", "err");
+    if (!await confirmBox(`Kullanıcı adı @${u} → @${nu} olsun mu? Eski ad başkası tarafından alınabilir.`)) return;
+    const r = await act(e.currentTarget, () => post(`${A}/username`, { username: nu }), "Kullanıcı adı değişti");
+    if (r?.username) { closeSheet(); await load(); openAccSheet(r.username); }
+  };
   $("#pfSave").onclick = e => act(e.currentTarget, () => post(`${A}/profile`,
     { full_name: $("#pfName").value, biography: $("#pfBio").value, external_url: $("#pfUrl").value }), "Profil kaydedildi");
   $("#pfPic").onchange = async e => {
@@ -1009,17 +1087,9 @@ function openAccSheet(u) {
     catch (err) { toast(err.message, "err"); }
     e.target.value = "";
   };
-  $("#pfStory").onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    if (!await confirmBox("Hikaye şimdi paylaşılsın mı?")) { e.target.value = ""; return; }
-    const fd = new FormData(); fd.append("file", f); fd.append("link", $("#pfStoryLink").value.trim());
-    toast("Hikaye yükleniyor…");
-    try {
-      await upload(`${A}/story`, fd, x => x >= 1 && toast("Instagram'a gönderiliyor…"));
-      toast("Hikaye paylaşıldı"); $("#pfStoryLink").value = ""; await load();
-    }
-    catch (err) { toast(err.message, "err"); }
-    e.target.value = "";
+  $("#pfStory").onchange = e => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    openStoryEditor(u, f);
   };
   const pro = kind => async e => {
     if (!await confirmBox(kind === "creator" ? "Dijital içerik üreticisi hesabına geçilsin mi?" : "İşletme hesabına geçilsin mi?")) return;
@@ -1063,6 +1133,74 @@ function updateAccSheetHead(a) {
   $("#setPublic").hidden = !i.is_private;
   $("#setPrivate").hidden = !!i.is_private || i.account_type === 2 || i.account_type === 3;
   renderAccStories(a.username);
+}
+
+// ---------- hikaye editörü ----------
+const STORY_TEXT_Y = { top: .15, middle: .5, bottom: .83 }, STORY_LINK_Y = { top: .22, middle: .5, bottom: .78 };
+function storyLinkY(lp, tp, hasText) {
+  if (hasText && lp === tp) return { top: .29, middle: .63, bottom: .69 }[lp];
+  return STORY_LINK_Y[lp];
+}
+function openStoryEditor(u, file) {
+  const url = URL.createObjectURL(file), isVid = file.type.startsWith("video");
+  const st = { text: "", tpos: "bottom", style: "dark", link: "", lpos: "bottom" };
+  const media = cls => isVid ? `<video class="${cls}" src="${url}" muted autoplay loop playsinline></video>` : `<img class="${cls}" src="${url}">`;
+  const seg = (key, opts) => `<div class="seg seg3" data-k="${key}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${st[key] === v ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  const POS = [["top", "⬆️ Üst"], ["middle", "↕️ Orta"], ["bottom", "⬇️ Alt"]];
+  const bg = document.createElement("div"); bg.className = "sheet-bg show"; bg.style.zIndex = 60;
+  const sh = document.createElement("div"); sh.className = "sheet show"; sh.style.zIndex = 61;
+  sh.innerHTML = `<div class="grab"></div><h2>📸 Hikaye · @${esc(u)}<button class="iconbtn" data-x style="margin-left:auto"><svg><use href="#i-x"/></svg></button></h2>
+    <div class="sfr" id="sfr">${media("sbg")}${media("sfg")}<div class="stx" id="stx" hidden></div><div class="slk" id="slk" hidden></div></div>
+    <div class="card"><div class="pad form-grid">
+      <textarea class="field" id="stText" maxlength="300" placeholder="Hikayeye yazı (isteğe bağlı)" style="min-height:64px"></textarea>
+      <div class="note" id="stEmo" hidden style="color:var(--danger)">Emoji yazıya basılamıyor, çıkarıldı.</div>
+      <div class="note" style="margin-bottom:-4px">Yazının yeri</div>${seg("tpos", POS)}
+      <div class="note" style="margin-bottom:-4px">Yazı stili</div>${seg("style", [["dark", "Koyu kutu"], ["light", "Beyaz kutu"], ["plain", "Sade"]])}
+    </div></div>
+    <div class="card"><div class="pad form-grid">
+      <input class="field" id="stLink" placeholder="Bağlantı (isteğe bağlı, https://…)" autocapitalize="off" inputmode="url">
+      <div class="note" style="margin-bottom:-4px">Bağlantının yeri</div>${seg("lpos", POS)}
+    </div></div>
+    <button class="btn block" id="stGo"><svg><use href="#i-story"/></svg>Paylaş</button>
+    <div class="note" style="text-align:center;margin-top:8px">${isVid ? "Video en fazla 60 sn. Yazı eklersen video yeniden hazırlanır, biraz sürebilir." : "Fotoğraf 9:16'ya oturtulur, kenarlar bulanık doldurulur."}</div>`;
+  document.body.append(bg, sh);
+  const close = () => { URL.revokeObjectURL(url); bg.remove(); sh.remove(); };
+  bg.onclick = close; sh.querySelector("[data-x]").onclick = close;
+  const q = sel => sh.querySelector(sel);
+  const draw = () => {
+    const stx = q("#stx"), slk = q("#slk"), w = q("#sfr").clientWidth || 250;
+    const t = [...st.text].filter(c => c.codePointAt(0) < 0x1F000 && !"\ufe0f\u200d\u20e3".includes(c)).join("")
+      .split("\n").map(l => l.split(/\s+/).filter(Boolean).join(" ")).join("\n").trim();
+    q("#stEmo").hidden = t.length === st.text.replace(/\s+/g, " ").trim().length || !st.text.trim();
+    stx.hidden = !t;
+    if (t) {
+      const size = t.length <= 60 ? 62 : t.length <= 120 ? 52 : 44;
+      stx.className = "stx " + st.style; stx.style.fontSize = (w * size / 1080) + "px"; stx.style.top = (STORY_TEXT_Y[st.tpos] * 100) + "%";
+      stx.innerHTML = t.split("\n").slice(0, 8).map(l => `<span>${esc(l)}</span>`).join("<br>");
+    }
+    slk.hidden = !st.link;
+    if (st.link) {
+      slk.textContent = "🔗 " + st.link.replace(/^https?:\/\//, "").replace(/\/.*$/, "").toUpperCase();
+      slk.style.top = (storyLinkY(st.lpos, st.tpos, !!t) * 100) + "%";
+    }
+  };
+  sh.querySelectorAll("[data-k]").forEach(g => g.onclick = e => {
+    const b = e.target.closest("[data-v]"); if (!b) return;
+    st[g.dataset.k] = b.dataset.v; g.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); draw();
+  });
+  q("#stText").oninput = e => { st.text = e.target.value; draw(); };
+  q("#stLink").oninput = e => { st.link = e.target.value.trim(); draw(); };
+  q("#stGo").onclick = async e => {
+    const btn = e.currentTarget; btn.disabled = true;
+    const fd = new FormData();
+    fd.append("file", file); fd.append("text", st.text.trim()); fd.append("text_pos", st.tpos); fd.append("text_style", st.style);
+    fd.append("link", st.link); fd.append("link_pos", st.lpos);
+    try {
+      await upload(`/api/accounts/${u}/story`, fd, x => btn.innerHTML = x < 1 ? `Yükleniyor %${(x * 100).toFixed(0)}` : "Instagram'a gönderiliyor…");
+      toast("Hikaye paylaşıldı ✅"); close(); await load();
+    } catch (err) { toast(err.message, "err"); btn.disabled = false; btn.innerHTML = `<svg><use href="#i-story"/></svg>Paylaş`; }
+  };
+  setTimeout(draw, 50);
 }
 
 function renderAccStories(u) {
