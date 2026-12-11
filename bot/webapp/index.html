@@ -564,7 +564,48 @@ async function api(path, opts = {}) {
 const post = (p, b = {}) => api(p, { method: "POST", body: b });
 const del = p => api(p, { method: "DELETE" });
 
-function upload(path, form, onProgress) {
+// Büyük dosyalar 4 MB'lık parçalarla gider; kopan parça otomatik tekrar denenir.
+const CHUNK = 4 * 1024 * 1024;
+async function chunkUpload(file, onBytes) {
+  const { id } = await post("/api/upload", { size: file.size });
+  for (let off = 0; off < file.size; off += CHUNK) {
+    const part = file.slice(off, off + CHUNK);
+    for (let tryNo = 1; ; tryNo++) {
+      try {
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 120000);
+        const r = await fetch(`/api/upload/${id}?offset=${off}`, { method: "PUT", body: part, signal: ctl.signal,
+          headers: { "X-Init-Data": tg?.initData || "", "Content-Type": "application/octet-stream" } });
+        clearTimeout(t);
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { if (r.status < 500) throw Object.assign(new Error(d.error || `Hata ${r.status}`), { fatal: true }); throw new Error(d.error || `Hata ${r.status}`); }
+        break;
+      } catch (e) {
+        if (e.fatal || tryNo >= 8) throw new Error(e.fatal ? e.message : "Bağlantı tekrar tekrar koptu. İnternetini kontrol edip yeniden dene.");
+        onBytes(off, `Bağlantı koptu, tekrar deneniyor (${tryNo}/7)…`);
+        await new Promise(res => setTimeout(res, Math.min(2000 * tryNo, 10000)));
+      }
+    }
+    onBytes(Math.min(off + CHUNK, file.size));
+  }
+  return id;
+}
+async function upload(path, form, onProgress) {
+  // 3 MB'tan büyük dosyaları önce parça parça gönder, formda yerine kimliğini yolla
+  const big = [...form.entries()].filter(([, v]) => v instanceof File && v.size > 3 * 1024 * 1024);
+  if (big.length) {
+    const total = big.reduce((a, [, f]) => a + f.size, 0);
+    let sent = 0;
+    for (const [name, f] of big) {
+      const base = sent;
+      const id = await chunkUpload(f, (b, msg) => onProgress?.(Math.min(0.999, (base + b) / total), base + b, total, msg));
+      sent += f.size;
+      form.delete(name); form.append(`${name}_upload`, id); form.append(`${name}_name`, f.name);
+    }
+    onProgress?.(1, total, total);
+  }
+  return xhrUpload(path, form, big.length ? null : onProgress);
+}
+function xhrUpload(path, form, onProgress) {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open("POST", path);
@@ -901,9 +942,9 @@ $("#upBtn").onclick = async () => {
   const btn = $("#upBtn"), prog = $("#upProg");
   btn.disabled = true; prog.hidden = false;
   try {
-    const r = await upload("/api/posts", fd, (x, ld, tot) => {
+    const r = await upload("/api/posts", fd, (x, ld, tot, msg) => {
       prog.firstElementChild.style.width = (x * 100).toFixed(0) + "%";
-      btn.innerHTML = x < 1 ? `Yükleniyor %${(x * 100).toFixed(0)}${tot ? ` · ${(ld / 1048576).toFixed(0)}/${(tot / 1048576).toFixed(0)} MB` : ""}` : "Video hazırlanıyor…";
+      btn.innerHTML = msg ? msg : x < 1 ? `Yükleniyor %${(x * 100).toFixed(0)}${tot ? ` · ${(ld / 1048576).toFixed(0)}/${(tot / 1048576).toFixed(0)} MB` : ""}` : "Video hazırlanıyor…";
     });
     toast(`Sıraya eklendi · ${fmtTs(r.planned_at)}`);
     if (r.warnings?.length) setTimeout(() => toast("⚠️ " + r.warnings.join(", "), "err"), 2900);

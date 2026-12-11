@@ -1,5 +1,6 @@
 """Video/fotoğraf hazırlığı (ffmpeg): bilgi okuma, kapak karesi, gerekirse MP4'e çevirme."""
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -7,6 +8,9 @@ from pathlib import Path
 class MediaError(Exception):
     pass
 
+
+# Video işleme düşük öncelikte: panel ve yüklemeler yavaşlamasın
+NICE = ["nice", "-n", "15"] if shutil.which("nice") else []
 
 def probe(path: Path) -> dict:
     """Süre, en, boy döner."""
@@ -40,7 +44,7 @@ def ensure_mp4(path: Path) -> Path:
         return path
     out = path.with_suffix(".conv.mp4")
     subprocess.run(
-        ["ffmpeg", "-y", "-v", "error", "-i", str(path), "-c:v", "libx264", "-preset", "veryfast",
+        [*NICE, "ffmpeg", "-y", "-v", "error", "-i", str(path), "-c:v", "libx264", "-preset", "veryfast",
          "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
          "-movflags", "+faststart", str(out)],
         check=True, timeout=900,
@@ -98,7 +102,7 @@ def mix_music(video: Path, music: Path, out: Path, start: float, duration: float
     else:
         filt = music_f.replace("[m]", "[a]")
     subprocess.run(
-        ["ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(music), "-filter_complex", filt,
+        [*NICE, "ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(music), "-filter_complex", filt,
          "-map", "0:v:0", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "44100",
          "-t", f"{duration:.3f}", "-movflags", "+faststart", str(out)],
         check=True, timeout=600,

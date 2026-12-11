@@ -103,6 +103,8 @@ def _run(args: list[str], effect: str, wm_text: str, wm_pos: str, timeout: int):
     try:
         vf = build_filter(effect, wm_text, wm_pos, tf)
         args = [a.replace("__VF__", vf) for a in args]
+        from .media import NICE
+        args = [*NICE, *args]
         subprocess.run(args, check=True, timeout=timeout, capture_output=True)
     except subprocess.CalledProcessError as e:
         raise MediaError("Efekt uygulanamadı: " + (e.stderr or b"").decode(errors="ignore")[-200:])

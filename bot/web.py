@@ -167,8 +167,64 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             d["score"] = round(s, 2) if s is not None else None
         return d
 
+    # ---------- parça parça yükleme (bağlantı koparsa sadece o parça tekrar gönderilir) ----------
+    def _part_path(uid: str) -> Path:
+        if not re.fullmatch(r"[0-9a-f]{32}", uid or ""):
+            raise MediaError("Geçersiz yükleme")
+        return media_dir / f"{uid}.part"
+
+    async def chunk_start(request):
+        body = await request.json()
+        size = int(body.get("size") or 0)
+        if size <= 0 or size > MAX_UPLOAD:
+            return bad("Dosya en fazla 1 GB olabilir")
+        need = size + 300 * 1024 * 1024
+        if shutil.disk_usage(media_dir).free < need:
+            await engine.cleanup_media()
+            free = shutil.disk_usage(media_dir).free
+            if free < need:
+                return bad(f"Sunucuda yer kalmadı (boş: {free // 1048576} MB). Eski videoları sil ya da sunucuda yer aç.")
+        uid = uuid.uuid4().hex
+        _part_path(uid).touch()
+        return ok(id=uid)
+
+    async def chunk_put(request):
+        p = _part_path(request.match_info["uid"])
+        if not p.exists():
+            return bad("Yükleme bulunamadı, baştan dene")
+        offset = int(request.query.get("offset", "0"))
+        data = await request.read()
+        have = p.stat().st_size
+        if offset > have:
+            return bad(f"Eksik parça (sunucuda {have})")
+        with p.open("r+b") as f:  # aynı parça iki kez gelirse üstüne yazılır, çift eklenmez
+            f.seek(offset)
+            f.write(data)
+            f.truncate(offset + len(data))
+        return ok(size=offset + len(data))
+
+    def _take_part(uid: str, name: str, allowed) -> Path:
+        p = _part_path(uid)
+        if not p.exists():
+            raise MediaError("Yüklenen dosya bulunamadı, tekrar dene")
+        ext = Path(name or "").suffix.lower() or ".bin"
+        if ext not in allowed:
+            p.unlink(missing_ok=True)
+            raise MediaError(f"Desteklenmeyen dosya türü: {ext}")
+        dst = media_dir / f"{uid}{ext}"
+        p.replace(dst)
+        return dst
+
     async def save_upload(request, allowed: tuple[str, ...]) -> tuple[dict, Path | None]:
-        """multipart formu okur, dosyayı diske akıtır."""
+        """multipart formu okur, dosyayı diske akıtır (ya da önceden parça parça yüklenmiş dosyayı alır)."""
+        fields, path = await _read_form(request, allowed)
+        if not path and fields.get("file_upload"):
+            path = _take_part(fields.pop("file_upload"), fields.pop("file_name", ""), allowed)
+        if not fields.get("_cover") and fields.get("cover_upload"):
+            fields["_cover"] = str(_take_part(fields.pop("cover_upload"), fields.pop("cover_name", ""), IMAGE_EXT))
+        return fields, path
+
+    async def _read_form(request, allowed):
         fields, path = {}, None
         if not request.content_type.startswith("multipart/"):
             return {k: str(v).strip() for k, v in (await request.post()).items()}, None
@@ -761,6 +817,8 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         web.post("/api/accounts/{u}/profile", acc_profile),
         web.post("/api/accounts/{u}/username", acc_username),
         web.post("/api/posts/{id:\\d+}/cover", post_cover),
+        web.post("/api/upload", chunk_start),
+        web.put("/api/upload/{uid}", chunk_put),
         web.post("/api/accounts/{u}/avatar", acc_avatar),
         web.post("/api/accounts/{u}/pro", acc_pro),
         web.post("/api/accounts/{u}/public", acc_public),

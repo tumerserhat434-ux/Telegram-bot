@@ -7,6 +7,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from .effects import _font
+from .media import NICE
 
 W, H = 1080, 1920
 # Yazının dikey merkezi (ekran yüksekliğine oran)
@@ -162,7 +163,7 @@ def compose_video(src: Path, out: Path, text: str, pos: str = "bottom", style: s
           f"[bg][fg]overlay=(W-w)/2:(H-h)/2[v];[v][1:v]overlay=0:0,format=yuv420p[out]")
     try:
         subprocess.run(
-            ["ffmpeg", "-y", "-v", "error", "-i", str(src), "-i", str(overlay), "-filter_complex", vf,
+            [*NICE, "ffmpeg", "-y", "-v", "error", "-i", str(src), "-i", str(overlay), "-filter_complex", vf,
              "-map", "[out]", "-map", "0:a?", "-t", "60", "-c:v", "libx264", "-preset", "fast", "-crf", "20",
              "-c:a", "aac", "-b:a", "128k", "-r", "30", "-movflags", "+faststart", str(out)],
             check=True, timeout=900, capture_output=True,
