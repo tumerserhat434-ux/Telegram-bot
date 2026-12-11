@@ -1133,6 +1133,9 @@ class Engine:
         while True:
             try:
                 await self._check_idle_end()
+                # Oturumu iş sırasında düşen (anlık tekrar girişi de başarısız olan) hesaplar için
+                # giriş döngüsünü yeniden başlat; yoksa "Giriş yapılıyor"da takılı kalır
+                self.ensure_logins()
                 if self.setting("running"):
                     await self.dispatch()
             except Exception as e:  # noqa: BLE001
