@@ -781,8 +781,10 @@ function renderIG() {
         : "🎬 Reels modu: sadece kendi takiplerinin yeni reels'leri" + (a.last_pass != null ? ` · son tur ${ago(a.last_pass)}` : ""))
       : !a.scan_own && !S.sources.some(x => x.active && x.public) ? "sadece yorum atıyor (tarama kapalı)"
       : !a.follows_synced ? "takip listesi bekleniyor"
-      : a.scanning ? `taranıyor ${a.scan_pos}/${a.scan_total}`
-      : a.last_pass != null ? `son tur ${ago(a.last_pass)}` : "";
+      : a.scanning ? `taranıyor ${a.scan_pos}/${a.scan_total}` + (a.pass_dur ? ` · tur ~${mins(a.pass_dur)} sürüyor` : "")
+      : a.last_pass != null ? `son tur ${ago(a.last_pass)}` + (a.pass_dur ? ` (${mins(a.pass_dur)} sürdü)` : "") : "";
+    const slowTxt = a.pass_dur && a.queue_win && a.pass_dur > a.queue_win
+      ? `⚠️ Bir tarama turu ${mins(a.pass_dur)} sürüyor ama kuyruk süresi ${mins(a.queue_win)}: geç fark edilen postlar atlanır. Kuyruk süresini artır ya da tarama hızını yükselt.` : "";
     const open = openCards.has(a.username);
     const su = a.setup;
     let suHtml = "";
@@ -805,6 +807,7 @@ function renderIG() {
           <div class="usage"><i style="width:${pct}%"></i></div>
           ${line2 ? `<div class="desc">${esc(line2)}</div>` : ""}
           ${scanTxt ? `<div class="desc">${esc(scanTxt)}</div>` : ""}
+          ${slowTxt ? `<div class="desc" style="color:var(--warn, #c77700);white-space:normal">${esc(slowTxt)}</div>` : ""}
           ${a.requests != null ? `<div class="reqline">📩 ${a.requests_more ? a.requests + "'den fazla" : a.requests ? "+" + a.requests : "0"} takip isteği</div>` : ""}
           ${a.scanning ? `<div class="scanbar"><i style="width:${scanPct}%"></i></div>` : ""}
         </div>
@@ -943,8 +946,12 @@ function renderSetupForm() {
 
 function renderQueue() {
   $("#qCount").textContent = S.queue.length || "";
+  const sc = S.scan || {};
   $("#qHint").textContent = `Her posta sırası gelen tek hesap yorum atar. ${mins(S.settings.queue_max_min * 60)} içinde yorumlanamayan post düşer` +
-    (S.stats.expired_day ? ` (son 24 saatte ${S.stats.expired_day} post düştü).` : ".");
+    (S.stats.expired_day ? ` (son 24 saatte ${S.stats.expired_day} post düştü).` : ".") +
+    ` Son 24 saatte ${sc.found_day || 0} yeni post bulundu` +
+    (sc.late_day ? `, ${sc.late_day} post geç fark edildiği için atlandı (tarama turu kuyruk süresinden uzun sürüyor)` : "") +
+    (sc.err_hour ? `. Son 1 saatte ${sc.err_hour} profil kontrolünde hata oldu (günlükte "kontrol hatası")` : "") + ".";
   $("#qList").innerHTML = S.queue.length ? S.queue.map(q => `<div class="qitem">
       <div class="avatar"><span>${esc(q.target[0])}</span></div>
       <div class="meta"><div class="name">@${esc(q.target)}</div>

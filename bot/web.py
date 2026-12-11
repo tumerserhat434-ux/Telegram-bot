@@ -140,6 +140,9 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "scan_total": w.scan_total,
                 "scanning": w.scanning,
                 "last_pass": int(now - w.last_pass_at) if w.last_pass_at else None,
+                "pass_dur": w.last_pass_dur,
+                "pass_running": int(now - w.pass_started) if w.scanning and w.pass_started else 0,
+                "queue_win": engine.wset(w, "queue_max_min") * 60,
                 "slow": round(w.slow, 1),
                 "error": w.last_error,
                 "paused_left": max(0, int(w.paused_until - now)),
@@ -168,6 +171,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             "status": status,
             "waiting_codes": engine.waiting_codes(),
             "settings": {k: (engine.kset("reel", k[5:]) if k.startswith("reel_") else engine.setting(k)) for k in LIMITS},
+            "scan": {"found_day": engine.event_count("found"), "late_day": engine.event_count("late"),
+                     "err_hour": engine.event_count("error", 3600)},
             "stats": {
                 "hour": db.count_since(3600),
                 "day": db.count_since(86400),

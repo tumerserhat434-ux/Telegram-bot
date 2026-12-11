@@ -151,6 +151,8 @@ class Worker:
         self.scan_total = 0
         self.scanning = False
         self.last_pass_at = 0.0
+        self.pass_started = 0.0
+        self.last_pass_dur = 0              # son tam turun süresi (sn)
         self.force_follows = False
         self.comment_fails = 0              # art arda başarısız yorum sayısı
         self.feedback_hits: list[float] = []  # son 1 saatte Instagram'ın "kısıtlama" cevapları
@@ -190,6 +192,8 @@ class Engine:
         self._shares_wake = asyncio.Event()
         self._share_next: dict[str, float] = {}
         self._stats_wake = asyncio.Event()
+        self._late_seen: set[str] = set()
+        self.scan_events: list[tuple[float, str]] = []   # (zaman, 'found' | 'late' | 'error') teşhis için
         self._stats_force: set[int] = set()
         if not db.get("mig_q60"):          # kuyruk süresi 2 saatten 1 saate indirildi
             db.set("queue_max_min", 60)
@@ -715,8 +719,12 @@ class Engine:
             # kaynak profillerin takip ettiği gizli olmayan kişiler: tüm hesaplar paylaşır
             targets.update((t["pk"], t) for t in self.db.source_targets())
         targets = list(targets.values())
+        # En uzun süredir kontrol edilmeyenler önce: birden çok hesap listeyi kendiliğinden paylaşır,
+        # her kişi mümkün olan en kısa aralıkla kontrol edilir (aynı dakikadakiler karışık sırada)
         random.shuffle(targets)
+        targets.sort(key=lambda t: (t["last_checked"] or 0) // 60)
         w.scan_total, w.scan_pos = len(targets), 0
+        w.pass_started = time.time()
         for t in targets:
             if not self._can_scan(w) or w.force_follows or w.reels_mode != reels:
                 return
@@ -731,9 +739,12 @@ class Engine:
                     await self._on_limit(w, "tarama")
                     return
                 log.warning("@%s → @%s kontrol hatası: %s", w.username, fresh["username"], e)
+                self._event("error")
                 self.db.update_target(fresh["pk"], last_checked=int(time.time()), last_error=_short(e))
             await asyncio.sleep(self.wset(w, "scan_delay") * w.slow + random.uniform(0.2, 0.8))
         w.last_pass_at = time.time()
+        w.last_pass_dur = int(w.last_pass_at - w.pass_started) if w.pass_started else 0
+        log.info("@%s tarama turu bitti: %d kişi, %d dk sürdü", w.username, w.scan_total, w.last_pass_dur // 60)
         w.slow = max(1.0, w.slow * 0.8)   # sorunsuz tur: yavaş yavaş normal hıza dön
 
     async def _check_feed(self, w: Worker):
@@ -749,7 +760,7 @@ class Engine:
         for m in medias:
             window = self.kset("reel" if is_reel(m) else "post", "queue_max_min") * 60
             if m["user_pk"] not in mine or now - m["taken_at"] > window:
-                continue
+                continue   # ana akışta eski medya çok olur: geç bulunan sayılmaz, profil kontrolü sayar
             t = self.db.target(m["user_pk"])
             # last_pk henüz yoksa kişi ilk kez profil kontrolünde kaydedilecek
             if t and t["last_pk"] is not None and int(m["pk"]) > int(t["last_pk"]):
@@ -768,11 +779,22 @@ class Engine:
             self.db.update_target(t["pk"], last_pk=str(newest))
             return
         for m in sorted(medias, key=lambda x: int(x["pk"])):
-            window = self.kset("reel" if is_reel(m) else "post", "queue_max_min") * 60
-            if int(m["pk"]) > int(last) and now - m["taken_at"] <= window:
-                kind = self._wanted_kind(m, t["pk"])
-                if kind:
-                    self._register(m, t, w.username, kind)
+            if int(m["pk"]) <= int(last):
+                continue
+            kind = self._wanted_kind(m, t["pk"])
+            if not kind:
+                continue
+            window = self.kset(kind, "queue_max_min") * 60
+            if now - m["taken_at"] <= window:
+                self._register(m, t, w.username, kind)
+            elif now - m["taken_at"] <= 6 * 3600:
+                # Yeni post ama kuyruk süresinden geç fark edildi: yorum atılmaz, panelde gösterilir
+                if m["pk"] in self._late_seen:
+                    continue
+                self._late_seen = (self._late_seen | {m["pk"]}) if len(self._late_seen) < 2000 else {m["pk"]}
+                self._event("late")
+                log.info("@%s postu geç bulundu (%d dk önce atılmış, kuyruk süresi %d dk): atlandı",
+                         t["username"], (now - m["taken_at"]) // 60, window // 60)
         if newest > int(last):
             self.db.update_target(t["pk"], last_pk=str(newest))
 
@@ -793,9 +815,18 @@ class Engine:
             return "post"
         return "post" if self.db.is_source_target(target_pk) else None
 
+    def _event(self, kind: str):
+        now = time.time()
+        self.scan_events = [e for e in self.scan_events if now - e[0] < 86400][-5000:] + [(now, kind)]
+
+    def event_count(self, kind: str, within: int = 86400) -> int:
+        now = time.time()
+        return sum(1 for t, k in self.scan_events if k == kind and now - t < within)
+
     def _register(self, m: dict, t, found_by: str, kind: str = "post"):
         if self.db.add_post(m["pk"], m["id"], t["pk"], t["username"], m["code"], m["taken_at"], found_by, kind):
             log.info("Yeni %s: @%s %s (%s buldu)", "reels" if kind == "reel" else "post", t["username"], m["code"], found_by)
+            self._event("found")
             self.wake()
 
     # ---------- gönderi / hikaye paylaşımı ----------
