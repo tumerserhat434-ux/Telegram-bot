@@ -5,6 +5,7 @@ ADMIN_IDS'teki kullanıcılar erişebilir.
 """
 import asyncio
 import hashlib
+import shutil
 import hmac
 import json
 import logging
@@ -171,6 +172,14 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         fields, path = {}, None
         if not request.content_type.startswith("multipart/"):
             return {k: str(v).strip() for k, v in (await request.post()).items()}, None
+        free = shutil.disk_usage(media_dir).free
+        need = (request.content_length or 0) + 300 * 1024 * 1024
+        if free < need:
+            await engine.cleanup_media()
+            free = shutil.disk_usage(media_dir).free
+            if free < need:
+                raise MediaError(f"Sunucuda yer kalmadı (boş: {free // 1048576} MB). Sıradaki eski videoları sil "
+                                 "ya da sunucuda yer aç.")
         reader = await request.multipart()
         async for part in reader:
             if part.name == "cover" and part.filename:

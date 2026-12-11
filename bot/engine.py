@@ -54,6 +54,7 @@ class Engine:
         self.vault = vault
         self.data_dir = data_dir
         self.sessions = data_dir / "sessions"
+        self.media = data_dir / "media"   # web.py ile aynı klasör
         self._send = send          # async def send(text)
         self.loop: asyncio.AbstractEventLoop | None = None
         self.workers: dict[str, Worker] = {}
@@ -555,6 +556,31 @@ class Engine:
         return done
 
     # ---------- ana döngü ----------
+    async def cleanup_media(self, min_age: float = 6 * 3600):
+        """Hiçbir videoya/hikayeye ait olmayan eski dosyaları siler (yarım kalan yüklemeler vb.)."""
+        def work():
+            used = set()
+            for p in self.db.queue() + self.db.posted(limit=100000):
+                for k in ("video", "thumb", "processed", "cover"):
+                    if p[k]:
+                        used.add(Path(p[k]).name)
+            for st in self.db.stories(limit=100000):
+                if st["thumb"]:
+                    used.add(Path(st["thumb"]).name)
+            now, freed = time.time(), 0
+            for f in self.media.glob("*"):
+                try:
+                    if f.is_file() and f.name not in used and now - f.stat().st_mtime > min_age:
+                        freed += f.stat().st_size
+                        f.unlink()
+                except OSError:
+                    pass
+            return freed
+        freed = await asyncio.to_thread(work)
+        if freed:
+            log.info("Kullanılmayan dosyalar silindi: %d MB", freed // 1048576)
+        return freed
+
     async def run(self):
         self.loop = asyncio.get_running_loop()
         # Yarıda kalmış paylaşım: Instagram'a gitmiş olabilir, tekrar atıp çift paylaşım yapma
@@ -563,6 +589,10 @@ class Engine:
                 self.db.update_post(p["id"], status="failed",
                                     error="Bot paylaşım sırasında yeniden başladı. Instagram'da paylaşılmış olabilir, kontrol et.")
         self.sync()
+        try:
+            await self.cleanup_media()
+        except Exception:  # noqa: BLE001
+            log.exception("Dosya temizliği")
         last_plan = 0.0
         while True:
             replan = self._dirty or time.time() - last_plan > 300

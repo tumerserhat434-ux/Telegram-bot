@@ -569,12 +569,21 @@ function upload(path, form, onProgress) {
     const x = new XMLHttpRequest();
     x.open("POST", path);
     x.setRequestHeader("X-Init-Data", tg?.initData || "");
-    x.upload.onprogress = e => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    // 90 sn hiç ilerleme olmazsa bağlantı koptu say (sonsuza kadar "Yükleniyor" kalmasın)
+    let last = Date.now(), done = false;
+    const watch = setInterval(() => {
+      if (!done && Date.now() - last > 90000) { done = true; clearInterval(watch); x.abort();
+        reject(new Error("Yükleme durdu: internet bağlantısı zayıf ya da koptu. Wi-Fi'de tekrar dene.")); }
+    }, 5000);
+    const finish = () => { done = true; clearInterval(watch); };
+    x.upload.onprogress = e => { last = Date.now(); e.lengthComputable && onProgress?.(e.loaded / e.total, e.loaded, e.total); };
+    x.upload.onload = () => { last = Date.now() + 15 * 60000; };  // dosya gitti, sunucu hazırlıyor (uzun sürebilir)
+    x.onloadend = finish;
     x.onload = () => {
       let d = {}; try { d = JSON.parse(x.responseText); } catch {}
       x.status < 300 ? resolve(d) : reject(new Error(d.error || `Hata ${x.status}`));
     };
-    x.onerror = () => reject(new Error("Bağlantı hatası"));
+    x.onerror = () => { if (!done) reject(new Error("Bağlantı hatası")); };
     x.send(form);
   });
 }
@@ -892,9 +901,9 @@ $("#upBtn").onclick = async () => {
   const btn = $("#upBtn"), prog = $("#upProg");
   btn.disabled = true; prog.hidden = false;
   try {
-    const r = await upload("/api/posts", fd, x => {
+    const r = await upload("/api/posts", fd, (x, ld, tot) => {
       prog.firstElementChild.style.width = (x * 100).toFixed(0) + "%";
-      btn.innerHTML = x < 1 ? `Yükleniyor %${(x * 100).toFixed(0)}` : "Video hazırlanıyor…";
+      btn.innerHTML = x < 1 ? `Yükleniyor %${(x * 100).toFixed(0)}${tot ? ` · ${(ld / 1048576).toFixed(0)}/${(tot / 1048576).toFixed(0)} MB` : ""}` : "Video hazırlanıyor…";
     });
     toast(`Sıraya eklendi · ${fmtTs(r.planned_at)}`);
     if (r.warnings?.length) setTimeout(() => toast("⚠️ " + r.warnings.join(", "), "err"), 2900);
