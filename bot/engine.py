@@ -796,7 +796,7 @@ class Engine:
                     self._register(m, t, w.username, kind)
 
     async def _check_target(self, w: Worker, t):
-        medias = await w.call(w.insta.user_posts, t["pk"])
+        medias = await w.call(w.insta.user_posts, t["pk"], t["username"] or "")
         now = int(time.time())
         self.db.update_target(t["pk"], last_checked=now, last_error=None)
         newest = max((int(m["pk"]) for m in medias), default=0)

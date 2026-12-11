@@ -210,6 +210,25 @@ async def proxy_test_cmd(update: Update, context):
 
 
 @admin_only
+async def profile_test_cmd(update: Update, context):
+    """/profiltest hesap kişi — hesabın o kişinin postlarını hangi yolla okuyabildiğini dener."""
+    if len(context.args) < 2:
+        await update.message.reply_text("Kullanım: /profiltest <bot hesabı> <kişi>\nÖrnek: /profiltest naz_arman29 itu1773")
+        return
+    u, target = clean_username(context.args[0]), clean_username(context.args[1])
+    w = eng(context).workers.get(u)
+    if w is None or not w.connected:
+        await update.message.reply_text(f"@{u} panelde yok ya da şu an bağlı değil.")
+        return
+    msg = await update.message.reply_text(f"⏳ @{u} ile @{target} profili deneniyor…")
+    try:
+        lines = await w.call(w.insta.profile_test, target)
+    except Exception as e:  # noqa: BLE001
+        lines = [f"❌ Test yapılamadı: {e}"]
+    await msg.edit_text(f"🔎 @{u} → @{target}\n" + "\n".join(lines))
+
+
+@admin_only
 async def refresh(update: Update, context):
     u = clean_username(context.args[0]) if context.args else None
     eng(context).refresh_follows(u)
@@ -372,6 +391,7 @@ COMMANDS = [
     ("yenile", refresh, "Takip listesini yenile"),
     ("yorumekle", add_comment, "Yorum ekle"), ("yorumlar", list_comments, "Yorum havuzu"),
     ("yorumsil", remove_comment, "Yorum sil"), ("limit", limit, "Saatlik yorum limiti"),
+    ("profiltest", profile_test_cmd, "Hesabın bir profili okuyup okuyamadığını dene"),
     ("mola", rest, "Çalışma/dinlenme süresi"), ("baslat", resume, "Botu başlat"),
     ("durdur", pause, "Botu durdur"), ("durum", status, "Durum"), ("kuyruk", queue, "Bekleyen postlar"),
     ("son", recent, "Son yorumlar"), ("giris", relogin, "Instagram'a yeniden giriş"),

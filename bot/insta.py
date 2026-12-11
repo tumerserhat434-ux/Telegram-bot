@@ -18,6 +18,45 @@ from instagrapi.mixins.challenge import ChallengeChoice
 
 log = logging.getLogger(__name__)
 
+# Profilin postlarını okumanın yolları. Instagram biri için "something went wrong" derse sıradaki denenir;
+# çalışan yol hesap başına hatırlanır.
+POST_MODES = ("ranked", "plain", "username", "web")
+POST_MODE_NAMES = {"ranked": "uygulama akışı (sıralı)", "plain": "uygulama akışı (sade)",
+                   "username": "kullanıcı adıyla akış", "web": "web (GraphQL)"}
+
+
+def _hard_error(e: Exception) -> bool:
+    """Başka yol denemenin anlamı olmayan hatalar: hız sınırı, kısıtlama, giriş."""
+    s = f"{type(e).__name__} {e}".lower()
+    return (isinstance(e, (PleaseWaitFewMinutes, LoginRequired, ChallengeRequired)) or "429" in s
+            or "wait a few minutes" in s or "feedback_required" in s or "feedbackrequired" in s)
+
+
+def _response_detail(cl) -> str:
+    """Son isteğin HTTP durumu ve cevabın başı (teşhis için)."""
+    r = getattr(cl, "last_response", None)
+    if r is None:
+        return ""
+    try:
+        body = " ".join((r.text or "").split())[:200]
+    except Exception:  # noqa: BLE001
+        body = ""
+    return f"HTTP {getattr(r, 'status_code', '?')} {body}"
+
+
+def _media_to_raw(m) -> dict:
+    """instagrapi Media nesnesini raw_media biçimine çevirir (web yolu için)."""
+    taken = getattr(m, "taken_at", None)
+    user = getattr(m, "user", None)
+    return {
+        "pk": str(m.pk), "id": str(getattr(m, "id", "") or f"{m.pk}_{getattr(user, 'pk', '')}"),
+        "code": getattr(m, "code", "") or "", "media_type": int(getattr(m, "media_type", 0) or 0),
+        "product_type": getattr(m, "product_type", "") or "",
+        "taken_at": int(taken.timestamp()) if taken else 0,
+        "user_pk": str(getattr(user, "pk", "") or ""), "username": getattr(user, "username", "") or "",
+        "is_ad": False,
+    }
+
 PHOTO, VIDEO, ALBUM = 1, 2, 8
 
 # Her hesap Instagram'a farklı bir gerçek Android telefon gibi görünsün diye cihaz havuzu.
@@ -626,16 +665,72 @@ class Insta:
         model = d.get("model", "")
         return DEVICE_NAMES.get(model, model)
 
-    def user_posts(self, user_pk: str, amount: int = 12) -> list[dict]:
-        """Kişinin profilindeki en yeni medyalar (tek istek)."""
-        def fetch():
-            res = self.cl.private_request(
-                f"feed/user/{user_pk}/",
-                params={"count": amount, "rank_token": self.cl.rank_token, "ranked_content": "true"},
-            )
-            return res.get("items", [])
-        items = self._call(fetch)
-        return [m for m in (raw_media(i) for i in items) if m]
+    def posts_by(self, mode: str, user_pk: str, username: str = "", amount: int = 12) -> list[dict]:
+        """Kişinin en yeni medyaları, belirtilen yolla (tek istek)."""
+        if mode == "web":
+            return [_media_to_raw(m) for m in self.cl.user_medias_gql(int(user_pk), amount)]
+        if mode == "ranked":
+            res = self.cl.private_request(f"feed/user/{user_pk}/", params={
+                "count": amount, "rank_token": self.cl.rank_token, "ranked_content": "true"})
+        elif mode == "plain":
+            res = self.cl.private_request(f"feed/user/{user_pk}/", params={"count": amount})
+        elif mode == "username":
+            if not username:
+                raise ValueError("kullanıcı adı bilinmiyor")
+            res = self.cl.private_request(f"feed/user/{username}/username/", params={"count": amount})
+        else:
+            raise ValueError(f"bilinmeyen yol: {mode}")
+        return [m for m in (raw_media(i) for i in res.get("items", []) or []) if m]
+
+    def user_posts(self, user_pk: str, username: str = "", amount: int = 12) -> list[dict]:
+        """Kişinin profilindeki en yeni medyalar. Hatırlanan yol hata verirse diğer yollar denenir."""
+        mode = getattr(self, "_posts_mode", "ranked")
+        modes = [mode] + [m for m in POST_MODES if m != mode]
+        last_err: Exception | None = None
+        for m in modes:
+            try:
+                out = self._call(self.posts_by, m, user_pk, username, amount)
+            except Exception as e:  # noqa: BLE001
+                if _hard_error(e):
+                    raise
+                last_err = e
+                seen = getattr(self, "_posts_fail_logged", set())
+                if m not in seen:   # her yolun ilk hatası ayrıntısıyla günlüğe
+                    self._posts_fail_logged = seen | {m}
+                    log.warning("@%s profil okuma yolu '%s' hata verdi: %s | %s",
+                                self.username, m, e, _response_detail(self.cl))
+                continue
+            if m != mode:
+                log.info("@%s profil okuma yolu değişti: %s → %s", self.username, mode, m)
+                self._posts_mode = m
+            return out
+        raise last_err if last_err else RuntimeError("profil okunamadı")
+
+    def profile_test(self, username: str) -> list[str]:
+        """/profiltest için: kişiyi bulur ve postları her yolla okumayı dener."""
+        lines = []
+        try:
+            info = self._call(self.cl.user_info_by_username_v1, username)
+            pk = str(info.pk)
+            lines.append(f"✅ Profil bilgisi: @{info.username} · {info.media_count} gönderi · "
+                         f"{'gizli' if info.is_private else 'herkese açık'}")
+        except Exception as e:  # noqa: BLE001
+            return [f"❌ Profil bilgisi alınamadı: {str(e)[:150]}", f"   {_response_detail(self.cl)}"]
+        now = time.time()
+        for m in POST_MODES:
+            try:
+                items = self._call(self.posts_by, m, pk, username, 12)
+                newest = max((x["taken_at"] for x in items), default=0)
+                age = f", en yenisi {int((now - newest) // 60)} dk önce" if newest else ""
+                lines.append(f"✅ {POST_MODE_NAMES[m]}: {len(items)} medya{age}")
+            except Exception as e:  # noqa: BLE001
+                lines.append(f"❌ {POST_MODE_NAMES[m]}: {str(e)[:120]}")
+                d = _response_detail(self.cl)
+                if d:
+                    lines.append(f"   {d[:160]}")
+            time.sleep(random.uniform(1.5, 3))
+        lines.append(f"Şu an kullanılan yol: {POST_MODE_NAMES[getattr(self, '_posts_mode', 'ranked')]}")
+        return lines
 
     def timeline(self) -> list[dict]:
         """Ana akışı yeniler (tek istek) ve içindeki medyaları döner."""
