@@ -781,6 +781,7 @@ function renderIG() {
         : "🎬 Reels modu: sadece kendi takiplerinin yeni reels'leri" + (a.last_pass != null ? ` · son tur ${ago(a.last_pass)}` : ""))
       : !a.scan_own && !S.sources.some(x => x.active && x.public) ? "sadece yorum atıyor (tarama kapalı)"
       : !a.follows_synced ? "takip listesi bekleniyor"
+      : a.scan_paused ? `⚠️ tarama durdu: profilleri açamıyor · ${mins(a.scan_paused)} sonra tekrar dener`
       : a.scanning ? `taranıyor ${a.scan_pos}/${a.scan_total}` + (a.pass_dur ? ` · tur ~${mins(a.pass_dur)} sürüyor` : "")
       : a.last_pass != null ? `son tur ${ago(a.last_pass)}` + (a.pass_dur ? ` (${mins(a.pass_dur)} sürdü)` : "") : "";
     const slowTxt = a.pass_dur && a.queue_win && a.pass_dur > a.queue_win

@@ -40,7 +40,9 @@ DEFAULTS = {
 }
 # Reels modu hesaplarının ayrı ayarlanabilen değerleri (ayarlanmamışsa normal değer kullanılır)
 REEL_KEYS = ("hourly_limit", "work_min", "rest_min", "queue_max_min", "target_hourly_max", "scan_delay", "pass_rest_min")
-LIMIT_PAUSE = 60 * 60          # Instagram kısıtlarsa hesap bu kadar dinlenir
+LIMIT_PAUSE = 60 * 60
+SCAN_FAIL_STREAK = 8           # art arda bu kadar profil açılamazsa sorun hesaptadır
+SCAN_FAIL_PAUSE = 60 * 60      # o zaman hesabın taraması bu kadar durur (yorum atmaya devam eder)          # Instagram kısıtlarsa hesap bu kadar dinlenir
 FOLLOW_REFRESH = 12 * 3600     # takip listesi bu sıklıkla yenilenir
 SOURCE_REFRESH = 12 * 3600     # kaynak profillerin takip listesi bu sıklıkla yenilenir
 SHARED_SKIP = 3 * 60
@@ -155,6 +157,8 @@ class Worker:
         self.last_pass_dur = 0              # son tam turun süresi (sn)
         self.force_follows = False
         self.comment_fails = 0              # art arda başarısız yorum sayısı
+        self.scan_fails = 0                 # art arda açılamayan profil sayısı
+        self.scan_paused_until = 0.0        # profiller hep hata verirse tarama bu zamana kadar durur
         self.feedback_hits: list[float] = []  # son 1 saatte Instagram'ın "kısıtlama" cevapları
 
     @property
@@ -640,7 +644,8 @@ class Engine:
     # ---------- tarama ----------
     def _can_scan(self, w: Worker) -> bool:
         return (self.workers.get(w.username) is w and self.setting("running")
-                and w.ready and self.working(w) and self.comment_ready(w))
+                and w.ready and self.working(w) and self.comment_ready(w)
+                and time.time() >= w.scan_paused_until)
 
     async def _scan_loop(self, w: Worker):
         while self.workers.get(w.username) is w:
@@ -734,18 +739,40 @@ class Engine:
                 continue
             try:
                 await self._check_target(w, fresh)
+                w.scan_fails = 0
             except Exception as e:  # noqa: BLE001
                 if _limited(e):
                     await self._on_limit(w, "tarama")
                     return
                 log.warning("@%s → @%s kontrol hatası: %s", w.username, fresh["username"], e)
                 self._event("error")
-                self.db.update_target(fresh["pk"], last_checked=int(time.time()), last_error=_short(e))
+                # "kontrol edildi" sayma: başka hesap bu kişiye hemen bakabilsin
+                self.db.update_target(fresh["pk"], last_error=_short(e))
+                w.scan_fails += 1
+                if w.scan_fails >= SCAN_FAIL_STREAK:
+                    await self._scan_blocked(w, e)
+                    return
             await asyncio.sleep(self.wset(w, "scan_delay") * w.slow + random.uniform(0.2, 0.8))
         w.last_pass_at = time.time()
         w.last_pass_dur = int(w.last_pass_at - w.pass_started) if w.pass_started else 0
         log.info("@%s tarama turu bitti: %d kişi, %d dk sürdü", w.username, w.scan_total, w.last_pass_dur // 60)
         w.slow = max(1.0, w.slow * 0.8)   # sorunsuz tur: yavaş yavaş normal hıza dön
+
+    async def _scan_blocked(self, w: Worker, err: Exception):
+        """Hesap art arda hiçbir profili açamıyor: sorun kişilerde değil hesapta/IP'de. Taramayı durdur."""
+        w.scan_fails = 0
+        w.scan_paused_until = time.time() + SCAN_FAIL_PAUSE
+        w.last_error = f"Profilleri açamıyor ({_ig_message(err) or _short(err)[:60]}), tarama 1 saat durdu"
+        ip_hint = ("Bu hesap proxy'siz, sunucu IP'siyle çalışıyor; Instagram sunucu IP'lerini çok sık böyle kısıtlar. "
+                   "Hesaba ayrı bir proxy ekle.\n" if not w.proxy else
+                   "Proxy'si Instagram tarafından kısıtlanmış olabilir; başka proxy dene.\n")
+        await self.notify(
+            f"⚠️ @{w.username} art arda {SCAN_FAIL_STREAK} profili açamadı.\n"
+            f"Instagram'ın cevabı: {_ig_message(err) or _short(err)}\n"
+            "Bu, kişilerden değil hesaptan kaynaklanıyor: Instagram bu hesabın/IP'nin profil okumasını kısıtlamış.\n"
+            + ip_hint +
+            "Ayrıca telefondan hesaba girip “bu bendim” gibi bir onay isteniyorsa onayla.\n"
+            "Bu hesabın taraması 1 saat durdu (yorum atmaya devam edebilir); diğer hesaplar listeyi taramaya devam ediyor.")
 
     async def _check_feed(self, w: Worker):
         try:

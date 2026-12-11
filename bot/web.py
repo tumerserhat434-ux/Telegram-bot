@@ -139,6 +139,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "scan_pos": w.scan_pos,
                 "scan_total": w.scan_total,
                 "scanning": w.scanning,
+                "scan_paused": max(0, int(w.scan_paused_until - now)),
                 "last_pass": int(now - w.last_pass_at) if w.last_pass_at else None,
                 "pass_dur": w.last_pass_dur,
                 "pass_running": int(now - w.pass_started) if w.scanning and w.pass_started else 0,
