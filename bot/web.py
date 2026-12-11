@@ -26,6 +26,11 @@ from . import story as story_mod
 from .story import make_cover
 from .utils import clean_username, local, mask_proxy, normalize_proxy
 
+class AlreadyDone(Exception):
+    def __init__(self, uid):
+        self.uid = uid
+
+
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif")
 SID_RE = re.compile(r"^\d{5,}:\S{20,}$")  # tarayıcıdaki sessionid çerezi: 123456789:xxxx:..
 log = logging.getLogger(__name__)
@@ -203,8 +208,12 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             f.truncate(offset + len(data))
         return ok(size=offset + len(data))
 
+    done_uploads: dict[str, dict] = {}  # aynı yükleme tekrar gelirse (cevap yolda kaybolduysa) aynı sonucu ver
+
     def _take_part(uid: str, name: str, allowed) -> Path:
         p = _part_path(uid)
+        if uid in done_uploads:
+            raise AlreadyDone(uid)
         if not p.exists():
             raise MediaError("Yüklenen dosya bulunamadı, tekrar dene")
         ext = Path(name or "").suffix.lower() or ".bin"
@@ -219,6 +228,7 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
         """multipart formu okur, dosyayı diske akıtır (ya da önceden parça parça yüklenmiş dosyayı alır)."""
         fields, path = await _read_form(request, allowed)
         if not path and fields.get("file_upload"):
+            fields["_uid"] = fields["file_upload"]
             path = _take_part(fields.pop("file_upload"), fields.pop("file_name", ""), allowed)
         if not fields.get("_cover") and fields.get("cover_upload"):
             fields["_cover"] = str(_take_part(fields.pop("cover_upload"), fields.pop("cover_name", ""), IMAGE_EXT))
@@ -525,7 +535,11 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
 
     # ---------- videolar ----------
     async def post_add(request):
-        fields, path = await save_upload(request, (".mp4", ".mov", ".m4v", ".webm", ".mkv"))
+        try:
+            fields, path = await save_upload(request, (".mp4", ".mov", ".m4v", ".webm", ".mkv"))
+        except AlreadyDone as d:
+            return ok(**done_uploads[d.uid])
+        uid = fields.get("_uid")
         u = clean_username(fields.get("username", ""))
         try:
             manual_at = parse_at(fields.get("at", ""))
@@ -575,7 +589,10 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
                 raw_cover.unlink(missing_ok=True)
         await asyncio.to_thread(engine.plan)
         p = db.post(pid)
-        return ok(id=pid, planned_at=p["planned_at"], warnings=check_reel(info))
+        res = dict(id=pid, planned_at=p["planned_at"], warnings=check_reel(info))
+        if uid:
+            done_uploads[uid] = res
+        return ok(**res)
 
     async def post_update(request):
         pid = int(request.match_info["id"])

@@ -70,6 +70,9 @@ def explain(e: Exception) -> str:
         return s
     if isinstance(e, BadPassword) or "password" in s.lower() and "incorrect" in s.lower():
         return "Şifre yanlış"
+    if "user is inactive" in s.lower():
+        return ("Instagram bu hesabı 'aktif değil' sayıyor, paylaşıma izin vermiyor: Instagram uygulamasından "
+                "hesaba gir, kapatılmış/askıya alınmış mı ya da doğrulama istiyor mu bak")
     if isinstance(e, AccountSuspended) or "suspended" in s.lower():
         return "Instagram hesabı askıya aldı: Instagram uygulamasından hesaba gir, ne istediğine bak (itiraz / doğrulama)"
     if isinstance(e, PleaseWaitFewMinutes) or "wait a few minutes" in s.lower():

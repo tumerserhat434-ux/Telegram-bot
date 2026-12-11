@@ -565,14 +565,14 @@ const post = (p, b = {}) => api(p, { method: "POST", body: b });
 const del = p => api(p, { method: "DELETE" });
 
 // Büyük dosyalar 4 MB'lık parçalarla gider; kopan parça otomatik tekrar denenir.
-const CHUNK = 4 * 1024 * 1024;
+const CHUNK = 1024 * 1024;
 async function chunkUpload(file, onBytes) {
   const { id } = await post("/api/upload", { size: file.size });
   for (let off = 0; off < file.size; off += CHUNK) {
     const part = file.slice(off, off + CHUNK);
     for (let tryNo = 1; ; tryNo++) {
       try {
-        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 120000);
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
         const r = await fetch(`/api/upload/${id}?offset=${off}`, { method: "PUT", body: part, signal: ctl.signal,
           headers: { "X-Init-Data": tg?.initData || "", "Content-Type": "application/octet-stream" } });
         clearTimeout(t);
@@ -580,8 +580,8 @@ async function chunkUpload(file, onBytes) {
         if (!r.ok) { if (r.status < 500) throw Object.assign(new Error(d.error || `Hata ${r.status}`), { fatal: true }); throw new Error(d.error || `Hata ${r.status}`); }
         break;
       } catch (e) {
-        if (e.fatal || tryNo >= 8) throw new Error(e.fatal ? e.message : "Bağlantı tekrar tekrar koptu. İnternetini kontrol edip yeniden dene.");
-        onBytes(off, `Bağlantı koptu, tekrar deneniyor (${tryNo}/7)…`);
+        if (e.fatal || tryNo >= 12) throw new Error(e.fatal ? e.message : "Bağlantı tekrar tekrar koptu. İnternetini kontrol edip yeniden dene.");
+        onBytes(off, `Bağlantı koptu, tekrar deneniyor (${tryNo}/11)…`);
         await new Promise(res => setTimeout(res, Math.min(2000 * tryNo, 10000)));
       }
     }
@@ -609,8 +609,8 @@ async function upload(path, form, onProgress) {
   for (const [name, v] of [...form.entries()]) {
     if (v instanceof File && (v.type.startsWith("image/") || /\.(heic|heif)$/i.test(v.name))) form.set(name, await toJpeg(v));
   }
-  // 3 MB'tan büyük dosyaları önce parça parça gönder, formda yerine kimliğini yolla
-  const big = [...form.entries()].filter(([, v]) => v instanceof File && v.size > 3 * 1024 * 1024);
+  // Bütün dosyalar önce 1 MB'lık parçalarla gider (kopan parça tekrar denenir), formda yerine kimliği yollanır
+  const big = [...form.entries()].filter(([, v]) => v instanceof File && v.size > 0);
   if (big.length) {
     const total = big.reduce((a, [, f]) => a + f.size, 0);
     let sent = 0;
@@ -622,7 +622,16 @@ async function upload(path, form, onProgress) {
     }
     onProgress?.(1, total, total);
   }
-  return xhrUpload(path, form, big.length ? null : onProgress);
+  if (!big.length) return xhrUpload(path, form, onProgress);
+  // Son adım küçük bir istek; bağlantı koparsa tekrar dene (sunucu aynı yüklemeyi iki kez eklemez)
+  for (let tryNo = 1; ; tryNo++) {
+    try { return await xhrUpload(path, form, null); }
+    catch (e) {
+      if (!/Bağlantı|durdu/.test(e.message) || tryNo >= 5) throw e;
+      onProgress?.(1, 0, 0, `Bağlantı koptu, tekrar deneniyor (${tryNo}/4)…`);
+      await new Promise(res => setTimeout(res, 2500 * tryNo));
+    }
+  }
 }
 function xhrUpload(path, form, onProgress) {
   return new Promise((resolve, reject) => {
