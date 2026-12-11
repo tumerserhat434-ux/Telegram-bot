@@ -447,6 +447,7 @@
         <video id="upCovVid" muted playsinline preload="auto" hidden></video>
         <button class="btn block" id="upBtn" style="margin-top:2px"><svg><use href="#i-plus"/></svg>Sıraya ekle</button>
         <div class="prog" id="upProg" hidden><i></i></div>
+        <div class="hint" id="upSlow" hidden style="margin-top:0;color:var(--danger)"><svg><use href="#i-info"/></svg><span>Telefonla sunucu arası bağlantı çok yavaş. Daha hızlısı: videoyu <b>bota Telegram'dan gönder</b> (20 MB'a kadar), kapağı da gelen mesaja fotoğrafla yanıt vererek ekle.</span></div>
         <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Saat seçmezsen bot seçer: hesabın en iyi saatine, yoğunluk başlamadan birkaç dakika önceye koyar. "Ben seçeyim" dersen tam o gün, saat ve dakikada atar.</span></div>
       </div>
     </div>
@@ -565,14 +566,14 @@ const post = (p, b = {}) => api(p, { method: "POST", body: b });
 const del = p => api(p, { method: "DELETE" });
 
 // Büyük dosyalar 4 MB'lık parçalarla gider; kopan parça otomatik tekrar denenir.
-const CHUNK = 1024 * 1024;
+const CHUNK = 512 * 1024;
 async function chunkUpload(file, onBytes) {
   const { id } = await post("/api/upload", { size: file.size });
   for (let off = 0; off < file.size; off += CHUNK) {
     const part = file.slice(off, off + CHUNK);
     for (let tryNo = 1; ; tryNo++) {
       try {
-        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 150000);
         const r = await fetch(`/api/upload/${id}?offset=${off}`, { method: "PUT", body: part, signal: ctl.signal,
           headers: { "X-Init-Data": tg?.initData || "", "Content-Type": "application/octet-stream" } });
         clearTimeout(t);
@@ -588,6 +589,12 @@ async function chunkUpload(file, onBytes) {
     onBytes(Math.min(off + CHUNK, file.size));
   }
   return id;
+}
+// Yükleme hızı (son birkaç saniye)
+const speedMeter = () => { const pts = []; return b => { const t = Date.now(); pts.push([t, b]); while (pts.length > 2 && t - pts[0][0] > 8000) pts.shift();
+  const [t0, b0] = pts[0]; return t > t0 ? (b - b0) / ((t - t0) / 1000) : 0; }; };
+function fmtSpeed(bps) { return bps >= 1048576 ? (bps / 1048576).toFixed(1) + " MB/sn" : Math.round(bps / 1024) + " KB/sn"; }
+function noop() {
 }
 // Fotoğrafları (iPhone HEIC dahil) gönderilmeden önce JPG'ye çevirip küçültür
 async function toJpeg(file, maxSide = 1920) {
@@ -970,9 +977,12 @@ $("#upBtn").onclick = async () => {
   const btn = $("#upBtn"), prog = $("#upProg");
   btn.disabled = true; prog.hidden = false;
   try {
+    const sp = speedMeter();
     const r = await upload("/api/posts", fd, (x, ld, tot, msg) => {
       prog.firstElementChild.style.width = (x * 100).toFixed(0) + "%";
-      btn.innerHTML = msg ? msg : x < 1 ? `Yükleniyor %${(x * 100).toFixed(0)}${tot ? ` · ${(ld / 1048576).toFixed(0)}/${(tot / 1048576).toFixed(0)} MB` : ""}` : "Video hazırlanıyor…";
+      const speed = tot && x < 1 ? sp(ld) : 0;
+      btn.innerHTML = msg ? msg : x < 1 ? `Yükleniyor %${(x * 100).toFixed(0)}${tot ? ` · ${(ld / 1048576).toFixed(1)}/${(tot / 1048576).toFixed(1)} MB` : ""}${speed ? ` · ${fmtSpeed(speed)}` : ""}` : "Video hazırlanıyor…";
+      $("#upSlow").hidden = !(speed && speed < 150 * 1024 && x > 0.05);
     });
     toast(`Sıraya eklendi · ${fmtTs(r.planned_at)}`);
     if (r.warnings?.length) setTimeout(() => toast("⚠️ " + r.warnings.join(", "), "err"), 2900);

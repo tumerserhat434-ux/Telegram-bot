@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import os
+import time
 import uuid
 from functools import wraps
 from pathlib import Path
@@ -26,7 +27,8 @@ from telegram.ext import (
 
 from .db import DB
 from .engine import Engine
-from .media import ensure_mp4, make_thumb
+from .media import ensure_mp4, make_thumb, probe
+from .story import make_cover
 from .secret import Vault
 from .utils import fmt_time
 from .web import build_app, start_web
@@ -216,7 +218,43 @@ async def add_from_telegram(msg, context, key, username):
     cap = "\n📝 Açıklama yok. Panelden ekleyebilirsin." if not item["caption"] else ""
     music = "🎵 Trend müzik eklenecek" if p["music_mode"] == "auto" else "🔇 Müzik eklenmeyecek"
     await wait.edit_text(f"✅ @{username} sırasına eklendi.\n📅 Paylaşım: {fmt_time(p['planned_at'])}\n{music}"
-                         f" (panelden değiştirebilirsin){cap}")
+                         f" (panelden değiştirebilirsin){cap}\n🖼 Kapak fotoğrafı için bu mesaja fotoğrafla yanıt ver.")
+    context.bot_data.setdefault("msg_post", {})[wait.message_id] = pid
+    context.bot_data["last_tg_post"] = (pid, time.time())
+
+
+@admin_only
+async def on_photo(update: Update, context):
+    """Fotoğraf = kapak: bot'un "sırasına eklendi" mesajına yanıt olarak ya da son 15 dk'da eklenen videoya."""
+    msg = update.message
+    pid = None
+    if msg.reply_to_message:
+        pid = context.bot_data.get("msg_post", {}).get(msg.reply_to_message.message_id)
+    if pid is None:
+        last = context.bot_data.get("last_tg_post")
+        if last and time.time() - last[1] < 15 * 60:
+            pid = last[0]
+    p = db.post(pid) if pid else None
+    if not p or p["status"] not in ("queued", "failed"):
+        await msg.reply_text("🖼 Bu fotoğrafı hangi videoya kapak yapacağımı bilmiyorum.\n"
+                             "Videoyu bana gönder, gelen \"sırasına eklendi\" mesajına fotoğrafla yanıt ver.")
+        return
+    raw = MEDIA_DIR / f"{uuid.uuid4().hex}.jpg"
+    try:
+        f = await context.bot.get_file(msg.photo[-1].file_id)
+        await f.download_to_drive(raw)
+        info = await asyncio.to_thread(probe, Path(p["video"]))
+        ratio = (info.get("width") or 9) / (info.get("height") or 16)
+        cover = await asyncio.to_thread(make_cover, raw, MEDIA_DIR / f"{uuid.uuid4().hex}.jpg", ratio)
+    except Exception as e:  # noqa: BLE001
+        await msg.reply_text(f"❌ Kapak yapılamadı: {e}")
+        return
+    finally:
+        raw.unlink(missing_ok=True)
+    if p["cover"]:
+        Path(p["cover"]).unlink(missing_ok=True)
+    db.update_post(p["id"], cover=str(cover))
+    await msg.reply_text(f"✅ Kapak ayarlandı (@{p['username']}, {fmt_time(p['planned_at'])} videosu).")
 
 
 @admin_only
@@ -271,6 +309,7 @@ def main():
     app.add_handler(CommandHandler(["baslat", "durdur"], run_cmd))
     app.add_handler(CommandHandler("kod", code_cmd))
     app.add_handler(MessageHandler(filters.VIDEO | filters.Document.VIDEO, on_video))
+    app.add_handler(MessageHandler(filters.PHOTO, on_photo))
     app.add_handler(CallbackQueryHandler(on_callback))
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
