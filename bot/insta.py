@@ -219,6 +219,26 @@ def is_reel(m: dict) -> bool:
     return m["product_type"] == "clips"
 
 
+REQ_TIMEOUT = (15, 40)   # (bağlanma, okuma) sn: takılan proxy bağlantısı hesabı sonsuza kadar kilitlemesin
+
+
+def _add_timeouts(cl):
+    """instagrapi bazı isteklerde zaman aşımı vermiyor: cevap gelmeyen bağlantı sonsuza kadar bekliyordu."""
+    for name in ("private", "public", "graphql"):
+        sess = getattr(cl, name, None)
+        if sess is None or getattr(sess, "_pb_timeout", False):
+            continue
+        orig = sess.request
+
+        def request(method, url, *a, _orig=orig, **kw):
+            if kw.get("timeout") is None:
+                kw["timeout"] = REQ_TIMEOUT
+            return _orig(method, url, *a, **kw)
+
+        sess.request = request
+        sess._pb_timeout = True
+
+
 class CodeWaiter:
     """Panelden ya da /kod ile gelecek doğrulama kodunu bekler."""
 
@@ -257,6 +277,7 @@ class Insta:
         self._link_logged: set = set()   # bağlantı tıklaması bulunamayan hikayeler (bir kez günlüğe yazılır)
         self.cl = Client()
         self.cl.delay_range = [0.2, 0.6]  # her istek arasına küçük, insan benzeri gecikme
+        _add_timeouts(self.cl)
         if proxy:
             self.cl.set_proxy(proxy)
         if not session_file.exists():
@@ -376,11 +397,11 @@ class Insta:
         try:
             return fn(*args, **kwargs)
         except (LoginRequired, ChallengeRequired):
-            log.info("@%s oturumu düştü, tekrar giriş yapılıyor", self.username)
+            # Burada tekrar giriş yapılmaz: işlem kilidi tutulurken uzun süren giriş tüm hesabı kilitliyordu.
+            # Giriş döngüsü birkaç saniye içinde devralır (bekleme, bildirim, kod isteği orada).
+            log.info("@%s oturumu düştü, giriş döngüsü tekrar bağlanacak", self.username)
             self.logged_in = False
-            if not self.login():
-                raise
-            return fn(*args, **kwargs)
+            raise
 
     # ---------- işlemler ----------
     def following_count(self, user_pk: str = "") -> Optional[int]:

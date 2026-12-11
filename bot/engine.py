@@ -744,6 +744,9 @@ class Engine:
                 if _limited(e):
                     await self._on_limit(w, "tarama")
                     return
+                if not w.insta.logged_in:   # oturum düştü: kişinin suçu değil, giriş döngüsü devralır
+                    log.info("@%s tarama durdu: oturum düştü", w.username)
+                    return
                 log.warning("@%s → @%s kontrol hatası: %s", w.username, fresh["username"], e)
                 self._event("error")
                 # "kontrol edildi" sayma: başka hesap bu kişiye hemen bakabilsin
