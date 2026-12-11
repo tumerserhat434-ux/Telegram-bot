@@ -9,6 +9,13 @@ class MediaError(Exception):
     pass
 
 
+# iPhone fotoğrafları (HEIC) Pillow ile açılabilsin
+try:
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+except ImportError:  # paket yoksa panel yine JPG'ye çevirip gönderir
+    pass
+
 # Video işleme düşük öncelikte: panel ve yüklemeler yavaşlamasın
 NICE = ["nice", "-n", "15"] if shutil.which("nice") else []
 

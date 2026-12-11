@@ -26,7 +26,7 @@ from . import story as story_mod
 from .story import make_cover
 from .utils import clean_username, local, mask_proxy, normalize_proxy
 
-IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp")
+IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif")
 SID_RE = re.compile(r"^\d{5,}:\S{20,}$")  # tarayıcıdaki sessionid çerezi: 123456789:xxxx:..
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "webapp"
@@ -236,27 +236,38 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
             if free < need:
                 raise MediaError(f"Sunucuda yer kalmadı (boş: {free // 1048576} MB). Sıradaki eski videoları sil "
                                  "ya da sunucuda yer aç.")
+        # Hata olsa bile formun tamamı okunur, sonra hata verilir: yarıda cevap verilirse telefon
+        # bunu "Bağlantı hatası" olarak gösteriyor ve gerçek sebep görünmüyordu.
         reader = await request.multipart()
+        error = None
         async for part in reader:
-            if part.name == "cover" and part.filename:
-                ext = Path(part.filename).suffix.lower()
-                if ext not in IMAGE_EXT:
-                    raise MediaError(f"Kapak için fotoğraf seç ({ext} olmaz)")
-                cp = media_dir / f"{uuid.uuid4().hex}{ext}"
-                with cp.open("wb") as f:
-                    while chunk := await part.read_chunk(1 << 20):
-                        f.write(chunk)
-                fields["_cover"] = str(cp)
-            elif part.name == "file" and part.filename:
+            if part.filename and part.name in ("cover", "file"):
                 ext = Path(part.filename).suffix.lower() or ".bin"
-                if ext not in allowed:
-                    raise MediaError(f"Desteklenmeyen dosya türü: {ext}")
-                path = media_dir / f"{uuid.uuid4().hex}{ext}"
-                with path.open("wb") as f:
+                ok_types = IMAGE_EXT if part.name == "cover" else allowed
+                if error or ext not in ok_types:
+                    error = error or (f"Kapak için fotoğraf seç ({ext} olmaz)" if part.name == "cover"
+                                      else f"Desteklenmeyen dosya türü: {ext}")
+                    while await part.read_chunk(1 << 20):
+                        pass
+                    continue
+                dst = media_dir / f"{uuid.uuid4().hex}{ext}"
+                with dst.open("wb") as f:
                     while chunk := await part.read_chunk(1 << 20):
                         f.write(chunk)
+                if part.name == "cover":
+                    fields["_cover"] = str(dst)
+                else:
+                    path = dst
+            elif part.filename:
+                while await part.read_chunk(1 << 20):
+                    pass
             else:
                 fields[part.name] = (await part.text()).strip()
+        if error:
+            for f in (path, fields.get("_cover")):
+                if f:
+                    Path(f).unlink(missing_ok=True)
+            raise MediaError(error)
         return fields, path
 
     # ---------- durum ----------
@@ -399,7 +410,7 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
     async def acc_avatar(request):
         u = request.match_info["u"]
         w = worker(u)
-        _, path = await save_upload(request, (".jpg", ".jpeg", ".png", ".webp"))
+        _, path = await save_upload(request, IMAGE_EXT)
         if not path:
             return bad("Fotoğraf seçilmedi")
         try:
@@ -466,7 +477,7 @@ def build_app(*, db, engine, vault, media_dir: Path, bot_token: str, admin_ids: 
     async def acc_story(request):
         u = request.match_info["u"]
         worker(u)
-        fields, path = await save_upload(request, (".jpg", ".jpeg", ".png", ".webp", ".mp4", ".mov", ".m4v"))
+        fields, path = await save_upload(request, IMAGE_EXT + (".mp4", ".mov", ".m4v"))
         if not path:
             return bad("Dosya seçilmedi")
         link = (fields.get("link") or "").strip()
