@@ -154,6 +154,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "requests_more": w.requests_more,
                 "scan_own": w.scan_own,
                 "reels_mode": w.reels_mode,
+                "role": w.role,
                 "idle_left": max(0, int(w.idle_until - now)) if w.idle else 0,
                 "idle_forever": w.idle and w.idle_until >= 4102444800,
             })
@@ -260,6 +261,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             fields["scan_own"] = int(bool(body["scan_own"]))
         if "reels_mode" in body:
             fields["reels_mode"] = int(bool(body["reels_mode"]))
+        if "role" in body:
+            if body["role"] not in ("both", "comment", "scan"):
+                return bad("Geçersiz görev")
+            fields["role"] = body["role"]
         if body.get("password"):
             fields["password"] = str(body["password"])
         if body.get("sessionid"):

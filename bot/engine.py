@@ -125,6 +125,7 @@ class Worker:
         self.active = bool(row["active"])
         self.scan_own = bool(row["scan_own"]) if "scan_own" in row.keys() else True
         self.reels_mode = bool(row["reels_mode"]) if "reels_mode" in row.keys() else False
+        self.role = (row["role"] or "both") if "role" in row.keys() else "both"   # both | comment | scan
         self.cycle_start = int(row["cycle_start"] or 0) if "cycle_start" in row.keys() else 0
         self.idle_until = int(row["idle_until"] or 0) if "idle_until" in row.keys() else 0
         self.proxy = row["proxy"] or ""
@@ -164,6 +165,14 @@ class Worker:
     @property
     def connected(self) -> bool:
         return self.active and self.insta.logged_in
+
+    @property
+    def does_scan(self) -> bool:
+        return self.role != "comment"
+
+    @property
+    def does_comment(self) -> bool:
+        return self.role != "scan"
 
     @property
     def idle(self) -> bool:
@@ -522,6 +531,7 @@ class Engine:
                 w.active = bool(row["active"])
                 w.scan_own = bool(row["scan_own"])
                 w.reels_mode = bool(row["reels_mode"])
+                w.role = row["role"] or "both"
                 w.cycle_start = int(row["cycle_start"] or 0)
                 w.idle_until = int(row["idle_until"] or 0)
             new[u] = w
@@ -644,14 +654,18 @@ class Engine:
     # ---------- tarama ----------
     def _can_scan(self, w: Worker) -> bool:
         return (self.workers.get(w.username) is w and self.setting("running")
-                and w.ready and self.working(w) and self.comment_ready(w)
+                and w.does_scan and w.ready and self.working(w) and self.comment_ready(w)
                 and time.time() >= w.scan_paused_until)
 
     async def _scan_loop(self, w: Worker):
         while self.workers.get(w.username) is w:
             if not self._can_scan(w):
-                if w.force_follows and w.ready and self.workers.get(w.username) is w:
-                    row = self.db.ig_get(w.username)
+                row = self.db.ig_get(w.username)
+                # "sadece yorum" hesabı taramaz ama takip listesi yine güncel olmalı (gizli hesaplara yorum için)
+                stale = (row is not None and not w.does_scan and self.working(w) and self.comment_ready(w)
+                         and self.setting("running")
+                         and time.time() - (row["follows_synced"] or 0) > FOLLOW_REFRESH)
+                if (w.force_follows or stale) and w.ready and self.workers.get(w.username) is w:
                     try:
                         if row is not None:
                             await self._refresh_follows(w, row)
@@ -723,6 +737,11 @@ class Engine:
                 targets.update((t["pk"], t) for t in self.db.follows_of(w.username))
             # kaynak profillerin takip ettiği gizli olmayan kişiler: tüm hesaplar paylaşır
             targets.update((t["pk"], t) for t in self.db.source_targets())
+        # "sadece yorum" hesaplarının takip ettiklerini aynı moddaki tarayan hesaplar onun yerine tarar
+        for o in self.workers.values():
+            if (o is not w and o.active and not o.does_scan and o.reels_mode == reels
+                    and (reels or o.scan_own)):
+                targets.update((t["pk"], t) for t in self.db.follows_of(o.username))
         targets = list(targets.values())
         # En uzun süredir kontrol edilmeyenler önce: birden çok hesap listeyi kendiliğinden paylaşır,
         # her kişi mümkün olan en kısa aralıkla kontrol edilir (aynı dakikadakiler karışık sırada)
@@ -831,7 +850,8 @@ class Engine:
     def _reel_followers(self, target_pk: str) -> list[str]:
         """Bu kişiyi takip eden, Reels modu açık aktif hesaplar."""
         return [u for u in self.db.followers_of(target_pk)
-                if u in self.workers and self.workers[u].active and self.workers[u].reels_mode]
+                if u in self.workers and self.workers[u].active and self.workers[u].reels_mode
+                and self.workers[u].does_comment]
 
     def _wanted_kind(self, m: dict, target_pk: str) -> str | None:
         """Bulunan medya kuyruğa girecek mi: 'post', 'reel' ya da None."""
@@ -840,10 +860,21 @@ class Engine:
         if not is_post(m):
             return None
         # Normal post: Reels modu kapalı bir hesap takip ediyorsa ya da kaynak profilden geliyorsa
-        if any(u in self.workers and self.workers[u].active and not self.workers[u].reels_mode
-               for u in self.db.followers_of(target_pk)):
+        if any(self._post_commenter(u) for u in self.db.followers_of(target_pk)):
             return "post"
-        return "post" if self.db.is_source_target(target_pk) else None
+        if not any(self._post_commenter(u) for u in self.workers):
+            return None   # yorum atacak hesap yok ("sadece tarama" hesapları yorum atmaz)
+        if self.db.is_source_target(target_pk):
+            return "post"
+        # sadece "sadece tarama" hesabının takip ettiği kişi: profil açıksa başka hesap yorum atar
+        t = self.db.target(target_pk)
+        scanner = any(u in self.workers and self.workers[u].active and not self.workers[u].reels_mode
+                      for u in self.db.followers_of(target_pk))
+        return "post" if scanner and t is not None and t["is_private"] == 0 else None
+
+    def _post_commenter(self, u: str) -> bool:
+        w = self.workers.get(u)
+        return bool(w and w.active and not w.reels_mode and w.does_comment)
 
     def _event(self, kind: str):
         now = time.time()
@@ -1215,12 +1246,11 @@ class Engine:
             else:
                 if target and target["is_private"] == 0:
                     # gizli olmayan profil: takip etmeyen hesaplar da yorum atabilir
-                    followers = [u for u, w in self.workers.items() if w.active and not w.reels_mode]
+                    followers = [u for u in self.workers if self._post_commenter(u)]
                 else:
-                    followers = [u for u in self.db.followers_of(p["target_pk"])
-                                 if u in self.workers and self.workers[u].active and not self.workers[u].reels_mode]
+                    followers = [u for u in self.db.followers_of(p["target_pk"]) if self._post_commenter(u)]
                 if not followers:
-                    self.db.finish_post(p["media_pk"], "skipped", error="Takip eden aktif hesap yok")
+                    self.db.finish_post(p["media_pk"], "skipped", error="Yorum atabilecek (takip eden) aktif hesap yok")
                     continue
             tried = self.post_tried.get(p["media_pk"], set())
             followers = [u for u in followers if u not in tried]

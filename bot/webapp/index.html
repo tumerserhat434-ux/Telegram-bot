@@ -776,7 +776,7 @@ function renderIG() {
     }
     const pct = Math.min(100, a.hour / a.limit * 100);
     const scanPct = a.scan_total ? Math.min(100, a.scan_pos / a.scan_total * 100) : 0;
-    const scanTxt = a.status === "setup" ? "" : a.reels_mode ? (!a.follows_synced ? "takip listesi bekleniyor"
+    const scanTxt = a.status === "setup" ? "" : a.role === "comment" ? "💬 Sadece yorum: taramıyor, takip ettiklerini diğer hesaplar tarar" : a.reels_mode ? (!a.follows_synced ? "takip listesi bekleniyor"
         : a.scanning ? `🎬 reels taranıyor ${a.scan_pos}/${a.scan_total}`
         : "🎬 Reels modu: sadece kendi takiplerinin yeni reels'leri" + (a.last_pass != null ? ` · son tur ${ago(a.last_pass)}` : ""))
       : !a.scan_own && !S.sources.some(x => x.active && x.public) ? "sadece yorum atıyor (tarama kapalı)"
@@ -848,6 +848,13 @@ function renderIG() {
           <button class="btn ${a.reels_mode ? "reelon" : "ghost"}" data-reels="${esc(a.username)}" style="height:40px">🎬 Reels modu: ${a.reels_mode ? "Açık" : "Kapalı"}</button>
           ${su && su.status !== "done" ? `<button class="btn danger" data-cancelsetup="${esc(a.username)}" style="height:40px">Hazırlığı iptal et</button>` : ""}
         </div>
+        <div style="font-size:13px;font-weight:600;margin-top:10px">Görevi: ne yapsın?</div>
+        <div class="seg" style="font-size:12px;margin-top:4px;white-space:nowrap">${[["both", "🔄 İkisi de"], ["comment", "💬 Sadece yorum"], ["scan", "🔎 Sadece tarama"]]
+          .map(([r, t]) => `<button type="button" data-role="${r}" data-u="${esc(a.username)}" class="${(a.role || "both") === r ? "on" : ""}">${t}</button>`).join("")}</div>
+        <div class="desc" style="font-size:12px;margin-top:4px">${a.role === "comment"
+          ? "Sadece yorum: bu hesap hiç profil taramaz (Instagram'ın 429 kısıtlamasına takılan hesaplar için). Bulunan postlara yorum atmaya devam eder; takip ettiklerini diğer hesaplar onun yerine tarar."
+          : a.role === "scan" ? "Sadece tarama: bu hesap post bulur ama hiç yorum atmaz. Bulduğu postlara diğer hesaplar yorum atar."
+          : "İkisi de: hem post arar hem yorum atar (normal çalışma)."}</div>
         <div class="desc" style="font-size:12px;margin-top:4px">${a.reels_mode
           ? "Açık: bu hesap sadece kendi takip ettiklerinin yeni attığı reels videolarına yorum atar. Kaynak profil postlarına ve normal postlara yorum atmaz."
           : "Reels modu açılırsa bu hesap sadece kendi takip ettiklerinin yeni reels videolarına yorum atar. Kapalıyken her şey eskisi gibi çalışır."}</div>
@@ -1203,6 +1210,11 @@ document.addEventListener("click", async e => {
     const h = +d.idle;
     run(() => post(`/api/ig/${enc(d.u)}`, { idle_hours: h }),
       h === 0 ? `@${d.u} tekrar çalışıyor` : `@${d.u} ${h < 0 ? "süresiz" : b.textContent} bekletiliyor`);
+  } else if (d.role && d.u) {
+    e.stopPropagation();
+    const names = { both: "hem tarıyor hem yorum atıyor", comment: "artık sadece yorum atıyor", scan: "artık sadece tarıyor" };
+    b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    run(() => post(`/api/ig/${enc(d.u)}`, { role: d.role }), `@${d.u} ${names[d.role]}`);
   } else if (d.reels) {
     e.stopPropagation();
     const a = S.ig_accounts.find(x => x.username === d.reels);

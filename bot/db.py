@@ -149,6 +149,8 @@ class DB:
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN cycle_start INTEGER DEFAULT 0")
             if "reels_mode" not in cols:   # açıksa sadece kendi takiplerinin yeni reels'lerine yorum atar
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN reels_mode INTEGER DEFAULT 0")
+            if "role" not in cols:   # both | comment (sadece yorum) | scan (sadece tarama)
+                self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN role TEXT DEFAULT 'both'")
             if "scan_own" not in cols:   # mevcut hesaplar kendi takiplerini taramaya devam eder
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN scan_own INTEGER DEFAULT 1")
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(comments)")}
