@@ -141,12 +141,12 @@ def phone_props(device: dict) -> dict:
 
 # ---------------- telefon (konteyner) ----------------
 class Phone:
-    def __init__(self, slot: int, username: str, proxy: str, base_dir: Path, device: dict):
+    def __init__(self, slot: int, username: str, proxy: str, base_dir: Path, device: dict, key: str = ""):
         if not 1 <= slot <= MAX_SLOTS:
             raise PhoneError("Geçersiz telefon numarası")
         self.slot, self.username, self.proxy = slot, username, proxy
         self.base_dir = base_dir
-        self.data_dir = base_dir / "data" / username
+        self.data_dir = base_dir / "data" / (key or username)
         self.props = phone_props(device)
         self.net = f"pb-ph{slot}"
         self.gost = f"pb-gost{slot}"
@@ -434,6 +434,12 @@ class Phone:
         return ""
 
 
+def phone_key(row) -> str:
+    """Telefonun verisi/modeli hangi ada bağlı: kullanıcı adı değişince telefon aynı kalsın diye saklanır."""
+    keys = row.keys() if hasattr(row, "keys") else ()
+    return (row["phone_key"] if "phone_key" in keys else "") or row["username"]
+
+
 def apk_path(base_dir: Path) -> Optional[Path]:
     d = base_dir / "apk"
     files = sorted(d.glob("instagram.*"), key=lambda p: p.stat().st_mtime, reverse=True) if d.exists() else []
@@ -441,8 +447,10 @@ def apk_path(base_dir: Path) -> Optional[Path]:
 
 
 # ---------------- Instagram'ı telefondan kullanan "Insta" ----------------
-class PhoneInsta:
-    """Engine'in hesaptan beklediği arayüzün telefon modu karşılığı (şimdilik: giriş kontrolü + yorum)."""
+from .phone_actions import PhoneActions  # noqa: E402
+class PhoneInsta(PhoneActions):
+    """Engine'in hesaptan beklediği arayüzün telefon modu karşılığı: giriş kontrolü, yorum, takip,
+    profil düzenleme, gönderi/hikaye paylaşma (bkz. phone_actions)."""
     is_phone = True
 
     def __init__(self, row, base_dir: Path, notify: Callable[[str], None], device: dict):
@@ -452,7 +460,8 @@ class PhoneInsta:
         self.base_dir = base_dir
         self._init_error = ""
         try:
-            self.phone = Phone(int(row["phone_slot"] or 0), self.username, row["proxy"] or "", base_dir, device)
+            self.phone = Phone(int(row["phone_slot"] or 0), self.username, row["proxy"] or "", base_dir, device,
+                               phone_key(row))
         except PhoneError as e:      # bozuk kayıt tüm botu durdurmasın: hata girişte gösterilir
             self.phone, self._init_error = None, str(e)
         self.codes = CodeWaiter()

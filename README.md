@@ -65,8 +65,11 @@ uygulamasıyla çalışır. Her telefonun kendi cihaz modeli vardır; bütün in
 - Panel → hesap → **📱 Telefon modu** (hesapta proxy olmalı, mobil proxy önerilir).
 - İlk sefer: **📱 Ekranı aç** → **📦 Instagram APK yükle** (sunucu x86_64 ise Instagram'ın x86_64 sürümü).
 - Instagram'a girişi canlı ekrandan **sen yaparsın** (dokun, kaydır, "Yaz" kutusu). Bitince **✅ Girdim**.
-- Şimdilik sadece **yorum atar** (gizli olmayan profillere). Tarama diğer hesaplarla yapılır; hesap hazırlama ve
-  paylaşım telefon hesabında yok. Ekranı elle kullanırken bot o telefona 90 sn dokunmaz.
+- Telefondan, ekrana dokunarak yaptıkları: **yorum**, **takip etme**, **hesap hazırlama** (profil fotoğrafı, ad,
+  biyografi, kullanıcı adı, gizli/açık hesap) ve **gönderi / hikaye paylaşma** (hikayeye gerçek bağlantı çıkartması).
+- Telefon hesabı kendisi taramaz. Hazırlamadaki takip listesini API ile bağlı başka bir hesap okur (sadece okuma).
+- Telefonda yapılmayanlar: profesyonel hesaba geçiş, paylaşım istatistiği, paylaşımı silme / öne çıkarma
+  (bunları **📱 Ekranı aç**'tan elle yap). Ekranı elle kullanırken bot o telefona 90 sn dokunmaz.
 - Telefon modunu kapatınca telefon kaldırılır ama verisi (`data/phones/`) saklanır; tekrar açınca giriş durur.
 
 ## Sunucu taşıma

@@ -415,9 +415,9 @@ async def post_init(app: Application):
 
     def make_insta(row):
         if "phone" in row.keys() and row["phone"]:   # 📱 Telefon modu
-            from .phone import PhoneInsta
+            from .phone import PhoneInsta, phone_key
             from .insta import pick_device
-            return PhoneInsta(row, DATA_DIR / "phones", notify_threadsafe, pick_device(row["username"]))
+            return PhoneInsta(row, DATA_DIR / "phones", notify_threadsafe, pick_device(phone_key(row)))
         return Insta(row["username"], row["password"], SESSIONS / f"{row['username']}.json",
                      notify_threadsafe, row["proxy"] or "", row["sessionid"] or "")
 

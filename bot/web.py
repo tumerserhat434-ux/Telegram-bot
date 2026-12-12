@@ -380,10 +380,9 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                     return bad("Sunucu telefon moduna hazır değil: " + problem)
                 if not (fields.get("proxy", row["proxy"]) or ""):
                     return bad("Telefon modu için önce bu hesaba proxy ekle (mobil proxy önerilir)")
-                s = db.setup_get(u)
-                if s and s["status"] not in ("done", "cancelled"):
-                    return bad("Önce hesap hazırlamayı bitir ya da iptal et")
                 fields["phone"] = 1
+                if not (row["phone_key"] if "phone_key" in row.keys() else ""):
+                    fields["phone_key"] = u
                 if not row["phone_slot"]:
                     slot = db.free_phone_slot()
                     if not slot:
@@ -487,8 +486,6 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         u = clean_username(str(form.get("username", "")))
         if not u or not db.ig_get(u):
             return bad("Hesap bulunamadı")
-        if db.ig_get(u)["phone"]:
-            return bad("Telefon modundaki hesapta hesap hazırlama yok (profili telefondan elle düzenle)")
         new_username = str(form.get("new_username", "")).strip()
         if new_username:
             new_username = clean_username(new_username) or ""

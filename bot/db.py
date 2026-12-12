@@ -152,6 +152,8 @@ class DB:
             if "phone" not in cols:   # 📱 Telefon modu: hesap sunucudaki Android telefondan çalışır
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN phone INTEGER DEFAULT 0")
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN phone_slot INTEGER DEFAULT 0")
+            if "phone_key" not in cols:   # telefonun verisi ve modeli bu ada bağlı (kullanıcı adı değişse de aynı kalır)
+                self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN phone_key TEXT DEFAULT ''")
             if "role" not in cols:   # both | comment (sadece yorum) | scan (sadece tarama)
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN role TEXT DEFAULT 'both'")
             if "scan_own" not in cols:   # mevcut hesaplar kendi takiplerini taramaya devam eder

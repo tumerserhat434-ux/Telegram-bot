@@ -1,0 +1,414 @@
+"""Telefon modunda gerçek Instagram uygulamasına dokunarak yapılan işler:
+takip etme, profil düzenleme (fotoğraf, ad, biyografi, kullanıcı adı, gizli/açık), gönderi ve hikaye paylaşma.
+
+PhoneInsta bu sınıftan türer; ekran bulma/yazma yardımcıları (ui, _first, page_text, hide_keyboard,
+_check_blocks, _raise_from_page, _pause) PhoneInsta'dadır.
+"""
+from __future__ import annotations
+
+import logging
+import random
+import re
+import time
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+
+PKG = "com.instagram.android"
+RID = PKG + ":id/"
+
+
+def words(*ws: str) -> list[dict]:
+    """Yazısı ya da açıklaması bu kelimelerden biri olan eleman (büyük/küçük harf fark etmez)."""
+    rx = "(?i)^(" + "|".join(re.escape(w) for w in ws) + ")$"
+    return [{"textMatches": rx}, {"descriptionMatches": rx}]
+
+
+FOLLOW_WORDS = ("Follow", "Follow back", "Follow Back", "Takip et", "Takip Et", "Sen de takip et",
+                "Geri takip et")
+ALREADY_WORDS = ("following", "requested", "takip ediliyor", "takiptesin", "istek gönderildi", "istendi")
+NOT_NOW = words("Not now", "Not Now", "Şimdi değil", "Skip", "Atla", "Dismiss")
+DONE_SELS = [{"resourceId": RID + "action_bar_button_action"}, {"resourceId": RID + "save"},
+             *words("Done", "Bitti", "Save", "Kaydet", "Tamam")]
+NEXT_SELS = [{"resourceId": RID + "next_button_textview"}, {"resourceId": RID + "next_button_imageview"},
+             *words("Next", "İleri", "Sonraki")]
+EDIT_FIELD = [{"className": "android.widget.EditText", "focused": True}, {"className": "android.widget.EditText"}]
+
+
+class PhoneActions:
+    # ---------- ortak ----------
+    def _begin(self):
+        from .phone import PhoneError
+        if self.phone is None:
+            raise PhoneError(self._init_error or "Telefon kaydı bozuk")
+        if time.time() < self.manual_until:
+            raise PhoneError("Ekran şu an panelden kullanılıyor")
+
+    def _tap(self, sels: list[dict], timeout: float = 8) -> bool:
+        el = self._first(sels, timeout=timeout)
+        if el is None:
+            return False
+        self._pause(0.5, 1.2)
+        el.click()
+        return True
+
+    def _dismiss_popups(self):
+        """"Şimdi değil" türü tanıtım pencerelerini kapat."""
+        for _ in range(2):
+            if not self._tap(NOT_NOW, timeout=1.5):
+                return
+            self._pause(0.8, 1.5)
+
+    def _open_url(self, url: str):
+        self.phone.shell(f"am start -a android.intent.action.VIEW -d '{url}' {PKG}", timeout=20)
+        self._pause(3, 6)
+
+    def _fresh_app(self):
+        """Instagram'ı ana sayfasından başlat (önceki ekranlar üst üste binmesin)."""
+        d = self.ui()
+        d.app_start(PKG, stop=True)
+        self._first([{"resourceId": RID + "tab_bar"}, {"resourceId": RID + "feed_tab"}], timeout=20)
+        self._pause(1.5, 3)
+        self._dismiss_popups()
+
+    def _back(self, n: int = 1):
+        for _ in range(n):
+            self._pause(0.5, 1.2)
+            self.ui().press("back")
+
+    def _label(self, el) -> str:
+        try:
+            info = el.info
+            t = (info.get("text") or info.get("contentDescription") or "").strip()
+            if not t:
+                ch = el.child(className="android.widget.TextView")
+                if ch.exists:
+                    t = (ch.get_text() or "").strip()
+            return t.lower()
+        except Exception:  # noqa: BLE001
+            return ""
+
+    def _dialog_text(self) -> str:
+        for sel in ({"resourceId": "android:id/message"}, {"resourceId": RID + "igds_alert_dialog_subtitle"},
+                    {"resourceId": RID + "dialog_body"}, {"resourceId": RID + "message"}):
+            try:
+                el = self.ui()(**sel)
+                if el.exists:
+                    return (el.get_text() or "").strip()
+            except Exception:  # noqa: BLE001
+                pass
+        return ""
+
+    # ---------- takip ----------
+    def follow_user(self, username: str) -> str:
+        """Profili açıp Takip et'e basar. Dönüş: "done" ya da "already"."""
+        from .phone import PhoneError
+        self._begin()
+        self._open_url(f"https://www.instagram.com/{username}/")
+        btn = self._first([{"resourceId": RID + "profile_header_follow_button"}, *words(*FOLLOW_WORDS)], timeout=15)
+        if btn is None:
+            from .phone import GONE_KEYS
+            page = self.page_text()
+            self._check_blocks(page)
+            if any(k in page for k in GONE_KEYS):
+                raise PhoneError(f"@{username} profili bulunamadı (silinmiş ya da adı değişmiş olabilir)")
+            self._raise_from_page("Takip butonu bulunamadı")
+        before = self._label(btn)
+        if any(w == before or before.startswith(w) for w in ALREADY_WORDS):
+            self._back()
+            return "already"
+        self._pause()
+        btn.click()
+        time.sleep(random.uniform(2, 4))
+        self._check_blocks(self.page_text())
+        after = self._label(self.ui()(resourceId=RID + "profile_header_follow_button"))
+        if after and after == before and any(after == w.lower() for w in FOLLOW_WORDS):
+            raise PhoneError("Takip edilemedi (buton değişmedi)")
+        self._back()
+        return "done"
+
+    def follow(self, user_pk):   # engine telefonda follow_user(kullanıcı adı) çağırır
+        from .phone import PhoneUnsupported
+        raise PhoneUnsupported("Telefon modunda takip kullanıcı adıyla yapılır")
+
+    # ---------- profil ----------
+    def _open_own_profile(self):
+        self._fresh_app()
+        if not self._tap([{"resourceId": RID + "profile_tab"},
+                          {"descriptionMatches": "(?i)^(profile|profil)$"}], timeout=8):
+            self._open_url(f"https://www.instagram.com/{self.username}/")
+        self._pause(2, 3.5)
+        self._dismiss_popups()
+
+    def _open_edit_profile(self):
+        self._open_own_profile()
+        if not self._tap([{"resourceId": RID + "profile_header_edit_profile_button"},
+                          *words("Edit profile", "Edit Profile", "Profili düzenle", "Profili Düzenle")], timeout=12):
+            self._raise_from_page("“Profili düzenle” butonu bulunamadı")
+        self._pause(2, 3.5)
+        self._dismiss_popups()
+
+    def _edit_text_field(self, labels: tuple[str, ...], value: str, what: str):
+        from .phone import PhoneError
+        self._begin()
+        self._open_edit_profile()
+        d = self.ui()
+        lab = self._first(words(*labels), timeout=10)
+        if lab is None:
+            try:   # alt tarafta kalmış olabilir
+                d(scrollable=True).scroll.to(textMatches=words(*labels)[0]["textMatches"])
+            except Exception:  # noqa: BLE001
+                pass
+            lab = self._first(words(*labels), timeout=4)
+        if lab is None:
+            raise PhoneError(f"Profil düzenlemede {what} alanı bulunamadı")
+        lab.click()
+        self._pause(1.5, 3)
+        field = self._first(EDIT_FIELD, timeout=10)
+        if field is None:
+            raise PhoneError(f"{what} kutusu açılmadı")
+        field.set_text(value)
+        self._pause(1, 2)
+        self.hide_keyboard()
+        if not self._tap(DONE_SELS, timeout=8):
+            raise PhoneError(f"{what}: Kaydet/Bitti butonu bulunamadı")
+        time.sleep(random.uniform(2.5, 4))
+        # "Kullanıcı adını değiştir?" gibi onaylar
+        self._tap(words("Change username", "Kullanıcı adını değiştir", "Change", "Değiştir", "Confirm", "Onayla"),
+                  timeout=2)
+        time.sleep(random.uniform(1.5, 3))
+        page = self.page_text()
+        self._check_blocks(page)
+        # Hâlâ aynı düzenleme ekranındaysa kaydedilmedi (ör. ad 14 günde 2 kez değişir, kullanıcı adı alınmış)
+        still = self._first(EDIT_FIELD, timeout=1.5)
+        if still is not None and self._first(DONE_SELS, timeout=1) is not None:
+            msg = self._dialog_text() or page[:150]
+            self._tap(words("OK", "Tamam"), timeout=1)
+            self._back(2)
+            raise PhoneError(f"{what} kaydedilmedi: {msg}")
+        self._back(2)
+
+    def set_full_name(self, name: str):
+        self._edit_text_field(("Name", "Ad", "İsim", "Ad soyad"), name, "ad soyad")
+
+    def set_bio(self, bio: str):
+        self._edit_text_field(("Bio", "Biyografi"), bio, "biyografi")
+
+    def edit_profile(self, username: str = "", **_):
+        if username:
+            self._edit_text_field(("Username", "Kullanıcı adı"), username, "kullanıcı adı")
+
+    def change_picture(self, path: str):
+        from .phone import PhoneError
+        self._begin()
+        self._push_media(path)
+        self._open_edit_profile()
+        if not self._tap([{"resourceId": RID + "change_avatar_button"},
+                          *words("Edit picture or avatar", "Edit picture", "Change profile photo",
+                                 "Change Profile Photo", "Resmi veya avatarı düzenle", "Resmi düzenle",
+                                 "Profil fotoğrafını değiştir", "Fotoğrafı düzenle")], timeout=10):
+            raise PhoneError("“Profil fotoğrafını değiştir” bulunamadı")
+        self._pause(1.5, 3)
+        if not self._tap(words("New profile picture", "New profile photo", "Choose from library",
+                               "Choose from Library", "Yeni profil fotoğrafı", "Kitaplıktan seç", "Galeriden seç"),
+                         timeout=8):
+            raise PhoneError("“Yeni profil fotoğrafı” seçeneği bulunamadı")
+        self._pause(3, 5)
+        self._pick_newest_photo()
+        # kırpma / filtre ekranlarını İleri-Bitti ile geç, profil düzenlemeye dönünce bitti
+        back_home = words("Edit profile", "Edit Profile", "Profili düzenle", "Profili Düzenle")
+        for _ in range(5):
+            if self._first(words("Name", "Ad", "İsim", "Bio", "Biyografi"), timeout=1.5) and \
+                    self._first(back_home, timeout=0.5):
+                break
+            if not self._tap(NEXT_SELS + DONE_SELS, timeout=6):
+                break
+            time.sleep(random.uniform(2.5, 4))
+        time.sleep(random.uniform(3, 6))   # fotoğraf yükleniyor
+        self._check_blocks(self.page_text())
+        self._back(2)
+
+    def _pick_newest_photo(self):
+        """Instagram'ın galerisinde en yeni fotoğrafa (az önce gönderdiğimiz) dokun."""
+        el = self._first([{"resourceId": RID + "gallery_grid_item_thumbnail"},
+                          {"resourceId": RID + "media_thumbnail_tray_item"},
+                          {"resourceId": RID + "gallery_grid_format_thumbnail"}], timeout=8)
+        if el is not None:
+            el.click()
+            self._pause(1.5, 2.5)
+
+    # ---------- gizli / açık hesap ----------
+    def _set_privacy(self, private: bool):
+        from .phone import PhoneError
+        self._begin()
+        self._open_own_profile()
+        d = self.ui()
+        if not self._tap([{"descriptionMatches": "(?i)^(options|seçenekler|menu|menü)$"},
+                          {"resourceId": RID + "action_bar_overflow_icon"}], timeout=8):
+            raise PhoneError("Profildeki menü (≡) bulunamadı")
+        self._pause(1.5, 3)
+        self._tap(words("Settings and activity", "Settings and privacy", "Ayarlar ve hareketler",
+                        "Ayarlar ve gizlilik", "Settings", "Ayarlar"), timeout=6)
+        self._pause(2, 3.5)
+        rx = "(?i)^(account privacy|hesap gizliliği)$"
+        if self._first([{"textMatches": rx}], timeout=4) is None:
+            try:
+                d(scrollable=True).scroll.to(textMatches=rx)
+            except Exception:  # noqa: BLE001
+                pass
+        if not self._tap([{"textMatches": rx}], timeout=5):
+            raise PhoneError("Ayarlarda “Hesap gizliliği” bulunamadı")
+        self._pause(2, 3)
+        sw = self._first([{"className": "android.widget.Switch"}, {"className": "android.widget.CompoundButton"},
+                          {"checkable": True}], timeout=8)
+        if sw is None:
+            raise PhoneError("Gizli hesap düğmesi bulunamadı")
+        if bool(sw.info.get("checked")) != private:
+            sw.click()
+            self._pause(1.5, 3)
+            self._tap(words("Switch to private", "Switch to Private", "Switch to public", "Switch to Public",
+                            "Gizli hesaba geç", "Herkese açık hesaba geç", "Herkese açık yap", "Gizli yap",
+                            "Switch", "Geç", "OK", "Tamam"), timeout=5)
+            time.sleep(random.uniform(2, 4))
+            self._check_blocks(self.page_text())
+            sw = self._first([{"className": "android.widget.Switch"}, {"className": "android.widget.CompoundButton"},
+                              {"checkable": True}], timeout=4)
+            if sw is not None and bool(sw.info.get("checked")) != private:
+                raise PhoneError("Gizlilik değişmedi")
+        self._back(3)
+
+    def set_private(self):
+        self._set_privacy(True)
+
+    def set_public(self):
+        self._set_privacy(False)
+
+    def make_creator(self):
+        from .phone import PhoneError
+        raise PhoneError("telefon modunda profesyonel hesaba geçiş bottan yapılmıyor; "
+                         "telefon ekranından Ayarlar → Hesap türü ve araçları'ndan elle yap")
+
+    # ---------- paylaşım ----------
+    def _push_media(self, path: str) -> str:
+        """Dosyayı telefonun galerisine koyar. Dönüş: content:// adresi (bulunamazsa file://)."""
+        ext = Path(path).suffix.lower() or ".jpg"
+        name = f"pb_{int(time.time())}{ext}"
+        remote = f"/sdcard/Pictures/{name}"
+        self.phone.shell("mkdir -p /sdcard/Pictures; rm -f /sdcard/Pictures/pb_*", timeout=20, check=False)
+        self.phone.adb("push", path, remote, timeout=180)
+        self.phone.shell(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{remote}",
+                         timeout=20, check=False)
+        for _ in range(12):
+            out = self.phone.shell("content query --uri content://media/external/images/media --projection _id "
+                                   f"--where \"_display_name='{name}'\"", timeout=20, check=False)
+            m = re.search(r"_id=(\d+)", out)
+            if m:
+                return f"content://media/external/images/media/{m.group(1)}"
+            time.sleep(1)
+        return f"file://{remote}"
+
+    def _share_component(self, story: bool) -> str:
+        if not hasattr(self, "_share_comps"):
+            out = self.phone.shell("cmd package query-activities --brief -a android.intent.action.SEND "
+                                   f"-t image/jpeg {PKG}", timeout=20, check=False)
+            self._share_comps = [l.strip() for l in out.splitlines() if l.strip().startswith(PKG + "/")]
+        comps = [c for c in self._share_comps if "direct" not in c.lower()]
+        if story:
+            hit = [c for c in comps if "story" in c.lower() and "custom" not in c.lower()]
+            return hit[0] if hit else PKG + "/com.instagram.share.handleractivity.StoryShareHandlerActivity"
+        hit = [c for c in comps if "story" not in c.lower() and "sharehandler" in c.lower()]
+        return hit[0] if hit else PKG + "/com.instagram.share.handleractivity.ShareHandlerActivity"
+
+    def _send_to_instagram(self, path: str, story: bool):
+        uri = self._push_media(path)
+        self._pause(1, 2)
+        comp = self._share_component(story)
+        self.phone.shell(f"am start -a android.intent.action.SEND -t image/jpeg --eu android.intent.extra.STREAM "
+                         f"'{uri}' --grant-read-uri-permission -n {comp}", timeout=20)
+        time.sleep(random.uniform(5, 8))
+        self._dismiss_popups()
+
+    def upload_story(self, path: str, link: str = "", link_box=None) -> str:
+        from .phone import PhoneError
+        self._begin()
+        self._send_to_instagram(path, story=True)
+        share = [{"resourceId": RID + "share_story_button"},
+                 *words("Your story", "Your Story", "Hikayen", "Hikâyen", "Hikayende paylaş")]
+        if self._first(share, timeout=20) is None:
+            self._raise_from_page("Hikaye ekranı açılmadı")
+        if link:
+            self._add_link_sticker(link, link_box)
+        if not self._tap(share, timeout=8):
+            raise PhoneError("“Hikayen” butonu bulunamadı")
+        time.sleep(random.uniform(2, 3))
+        self._tap(words("Share", "Paylaş"), timeout=3)   # bazı sürümler bir kez daha sorar
+        time.sleep(random.uniform(6, 10))                 # yükleniyor
+        self._check_blocks(self.page_text())
+        return ""
+
+    def _add_link_sticker(self, link: str, box):
+        from .phone import PhoneError
+        d = self.ui()
+        if not self._tap([{"descriptionMatches": "(?i)^(stickers?|çıkartmalar?|sticker ekle)$"},
+                          {"resourceId": RID + "asset_button"}], timeout=8):
+            raise PhoneError("Çıkartma butonu bulunamadı (bağlantı eklenemedi)")
+        self._pause(2, 3)
+        link_sel = [{"textMatches": "(?i)^(link|bağlantı)$", "className": "android.widget.TextView"},
+                    {"descriptionMatches": "(?i)^(link|bağlantı)( sticker| çıkartması)?$"}]
+        if not self._tap(link_sel, timeout=4):
+            search = self._first([{"resourceId": RID + "row_search_edit_text"},
+                                  {"className": "android.widget.EditText"}], timeout=4)
+            if search is not None:
+                search.set_text("link")
+                self._pause(2, 3)
+            if not self._tap(link_sel, timeout=6):
+                raise PhoneError("Bağlantı çıkartması bulunamadı (hesapta bağlantı çıkartması açık olmayabilir)")
+        self._pause(1.5, 3)
+        field = self._first(EDIT_FIELD, timeout=8)
+        if field is None:
+            raise PhoneError("Bağlantı kutusu açılmadı")
+        field.set_text(link)
+        self._pause(1, 2)
+        self.hide_keyboard()
+        if not self._tap(DONE_SELS, timeout=6):
+            raise PhoneError("Bağlantı çıkartmasında Bitti bulunamadı")
+        self._pause(2, 3)
+        if box:   # çıkartma ortaya gelir: seçilen yere sürükle
+            try:
+                tx, ty = float(box.get("x", 0.5)), float(box.get("y", 0.5))
+                if abs(ty - 0.5) > 0.05 or abs(tx - 0.5) > 0.05:
+                    self.phone.swipe(0.5, 0.5, tx, ty, 900)
+                    self._pause(1, 2)
+            except Exception as e:  # noqa: BLE001
+                log.info("@%s çıkartma taşınamadı: %s", self.username, e)
+
+    def upload_post(self, path: str, caption: str = "") -> tuple[str, str]:
+        from .phone import PhoneError
+        self._begin()
+        self._send_to_instagram(path, story=False)
+        cap_sels = [{"resourceId": RID + "caption_input_text_view"}, {"resourceId": RID + "caption_text_view"},
+                    {"textMatches": "(?i)^(write a caption.*|add a caption.*|açıklama yaz.*|açıklama ekle.*)$"}]
+        found = None
+        for _ in range(4):   # kırpma → filtre → açıklama ekranı
+            found = self._first(cap_sels, timeout=4)
+            if found is not None:
+                break
+            if not self._tap(NEXT_SELS, timeout=8):
+                break
+            time.sleep(random.uniform(2.5, 4))
+            self._dismiss_popups()
+        if found is None:
+            self._raise_from_page("Gönderi açıklama ekranı açılmadı")
+        if caption:
+            found.set_text(caption)
+            self._pause(1, 2)
+            self.hide_keyboard()
+        share = [{"resourceId": RID + "share_footer_button"}, {"resourceId": RID + "next_button_textview"},
+                 *words("Share", "Paylaş")]
+        if not self._tap(share, timeout=8):
+            raise PhoneError("Paylaş butonu bulunamadı")
+        time.sleep(random.uniform(2, 3))
+        self._tap(words("OK", "Tamam"), timeout=2)   # "gönderiler artık reels olarak paylaşılıyor" türü bilgi
+        time.sleep(random.uniform(8, 14))            # yükleniyor
+        self._check_blocks(self.page_text())
+        return "", ""

@@ -316,8 +316,6 @@ class Engine:
     def ensure_setups(self):
         for w in self.workers.values():
             s = self.db.setup_get(w.username)
-            if w.phone:
-                continue   # hesap hazırlama API ile çalışır, telefon hesabında yok
             if s and s["status"] not in ("done", "cancelled") and not (w.setup_task and not w.setup_task.done()):
                 w.setup_task = self._spawn(self._setup_loop(w))
                 w.wake.set()
@@ -349,6 +347,8 @@ class Engine:
             # Hesap hazırlığı (profil, takip listesi, takip etme) molayı ve bekletmeyi beklemez:
             # takip zaten kendi aralığıyla (günlük sınır, takipler arası bekleme) yavaş yapılır
             can = w.connected and time.time() >= w.paused_until
+            if w.phone and time.time() < w.insta.manual_until:
+                can = False      # ekran panelden kullanılıyor
             if not (self.setting("running") and can):
                 await self._wsleep(w, 20)
                 continue
@@ -421,13 +421,19 @@ class Engine:
         await self.notify(msg)
 
         if renamed:
-            old_file = w.insta.session_file
-            new_file = old_file.with_name(f"{new}.json")
-            try:
-                w.insta.cl.dump_settings(old_file)
-                old_file.rename(new_file)
-            except OSError:
-                log.warning("Oturum dosyası taşınamadı")
+            if w.phone:
+                # telefonun verisi ve modeli eski ada bağlı kalsın (giriş ve cihaz değişmesin)
+                row = self.db.ig_get(u)
+                if not (row["phone_key"] if "phone_key" in row.keys() else ""):
+                    self.db.ig_update(u, phone_key=u)
+            else:
+                old_file = w.insta.session_file
+                new_file = old_file.with_name(f"{new}.json")
+                try:
+                    w.insta.cl.dump_settings(old_file)
+                    old_file.rename(new_file)
+                except OSError:
+                    log.warning("Oturum dosyası taşınamadı")
             self.db.rename_account(u, new)
             self.sync()
             return True
@@ -439,16 +445,37 @@ class Engine:
             self.db.setup_update(u, status="done")
             await self.notify(f"✅ @{u} hazırlığı bitti (takip kaynağı seçilmedi).")
             return
+        # Telefon hesabı API ile liste okumaz: listeyi API ile bağlı başka bir hesap okur (sadece okuma)
+        reader = w
+        if w.phone:
+            helpers = sorted((x for x in self.workers.values() if not x.phone and x.ready),
+                             key=lambda x: not x.does_scan)
+            if not helpers:
+                w.last_error = "Takip listesini okumak için API ile bağlı (telefon modu kapalı) bir hesap lazım"
+                await self._wsleep(w, 600)
+                return
+            reader = helpers[0]
         rows = self.db.follows_of(source) if source in self.workers else []
         if rows:
             users = [(r["pk"], r["username"]) for r in rows]
         else:
-            pk = await w.call(w.insta.user_pk, source)
+            pk = await reader.call(reader.insta.user_pk, source)
             await asyncio.sleep(random.uniform(2, 5))
-            users = [(x[0], x[1]) for x in await w.call(w.insta.following_of, pk)]
+            users = [(x[0], x[1]) for x in await reader.call(reader.insta.following_of, pk)]
         await asyncio.sleep(random.uniform(2, 5))
-        mine = {x[0] for x in await w.call(w.insta.following)}
-        me = w.insta.my_pk()
+        if w.phone:
+            mine, me = set(), None
+            try:
+                me = await reader.call(reader.insta.user_pk, u)
+                await asyncio.sleep(random.uniform(2, 5))
+                mine = {x[0] for x in await reader.call(reader.insta.following_of, me)}
+            except Exception as e:  # noqa: BLE001  (gizli hesapsa okunamaz: telefonda "zaten takipte" görülür)
+                if _limited(e):
+                    raise
+                log.info("@%s takip ettikleri okunamadı: %s", u, e)
+        else:
+            mine = {x[0] for x in await w.call(w.insta.following)}
+            me = w.insta.my_pk()
         todo = [(pk, un) for pk, un in users if pk not in mine and pk != me]
         random.shuffle(todo)
         self.db.fq_fill(u, todo)
@@ -478,9 +505,15 @@ class Engine:
         if now < w.next_follow_at:
             await self._wsleep(w, min(60, w.next_follow_at - now))
             return
+        if w.phone and now < w.insta.manual_until:
+            await self._wsleep(w, 30)    # ekran panelden kullanılıyor
+            return
         row = self.db.fq_next(u)
         try:
-            await w.call(w.insta.follow, row["target_pk"])
+            if w.phone:   # gerçek uygulamada profili açıp Takip et'e basar
+                await w.call(w.insta.follow_user, row["target_username"])
+            else:
+                await w.call(w.insta.follow, row["target_pk"])
         except Exception as e:  # noqa: BLE001
             if _limited(e):
                 raise
@@ -520,8 +553,10 @@ class Engine:
             rows = list(self.db.ig_accounts())
         names = {r["username"] for r in rows}
         phone_on = {r["username"] for r in rows if "phone" in r.keys() and r["phone"]}
+        slots_on = {int(r["phone_slot"] or 0) for r in rows if "phone" in r.keys() and r["phone"]}
         for u, w in list(self.workers.items()):
-            if w.phone and u not in phone_on:   # silindi ya da telefon modu kapandı: telefonu kaldır (veri kalır)
+            # silindi ya da telefon modu kapandı: telefonu kaldır (veri kalır). Ad değiştiyse aynı telefon kullanılır.
+            if w.phone and u not in phone_on and w.fingerprint[4] not in slots_on:
                 self._spawn(self._phone_remove(w))
             if u not in names:
                 self._drop(u)
@@ -959,11 +994,10 @@ class Engine:
             if w is None:
                 self.db.share_finish(sh["id"], "failed", "hesap panelde yok")
                 continue
-            if w.phone:
-                self.db.share_finish(sh["id"], "failed", "telefon modunda paylaşım henüz yok")
-                continue
             if not (self.setting("running") and w.ready) or time.time() < self._share_next.get(u, 0):
                 continue
+            if w.phone and time.time() < w.insta.manual_until:
+                continue          # ekran panelden kullanılıyor, sonra denenir
             src = Path(sh["photo"])
             if not src.exists():
                 self.db.share_finish(sh["id"], "failed", "fotoğraf bulunamadı")
@@ -985,6 +1019,11 @@ class Engine:
                     link = sh["link"] or ""
                     if link and sh["token"] and os.getenv("WEBAPP_URL", "").strip():
                         link = f"{os.getenv('WEBAPP_URL').strip().rstrip('/')}/l/{sh['token']}"
+                    if w.phone and sh["link"]:
+                        # telefonda gerçek bağlantı çıkartması eklenir: resme çizilmiş olanı kaldır (yeri box'ta kalır)
+                        await asyncio.to_thread(prepare_story, str(src), str(dst), sh["text"] or "", seed, "",
+                                                sh["text_size"] or "m", sh["text_pos"] or "top",
+                                                sh["link_pos"] or "bottom")
                     media_pk = await w.call(w.insta.upload_story, str(dst), link, box)
                     result = ""
             except Exception as e:  # noqa: BLE001
@@ -1029,6 +1068,9 @@ class Engine:
                           "AND done_at>=? AND stats_at<?", (int(time.time()) - 86400, int(time.time()) - 1800))
         for sh in rows:
             w = self.workers.get(sh["username"])
+            if w and w.phone:
+                self.db._q("UPDATE shares SET stats_at=? WHERE id=?", (int(time.time()), sh["id"]))
+                continue
             if not (w and w.ready):
                 continue
             try:
@@ -1049,6 +1091,9 @@ class Engine:
             if not forced and now - (sh["stats_at"] or 0) < STATS_EVERY:
                 continue
             w = self.workers.get(sh["username"])
+            if w and w.phone:      # telefon paylaşımının kimliği yok, istatistik okunmaz
+                self._stats_force.discard(sh["id"])
+                continue
             if not (w and w.ready):
                 continue
             self._stats_force.discard(sh["id"])
@@ -1077,6 +1122,8 @@ class Engine:
         w = self.workers.get(sh["username"])
         if w is None or not w.connected:
             return f"@{sh['username']} şu an bağlı değil, sonra tekrar dene"
+        if w.phone:
+            return "Telefon modundaki hesapta silme bottan yapılmıyor: “Ekranı aç”tan telefondan sil"
         try:
             pk = sh["media_pk"] or ""
             if sh["kind"] == "story":
@@ -1106,6 +1153,8 @@ class Engine:
         w = self.workers.get(sh["username"])
         if w is None or not w.connected:
             return f"@{sh['username']} şu an bağlı değil, sonra tekrar dene"
+        if w.phone:
+            return "Telefon modundaki hesapta öne çıkarma bottan yapılmıyor: “Ekranı aç”tan telefondan ekle"
         try:
             pk = sh["media_pk"] or ""
             if not pk:

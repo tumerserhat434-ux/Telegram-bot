@@ -806,7 +806,7 @@ function renderIG() {
     }
     const pct = Math.min(100, a.hour / a.limit * 100);
     const scanPct = a.scan_total ? Math.min(100, a.scan_pos / a.scan_total * 100) : 0;
-    const scanTxt = a.phone ? `📱 Telefon modu · telefon: ${a.phone_state || "—"} · sadece yorum atar` : a.status === "setup" ? "" : a.role === "comment" ? "💬 Sadece yorum: taramıyor, takip ettiklerini diğer hesaplar tarar" : a.reels_mode ? (!a.follows_synced ? "takip listesi bekleniyor"
+    const scanTxt = a.phone ? `📱 Telefon modu · telefon: ${a.phone_state || "—"} · taramaz, gerçek uygulamadan çalışır` : a.status === "setup" ? "" : a.role === "comment" ? "💬 Sadece yorum: taramıyor, takip ettiklerini diğer hesaplar tarar" : a.reels_mode ? (!a.follows_synced ? "takip listesi bekleniyor"
         : a.scanning ? `🎬 reels taranıyor ${a.scan_pos}/${a.scan_total}`
         : "🎬 Reels modu: sadece kendi takiplerinin yeni reels'leri" + (a.last_pass != null ? ` · son tur ${ago(a.last_pass)}` : ""))
       : !a.scan_own && !S.sources.some(x => x.active && x.public) ? "sadece yorum atıyor (tarama kapalı)"
@@ -888,7 +888,7 @@ function renderIG() {
           : a.role === "scan" ? "Sadece tarama: bu hesap post bulur ama hiç yorum atmaz. Bulduğu postlara diğer hesaplar yorum atar."
           : "İkisi de: hem post arar hem yorum atar (normal çalışma)."}</div>
         <div class="desc" style="font-size:12px;margin-top:4px">${a.phone
-          ? "📱 Telefon modu açık: bu hesap sunucudaki kendi Android telefonundan, gerçek Instagram uygulamasıyla yorum atar. İlk girişi “Ekranı aç”tan sen yaparsın. Şimdilik sadece yorum atar (tarama, hazırlama, paylaşım yok) ve gizli olmayan profillere yorum atar."
+          ? "📱 Telefon modu açık: bu hesap sunucudaki kendi Android telefonundan, gerçek Instagram uygulamasıyla çalışır: yorum, takip etme, profil düzenleme (hesap hazırlama) ve gönderi/hikaye paylaşma. İlk girişi “Ekranı aç”tan sen yaparsın. Kendisi tarama yapmaz; takip listesini API ile bağlı başka bir hesap okur. Paylaşım istatistiği, silme ve öne çıkarma telefondan elle yapılır."
           : S.phone_host ? "📱 Telefon modu için sunucu hazır değil: " + esc(S.phone_host)
           : "📱 Telefon modu açılırsa hesap API yerine sunucudaki kendi Android telefonundan çalışır (proxy şart)."}</div>
         <div class="desc" style="font-size:12px;margin-top:4px">${a.reels_mode
