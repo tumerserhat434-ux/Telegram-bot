@@ -338,6 +338,7 @@ class PhoneActions:
             self._raise_from_page("Hikaye ekranı açılmadı")
         if link:
             self._add_link_sticker(link, link_box)
+        self._close_tray()
         if not self._tap(share, timeout=8):
             raise PhoneError("“Hikayen” butonu bulunamadı")
         time.sleep(random.uniform(2, 3))
@@ -373,14 +374,49 @@ class PhoneActions:
         if not self._tap(DONE_SELS, timeout=6):
             raise PhoneError("Bağlantı çıkartmasında Bitti bulunamadı")
         self._pause(2, 3)
-        if box:   # çıkartma ortaya gelir: seçilen yere sürükle
-            try:
-                tx, ty = float(box.get("x", 0.5)), float(box.get("y", 0.5))
-                if abs(ty - 0.5) > 0.05 or abs(tx - 0.5) > 0.05:
-                    self.phone.swipe(0.5, 0.5, tx, ty, 900)
-                    self._pause(1, 2)
-            except Exception as e:  # noqa: BLE001
-                log.info("@%s çıkartma taşınamadı: %s", self.username, e)
+        if box:
+            self._move_sticker(link, box)
+        self._close_tray()
+
+    def _tray_open(self) -> bool:
+        return self._first(words("Location", "Konum"), timeout=1) is not None and \
+            self._first(words("Poll", "Anket", "Questions", "Sorular", "Countdown", "Geri sayım"), timeout=0.5) is not None
+
+    def _close_tray(self):
+        """Çıkartma listesi açık kaldıysa kapat (Hikayen butonunu örtüyor)."""
+        for _ in range(2):
+            if not self._tray_open():
+                return
+            self.ui().press("back")
+            self._pause(1, 1.8)
+
+    def _move_sticker(self, link: str, box):
+        """Bağlantı çıkartmasını bulup tutarak seçilen yere sürükler.
+        Çıkartma bulunamazsa boşluğa kaydırmaz (boşlukta kaydırmak çıkartma listesini açıyor)."""
+        from urllib.parse import urlsplit
+        try:
+            host = urlsplit(link if "//" in link else "https://" + link).hostname or link
+            rx = "(?i).*" + re.escape(host[:14]) + ".*"
+            el = self._first([{"textMatches": rx}, {"descriptionMatches": rx}], timeout=3)
+            if el is None:
+                log.info("@%s bağlantı çıkartması ekranda bulunamadı, yerinde bırakıldı", self.username)
+                return
+            b = el.info.get("bounds") or {}
+            sx, sy = (b["left"] + b["right"]) // 2, (b["top"] + b["bottom"]) // 2
+            w, h = self.phone.size()
+            # hikaye önizlemesi 9:16, ekranın üstünden başlar
+            pw = w
+            ph = min(h, int(pw * 16 / 9))
+            top = max(0, int(h * 0.02)) if ph < h else 0
+            tx = int(float(box.get("x", 0.5)) * pw)
+            ty = top + int(float(box.get("y", 0.5)) * ph)
+            ty = max(int(h * 0.12), min(int(h * 0.85), ty))   # alttaki butonların üstüne gelmesin
+            if abs(ty - sy) < h * 0.03 and abs(tx - sx) < w * 0.03:
+                return
+            self.ui().drag(sx, sy, tx, ty, 0.9)
+            self._pause(1, 2)
+        except Exception as e:  # noqa: BLE001
+            log.info("@%s çıkartma taşınamadı: %s", self.username, e)
 
     def upload_post(self, path: str, caption: str = "") -> tuple[str, str]:
         from .phone import PhoneError
