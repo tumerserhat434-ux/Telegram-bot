@@ -260,6 +260,11 @@ class Phone:
         return self.adb("shell", cmd, timeout=timeout, check=check)
 
     def connect(self):
+        # Telefon yeniden başlayınca adb eski bağlantıyı "offline" tutar: önce koparıp yeniden bağlan.
+        devs = run(["adb", "devices"], timeout=15, check=False)
+        line = next((l for l in devs.splitlines() if l.startswith(self.serial)), "")
+        if line and not line.rstrip().endswith("device"):
+            run(["adb", "disconnect", self.serial], timeout=15, check=False)
         run(["adb", "connect", self.serial], timeout=15, check=False)
 
     def wait_boot(self, timeout: float = 240):
@@ -278,7 +283,15 @@ class Phone:
         return self._size
 
     def screenshot_jpeg(self, max_w: int = 480) -> bytes:
-        png = run_bytes(["adb", "-s", self.serial, "exec-out", "screencap", "-p"], timeout=15)
+        try:
+            png = run_bytes(["adb", "-s", self.serial, "exec-out", "screencap", "-p"], timeout=15)
+        except PhoneError as e:
+            if not self.running():
+                raise PhoneError("Telefon kapalı / açılıyor, biraz bekle…") from e
+            if "offline" in str(e) or "not found" in str(e):
+                self.connect()
+                raise PhoneError("Telefon açılıyor, bağlanıyor… biraz bekle") from e
+            raise
         from PIL import Image
         im = Image.open(io.BytesIO(png)).convert("RGB")
         if im.width > max_w:
