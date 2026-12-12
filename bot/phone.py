@@ -51,6 +51,9 @@ GONE_KEYS = ("sorry, this page isn't available", "bu sayfaya ulaşılamıyor", "
              "post isn't available", "gönderi kullanılamıyor", "this post is unavailable")
 
 
+EDIT_CLASSES = r"android\.widget\.(EditText|AutoCompleteTextView|MultiAutoCompleteTextView)"
+
+
 class PhoneError(Exception):
     pass
 
@@ -744,6 +747,7 @@ class PhoneInsta(PhoneActions):
         self._pause(1, 2.5)
         send = self._first([{"resourceId": RID + "layout_comment_thread_post_button_click_area"},
                             {"resourceId": RID + "layout_comment_thread_post_button"},
+                            {"resourceIdMatches": ".*layout_comment_thread_post_button.*"},
                             {"textMatches": "(?i)^(post|paylaş|gönder)$"},
                             {"descriptionMatches": "(?i)^(post|paylaş|gönder)$"}], timeout=8)
         if send is None:
@@ -754,8 +758,7 @@ class PhoneInsta(PhoneActions):
         self._check_blocks(page)
         left = ""
         try:
-            el = d(resourceId=RID + "layout_comment_thread_edittext")
-            left = (el.get_text() or "") if el.exists else ""
+            left = self._field_text()
         except Exception:  # noqa: BLE001
             pass
         if left.strip() and left.strip() == text.strip():
@@ -765,15 +768,18 @@ class PhoneInsta(PhoneActions):
             d.press("back")
 
     COMPOSER_SELS = [
-        {"resourceId": RID + "layout_comment_thread_edittext"},
+        {"resourceIdMatches": ".*layout_comment_thread_edittext.*"},
+        {"resourceId": RID + "comment_composer_text_parent"},
         {"textMatches": "(?i)^(add a comment|start the conversation|join the conversation|yorum ekle|sohbeti başlat|sohbete katıl).*"},
         {"descriptionMatches": "(?i)^(add a comment|start the conversation|join the conversation|yorum ekle|sohbeti başlat|sohbete katıl).*"},
     ]
 
     def _comment_field(self, timeout: float = 4):
+        # yeni tasarımda kutu AutoCompleteTextView ve kimliği layout_comment_thread_edittext_r… oluyor
         sels = [{"resourceId": RID + "layout_comment_thread_edittext"},
-                {"className": "android.widget.EditText", "focused": True},
-                {"className": "android.widget.EditText"}]
+                {"resourceIdMatches": ".*layout_comment_thread_edittext.*"},
+                {"classNameMatches": EDIT_CLASSES, "focused": True},
+                {"classNameMatches": EDIT_CLASSES}]
         return self._first(sels, timeout=timeout)
 
     @staticmethod
@@ -793,7 +799,8 @@ class PhoneInsta(PhoneActions):
 
     def _clear_field(self):
         cur = self._field_text()
-        if not self._norm(cur) or "conversation" in cur.lower() or "yorum ekle" in cur.lower():
+        low = cur.lower()
+        if not self._norm(cur) or any(k in low for k in ("conversation", "add a comment", "yorum ekle", "sohbet")):
             return                          # boş (gösterilen ipucu yazısı)
         self.phone.shell("input keyevent 123", timeout=10, check=False)           # imleci sona al
         n = min(300, len(cur) + 5)
@@ -890,7 +897,7 @@ class PhoneInsta(PhoneActions):
             cls = at.get("class", "").rsplit(".", 1)[-1]
             rid = at.get("resource-id", "").rsplit("/", 1)[-1]
             txt = (at.get("text") or at.get("hint") or at.get("content-desc") or "")[:30]
-            if cls == "EditText" or "comment" in rid or "conversation" in txt.lower() or at.get("focused") == "true":
+            if cls in ("EditText", "AutoCompleteTextView") or "comment" in rid or "conversation" in txt.lower() or at.get("focused") == "true":
                 out.append(f"{cls}:{rid or '-'}:{txt or '-'}" + (":F" if at.get("focused") == "true" else ""))
         try:
             ims = self.phone.shell("dumpsys input_method | grep -m1 mInputShown", timeout=10, check=False)
@@ -917,7 +924,7 @@ class PhoneInsta(PhoneActions):
         if not probe:
             return True
         try:
-            for sel in ({"resourceId": RID + "layout_comment_thread_edittext"}, {"className": "android.widget.EditText"}):
+            for sel in ({"resourceIdMatches": ".*layout_comment_thread_edittext.*"}, {"classNameMatches": EDIT_CLASSES}):
                 el = self.ui()(**sel)
                 if el.exists and probe in norm(el.get_text()):
                     return True
