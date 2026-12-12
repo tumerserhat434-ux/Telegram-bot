@@ -35,6 +35,7 @@ PHONE_MEM = os.getenv("PHONE_MEM", "3g")
 PKG = "com.instagram.android"
 RID = PKG + ":id/"
 MAX_SLOTS = 200
+GOST_REV = "doh1"       # köprü ayarlarının sürümü
 SCREEN_W = 720          # telefon ekran genişliği (CPU'yu yormamak için)
 
 # Instagram'ın "işlem engellendi" türü cevapları: hesap dinlendirilir
@@ -173,18 +174,18 @@ class Phone:
 
     def _start_gost(self):
         fwd = gost_forwarder(self.proxy)
-        tag = hashlib.sha256(fwd.encode()).hexdigest()[:12]
+        tag = hashlib.sha256((fwd + GOST_REV).encode()).hexdigest()[:12]   # ayar değişince köprü yenilenir
         if self._exists(self.gost):
             cur = run(["docker", "inspect", "-f", "{{index .Config.Labels \"proxytag\"}}|{{.State.Running}}",
                        self.gost], check=False).strip()
             if cur == f"{tag}|true":
                 return
             run(["docker", "rm", "-f", self.gost], check=False)
-        # DNS'i proxy üzerinden TCP ile çöz (çoğu mobil proxy UDP taşımaz)
+        # DNS'i proxy üzerinden HTTPS (443) ile çöz: çoğu proxy UDP'yi ve 53 portunu taşımaz
         run(["docker", "run", "-d", "--name", self.gost, "--network", "host", "--restart", "unless-stopped",
              "--label", "postbot=1", "--label", f"proxytag={tag}", GOST_IMAGE,
              "-L", f"red://{self.gw}:{self.red_port}?sniffing=false",
-             "-L", f"dns://{self.gw}:53/tcp://1.1.1.1:53",
+             "-L", f"dns://{self.gw}:53/https://1.1.1.1/dns-query",
              "-F", fwd])
 
     def _rules(self) -> list[tuple[str, list[str]]]:
@@ -229,7 +230,7 @@ class Phone:
                  "--memory", PHONE_MEM, "--restart", "no", "--label", "postbot=1",
                  "-v", f"{self.data_dir.resolve()}:/data", IMAGE,
                  f"androidboot.redroid_width={p['width']}", f"androidboot.redroid_height={p['height']}",
-                 f"androidboot.redroid_dpi={p['dpi']}", "androidboot.redroid_fps=20",
+                 f"androidboot.redroid_dpi={p['dpi']}", "androidboot.redroid_fps=15",
                  "androidboot.redroid_gpu_mode=guest", "androidboot.use_memfd=1",
                  "androidboot.redroid_net_ndns=1", f"androidboot.redroid_net_dns1={self.gw}",
                  f"ro.product.model={p['model']}", f"ro.product.brand={p['brand']}",
@@ -299,6 +300,25 @@ class Phone:
         if code is None:
             raise PhoneError("Bilinmeyen tuş")
         self.shell(f"input keyevent {code}", timeout=10)
+
+    def bridge_errors(self, n: int = 3) -> list[str]:
+        """Proxy köprüsünün son hataları (proxy reddetti, şifre yanlış vb.)."""
+        import json
+        out = run(["docker", "logs", "--tail", "200", self.gost], check=False, timeout=15)
+        errs = []
+        for line in out.splitlines():
+            try:
+                j = json.loads(line)
+            except ValueError:
+                continue
+            if j.get("level") == "error":
+                msg = str(j.get("msg", ""))[:160]
+                if msg not in errs:
+                    errs.append(msg)
+        return errs[-n:]
+
+    def open_app(self, pkg: str = PKG):
+        self.shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1", timeout=20, check=False)
 
     def installed(self, pkg: str = PKG) -> bool:
         return f"package:{pkg}" in self.shell(f"pm list packages {pkg}", timeout=20, check=False)
@@ -557,6 +577,7 @@ class PhoneInsta:
                 out["crash"] = " | ".join(l.split(": ", 1)[-1] for l in crash.splitlines()
                                           if "Exception" in l or "FATAL" in l)[-300:]
                 out["ip"] = p.public_ip()
+                out["bridge"] = p.bridge_errors()
         except PhoneError as e:
             out["error"] = str(e)
         return out

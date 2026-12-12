@@ -627,6 +627,7 @@
   <div class="phscreen" id="phScreen"><img id="phImg" alt=""><div class="phmsg" id="phMsg">Ekran yükleniyor…</div></div>
   <div class="phrow"><button class="btn ghost" data-phkey="back">◀ Geri</button><button class="btn ghost" data-phkey="home">⌂ Ana ekran</button><button class="btn ghost" data-phkey="del">⌫ Sil</button><button class="btn ghost" data-phkey="enter">↵ Enter</button></div>
   <div class="phrow"><input id="phText" placeholder="Yazılacak metin (kullanıcı adı, şifre, kod…)" autocomplete="off"><button class="btn" id="phSend" style="flex:0 0 70px">Yaz</button></div>
+  <div class="phrow"><button class="btn phoneon" data-phapp="1">📸 Instagram'ı aç</button></div>
   <div class="phrow"><button class="btn" id="phDone">✅ Girdim / Bitti</button><button class="btn ghost" id="phInfo">🌐 Bilgi / IP</button><button class="btn ghost" id="phRestart">🔄 Yeniden başlat</button></div>
   <div class="phrow"><label class="btn ghost" style="flex:1">📦 Instagram APK yükle<input type="file" id="phApk" hidden></label></div>
   <div class="phinfo" id="phInfoBox"></div>
@@ -1089,17 +1090,25 @@ async function phLoop() {
     const url = URL.createObjectURL(await res.blob());
     $("#phImg").src = url; if (phUrl) URL.revokeObjectURL(phUrl); phUrl = url; $("#phMsg").hidden = true;
   } catch (e) { $("#phMsg").hidden = false; $("#phMsg").textContent = e.message; }
-  if (phUser === u) phTimer = setTimeout(phLoop, document.hidden ? 4000 : 900);
+  if (phUser === u) phTimer = setTimeout(phLoop, document.hidden ? 4000 : 1200);
 }
 async function phInput(body) {
   if (!phUser) return; haptic("soft");
   try { await post(`/api/phone/${encodeURIComponent(phUser)}/input`, body); clearTimeout(phTimer); setTimeout(phLoop, 350); }
   catch (e) { toast(e.message, "err"); }
 }
-const phPos = e => { const r = $("#phScreen").getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, t: Date.now() }; };
+// ekran görüntüsü kutuya ortalanır (yanlarda boşluk olabilir): dokunulan yeri görüntünün kendisine göre hesapla
+const phPos = e => {
+  const img = $("#phImg"), r = img.getBoundingClientRect();
+  const iw = img.naturalWidth || r.width, ih = img.naturalHeight || r.height;
+  const s = Math.min(r.width / iw, r.height / ih), w = iw * s, h = ih * s;
+  const left = r.left + (r.width - w) / 2, top = r.top + (r.height - h) / 2;
+  return { x: (e.clientX - left) / w, y: (e.clientY - top) / h, t: Date.now() };
+};
 $("#phScreen").addEventListener("pointerdown", e => { phDown = phPos(e); });
 $("#phScreen").addEventListener("pointerup", e => {
   if (!phDown) return; const p = phPos(e), a = phDown; phDown = null;
+  if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return;   // ekranın dışına basıldı
   if (Math.hypot(p.x - a.x, p.y - a.y) < 0.03) phInput({ type: "tap", x: p.x, y: p.y });
   else phInput({ type: "swipe", x1: a.x, y1: a.y, x2: p.x, y2: p.y, ms: Math.max(120, Math.min(1500, p.t - a.t)) });
 });
@@ -1113,7 +1122,8 @@ $("#phInfo").onclick = async () => {
     $("#phInfoBox").textContent = [`Model: ${i.model}${i.reported_model ? ` (telefon: ${i.reported_model})` : ""}`, `Durum: ${i.state}${i.running === false ? " · kapalı" : ""}`,
       i.android ? `Android ${i.android}` : "", i.instagram != null ? `Instagram: ${i.instagram ? "kurulu ✓" : "kurulu değil"}` : "",
       i.focus ? `Ekrandaki uygulama: ${i.focus}` : "", i.crash ? `💥 Çökme kaydı: ${i.crash}` : "",
-      i.running ? `İnternet IP'si: ${i.ip || "alınamadı (proxy çalışmıyor olabilir)"}` : "", i.error ? `⚠️ ${i.error}` : "", apkLine()].filter(Boolean).join("\n");
+      i.running ? `İnternet IP'si: ${i.ip || "alınamadı (proxy 80 portuna izin vermiyor ya da çalışmıyor olabilir)"}` : "",
+      (i.bridge || []).length ? `⚠️ Proxy köprüsü hataları:\n• ${i.bridge.join("\n• ")}` : (i.running ? "Proxy köprüsü: hata yok ✓" : ""), i.error ? `⚠️ ${i.error}` : "", apkLine()].filter(Boolean).join("\n");
   } catch (e) { $("#phInfoBox").textContent = "⚠️ " + e.message; }
 };
 $("#phRestart").onclick = async () => {
@@ -1321,6 +1331,8 @@ document.addEventListener("click", async e => {
       a.phone ? `@${a.username} telefon modundan çıktı (telefonun verisi saklanıyor)` : `📱 @${a.username} telefonu açılıyor… Hazır olunca “Ekranı aç”tan Instagram'a gir`);
   } else if (d.screen) {
     e.stopPropagation(); openPhone(d.screen);
+  } else if (d.phapp) {
+    phInput({ type: "app" });
   } else if (d.phkey) {
     phInput({ type: "key", key: d.phkey });
   } else if (d.reels) {

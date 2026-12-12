@@ -130,6 +130,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 if not text:
                     return bad("Metin boş")
                 await asyncio.to_thread(ins.type_text, text)
+            elif kind == "app":
+                await asyncio.to_thread(ph.open_app)
             elif kind == "done":
                 ins.manual_until = 0     # ekranla işim bitti: bot devam etsin
                 engine.force_login(w.username)
