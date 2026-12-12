@@ -35,7 +35,7 @@ PHONE_MEM = os.getenv("PHONE_MEM", "3g")
 PKG = "com.instagram.android"
 RID = PKG + ":id/"
 MAX_SLOTS = 200
-GOST_REV = "doh1"       # köprü ayarlarının sürümü
+GOST_REV = "sni1"       # köprü ayarlarının sürümü
 SCREEN_W = 720          # telefon ekran genişliği (CPU'yu yormamak için)
 
 # Instagram'ın "işlem engellendi" türü cevapları: hesap dinlendirilir
@@ -184,8 +184,8 @@ class Phone:
         # DNS'i proxy üzerinden HTTPS (443) ile çöz: çoğu proxy UDP'yi ve 53 portunu taşımaz
         run(["docker", "run", "-d", "--name", self.gost, "--network", "host", "--restart", "unless-stopped",
              "--label", "postbot=1", "--label", f"proxytag={tag}", GOST_IMAGE,
-             "-L", f"red://{self.gw}:{self.red_port}?sniffing=false",
-             "-L", f"dns://{self.gw}:53/https://1.1.1.1/dns-query",
+             "-L", f"red://{self.gw}:{self.red_port}?sniffing=true",
+             "-L", f"dns://{self.gw}:53/https://cloudflare-dns.com/dns-query",
              "-F", fwd])
 
     def _rules(self) -> list[tuple[str, list[str]]]:
