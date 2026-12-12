@@ -614,31 +614,48 @@ class PhoneInsta:
                 {"className": "android.widget.EditText"}]
         d = self.ui()
         found = False
-        for _ in range(3):
+        for attempt in range(3):
             field = self._first(sels, timeout=8)
             if field is None:
                 break
             found = True
             try:
-                field.click()
-                self._pause(0.8, 1.6)
-                field = self._first(sels, timeout=5) or field   # tıklayınca yenilenmiş olabilir
+                # Önce tıklamadan yaz: tıklayınca klavye açılıp kutuyu kapatıyor (kutu ekrandan kayboluyor)
+                if attempt:
+                    field.click()
+                    self._pause(0.8, 1.6)
+                    self.hide_keyboard()
+                    field = self._first(sels, timeout=5) or field
                 field.set_text(text)
                 self._pause(0.5, 1)
+                self.hide_keyboard()
                 if self._typed(text):
                     return True
             except Exception as e:  # noqa: BLE001  (UiObjectNotFoundError vb.)
                 log.info("@%s yorum kutusu kaçtı, tekrar deneniyor: %s", self.username, str(e)[:120])
+                self.hide_keyboard()
                 self._pause(1, 2)
         if not found:
             return False
         try:                       # son çare: odaktaki alana yapıştır
             d.send_keys(text)
             self._pause(0.5, 1)
+            self.hide_keyboard()
             return self._typed(text)
         except Exception as e:  # noqa: BLE001
             log.info("@%s yapıştırma olmadı: %s", self.username, str(e)[:120])
             return False
+
+    def hide_keyboard(self):
+        """Klavye açıksa kapat (yorum kutusu ve Paylaş butonu klavyenin altında kalıyor).
+        Klavye kapalıyken Geri'ye basılmaz, yoksa yorum sayfası kapanır."""
+        try:
+            ims = self.phone.shell("dumpsys input_method | grep -m1 mInputShown", timeout=10, check=False)
+            if "mInputShown=true" in ims:
+                self.phone.shell("input keyevent 4", timeout=10, check=False)
+                self._pause(0.6, 1.2)
+        except Exception:  # noqa: BLE001
+            pass
 
     def _typed(self, text: str) -> bool:
         """Yazı kutuya girdi mi? (kutunun içeriği ya da ekrandaki yazılar)"""
