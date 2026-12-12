@@ -151,6 +151,19 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             await asyncio.to_thread(w.insta.phone.stop)
             engine.force_login(w.username)
             return ok()
+        if action in ("repair", "reset"):
+            from .phone import apk_path
+            w.insta.touch_manual(120)          # bot bu sırada telefona dokunmasın
+            w.insta.logged_in = False
+            try:
+                if action == "repair":
+                    await asyncio.to_thread(w.insta.phone.repair_app, apk_path(phones_dir))
+                else:
+                    await asyncio.to_thread(w.insta.phone.reset_app)
+                await asyncio.to_thread(w.insta.phone.open_app)
+            except Exception as e:  # noqa: BLE001
+                return bad(str(e))
+            return ok()
         return bad("Geçersiz işlem")
 
     async def phone_apk(request):

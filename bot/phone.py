@@ -410,18 +410,33 @@ class Phone:
         return out
 
     def crash_log(self) -> str:
-        """Son çökmenin sebebi: hata adı ve "Caused by" satırları (çökme ve ana kayıttan)."""
-        raw = self.shell("logcat -d -b crash -t 300; logcat -d -b main -t 4000 *:E | "
-                         "grep -E 'AndroidRuntime|FATAL|Caused by|Exception|instagram' | tail -80",
-                         timeout=30, check=False)
+        """Son çökmenin sebebi: önce "FATAL EXCEPTION" bloğu (asıl çökme), yoksa son hata satırları."""
+        fatal = self.shell("logcat -d -b all | grep -A14 'FATAL EXCEPTION' | tail -15", timeout=30, check=False)
+        lines = [l.split(": ", 1)[-1].strip() for l in fatal.splitlines()
+                 if any(k in l for k in ("FATAL", "Exception", "Error", "Caused by", "Process:"))]
+        if not lines:
+            raw = self.shell("logcat -d -b main -t 4000 *:E | grep -E 'AndroidRuntime|Caused by|Exception' | tail -40",
+                             timeout=30, check=False)
+            lines = [l.split(": ", 1)[-1].strip() for l in raw.splitlines()]
         keep = []
-        for l in raw.splitlines():
-            if not any(k in l for k in ("FATAL", "Exception", "Caused by", "Error:")):
-                continue
-            t = l.split(": ", 1)[-1].strip()
-            if t and t not in keep:
+        for t in lines:
+            if t and t not in keep and "MISSING_INSTANCEID_SERVICE" not in t:
                 keep.append(t)
-        return " | ".join(keep[-6:])[-600:]
+        return " | ".join(keep[:6])[:600]
+
+    def repair_app(self, apk: Optional[Path]):
+        """Instagram'ı onar, giriş kalır: kapat, önbellek ve derlenmiş kodu sil, aynı APK'yı üstüne yeniden kur."""
+        self.shell(f"am force-stop {PKG}", timeout=20, check=False)
+        self.shell(f"rm -rf /data/data/{PKG}/cache /data/data/{PKG}/code_cache", timeout=30, check=False)
+        self.shell(f"cmd package compile --reset {PKG}", timeout=180, check=False)
+        if apk:
+            self.install_apk(apk)
+
+    def reset_app(self):
+        """Instagram'ın tüm verisini siler (giriş de gider, yeniden giriş gerekir)."""
+        self.shell(f"pm clear {PKG}", timeout=60, check=False)
+        for perm in ("READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "CAMERA", "RECORD_AUDIO"):
+            self.shell(f"pm grant {PKG} android.permission.{perm}", timeout=15, check=False)
 
     def clean_media(self):
         """Botun galeriye koyduğu eski resimleri galeri kaydından da sil (silinmiş dosya kaydı uygulamayı bozmasın)."""

@@ -629,6 +629,7 @@
   <div class="phrow"><input id="phText" placeholder="Yazılacak metin (kullanıcı adı, şifre, kod…)" autocomplete="off"><button class="btn" id="phSend" style="flex:0 0 70px">Yaz</button></div>
   <div class="phrow"><button class="btn phoneon" data-phapp="1">📸 Instagram'ı aç</button></div>
   <div class="phrow"><button class="btn" id="phDone">✅ Girdim / Bitti</button><button class="btn ghost" id="phInfo">🌐 Bilgi / IP</button><button class="btn ghost" id="phRestart">🔄 Yeniden başlat</button></div>
+  <div class="phrow"><button class="btn ghost" id="phRepair">🧹 Instagram'ı onar</button><button class="btn ghost" id="phReset">♻️ Sıfırla</button></div>
   <div class="phrow"><label class="btn ghost" style="flex:1">📦 Instagram APK yükle<input type="file" id="phApk" hidden></label></div>
   <div class="phinfo" id="phInfoBox"></div>
 </div>
@@ -1127,6 +1128,17 @@ $("#phInfo").onclick = async () => {
       (i.diag || []).length ? "🔧 Ağ testi:\n" + i.diag.join("\n") : "",
       (i.bridge || []).length ? `⚠️ Proxy köprüsü hataları:\n• ${i.bridge.join("\n• ")}` : (i.running ? "Proxy köprüsü: hata yok ✓" : ""), i.error ? `⚠️ ${i.error}` : "", apkLine()].filter(Boolean).join("\n");
   } catch (e) { $("#phInfoBox").textContent = "⚠️ " + e.message; }
+};
+$("#phRepair").onclick = async () => {
+  if (!(await confirmBox("Instagram onarılsın mı?\nUygulama kapatılır, önbelleği silinir ve yeniden kurulur. Giriş silinmez. 1-3 dakika sürer."))) return;
+  toast("Onarılıyor… 1-3 dk");
+  try { await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: "repair" }); toast("✅ Onarıldı, Instagram açılıyor"); }
+  catch (e) { toast(e.message || "Onarılamadı"); }
+};
+$("#phReset").onclick = async () => {
+  if (!(await confirmBox("Instagram SIFIRLANSIN mı?\nUygulamanın tüm verisi silinir, Instagram'a tekrar giriş yapman gerekir. Önce “Onar”ı dene."))) return;
+  try { await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: "reset" }); toast("Sıfırlandı: Instagram'a tekrar gir, sonra ✅ Girdim"); }
+  catch (e) { toast(e.message || "Sıfırlanamadı"); }
 };
 $("#phRestart").onclick = async () => {
   if (!(await confirmBox("Telefon yeniden başlatılsın mı? (Instagram girişi silinmez)"))) return;
