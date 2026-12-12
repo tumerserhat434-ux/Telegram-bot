@@ -64,10 +64,23 @@ class PhoneActions:
         self._pause(3, 6)
 
     def _fresh_app(self):
-        """Instagram'ı ana sayfasından başlat (önceki ekranlar üst üste binmesin)."""
+        """Instagram'ın alt menülü ana ekranına dön. Uygulamayı kapatıp açmaz (kullanıcıya "atıyor" gibi görünüyordu):
+        önce Geri ile döner, olmazsa uygulamayı öne getirir."""
         d = self.ui()
-        d.app_start(PKG, stop=True)
-        self._first([{"resourceId": RID + "tab_bar"}, {"resourceId": RID + "feed_tab"}], timeout=20)
+        tabs = [{"resourceId": RID + "tab_bar"}, {"resourceId": RID + "feed_tab"}]
+        for _ in range(5):
+            if self._first(tabs, timeout=1.5) is not None:
+                break
+            try:
+                if d.app_current().get("package") != PKG:
+                    break
+            except Exception:  # noqa: BLE001
+                break
+            d.press("back")
+            self._pause(0.8, 1.5)
+        if self._first(tabs, timeout=1.5) is None:
+            d.app_start(PKG)
+            self._first(tabs, timeout=20)
         self._pause(1.5, 3)
         self._dismiss_popups()
 
@@ -133,10 +146,18 @@ class PhoneActions:
 
     # ---------- profil ----------
     def _open_own_profile(self):
+        """Alt menüden kendi profiline geç (adresle açmak kullanıcı adı değişince "User not found" veriyor)."""
+        from .phone import PhoneError
         self._fresh_app()
         if not self._tap([{"resourceId": RID + "profile_tab"},
-                          {"descriptionMatches": "(?i)^(profile|profil)$"}], timeout=8):
-            self._open_url(f"https://www.instagram.com/{self.username}/")
+                          {"descriptionMatches": "(?i)^(profile|profil)$"}], timeout=4):
+            bar = self._first([{"resourceId": RID + "tab_bar"}], timeout=4)
+            if bar is None:
+                raise PhoneError("Instagram'ın alt menüsü bulunamadı. Ekranda: " + self._screen_hint())
+            b = bar.info.get("bounds") or {}
+            w = b["right"] - b["left"]
+            # profil sekmesi alt menünün en sağındadır
+            self.ui().click(b["right"] - w // 10, (b["top"] + b["bottom"]) // 2)
         self._pause(2, 3.5)
         self._dismiss_popups()
 
