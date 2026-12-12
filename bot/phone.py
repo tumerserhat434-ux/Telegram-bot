@@ -409,6 +409,26 @@ class Phone:
         out.append(f"5) Köprüye gelen: {n_red} bağlantı, {n_dns} DNS sorgusu (son kayıtlarda)")
         return out
 
+    def last_exit(self, pkg: str = PKG) -> str:
+        """Instagram en son neden kapandı (Android'in kaydı): çökme, bellek yetmedi, kullanıcı/bot kapattı..."""
+        out = self.shell(f"dumpsys activity exit-info {pkg}", timeout=20, check=False)
+        reasons = {"CRASH": "çöktü", "CRASH_NATIVE": "çöktü (native)", "ANR": "dondu (yanıt vermedi)",
+                   "LOW_MEMORY": "BELLEK YETMEDİ", "SIGNALED": "sistem kapattı", "EXIT_SELF": "kendisi kapandı",
+                   "USER_REQUESTED": "kapatıldı", "OTHER": "diğer", "PERMISSION_CHANGE": "izin değişti",
+                   "DEPENDENCY_DIED": "bağlı servis öldü", "EXCESSIVE_RESOURCE_USAGE": "çok kaynak kullandı",
+                   "INITIALIZATION_FAILURE": "açılamadı", "USER_STOPPED": "durduruldu"}
+        items = []
+        for block in out.split("ApplicationExitInfo")[1:4]:
+            m = re.search(r"reason=\d+ \((\w+)\)", block)
+            if not m:
+                continue
+            t = re.search(r"timestamp=(\S+ \S+)", block)
+            desc = re.search(r"description=([^\n]+)", block)
+            items.append(f"{reasons.get(m.group(1), m.group(1))}"
+                         + (f" [{t.group(1)[11:19]}]" if t else "")
+                         + (f" ({desc.group(1).strip()[:60]})" if desc and desc.group(1).strip() != "null" else ""))
+        return " · ".join(items)
+
     def open_app(self, pkg: str = PKG):
         self.shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1", timeout=20, check=False)
 
@@ -752,6 +772,7 @@ class PhoneInsta(PhoneActions):
                 crash = p.shell("logcat -d -b crash -t 40", timeout=15, check=False)
                 out["crash"] = " | ".join(l.split(": ", 1)[-1] for l in crash.splitlines()
                                           if "Exception" in l or "FATAL" in l)[-300:]
+                out["exit"] = p.last_exit()
                 out["ip"] = p.public_ip()
                 out["bridge"] = p.bridge_errors()
                 out["dns"] = p.dns_desc()

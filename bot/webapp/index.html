@@ -1121,7 +1121,7 @@ $("#phInfo").onclick = async () => {
     const { info: i } = await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: "info" });
     $("#phInfoBox").textContent = [`Model: ${i.model}${i.reported_model ? ` (telefon: ${i.reported_model})` : ""}`, `Durum: ${i.state}${i.running === false ? " · kapalı" : ""}`,
       i.android ? `Android ${i.android}` : "", i.instagram != null ? `Instagram: ${i.instagram ? "kurulu ✓" : "kurulu değil"}` : "",
-      i.focus ? `Ekrandaki uygulama: ${i.focus}` : "", i.crash ? `💥 Çökme kaydı: ${i.crash}` : "",
+      i.focus ? `Ekrandaki uygulama: ${i.focus}` : "", i.crash ? `💥 Çökme kaydı: ${i.crash}` : "", i.exit ? `🚪 Instagram son kapanışları: ${i.exit}` : "",
       i.running ? `İnternet IP'si: ${i.ip || "alınamadı (proxy cevap vermiyor olabilir)"}` : "",
       i.dns ? `DNS: ${i.dns}` : "",
       (i.diag || []).length ? "🔧 Ağ testi:\n" + i.diag.join("\n") : "",
