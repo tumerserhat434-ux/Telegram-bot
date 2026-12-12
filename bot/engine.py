@@ -53,6 +53,7 @@ POST_STATS_AGE = 7 * 86400
 COMMENT_FAIL_PAUSE = 3          # bir hesap art arda bu kadar yorumda hata alırsa 1 saat dinlenir
 TARGET_FAIL_SKIP = 2            # bir kişinin 24 saatte bu kadar postuna yorum atılamazsa o kişi atlanır           # bir kişiyi başka hesap az önce kontrol ettiyse atla
 MAX_SLOW = 8.0
+PHONE_REQUESTS_EVERY = 30 * 60   # telefon modunda takip istekleri bu sıklıkla (bildirimler ekranından) okunur
 REQUESTS_EVERY = 10 * 60       # gelen takip istekleri bu sıklıkla sayılır                 # kısıt gelince tarama en fazla bu kat yavaşlar
 
 
@@ -578,9 +579,10 @@ class Engine:
                             pass
                     self._drop(u)
                 w = Worker(row, self.make_insta(row))
-                if not w.phone:   # telefon hesabı API kullanmaz: tarama/istek sayımı yok
+                if not w.phone:   # telefon hesabı API kullanmaz: tarama yok
                     w.scan_task = self._spawn(self._scan_loop(w))
-                    w.req_task = self._spawn(self._requests_loop(w))
+                # takip isteği sayımı: telefonda bildirimler ekranından okunur
+                w.req_task = self._spawn(self._requests_loop(w))
                 w.setup_task = None
             else:
                 if w.phone and w.active and not row["active"]:
@@ -719,6 +721,9 @@ class Engine:
             if not (w.ready and self.working(w)):
                 await asyncio.sleep(30)
                 continue
+            if w.phone and (time.time() < w.insta.manual_until or w.commenting):
+                await asyncio.sleep(60)      # ekran panelden kullanılıyor ya da yorum atıyor
+                continue
             try:
                 w.requests, w.requests_more = await w.call(w.insta.pending_requests)
                 w.requests_at = time.time()
@@ -729,7 +734,8 @@ class Engine:
                     await self._on_limit(w, "istek sayımı")
                 else:
                     log.warning("@%s takip istekleri okunamadı: %s", w.username, e)
-            await asyncio.sleep(REQUESTS_EVERY + random.uniform(0, 120))
+            # telefonda ekrana dokunarak okunduğu için daha seyrek (30 dk)
+            await asyncio.sleep((PHONE_REQUESTS_EVERY if w.phone else REQUESTS_EVERY) + random.uniform(0, 120))
 
     # ---------- tarama ----------
     def _can_scan(self, w: Worker) -> bool:

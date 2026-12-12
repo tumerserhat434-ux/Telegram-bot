@@ -158,6 +158,30 @@ class PhoneActions:
         from .phone import PhoneUnsupported
         raise PhoneUnsupported("Telefon modunda takip kullanıcı adıyla yapılır")
 
+    # ---------- takip istekleri ----------
+    def pending_requests(self) -> tuple[int, bool]:
+        """Bildirimler ekranındaki "Takip istekleri" satırından bekleyen istek sayısı.
+        "ali + 23 kişi daha" → 24. Satır yoksa 0 (hesap açıksa ya da istek yoksa)."""
+        from .phone import PhoneError
+        self._begin()
+        self._fresh_app()
+        if not self._tap([{"descriptionMatches": "(?i)^(notifications|activity|bildirimler|hareketler|etkinlik)$"},
+                          {"resourceId": RID + "action_bar_inbox_button"},
+                          {"descriptionMatches": "(?i).*(notification|bildirim).*"}], timeout=8):
+            raise PhoneError("Bildirimler (kalp) butonu bulunamadı. Ekranda: " + self._screen_hint())
+        self._pause(2.5, 4)
+        page = self.page_text()
+        n = 0
+        if any(k in page for k in ("follow requests", "follow request", "takip istekleri", "takip isteği")):
+            m = re.search(r"\+\s*([\d.,]+)\s*(others?|kişi|diğer)", page)
+            if m:
+                n = int(re.sub(r"[.,]", "", m.group(1))) + 1
+            else:
+                m = re.search(r"(?:follow requests?|takip istekleri?)\D{0,6}([\d.,]+)", page)
+                n = int(re.sub(r"[.,]", "", m.group(1))) if m else 1
+        self._back()
+        return n, False
+
     # ---------- profil ----------
     def _open_own_profile(self):
         """Alt menüden kendi profiline geç (adresle açmak kullanıcı adı değişince "User not found" veriyor)."""
