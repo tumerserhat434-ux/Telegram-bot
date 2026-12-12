@@ -85,6 +85,105 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             log.exception("API hatası")
             return web.json_response({"error": str(e)}, status=500)
 
+    phones_dir = data_dir / "phones"
+
+    def phone_host_problem() -> str:
+        from .phone import host_problem
+        return host_problem()
+
+    def phone_apk_info():
+        from .phone import apk_path
+        p = apk_path(phones_dir)
+        return {"name": p.name, "mb": round(p.stat().st_size / 1e6, 1)} if p else None
+
+    def phone_worker(request):
+        w = engine.workers.get(request.match_info["u"])
+        if w is None or not w.phone:
+            raise web.HTTPBadRequest(text=json.dumps({"error": "Bu hesap telefon modunda değil"}),
+                                     content_type="application/json")
+        return w
+
+    async def phone_screen(request):
+        w = phone_worker(request)
+        try:
+            img = await asyncio.to_thread(w.insta.phone.screenshot_jpeg)
+        except Exception as e:  # noqa: BLE001
+            return bad(f"Ekran alınamadı: {e}")
+        return web.Response(body=img, content_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    async def phone_input(request):
+        w = phone_worker(request)
+        body = await request.json()
+        kind = body.get("type")
+        ins, ph = w.insta, w.insta.phone
+        ins.touch_manual(90)     # elle kullanılırken bot ekrana dokunmaz
+        f = lambda k: min(1.0, max(0.0, float(body.get(k, 0))))  # noqa: E731
+        try:
+            if kind == "tap":
+                await asyncio.to_thread(ph.tap, f("x"), f("y"))
+            elif kind == "swipe":
+                await asyncio.to_thread(ph.swipe, f("x1"), f("y1"), f("x2"), f("y2"), int(body.get("ms", 300)))
+            elif kind == "key":
+                await asyncio.to_thread(ph.key, str(body.get("key", "")))
+            elif kind == "text":
+                text = str(body.get("text", ""))[:500]
+                if not text:
+                    return bad("Metin boş")
+                await asyncio.to_thread(ins.type_text, text)
+            elif kind == "done":
+                ins.manual_until = 0     # ekranla işim bitti: bot devam etsin
+                engine.force_login(w.username)
+            else:
+                return bad("Geçersiz işlem")
+        except Exception as e:  # noqa: BLE001
+            return bad(str(e))
+        return ok()
+
+    async def phone_action(request):
+        w = phone_worker(request)
+        action = (await request.json()).get("action")
+        if action == "info":
+            return ok(info=await asyncio.to_thread(w.insta.info))
+        if action == "restart":
+            w.insta.logged_in = False
+            await asyncio.to_thread(w.insta.phone.stop)
+            engine.force_login(w.username)
+            return ok()
+        return bad("Geçersiz işlem")
+
+    async def phone_apk(request):
+        reader = await request.multipart()
+        part = await reader.next()
+        while part is not None and part.name != "apk":
+            part = await reader.next()
+        if part is None or not part.filename:
+            return bad("APK dosyası seçilmedi")
+        ext = Path(part.filename).suffix.lower()
+        if ext not in (".apk", ".apks", ".apkm", ".xapk", ".zip"):
+            return bad("APK, APKS, APKM ya da XAPK dosyası seç")
+        d = phones_dir / "apk"
+        d.mkdir(parents=True, exist_ok=True)
+        tmp = d / f"upload{ext}.part"
+        size = 0
+        with tmp.open("wb") as fh:
+            while chunk := await part.read_chunk(1 << 20):
+                size += len(chunk)
+                if size > 800 * 1024 * 1024:
+                    fh.close()
+                    tmp.unlink(missing_ok=True)
+                    return bad("Dosya çok büyük")
+                fh.write(chunk)
+        if size < 5 * 1024 * 1024:
+            tmp.unlink(missing_ok=True)
+            return bad("Dosya çok küçük, Instagram APK'sı değil gibi")
+        for old in d.glob("instagram.*"):
+            old.unlink(missing_ok=True)
+        tmp.rename(d / f"instagram{ext}")
+        for w in engine.workers.values():   # Instagram'ı kurulmamış telefonlar hemen kursun
+            if w.phone and not w.insta.logged_in:
+                engine.force_login(w.username)
+        return ok(mb=round(size / 1e6, 1))
+
     def ok(**extra):
         return web.json_response({"ok": True, **extra})
 
@@ -155,6 +254,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "scan_own": w.scan_own,
                 "reels_mode": w.reels_mode,
                 "role": w.role,
+                "phone": w.phone,
+                "phone_state": getattr(w.insta, "state", "") if w.phone else "",
                 "idle_left": max(0, int(w.idle_until - now)) if w.idle else 0,
                 "idle_forever": w.idle and w.idle_until >= 4102444800,
             })
@@ -194,6 +295,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             } for r in db.sources()],
             "queue": queue,
             "public_url": public_url(),
+            "phone_host": phone_host_problem(),
+            "phone_apk": phone_apk_info(),
             "highlight_names": db.highlight_names(),
             "shares": [{
                 "id": r["id"], "username": r["username"], "kind": r["kind"], "status": r["status"],
@@ -265,6 +368,27 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             if body["role"] not in ("both", "comment", "scan"):
                 return bad("Geçersiz görev")
             fields["role"] = body["role"]
+        if "phone" in body:
+            row = db.ig_get(u)
+            if row is None:
+                return bad("Hesap bulunamadı")
+            if body["phone"]:
+                problem = phone_host_problem()
+                if problem:
+                    return bad("Sunucu telefon moduna hazır değil: " + problem)
+                if not (fields.get("proxy", row["proxy"]) or ""):
+                    return bad("Telefon modu için önce bu hesaba proxy ekle (mobil proxy önerilir)")
+                s = db.setup_get(u)
+                if s and s["status"] not in ("done", "cancelled"):
+                    return bad("Önce hesap hazırlamayı bitir ya da iptal et")
+                fields["phone"] = 1
+                if not row["phone_slot"]:
+                    slot = db.free_phone_slot()
+                    if not slot:
+                        return bad("Boş telefon yeri kalmadı")
+                    fields["phone_slot"] = slot
+            else:
+                fields["phone"] = 0
         if body.get("password"):
             fields["password"] = str(body["password"])
         if body.get("sessionid"):
@@ -361,6 +485,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         u = clean_username(str(form.get("username", "")))
         if not u or not db.ig_get(u):
             return bad("Hesap bulunamadı")
+        if db.ig_get(u)["phone"]:
+            return bad("Telefon modundaki hesapta hesap hazırlama yok (profili telefondan elle düzenle)")
         new_username = str(form.get("new_username", "")).strip()
         if new_username:
             new_username = clean_username(new_username) or ""
@@ -596,6 +722,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         web.post("/api/ig/{u}/login", ig_login),
         web.post("/api/ig/{u}/follows", ig_follows),
         web.post("/api/ig/{u}/code", ig_code),
+        web.get("/api/phone/{u}/screen", phone_screen),
+        web.post("/api/phone/{u}/input", phone_input),
+        web.post("/api/phone/{u}/action", phone_action),
+        web.post("/api/phone_apk", phone_apk),
         web.post("/api/proxy/test", proxy_test),
         web.post("/api/sources", source_add),
         web.post("/api/sources/{u}", source_update),

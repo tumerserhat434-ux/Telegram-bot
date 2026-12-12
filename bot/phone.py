@@ -1,0 +1,557 @@
+"""📱 Telefon modu.
+
+Her hesaba sunucuda ayrı bir Android telefon (redroid, Docker içinde) açılır; içinde sadece
+Instagram uygulaması vardır. Bot yorumları gerçek uygulamadan, ekrana dokunarak atar.
+
+Ağ: telefon kendi Docker ağında durur. Sunucudaki iptables kuralları telefonun bütün TCP
+trafiğini hesabın proxy'sine giden bir köprüye (gost) yönlendirir, DNS de proxy üzerinden TCP ile
+çözülür, geri kalan her şey (UDP vb.) engellenir. Proxy çökerse telefon internetsiz kalır,
+sunucunun kendi IP'si asla Instagram'a görünmez.
+
+Instagram'a ilk giriş panelden canlı ekranla, elle yapılır; bot giriş yapmaz.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import logging
+import os
+import random
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+from typing import Callable, Optional
+from urllib.parse import urlsplit, urlunsplit
+
+log = logging.getLogger(__name__)
+
+IMAGE = os.getenv("PHONE_IMAGE", "redroid/redroid:12.0.0_64only-latest")
+GOST_IMAGE = os.getenv("PHONE_GOST_IMAGE", "gogost/gost:3")
+PHONE_MEM = os.getenv("PHONE_MEM", "3g")
+PKG = "com.instagram.android"
+RID = PKG + ":id/"
+MAX_SLOTS = 200
+SCREEN_W = 720          # telefon ekran genişliği (CPU'yu yormamak için)
+
+# Instagram'ın "işlem engellendi" türü cevapları: hesap dinlendirilir
+BLOCK_KEYS = ("try again later", "daha sonra tekrar dene", "we restrict certain activity",
+              "belirli etkinlikleri kısıtlıyoruz", "action blocked", "işlem engellendi",
+              "we limit how often", "ne sıklıkla yapabileceğini sınırlıyoruz")
+# Postun sahibi yorumları kapatmış
+CLOSED_KEYS = ("comments on this post have been limited", "commenting has been turned off",
+               "comments are turned off", "yorum yapma özelliği kapatıldı", "yorumlar kapatıldı",
+               "yorumlar sınırlandırıldı", "bu gönderiye yorum yapma")
+GONE_KEYS = ("sorry, this page isn't available", "bu sayfaya ulaşılamıyor", "bu sayfa kullanılamıyor",
+             "post isn't available", "gönderi kullanılamıyor", "this post is unavailable")
+
+
+class PhoneError(Exception):
+    pass
+
+
+class PhoneUnsupported(PhoneError, AttributeError):
+    """Telefon modunda olmayan bir işlem istendi (getattr(..., default) da çalışsın diye AttributeError)."""
+
+
+# ---------------- yardımcılar ----------------
+def run(cmd: list[str], timeout: float = 60, check: bool = True, input: bytes | None = None) -> str:
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=timeout, input=input)
+    except FileNotFoundError:
+        raise PhoneError(f"'{cmd[0]}' kurulu değil. Sunucuda önce: bash deploy/setup_phones.sh") from None
+    except subprocess.TimeoutExpired:
+        raise PhoneError(f"Komut zaman aşımına uğradı: {' '.join(cmd[:3])}") from None
+    out = (r.stdout or b"").decode("utf-8", "replace")
+    if check and r.returncode != 0:
+        err = (r.stderr or b"").decode("utf-8", "replace").strip() or out.strip()
+        raise PhoneError(f"{' '.join(cmd[:3])}: {err[:300]}")
+    return out
+
+
+def run_bytes(cmd: list[str], timeout: float = 30) -> bytes:
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=timeout)
+    except (FileNotFoundError, subprocess.TimeoutExpired) as e:
+        raise PhoneError(str(e)) from None
+    if r.returncode != 0:
+        raise PhoneError((r.stderr or b"").decode("utf-8", "replace")[:300])
+    return r.stdout
+
+
+_ready_cache: tuple[float, str] = (0.0, "")
+
+
+def host_problem() -> str:
+    """Sunucu telefon moduna hazır mı? Boş metin = hazır, değilse sebebi (60 sn önbellek)."""
+    global _ready_cache
+    if time.time() - _ready_cache[0] < 60:
+        return _ready_cache[1]
+    msg = ""
+    if not shutil.which("docker"):
+        msg = "Docker kurulu değil"
+    elif not shutil.which("adb"):
+        msg = "adb kurulu değil"
+    elif "binder" not in Path("/proc/filesystems").read_text(errors="ignore"):
+        msg = "binder modülü yüklü değil"
+    else:
+        try:
+            import uiautomator2  # noqa: F401
+        except ImportError:
+            msg = "uiautomator2 kurulu değil"
+    if msg:
+        msg += ". Sunucuda çalıştır: bash deploy/setup_phones.sh"
+    _ready_cache = (time.time(), msg)
+    return msg
+
+
+def gost_forwarder(proxy: str) -> str:
+    """Hesabın proxy'sini gost'un anlayacağı biçime çevirir (http / socks5)."""
+    from .utils import normalize_proxy
+    p = normalize_proxy(proxy)
+    if not p:
+        raise PhoneError("Telefon modu için hesabın proxy'si olmalı (sunucu IP'si asla kullanılmaz)")
+    u = urlsplit(p)
+    scheme = {"http": "http", "https": "http", "socks5": "socks5", "socks5h": "socks5",
+              "socks": "socks5"}.get(u.scheme.lower())
+    if not scheme:
+        raise PhoneError(f"Desteklenmeyen proxy türü: {u.scheme}")
+    return urlunsplit((scheme, u.netloc, "", "", ""))
+
+
+def phone_props(device: dict) -> dict:
+    """pick_device çıktısından Android özellikleri ve ekran boyutu."""
+    manu = device.get("manufacturer", "samsung")
+    manufacturer, _, brand = manu.partition("/")
+    brand = brand or manufacturer.lower()
+    w, _, h = device.get("resolution", "1080x2400").partition("x")
+    w, h = int(w or 1080), int(h or 2400)
+    dpi = int(str(device.get("dpi", "420dpi")).rstrip("dpi") or 420)
+    scale = SCREEN_W / w
+    return {
+        "model": device.get("model", "SM-A546B"), "device": device.get("device", "a54x"),
+        "manufacturer": manufacturer, "brand": brand,
+        "width": SCREEN_W, "height": int(h * scale) // 2 * 2, "dpi": max(160, int(dpi * scale)),
+    }
+
+
+# ---------------- telefon (konteyner) ----------------
+class Phone:
+    def __init__(self, slot: int, username: str, proxy: str, base_dir: Path, device: dict):
+        if not 1 <= slot <= MAX_SLOTS:
+            raise PhoneError("Geçersiz telefon numarası")
+        self.slot, self.username, self.proxy = slot, username, proxy
+        self.base_dir = base_dir
+        self.data_dir = base_dir / "data" / username
+        self.props = phone_props(device)
+        self.net = f"pb-ph{slot}"
+        self.gost = f"pb-gost{slot}"
+        self.name = f"pb-phone{slot}"
+        self.subnet = f"172.30.{slot}.0/24"
+        self.gw = f"172.30.{slot}.1"
+        self.ip = f"172.30.{slot}.2"
+        self.adb_port = 5700 + slot
+        self.red_port = 12700 + slot
+        self.serial = f"127.0.0.1:{self.adb_port}"
+        self._size: Optional[tuple[int, int]] = None
+
+    # --- docker ---
+    def _exists(self, name: str) -> bool:
+        return bool(run(["docker", "ps", "-aq", "-f", f"name=^{name}$"], check=False).strip())
+
+    def running(self) -> bool:
+        out = run(["docker", "inspect", "-f", "{{.State.Running}}", self.name], check=False, timeout=15)
+        return out.strip() == "true"
+
+    def _ensure_network(self):
+        if not run(["docker", "network", "ls", "-q", "-f", f"name=^{self.net}$"], check=False).strip():
+            run(["docker", "network", "create", "--subnet", self.subnet, "--gateway", self.gw,
+                 "--label", "postbot=1", self.net])
+
+    def _start_gost(self):
+        fwd = gost_forwarder(self.proxy)
+        tag = hashlib.sha256(fwd.encode()).hexdigest()[:12]
+        if self._exists(self.gost):
+            cur = run(["docker", "inspect", "-f", "{{index .Config.Labels \"proxytag\"}}|{{.State.Running}}",
+                       self.gost], check=False).strip()
+            if cur == f"{tag}|true":
+                return
+            run(["docker", "rm", "-f", self.gost], check=False)
+        # DNS'i proxy üzerinden TCP ile çöz (çoğu mobil proxy UDP taşımaz)
+        run(["docker", "run", "-d", "--name", self.gost, "--network", "host", "--restart", "unless-stopped",
+             "--label", "postbot=1", "--label", f"proxytag={tag}", GOST_IMAGE,
+             "-L", f"red://{self.gw}:{self.red_port}?sniffing=false",
+             "-L", f"dns://{self.gw}:53/tcp://1.1.1.1:53",
+             "-F", fwd])
+
+    def _rules(self) -> list[tuple[str, list[str]]]:
+        s, g = self.subnet, self.gw
+        return [
+            # (tablo/zincir, kural): sırayla en üste eklenir
+            ("nat PREROUTING", ["-s", s, "!", "-d", s, "-p", "tcp", "-j", "REDIRECT", "--to-ports", str(self.red_port)]),
+            ("nat PREROUTING", ["-s", s, "-p", "udp", "--dport", "53", "-j", "DNAT", "--to-destination", f"{g}:53"]),
+            ("filter DOCKER-USER", ["-s", s, "!", "-d", s, "-j", "DROP"]),
+            ("filter DOCKER-USER", ["-s", s, "-m", "conntrack", "--ctstate", "ESTABLISHED,RELATED", "-j", "RETURN"]),
+            ("filter INPUT", ["-s", s, "-d", g, "-p", "tcp", "--dport", str(self.red_port), "-j", "ACCEPT"]),
+            ("filter INPUT", ["-s", s, "-d", g, "-p", "udp", "--dport", "53", "-j", "ACCEPT"]),
+        ]
+
+    def _apply_rules(self):
+        for where, rule in self._rules():
+            table, chain = where.split()
+            if subprocess.run(["iptables", "-t", table, "-C", chain, *rule], capture_output=True).returncode == 0:
+                continue
+            run(["iptables", "-t", table, "-I", chain, "1", *rule], timeout=15)
+
+    def _delete_rules(self):
+        for where, rule in self._rules():
+            table, chain = where.split()
+            for _ in range(5):
+                if subprocess.run(["iptables", "-t", table, "-D", chain, *rule], capture_output=True).returncode:
+                    break
+
+    def start(self, wait_boot: bool = True):
+        problem = host_problem()
+        if problem:
+            raise PhoneError(problem)
+        self._ensure_network()
+        self._start_gost()
+        self._apply_rules()      # telefon açılmadan önce: ilk paketten itibaren proxy'den çıksın
+        if not self._exists(self.name):
+            self.data_dir.mkdir(parents=True, exist_ok=True)
+            p = self.props
+            run(["docker", "run", "-d", "--name", self.name, "--privileged", "--network", self.net,
+                 "--ip", self.ip, "--dns", self.gw, "-p", f"127.0.0.1:{self.adb_port}:5555",
+                 # kendiliğinden açılmasın: sunucu yeniden başlayınca önce bot ağ kurallarını koyar, sonra açar
+                 "--memory", PHONE_MEM, "--restart", "no", "--label", "postbot=1",
+                 "-v", f"{self.data_dir.resolve()}:/data", IMAGE,
+                 f"androidboot.redroid_width={p['width']}", f"androidboot.redroid_height={p['height']}",
+                 f"androidboot.redroid_dpi={p['dpi']}", "androidboot.redroid_fps=20",
+                 "androidboot.redroid_gpu_mode=guest", "androidboot.use_memfd=1",
+                 "androidboot.redroid_net_ndns=1", f"androidboot.redroid_net_dns1={self.gw}",
+                 f"ro.product.model={p['model']}", f"ro.product.brand={p['brand']}",
+                 f"ro.product.manufacturer={p['manufacturer']}", f"ro.product.device={p['device']}",
+                 f"ro.product.name={p['device']}"], timeout=120)
+        elif not self.running():
+            run(["docker", "start", self.name], timeout=60)
+        if wait_boot:
+            self.wait_boot()
+
+    def stop(self):
+        for n in (self.name, self.gost):
+            run(["docker", "stop", "-t", "15", n], check=False, timeout=60)
+
+    def remove(self):
+        """Konteynerleri ve ağ kurallarını siler; telefonun verisi (giriş, uygulama) diskte kalır."""
+        for n in (self.name, self.gost):
+            run(["docker", "rm", "-f", n], check=False, timeout=60)
+        self._delete_rules()
+        run(["docker", "network", "rm", self.net], check=False)
+
+    # --- adb ---
+    def adb(self, *args: str, timeout: float = 60, check: bool = True) -> str:
+        return run(["adb", "-s", self.serial, *args], timeout=timeout, check=check)
+
+    def shell(self, cmd: str, timeout: float = 60, check: bool = True) -> str:
+        return self.adb("shell", cmd, timeout=timeout, check=check)
+
+    def connect(self):
+        run(["adb", "connect", self.serial], timeout=15, check=False)
+
+    def wait_boot(self, timeout: float = 240):
+        end = time.time() + timeout
+        while time.time() < end:
+            self.connect()
+            if self.shell("getprop sys.boot_completed", timeout=10, check=False).strip() == "1":
+                return
+            time.sleep(4)
+        raise PhoneError("Telefon açılmadı (4 dk). Sunucuda: docker logs " + self.name)
+
+    def size(self) -> tuple[int, int]:
+        if not self._size:
+            m = re.search(r"(\d+)x(\d+)", self.shell("wm size", timeout=10))
+            self._size = (int(m.group(1)), int(m.group(2))) if m else (self.props["width"], self.props["height"])
+        return self._size
+
+    def screenshot_jpeg(self, max_w: int = 480) -> bytes:
+        png = run_bytes(["adb", "-s", self.serial, "exec-out", "screencap", "-p"], timeout=15)
+        from PIL import Image
+        im = Image.open(io.BytesIO(png)).convert("RGB")
+        if im.width > max_w:
+            im = im.resize((max_w, int(im.height * max_w / im.width)))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=70)
+        return buf.getvalue()
+
+    def tap(self, xn: float, yn: float):
+        w, h = self.size()
+        self.shell(f"input tap {int(xn * w)} {int(yn * h)}", timeout=10)
+
+    def swipe(self, x1: float, y1: float, x2: float, y2: float, ms: int = 300):
+        w, h = self.size()
+        self.shell(f"input swipe {int(x1 * w)} {int(y1 * h)} {int(x2 * w)} {int(y2 * h)} {int(ms)}", timeout=15)
+
+    def key(self, name: str):
+        code = {"back": 4, "home": 3, "enter": 66, "del": 67, "apps": 187, "power": 26}.get(name)
+        if code is None:
+            raise PhoneError("Bilinmeyen tuş")
+        self.shell(f"input keyevent {code}", timeout=10)
+
+    def installed(self, pkg: str = PKG) -> bool:
+        return f"package:{pkg}" in self.shell(f"pm list packages {pkg}", timeout=20, check=False)
+
+    def install_apk(self, path: Path):
+        """Tek APK ya da bölünmüş paket (.apks/.apkm/.xapk/.zip içindeki APK'lar)."""
+        if zipfile.is_zipfile(path) and path.suffix.lower() != ".apk":
+            with tempfile.TemporaryDirectory() as td, zipfile.ZipFile(path) as z:
+                apks = []
+                for n in z.namelist():
+                    if n.lower().endswith(".apk") and "/" not in n.strip("/"):
+                        z.extract(n, td)
+                        apks.append(str(Path(td) / n))
+                if not apks:
+                    raise PhoneError("Paketin içinde APK bulunamadı")
+                out = self.adb("install-multiple", "-r", "-g", *apks, timeout=600, check=False)
+        else:
+            out = self.adb("install", "-r", "-g", str(path), timeout=600, check=False)
+        if "Success" not in out:
+            hint = (" (Sunucu x86_64: Instagram'ın x86_64 sürümünü indir)"
+                    if "NO_MATCHING_ABIS" in out or "abi" in out.lower() else "")
+            raise PhoneError(f"Instagram kurulamadı: {out.strip()[-200:]}{hint}")
+
+    def first_setup(self):
+        """Animasyonları kapat, ekran hep açık, saat dilimi: otomasyon daha sağlam çalışır."""
+        marker = self.data_dir.parent / f".{self.username}.setup"
+        if marker.exists():
+            return
+        for c in ("settings put global window_animation_scale 0",
+                  "settings put global transition_animation_scale 0",
+                  "settings put global animator_duration_scale 0",
+                  "settings put global stay_on_while_plugged_in 7",
+                  "settings put system screen_off_timeout 2147483647",
+                  "settings put secure show_ime_with_hard_keyboard 1",
+                  "setprop persist.sys.timezone Europe/Istanbul",
+                  "locksettings set-disabled true"):
+            self.shell(c, timeout=15, check=False)
+        marker.touch()
+
+    def public_ip(self) -> str:
+        """Telefonun internete çıktığı IP (proxy IP'si olmalı)."""
+        out = self.shell("printf 'GET / HTTP/1.0\\r\\nHost: api.ipify.org\\r\\n\\r\\n' | nc -w 10 api.ipify.org 80",
+                         timeout=25, check=False)
+        m = re.findall(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b", out)
+        return m[-1] if m else ""
+
+
+def apk_path(base_dir: Path) -> Optional[Path]:
+    d = base_dir / "apk"
+    files = sorted(d.glob("instagram.*"), key=lambda p: p.stat().st_mtime, reverse=True) if d.exists() else []
+    return files[0] if files else None
+
+
+# ---------------- Instagram'ı telefondan kullanan "Insta" ----------------
+class PhoneInsta:
+    """Engine'in hesaptan beklediği arayüzün telefon modu karşılığı (şimdilik: giriş kontrolü + yorum)."""
+    is_phone = True
+
+    def __init__(self, row, base_dir: Path, notify: Callable[[str], None], device: dict):
+        from .insta import CodeWaiter
+        self.username = row["username"]
+        self.notify = notify
+        self.base_dir = base_dir
+        self._init_error = ""
+        try:
+            self.phone = Phone(int(row["phone_slot"] or 0), self.username, row["proxy"] or "", base_dir, device)
+        except PhoneError as e:      # bozuk kayıt tüm botu durdurmasın: hata girişte gösterilir
+            self.phone, self._init_error = None, str(e)
+        self.codes = CodeWaiter()
+        self.session_file = base_dir / f".{self.username}.nosession"
+        self.logged_in = False
+        self.need_manual = False      # Instagram'a elle giriş yapılması bekleniyor
+        self.manual_until = 0.0       # panelden ekran kullanılıyorsa bot dokunmaz
+        self.state = "kapalı"
+        self._told_manual = False
+        self._d = None
+
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        raise PhoneUnsupported(f"Telefon modunda bu işlem henüz yok ({name})")
+
+    def device_name(self) -> str:
+        from .insta import DEVICE_NAMES
+        m = self.phone.props["model"] if self.phone else "?"
+        return "📱 " + DEVICE_NAMES.get(m, m)
+
+    def touch_manual(self, seconds: float = 90):
+        self.manual_until = time.time() + seconds
+
+    # --- uiautomator2 ---
+    def ui(self):
+        if self._d is None:
+            import uiautomator2 as u2
+            self.phone.connect()
+            self._d = u2.connect(self.phone.serial)
+            self._d.settings["wait_timeout"] = 10
+        return self._d
+
+    def _first(self, selectors: list[dict], timeout: float = 12):
+        d = self.ui()
+        end = time.time() + timeout
+        while time.time() < end:
+            for sel in selectors:
+                el = d(**sel)
+                if el.exists:
+                    return el
+            time.sleep(0.6)
+        return None
+
+    def page_text(self) -> str:
+        try:
+            xml = self.ui().dump_hierarchy(compressed=True)
+        except Exception:  # noqa: BLE001
+            return ""
+        return " ".join(re.findall(r'(?:text|content-desc)="([^"]+)"', xml)).lower()
+
+    @staticmethod
+    def _pause(a: float = 0.8, b: float = 2.2):
+        time.sleep(random.uniform(a, b))
+
+    def type_text(self, text: str):
+        """Paneldeki "Yaz" kutusu: odaktaki alana yapıştırır (Türkçe karakter ve emoji dahil)."""
+        self.ui().send_keys(text)
+
+    # --- açılış / giriş ---
+    def boot(self):
+        if self.phone is None:
+            raise PhoneError(self._init_error or "Telefon kaydı bozuk")
+        self.state = "açılıyor"
+        try:
+            self.phone.start()
+            self.phone.first_setup()
+            if not self.phone.installed():
+                apk = apk_path(self.base_dir)
+                if not apk:
+                    self.state = "Instagram yok"
+                    raise PhoneError("Instagram uygulaması yüklenmemiş: panelde telefon ekranından APK yükle")
+                self.state = "Instagram kuruluyor"
+                self.phone.install_apk(apk)
+            self.state = "açık"
+        except Exception:
+            if self.state in ("açılıyor", "Instagram kuruluyor"):
+                self.state = "hata"
+            raise
+
+    def check_login(self) -> bool:
+        d = self.ui()
+        d.app_start(PKG)
+        home = [{"resourceId": RID + "tab_bar"}, {"resourceId": RID + "feed_tab"},
+                {"descriptionMatches": "(?i)^(home|ana sayfa)$"}]
+        login = [{"textMatches": "(?i)^(log in|giriş yap|create new account|yeni hesap oluştur)$"},
+                 {"descriptionMatches": "(?i)^(log in|giriş yap)$"}]
+        end = time.time() + 25
+        while time.time() < end:
+            if self._first(home, timeout=1):
+                return True
+            if self._first(login, timeout=1):
+                return False
+        return False
+
+    def login(self) -> bool:
+        if time.time() < self.manual_until:
+            self.need_manual = True   # kullanıcı ekranda çalışıyor, araya girme
+            return False
+        self.boot()
+        if self.check_login():
+            self.logged_in, self.need_manual, self._told_manual = True, False, False
+            self.state = "açık"
+            return True
+        self.need_manual, self.state = True, "giriş bekliyor"
+        if not self._told_manual:
+            self._told_manual = True
+            self.notify(f"📱 @{self.username} telefonu açıldı ama Instagram'a giriş yapılmamış.\n"
+                        "Panel → Hesaplar → bu hesap → 📱 Ekranı aç'a bas, Instagram'a kendin gir "
+                        "(kod/doğrulama gelirse orada geç). Bot girişi birkaç dakika içinde kendisi fark eder.")
+        return False
+
+    # --- yorum ---
+    def comment_post(self, code: str, kind: str, text: str):
+        if time.time() < self.manual_until:
+            raise PhoneError("Ekran şu an panelden kullanılıyor")
+        d = self.ui()
+        url = f"https://www.instagram.com/{'reel' if kind == 'reel' else 'p'}/{code}/"
+        self.phone.shell(f"am start -a android.intent.action.VIEW -d '{url}' {PKG}", timeout=20)
+        self._pause(3, 6)
+        btn = self._first([{"resourceId": RID + "row_feed_button_comment"},
+                           {"resourceId": RID + "comment_button"},
+                           {"descriptionMatches": "(?i)^(comment|yorum yap|yorum)$"}], timeout=15)
+        if btn is None:
+            self._raise_from_page("Yorum butonu bulunamadı")
+        self._pause()
+        btn.click()
+        self._pause(1.5, 3)
+        field = self._first([{"resourceId": RID + "layout_comment_thread_edittext"},
+                             {"className": "android.widget.EditText"}], timeout=12)
+        if field is None:
+            self._raise_from_page("Yorum kutusu açılmadı")
+        field.click()
+        self._pause(0.6, 1.5)
+        field.set_text(text)
+        self._pause(1, 2.5)
+        send = self._first([{"resourceId": RID + "layout_comment_thread_post_button_click_area"},
+                            {"resourceId": RID + "layout_comment_thread_post_button"},
+                            {"textMatches": "(?i)^(post|paylaş|gönder)$"},
+                            {"descriptionMatches": "(?i)^(post|paylaş|gönder)$"}], timeout=8)
+        if send is None:
+            self._raise_from_page("Paylaş butonu bulunamadı")
+        send.click()
+        time.sleep(random.uniform(3, 5))
+        page = self.page_text()
+        self._check_blocks(page)
+        left = ""
+        try:
+            el = d(resourceId=RID + "layout_comment_thread_edittext")
+            left = (el.get_text() or "") if el.exists else ""
+        except Exception:  # noqa: BLE001
+            pass
+        if left.strip() and left.strip() == text.strip():
+            raise PhoneError("Yorum gönderilemedi (kutuda kaldı)")
+        for _ in range(2):
+            self._pause(0.5, 1.2)
+            d.press("back")
+
+    def _check_blocks(self, page: str):
+        if any(k in page for k in BLOCK_KEYS):
+            # engine bunu "kısıtlandı" sayar (hesap dinlenir)
+            raise PhoneError("feedback_required: Instagram işlemi engelledi — " + page[:150])
+        if any(k in page for k in CLOSED_KEYS):
+            raise PhoneError("comments are turned off")
+
+    def _raise_from_page(self, default: str):
+        page = self.page_text()
+        self._check_blocks(page)
+        if any(k in page for k in GONE_KEYS):
+            raise PhoneError("Post bulunamadı (silinmiş ya da gizli olabilir)")
+        if any(k in page for k in ("log in", "giriş yap")) and "comment" not in page:
+            self.logged_in = False
+            raise PhoneError("Instagram oturumu kapanmış")
+        raise PhoneError(default)
+
+    # --- panel ---
+    def info(self) -> dict:
+        p = self.phone
+        out = {"model": self.device_name(), "state": self.state}
+        try:
+            out["running"] = p.running()
+            if out["running"]:
+                p.connect()
+                out["android"] = p.shell("getprop ro.build.version.release", timeout=10, check=False).strip()
+                out["reported_model"] = p.shell("getprop ro.product.model", timeout=10, check=False).strip()
+                out["instagram"] = p.installed()
+                out["ip"] = p.public_ip()
+        except PhoneError as e:
+            out["error"] = str(e)
+        return out

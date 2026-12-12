@@ -149,6 +149,9 @@ class DB:
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN cycle_start INTEGER DEFAULT 0")
             if "reels_mode" not in cols:   # açıksa sadece kendi takiplerinin yeni reels'lerine yorum atar
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN reels_mode INTEGER DEFAULT 0")
+            if "phone" not in cols:   # 📱 Telefon modu: hesap sunucudaki Android telefondan çalışır
+                self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN phone INTEGER DEFAULT 0")
+                self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN phone_slot INTEGER DEFAULT 0")
             if "role" not in cols:   # both | comment (sadece yorum) | scan (sadece tarama)
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN role TEXT DEFAULT 'both'")
             if "scan_own" not in cols:   # mevcut hesaplar kendi takiplerini taramaya devam eder
@@ -210,6 +213,13 @@ class DB:
             cols = ", ".join(f"{k}=?" for k in fields)
             self._q(f"UPDATE ig_accounts SET {cols} WHERE username=?", (*fields.values(), username))
         return existed
+
+    def free_phone_slot(self, max_slots: int = 200) -> int:
+        used = {r[0] for r in self._conn.execute("SELECT phone_slot FROM ig_accounts WHERE phone_slot > 0")}
+        for i in range(1, max_slots + 1):
+            if i not in used:
+                return i
+        return 0
 
     def ig_remove(self, username) -> bool:
         existed = self._exists("ig_accounts", "username", username)

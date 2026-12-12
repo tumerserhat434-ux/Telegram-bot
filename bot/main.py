@@ -413,7 +413,11 @@ async def post_init(app: Application):
     def notify_threadsafe(text: str):
         asyncio.run_coroutine_threadsafe(notify(text), loop)
 
-    def make_insta(row) -> Insta:
+    def make_insta(row):
+        if "phone" in row.keys() and row["phone"]:   # 📱 Telefon modu
+            from .phone import PhoneInsta
+            from .insta import pick_device
+            return PhoneInsta(row, DATA_DIR / "phones", notify_threadsafe, pick_device(row["username"]))
         return Insta(row["username"], row["password"], SESSIONS / f"{row['username']}.json",
                      notify_threadsafe, row["proxy"] or "", row["sessionid"] or "")
 

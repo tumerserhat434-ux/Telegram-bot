@@ -117,6 +117,13 @@ def _explain(e: Exception) -> str:
     return _short(e)
 
 
+def _fingerprint(row) -> tuple:
+    """Bu alanlar değişince hesabın bağlantısı baştan kurulur."""
+    keys = row.keys()
+    return (row["password"], row["proxy"], row["sessionid"],
+            bool(row["phone"]) if "phone" in keys else False, int(row["phone_slot"] or 0) if "phone_slot" in keys else 0)
+
+
 class Worker:
     """Tek bir Instagram hesabı ve çalışma durumu."""
 
@@ -126,10 +133,11 @@ class Worker:
         self.scan_own = bool(row["scan_own"]) if "scan_own" in row.keys() else True
         self.reels_mode = bool(row["reels_mode"]) if "reels_mode" in row.keys() else False
         self.role = (row["role"] or "both") if "role" in row.keys() else "both"   # both | comment | scan
+        self.phone = bool(row["phone"]) if "phone" in row.keys() else False      # 📱 Telefon modu
         self.cycle_start = int(row["cycle_start"] or 0) if "cycle_start" in row.keys() else 0
         self.idle_until = int(row["idle_until"] or 0) if "idle_until" in row.keys() else 0
         self.proxy = row["proxy"] or ""
-        self.fingerprint = (row["password"], row["proxy"], row["sessionid"])
+        self.fingerprint = _fingerprint(row)
         self.insta = insta
         self.lock = asyncio.Lock()          # instagrapi istemcisi aynı anda tek iş yapsın
         self.paused_until = 0.0
@@ -168,7 +176,7 @@ class Worker:
 
     @property
     def does_scan(self) -> bool:
-        return self.role != "comment"
+        return self.role != "comment" and not self.phone   # telefon hesabı API ile hiç profil okumaz
 
     @property
     def does_comment(self) -> bool:
@@ -282,6 +290,8 @@ class Engine:
         if w.insta.codes.waiting:
             return "code"
         if not w.insta.logged_in:
+            if getattr(w.insta, "need_manual", False):
+                return "phonelogin"     # telefonda Instagram'a elle giriş bekleniyor
             return "login" if w.logging_in or w.next_login_at <= time.time() else "error"
         if w.idle:
             return "idle"
@@ -306,6 +316,8 @@ class Engine:
     def ensure_setups(self):
         for w in self.workers.values():
             s = self.db.setup_get(w.username)
+            if w.phone:
+                continue   # hesap hazırlama API ile çalışır, telefon hesabında yok
             if s and s["status"] not in ("done", "cancelled") and not (w.setup_task and not w.setup_task.done()):
                 w.setup_task = self._spawn(self._setup_loop(w))
                 w.wake.set()
@@ -507,14 +519,17 @@ class Engine:
         if self._assign_cycles(rows):
             rows = list(self.db.ig_accounts())
         names = {r["username"] for r in rows}
-        for u in list(self.workers):
+        phone_on = {r["username"] for r in rows if "phone" in r.keys() and r["phone"]}
+        for u, w in list(self.workers.items()):
+            if w.phone and u not in phone_on:   # silindi ya da telefon modu kapandı: telefonu kaldır (veri kalır)
+                self._spawn(self._phone_remove(w))
             if u not in names:
                 self._drop(u)
         new: dict[str, Worker] = {}
         for row in rows:
             u = row["username"]
             w = self.workers.get(u)
-            fp = (row["password"], row["proxy"], row["sessionid"])
+            fp = _fingerprint(row)
             if w is None or w.fingerprint != fp:
                 if w:
                     if w.fingerprint[2] != fp[2] and fp[2]:
@@ -524,10 +539,13 @@ class Engine:
                             pass
                     self._drop(u)
                 w = Worker(row, self.make_insta(row))
-                w.scan_task = self._spawn(self._scan_loop(w))
-                w.req_task = self._spawn(self._requests_loop(w))
+                if not w.phone:   # telefon hesabı API kullanmaz: tarama/istek sayımı yok
+                    w.scan_task = self._spawn(self._scan_loop(w))
+                    w.req_task = self._spawn(self._requests_loop(w))
                 w.setup_task = None
             else:
+                if w.phone and w.active and not row["active"]:
+                    self._spawn(self._phone_stop(w))   # kapatılan hesabın telefonu RAM yemesin
                 w.active = bool(row["active"])
                 w.scan_own = bool(row["scan_own"])
                 w.reels_mode = bool(row["reels_mode"])
@@ -539,6 +557,19 @@ class Engine:
         self.ensure_logins()
         self.ensure_setups()
         self.wake_all()
+
+    async def _phone_stop(self, w: Worker):
+        try:
+            await w.call(w.insta.phone.stop)
+        except Exception as e:  # noqa: BLE001
+            log.warning("@%s telefonu kapatılamadı: %s", w.username, e)
+        w.insta.logged_in = False
+
+    async def _phone_remove(self, w: Worker):
+        try:
+            await w.call(w.insta.phone.remove)
+        except Exception as e:  # noqa: BLE001
+            log.warning("@%s telefonu kaldırılamadı: %s", w.username, e)
 
     def _drop(self, username):
         w = self.workers.pop(username, None)
@@ -603,13 +634,22 @@ class Engine:
                 await self.notify(f"✅ @{w.username} Instagram'a bağlandı.")
                 w.wake.set()
                 return
+            if getattr(w.insta, "need_manual", False):
+                # telefonda Instagram'a elle giriş bekleniyor: ekranı ara ara kontrol et, hata sayma
+                w.next_login_at = time.time() + 90
+                w.last_error = "📱 Telefonda Instagram'a elle giriş bekleniyor (panel → 📱 Ekran)"
+                continue
             w.login_failures += 1
             minutes = min(30 * 2 ** (w.login_failures - 1), 240)
+            if getattr(w.insta, "is_phone", False):
+                minutes = min(minutes, 30)
             if err is not None and ("ClientNeedsUpgrade" in type(err).__name__ or "out of date" in str(err)):
                 # Instagram bunu çok deneme yapan girişlere de verir: sık denemek engeli uzatır
                 minutes = max(minutes, 180)
             w.next_login_at = time.time() + minutes * 60
-            if err is not None and _limited(err):
+            if err is not None and getattr(w.insta, "is_phone", False):
+                reason = f"📱 Telefon: {err}"
+            elif err is not None and _limited(err):
                 reason = "Instagram girişleri geçici olarak engelledi (429). Proxy'yi kontrol et."
             elif err is not None and "password" in str(err).lower():
                 reason = "Kullanıcı adı veya şifre hatalı olabilir."
@@ -662,10 +702,10 @@ class Engine:
             if not self._can_scan(w):
                 row = self.db.ig_get(w.username)
                 # "sadece yorum" hesabı taramaz ama takip listesi yine güncel olmalı (gizli hesaplara yorum için)
-                stale = (row is not None and not w.does_scan and self.working(w) and self.comment_ready(w)
+                stale = (row is not None and not w.does_scan and not w.phone and self.working(w) and self.comment_ready(w)
                          and self.setting("running")
                          and time.time() - (row["follows_synced"] or 0) > FOLLOW_REFRESH)
-                if (w.force_follows or stale) and w.ready and self.workers.get(w.username) is w:
+                if (w.force_follows or stale) and not w.phone and w.ready and self.workers.get(w.username) is w:
                     try:
                         if row is not None:
                             await self._refresh_follows(w, row)
@@ -919,6 +959,9 @@ class Engine:
             if w is None:
                 self.db.share_finish(sh["id"], "failed", "hesap panelde yok")
                 continue
+            if w.phone:
+                self.db.share_finish(sh["id"], "failed", "telefon modunda paylaşım henüz yok")
+                continue
             if not (self.setting("running") and w.ready) or time.time() < self._share_next.get(u, 0):
                 continue
             src = Path(sh["photo"])
@@ -1112,7 +1155,7 @@ class Engine:
                 continue
             if now < self._source_retry.get(u, 0):
                 continue
-            ready = [w for w in self.workers.values() if w.ready and self.setting("running")]
+            ready = [w for w in self.workers.values() if w.ready and not w.phone and self.setting("running")]
             if not ready:
                 return
             w = random.choice(ready)
@@ -1147,6 +1190,8 @@ class Engine:
 
     # ---------- dağıtım ----------
     def can_comment(self, w: Worker, limit: int) -> bool:
+        if time.time() < getattr(w.insta, "manual_until", 0):
+            return False    # telefon ekranı panelden kullanılıyor
         return (w.ready and not w.commenting and self.working(w) and self.comment_ready(w)
                 and time.time() >= w.next_comment_at
                 and self.db.count_since(3600, w.username) < limit)
@@ -1286,7 +1331,10 @@ class Engine:
                 avoid.add(last)
             text = self.pick_comment(pool, avoid)
             try:
-                await w.call(w.insta.comment, p["media_id"], text)
+                if w.phone:   # gerçek uygulamadan, ekrana dokunarak
+                    await w.call(w.insta.comment_post, p["code"], p["kind"] or "post", text)
+                else:
+                    await w.call(w.insta.comment, p["media_id"], text)
             except Exception as e:  # noqa: BLE001
                 if _post_closed(e):
                     # postun sahibi yorumları kısıtlamış: post düşer, kişi 24 saat atlanır, hesaba ceza yok

@@ -193,6 +193,23 @@
   .igcard .btns .btn { height: 40px; padding: 0 8px; font-size: 13.5px; }
   .btn.danger { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
   .btn.reelon { background: linear-gradient(135deg, #f58529, #dd2a7b 50%, #8134af); color: #fff; }
+  .btn.phoneon { background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff; }
+  .phwrap { position: fixed; inset: 0; z-index: 1000; background: #0b0b10; display: flex; flex-direction: column;
+            align-items: center; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); gap: 8px; overflow-y: auto; }
+  .phwrap[hidden] { display: none; }
+  .phtop { width: 100%; max-width: 420px; display: flex; align-items: center; gap: 8px; color: #fff; }
+  .phtop b { flex: 1; font-size: 15px; }
+  .phscreen { position: relative; width: min(100%, 360px); aspect-ratio: 9 / 19.5; background: #111; border-radius: 18px;
+              overflow: hidden; border: 3px solid #333; touch-action: none; user-select: none; }
+  .phscreen img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+  .phscreen .phmsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #aaa;
+                     text-align: center; padding: 20px; font-size: 13px; }
+  .phrow { width: 100%; max-width: 420px; display: flex; gap: 6px; }
+  .phrow .btn { flex: 1; height: 40px; padding: 0 8px; font-size: 13px; }
+  .phwrap .btn.ghost { background: #23232c; color: #f2f2f5; }
+  .phrow input { background: #1b1b22; color: #fff; border: 1px solid #333; border-radius: 12px; padding: 0 12px; height: 40px; }
+  .phrow input { flex: 1; min-width: 0; }
+  .phinfo { width: 100%; max-width: 420px; color: #ddd; font-size: 12px; white-space: pre-line; }
   .usage { height: 4px; border-radius: 2px; background: var(--soft); margin-top: 6px; overflow: hidden; max-width: 160px; }
   .usage > i { display: block; height: 100%; background: var(--grad); }
   .desc.err { color: var(--danger); }
@@ -605,6 +622,16 @@
   <b id="fatalTitle">Erişim yok</b><span id="fatalMsg"></span>
 </div>
 
+<div class="phwrap" id="phWrap" hidden>
+  <div class="phtop"><b id="phTitle">📱 Telefon</b><button class="btn ghost" id="phClose" style="height:36px">Kapat</button></div>
+  <div class="phscreen" id="phScreen"><img id="phImg" alt=""><div class="phmsg" id="phMsg">Ekran yükleniyor…</div></div>
+  <div class="phrow"><button class="btn ghost" data-phkey="back">◀ Geri</button><button class="btn ghost" data-phkey="home">⌂ Ana ekran</button><button class="btn ghost" data-phkey="del">⌫ Sil</button><button class="btn ghost" data-phkey="enter">↵ Enter</button></div>
+  <div class="phrow"><input id="phText" placeholder="Yazılacak metin (kullanıcı adı, şifre, kod…)" autocomplete="off"><button class="btn" id="phSend" style="flex:0 0 70px">Yaz</button></div>
+  <div class="phrow"><button class="btn" id="phDone">✅ Girdim / Bitti</button><button class="btn ghost" id="phInfo">🌐 Bilgi / IP</button><button class="btn ghost" id="phRestart">🔄 Yeniden başlat</button></div>
+  <div class="phrow"><label class="btn ghost" style="flex:1">📦 Instagram APK yükle<input type="file" id="phApk" accept=".apk,.apks,.apkm,.xapk,.zip" hidden></label></div>
+  <div class="phinfo" id="phInfoBox"></div>
+</div>
+
 <div class="toast" id="toast"><svg><use href="#i-check"/></svg><span></span></div>
 
 <script>
@@ -697,6 +724,7 @@ const IGSTAT = {
   error:   ["err", "Giriş hatası"],
   off:     ["off", "Kapalı"],
   idle:    ["blue", "Bekletiliyor"],
+  phonelogin: ["wait", "📱 Elle giriş bekliyor"],
 };
 const dur = s => s >= 86400 ? `${Math.floor(s / 86400)} gün ${Math.floor((s % 86400) / 3600)} sa` : mins(s);
 
@@ -764,6 +792,7 @@ function renderIG() {
     let line2 = "";
     if (a.status === "idle") line2 = a.idle_forever ? "bağlı, işlem yapmıyor (süresiz)" : `bağlı, işlem yapmıyor · ${dur(a.idle_left)} sonra çalışır`;
     else if (a.status === "limited") line2 = `${mins(a.paused_left)} sonra devam`;
+    else if (a.status === "phonelogin") line2 = "📱 Ekranı aç ve Instagram'a kendin gir";
     else if (a.status === "error" && a.login_left) line2 = `${mins(a.login_left)} sonra tekrar giriş`;
     else if (a.status === "rest" && a.phase_left != null) line2 = `${mins(a.phase_left)} sonra çalışmaya döner`;
     else if (a.status === "ready") {
@@ -776,7 +805,7 @@ function renderIG() {
     }
     const pct = Math.min(100, a.hour / a.limit * 100);
     const scanPct = a.scan_total ? Math.min(100, a.scan_pos / a.scan_total * 100) : 0;
-    const scanTxt = a.status === "setup" ? "" : a.role === "comment" ? "💬 Sadece yorum: taramıyor, takip ettiklerini diğer hesaplar tarar" : a.reels_mode ? (!a.follows_synced ? "takip listesi bekleniyor"
+    const scanTxt = a.phone ? `📱 Telefon modu · telefon: ${a.phone_state || "—"} · sadece yorum atar` : a.status === "setup" ? "" : a.role === "comment" ? "💬 Sadece yorum: taramıyor, takip ettiklerini diğer hesaplar tarar" : a.reels_mode ? (!a.follows_synced ? "takip listesi bekleniyor"
         : a.scanning ? `🎬 reels taranıyor ${a.scan_pos}/${a.scan_total}`
         : "🎬 Reels modu: sadece kendi takiplerinin yeni reels'leri" + (a.last_pass != null ? ` · son tur ${ago(a.last_pass)}` : ""))
       : !a.scan_own && !S.sources.some(x => x.active && x.public) ? "sadece yorum atıyor (tarama kapalı)"
@@ -846,6 +875,8 @@ function renderIG() {
         <div class="btns">
           ${su ? `<button class="btn ghost" data-retryprofile="${esc(a.username)}" style="height:40px">${icon("refresh")}Profili tekrar dene</button>` : ""}
           <button class="btn ${a.reels_mode ? "reelon" : "ghost"}" data-reels="${esc(a.username)}" style="height:40px">🎬 Reels modu: ${a.reels_mode ? "Açık" : "Kapalı"}</button>
+          <button class="btn ${a.phone ? "phoneon" : "ghost"}" data-phone="${esc(a.username)}" style="height:40px">📱 Telefon modu: ${a.phone ? "Açık" : "Kapalı"}</button>
+          ${a.phone ? `<button class="btn ghost" data-screen="${esc(a.username)}" style="height:40px">📱 Ekranı aç</button>` : ""}
           ${su && su.status !== "done" ? `<button class="btn danger" data-cancelsetup="${esc(a.username)}" style="height:40px">Hazırlığı iptal et</button>` : ""}
         </div>
         <div style="font-size:13px;font-weight:600;margin-top:10px">Görevi: ne yapsın?</div>
@@ -855,6 +886,10 @@ function renderIG() {
           ? "Sadece yorum: bu hesap hiç profil taramaz (Instagram'ın 429 kısıtlamasına takılan hesaplar için). Bulunan postlara yorum atmaya devam eder; takip ettiklerini diğer hesaplar onun yerine tarar."
           : a.role === "scan" ? "Sadece tarama: bu hesap post bulur ama hiç yorum atmaz. Bulduğu postlara diğer hesaplar yorum atar."
           : "İkisi de: hem post arar hem yorum atar (normal çalışma)."}</div>
+        <div class="desc" style="font-size:12px;margin-top:4px">${a.phone
+          ? "📱 Telefon modu açık: bu hesap sunucudaki kendi Android telefonundan, gerçek Instagram uygulamasıyla yorum atar. İlk girişi “Ekranı aç”tan sen yaparsın. Şimdilik sadece yorum atar (tarama, hazırlama, paylaşım yok) ve gizli olmayan profillere yorum atar."
+          : S.phone_host ? "📱 Telefon modu için sunucu hazır değil: " + esc(S.phone_host)
+          : "📱 Telefon modu açılırsa hesap API yerine sunucudaki kendi Android telefonundan çalışır (proxy şart)."}</div>
         <div class="desc" style="font-size:12px;margin-top:4px">${a.reels_mode
           ? "Açık: bu hesap sadece kendi takip ettiklerinin yeni attığı reels videolarına yorum atar. Kaynak profil postlarına ve normal postlara yorum atmaz."
           : "Reels modu açılırsa bu hesap sadece kendi takip ettiklerinin yeni reels videolarına yorum atar. Kapalıyken her şey eskisi gibi çalışır."}</div>
@@ -1034,6 +1069,68 @@ async function run(fn, okMsg) {
   catch (e) { toast(e.message, "err"); }
   finally { busy = false; }
 }
+
+// --- 📱 telefon ekranı ---
+let phUser = null, phTimer = null, phUrl = null, phDown = null;
+const phHeaders = () => ({ "X-Init-Data": tg?.initData || "" });
+function openPhone(u) {
+  phUser = u; $("#phTitle").textContent = `📱 @${u}`; $("#phInfoBox").textContent = apkLine();
+  $("#phWrap").hidden = false; $("#phMsg").hidden = false; $("#phMsg").textContent = "Ekran yükleniyor… (telefon yeni açılıyorsa 1-2 dk sürebilir)";
+  phLoop();
+}
+function closePhone() { phUser = null; clearTimeout(phTimer); $("#phWrap").hidden = true; }
+const apkLine = () => S?.phone_apk ? `📦 Yüklü APK: ${S.phone_apk.name} (${S.phone_apk.mb} MB)` : "📦 Henüz Instagram APK'sı yüklenmedi. Sunucu işlemcisine uygun (x86_64) sürümü indirip aşağıdan yükle.";
+async function phLoop() {
+  if (!phUser) return;
+  const u = phUser;
+  try {
+    const res = await fetch(`/api/phone/${encodeURIComponent(u)}/screen`, { headers: phHeaders() });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || `Hata ${res.status}`); }
+    const url = URL.createObjectURL(await res.blob());
+    $("#phImg").src = url; if (phUrl) URL.revokeObjectURL(phUrl); phUrl = url; $("#phMsg").hidden = true;
+  } catch (e) { $("#phMsg").hidden = false; $("#phMsg").textContent = e.message; }
+  if (phUser === u) phTimer = setTimeout(phLoop, document.hidden ? 4000 : 900);
+}
+async function phInput(body) {
+  if (!phUser) return; haptic("soft");
+  try { await post(`/api/phone/${encodeURIComponent(phUser)}/input`, body); clearTimeout(phTimer); setTimeout(phLoop, 350); }
+  catch (e) { toast(e.message, "err"); }
+}
+const phPos = e => { const r = $("#phScreen").getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, t: Date.now() }; };
+$("#phScreen").addEventListener("pointerdown", e => { phDown = phPos(e); });
+$("#phScreen").addEventListener("pointerup", e => {
+  if (!phDown) return; const p = phPos(e), a = phDown; phDown = null;
+  if (Math.hypot(p.x - a.x, p.y - a.y) < 0.03) phInput({ type: "tap", x: p.x, y: p.y });
+  else phInput({ type: "swipe", x1: a.x, y1: a.y, x2: p.x, y2: p.y, ms: Math.max(120, Math.min(1500, p.t - a.t)) });
+});
+$("#phClose").onclick = closePhone;
+$("#phSend").onclick = async () => { const t = $("#phText").value; if (!t) return; await phInput({ type: "text", text: t }); $("#phText").value = ""; };
+$("#phDone").onclick = async () => { await phInput({ type: "done" }); toast("Bot girişi kontrol ediyor, birazdan devam eder"); };
+$("#phInfo").onclick = async () => {
+  $("#phInfoBox").textContent = "⏳ Bilgi alınıyor…";
+  try {
+    const { info: i } = await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: "info" });
+    $("#phInfoBox").textContent = [`Model: ${i.model}${i.reported_model ? ` (telefon: ${i.reported_model})` : ""}`, `Durum: ${i.state}${i.running === false ? " · kapalı" : ""}`,
+      i.android ? `Android ${i.android}` : "", i.instagram != null ? `Instagram: ${i.instagram ? "kurulu ✓" : "kurulu değil"}` : "",
+      i.running ? `İnternet IP'si: ${i.ip || "alınamadı (proxy çalışmıyor olabilir)"}` : "", i.error ? `⚠️ ${i.error}` : "", apkLine()].filter(Boolean).join("\n");
+  } catch (e) { $("#phInfoBox").textContent = "⚠️ " + e.message; }
+};
+$("#phRestart").onclick = async () => {
+  if (!(await confirmBox("Telefon yeniden başlatılsın mı? (Instagram girişi silinmez)"))) return;
+  try { await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: "restart" }); toast("Telefon yeniden açılıyor…"); }
+  catch (e) { toast(e.message, "err"); }
+};
+$("#phApk").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $("#phInfoBox").textContent = `⏳ ${f.name} yükleniyor (${(f.size / 1e6).toFixed(0)} MB)…`;
+  const fd = new FormData(); fd.append("apk", f);
+  try {
+    const res = await fetch("/api/phone_apk", { method: "POST", headers: phHeaders(), body: fd });
+    const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error || `Hata ${res.status}`);
+    $("#phInfoBox").textContent = `✅ APK yüklendi (${j.mb} MB). Telefonlar birazdan Instagram'ı kuracak.`; toast("APK yüklendi"); load();
+  } catch (err) { $("#phInfoBox").textContent = "⚠️ " + err.message; }
+  e.target.value = "";
+};
 
 // --- olaylar ---
 $$(".tab").forEach(t => t.onclick = () => {
@@ -1215,6 +1312,16 @@ document.addEventListener("click", async e => {
     const names = { both: "hem tarıyor hem yorum atıyor", comment: "artık sadece yorum atıyor", scan: "artık sadece tarıyor" };
     b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
     run(() => post(`/api/ig/${enc(d.u)}`, { role: d.role }), `@${d.u} ${names[d.role]}`);
+  } else if (d.phone) {
+    e.stopPropagation();
+    const a = S.ig_accounts.find(x => x.username === d.phone);
+    if (!a.phone && !(await confirmBox(`@${a.username} telefon moduna geçsin mi?\nHesap artık API ile değil, sunucudaki kendi Android telefonundan çalışacak. İlk girişi panelden telefon ekranında sen yapacaksın.`))) return;
+    run(() => post(`/api/ig/${enc(a.username)}`, { phone: !a.phone }),
+      a.phone ? `@${a.username} telefon modundan çıktı (telefonun verisi saklanıyor)` : `📱 @${a.username} telefonu açılıyor… Hazır olunca “Ekranı aç”tan Instagram'a gir`);
+  } else if (d.screen) {
+    e.stopPropagation(); openPhone(d.screen);
+  } else if (d.phkey) {
+    phInput({ type: "key", key: d.phkey });
   } else if (d.reels) {
     e.stopPropagation();
     const a = S.ig_accounts.find(x => x.username === d.reels);

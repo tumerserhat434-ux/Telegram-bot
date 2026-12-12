@@ -55,6 +55,36 @@ Reels modu hesaplarının ayarları da ayrıdır: **Ayarlar → 🎬 Reels modu*
   gerçek linke yönlenir, tıklama sayısı ve kaç farklı kişi tıkladığı panelde görünür (Instagram'ın link kontrol botları sayılmaz).
 - Paylaşılan hikayeye basıp bir ad yazınca hikaye o adlı **öne çıkana** eklenir; o adda öne çıkan yoksa yenisi açılır.
 
+## 📱 Telefon modu (deneme)
+Hesap, API yerine sunucudaki **kendi Android telefonundan** (Docker içinde redroid) gerçek Instagram
+uygulamasıyla çalışır. Her telefonun kendi cihaz modeli vardır; bütün internet trafiği hesabın proxy'sinden
+çıkar (DNS dahil), proxy çökerse telefon internetsiz kalır, sunucu IP'si hiç görünmez.
+
+- Kurulum (bir kere): `bash deploy/setup_phones.sh` (Docker, adb, binder modülü, imajlar). Sunucu KVM/ESXi gibi
+  tam sanal makine olmalı; her telefon ~2-3 GB RAM ister.
+- Panel → hesap → **📱 Telefon modu** (hesapta proxy olmalı, mobil proxy önerilir).
+- İlk sefer: **📱 Ekranı aç** → **📦 Instagram APK yükle** (sunucu x86_64 ise Instagram'ın x86_64 sürümü).
+- Instagram'a girişi canlı ekrandan **sen yaparsın** (dokun, kaydır, "Yaz" kutusu). Bitince **✅ Girdim**.
+- Şimdilik sadece **yorum atar** (gizli olmayan profillere). Tarama diğer hesaplarla yapılır; hesap hazırlama ve
+  paylaşım telefon hesabında yok. Ekranı elle kullanırken bot o telefona 90 sn dokunmaz.
+- Telefon modunu kapatınca telefon kaldırılır ama verisi (`data/phones/`) saklanır; tekrar açınca giriş durur.
+
+## Sunucu taşıma
+Eski sunucuda:
+```bash
+systemctl stop postbot && systemctl disable postbot
+cd ~/postbot && tar czf /root/postbot-yedek.tgz data .env
+scp /root/postbot-yedek.tgz root@YENI_SUNUCU_IP:/root/
+```
+Yeni sunucuda (Ubuntu 22.04):
+```bash
+apt-get update && apt-get install -y git
+git clone -b claude/kind-brown-g15m2h https://github.com/tumerserhat434-ux/Telegram-bot.git ~/postbot
+cd ~/postbot && tar xzf /root/postbot-yedek.tgz
+bash deploy/install.sh && bash deploy/setup_webapp.sh && bash deploy/setup_phones.sh
+```
+Eski sunucuda bot **kapalı kalmalı** (aynı token ile iki bot çakışır, hesaplar iki yerden girmiş olur).
+
 ## Kurulum (VPS — Ubuntu 22.04 / 24.04)
 
 ### 1) Telegram botu oluştur
