@@ -251,6 +251,12 @@ class Phone:
         self._ensure_network()
         self._start_gost()
         self._apply_rules()      # telefon açılmadan önce: ilk paketten itibaren proxy'den çıksın
+        if self._exists(self.name):
+            cur = run(["docker", "inspect", "-f", "{{join .Args \" \"}}", self.name], check=False)
+            if f"ro.product.model={self.props['model']} " not in cur + " ":   # telefon modeli değişti: konteyneri yeniden kur (veri /data'da kalır, giriş silinmez)
+                log.info("@%s telefon modeli değişti, telefon yeniden kuruluyor", self.username)
+                run(["docker", "rm", "-f", self.name], check=False, timeout=60)
+                self._size = None
         if not self._exists(self.name):
             self.data_dir.mkdir(parents=True, exist_ok=True)
             p = self.props
@@ -524,6 +530,19 @@ class Phone:
         except Exception as e:  # noqa: BLE001
             log.info("proxy IP sorgusu olmadı: %s", e)
         return ""
+
+
+def pick_phone_device(key: str) -> dict:
+    """Telefon modu için cihaz: Samsung olmayanlardan seçer. Samsung gibi görünen telefonda Instagram
+    Samsung'a özel sistem parçalarını arıyor, bu sade Android'de olmadığı için çöküyordu."""
+    import hashlib
+    from .insta import DEVICE_POOL, pick_device
+    d = pick_device(key)
+    if not d["manufacturer"].lower().startswith("samsung"):
+        return d                      # eskiden seçilen model aynı kalsın (çalışan telefonlar değişmesin)
+    pool = [x for x in DEVICE_POOL if not x["manufacturer"].lower().startswith("samsung")]
+    h = int(hashlib.sha256(key.encode()).hexdigest(), 16)
+    return dict(pool[h % len(pool)])
 
 
 def phone_key(row) -> str:
