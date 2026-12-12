@@ -878,6 +878,7 @@ function renderIG() {
         <div class="btns">
           ${su ? `<button class="btn ghost" data-retryprofile="${esc(a.username)}" style="height:40px">${icon("refresh")}Profili tekrar dene</button>` : ""}
           <button class="btn ${a.reels_mode ? "reelon" : "ghost"}" data-reels="${esc(a.username)}" style="height:40px">🎬 Reels modu: ${a.reels_mode ? "Açık" : "Kapalı"}</button>
+          ${a.reels_mode ? `<button class="btn ${a.reels_any ? "reelon" : "ghost"}" data-reelsany="${esc(a.username)}" style="height:40px">🎬 Takip etmeden de: ${a.reels_any ? "Açık" : "Kapalı"}</button>` : ""}
           <button class="btn ${a.phone ? "phoneon" : "ghost"}" data-phone="${esc(a.username)}" style="height:40px">📱 Telefon modu: ${a.phone ? "Açık" : "Kapalı"}</button>
           ${a.phone ? `<button class="btn ghost" data-screen="${esc(a.username)}" style="height:40px">📱 Ekranı aç</button>` : ""}
           ${su && su.status !== "done" ? `<button class="btn danger" data-cancelsetup="${esc(a.username)}" style="height:40px">Hazırlığı iptal et</button>` : ""}
@@ -894,7 +895,9 @@ function renderIG() {
           : S.phone_host ? "📱 Telefon modu için sunucu hazır değil: " + esc(S.phone_host)
           : "📱 Telefon modu açılırsa hesap API yerine sunucudaki kendi Android telefonundan çalışır (proxy şart)."}</div>
         <div class="desc" style="font-size:12px;margin-top:4px">${a.reels_mode
-          ? "Açık: bu hesap sadece kendi takip ettiklerinin yeni attığı reels videolarına yorum atar. Kaynak profil postlarına ve normal postlara yorum atmaz."
+          ? (a.reels_any
+            ? "Açık + takip etmeden: bu hesap kendi takiplerinin yanında, Reels modu açık diğer hesapların bulduğu reels'lere de yorum atar (takip etmesi gerekmez, sadece gizli olmayan profillerde). Normal postlara yorum atmaz."
+            : "Açık: bu hesap sadece kendi takip ettiklerinin yeni attığı reels videolarına yorum atar. “Takip etmeden de” açılırsa diğer Reels hesaplarının bulduğu reels'lere de yorum atar.")
           : "Reels modu açılırsa bu hesap sadece kendi takip ettiklerinin yeni reels videolarına yorum atar. Kapalıyken her şey eskisi gibi çalışır."}</div>
       </div>
     </div>`;
@@ -1355,6 +1358,12 @@ document.addEventListener("click", async e => {
     phInput({ type: "app" });
   } else if (d.phkey) {
     phInput({ type: "key", key: d.phkey });
+  } else if (d.reelsany) {
+    e.stopPropagation();
+    const a = S.ig_accounts.find(x => x.username === d.reelsany);
+    run(() => post(`/api/ig/${enc(a.username)}`, { reels_any: !a.reels_any }),
+      a.reels_any ? `@${a.username} artık sadece takip ettiklerinin reels'lerine yorum atacak`
+                  : `@${a.username} Reels hesaplarının bulduğu tüm reels'lere (gizli olmayan profiller) yorum atacak, takip şartı yok`);
   } else if (d.reels) {
     e.stopPropagation();
     const a = S.ig_accounts.find(x => x.username === d.reels);

@@ -132,6 +132,7 @@ class Worker:
         self.active = bool(row["active"])
         self.scan_own = bool(row["scan_own"]) if "scan_own" in row.keys() else True
         self.reels_mode = bool(row["reels_mode"]) if "reels_mode" in row.keys() else False
+        self.reels_any = bool(row["reels_any"]) if "reels_any" in row.keys() else False   # takip şartı yok
         self.role = (row["role"] or "both") if "role" in row.keys() else "both"   # both | comment | scan
         self.phone = bool(row["phone"]) if "phone" in row.keys() else False      # 📱 Telefon modu
         self.cycle_start = int(row["cycle_start"] or 0) if "cycle_start" in row.keys() else 0
@@ -587,6 +588,7 @@ class Engine:
                 w.active = bool(row["active"])
                 w.scan_own = bool(row["scan_own"])
                 w.reels_mode = bool(row["reels_mode"])
+                w.reels_any = bool(row["reels_any"]) if "reels_any" in row.keys() else False
                 w.role = row["role"] or "both"
                 w.cycle_start = int(row["cycle_start"] or 0)
                 w.idle_until = int(row["idle_until"] or 0)
@@ -931,10 +933,20 @@ class Engine:
                 if u in self.workers and self.workers[u].active and self.workers[u].reels_mode
                 and self.workers[u].does_comment]
 
+    def _reel_commenters(self, target_pk: str) -> list[str]:
+        """Bu reel'e yorum atabilecek hesaplar: takip eden Reels hesapları + (profil gizli değilse)
+        "takip etmeden de yorum at" ayarı açık Reels hesapları."""
+        out = self._reel_followers(target_pk)
+        t = self.db.target(target_pk)
+        if t is not None and t["is_private"] == 0:
+            out += [u for u, w in self.workers.items()
+                    if u not in out and w.active and w.reels_mode and w.reels_any and w.does_comment]
+        return out
+
     def _wanted_kind(self, m: dict, target_pk: str) -> str | None:
         """Bulunan medya kuyruğa girecek mi: 'post', 'reel' ya da None."""
         if is_reel(m):
-            return "reel" if self._reel_followers(target_pk) else None
+            return "reel" if self._reel_commenters(target_pk) else None
         if not is_post(m):
             return None
         # Normal post: Reels modu kapalı bir hesap takip ediyorsa ya da kaynak profilden geliyorsa
@@ -1335,8 +1347,8 @@ class Engine:
                 continue
             target = self.db.target(p["target_pk"])
             if (p["kind"] or "post") == "reel":
-                # reels: sadece bu kişiyi takip eden, Reels modu açık hesaplar
-                followers = self._reel_followers(p["target_pk"])
+                # reels: bu kişiyi takip eden Reels hesapları (+ profil açıksa "takip etmeden" ayarlı olanlar)
+                followers = self._reel_commenters(p["target_pk"])
                 if not followers:
                     self.db.finish_post(p["media_pk"], "skipped", error="Reels modu açık takip eden hesap yok")
                     continue

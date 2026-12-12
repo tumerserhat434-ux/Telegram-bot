@@ -277,6 +277,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "requests_more": w.requests_more,
                 "scan_own": w.scan_own,
                 "reels_mode": w.reels_mode,
+                "reels_any": w.reels_any,
                 "role": w.role,
                 "phone": w.phone,
                 "phone_state": getattr(w.insta, "state", "") if w.phone else "",
@@ -388,6 +389,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             fields["scan_own"] = int(bool(body["scan_own"]))
         if "reels_mode" in body:
             fields["reels_mode"] = int(bool(body["reels_mode"]))
+        if "reels_any" in body:
+            fields["reels_any"] = int(bool(body["reels_any"]))
         if "role" in body:
             if body["role"] not in ("both", "comment", "scan"):
                 return bad("Geçersiz görev")

@@ -147,6 +147,8 @@ class DB:
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN idle_until INTEGER DEFAULT 0")
             if "cycle_start" not in cols:   # hesabın kendi çalışma/dinlenme saatinin başlangıcı
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN cycle_start INTEGER DEFAULT 0")
+            if "reels_any" not in cols:   # Reels modunda takip etmediği (gizli olmayan) profillerin reels'lerine de yorum
+                self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN reels_any INTEGER DEFAULT 0")
             if "reels_mode" not in cols:   # açıksa sadece kendi takiplerinin yeni reels'lerine yorum atar
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN reels_mode INTEGER DEFAULT 0")
             if "phone" not in cols:   # 📱 Telefon modu: hesap sunucudaki Android telefondan çalışır
