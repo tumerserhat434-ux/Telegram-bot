@@ -45,6 +45,9 @@ class PhoneActions:
             raise PhoneError("Ekran şu an panelden kullanılıyor")
 
     def _tap(self, sels: list[dict], timeout: float = 8) -> bool:
+        if time.time() < self.manual_until:   # sen ekranı kullanmaya başladın: bot hemen bırakır
+            from .phone import PhoneError
+            raise PhoneError("Ekran şu an panelden kullanılıyor")
         el = self._first(sels, timeout=timeout)
         if el is None:
             return False
@@ -63,24 +66,35 @@ class PhoneActions:
         self.phone.shell(f"am start -a android.intent.action.VIEW -d '{url}' {PKG}", timeout=20)
         self._pause(3, 6)
 
+    HOME_SELS = [{"resourceId": RID + "tab_bar"}, {"resourceId": RID + "feed_tab"},
+                 {"resourceId": RID + "profile_tab"}, {"descriptionMatches": "(?i)^(home|ana sayfa)$"}]
+
     def _fresh_app(self):
-        """Instagram'ın alt menülü ana ekranına dön. Uygulamayı kapatıp açmaz (kullanıcıya "atıyor" gibi görünüyordu):
-        önce Geri ile döner, olmazsa uygulamayı öne getirir."""
+        """Instagram'ın alt menülü ana ekranına dön. Uygulamayı kapatmaz. Ana ekrandayken (ya da açılış
+        logosundayken) asla Geri'ye basmaz: Instagram ana ekranda Geri'ye basınca uygulamadan çıkar."""
+        self._begin()
         d = self.ui()
-        tabs = [{"resourceId": RID + "tab_bar"}, {"resourceId": RID + "feed_tab"}]
-        for _ in range(5):
-            if self._first(tabs, timeout=1.5) is not None:
-                break
+
+        def in_app() -> bool:
             try:
-                if d.app_current().get("package") != PKG:
-                    break
+                return d.app_current().get("package") == PKG
             except Exception:  # noqa: BLE001
-                break
-            d.press("back")
-            self._pause(0.8, 1.5)
-        if self._first(tabs, timeout=1.5) is None:
+                return True
+
+        if not in_app():
             d.app_start(PKG)
-            self._first(tabs, timeout=20)
+        if self._first(self.HOME_SELS, timeout=12) is None and in_app():
+            for _ in range(4):      # bir alt sayfadaysa geri gel (her basıştan sonra ana ekran mı diye bakar)
+                d.press("back")
+                if self._first(self.HOME_SELS, timeout=4) is not None:
+                    break
+                if not in_app():
+                    break
+        if not in_app():
+            d.app_start(PKG)
+        if self._first(self.HOME_SELS, timeout=20) is None:
+            from .phone import PhoneError
+            raise PhoneError("Instagram ana ekranı açılmadı. Ekranda: " + self._screen_hint())
         self._pause(1.5, 3)
         self._dismiss_popups()
 
@@ -151,13 +165,14 @@ class PhoneActions:
         self._fresh_app()
         if not self._tap([{"resourceId": RID + "profile_tab"},
                           {"descriptionMatches": "(?i)^(profile|profil)$"}], timeout=4):
-            bar = self._first([{"resourceId": RID + "tab_bar"}], timeout=4)
-            if bar is None:
+            # profil sekmesi alt menünün en sağındadır: alt menünün (ya da Ana sayfa simgesinin) hizasında sağa dokun
+            ref = self._first([{"resourceId": RID + "tab_bar"}, {"resourceId": RID + "feed_tab"},
+                               {"descriptionMatches": "(?i)^(home|ana sayfa)$"}], timeout=4)
+            if ref is None:
                 raise PhoneError("Instagram'ın alt menüsü bulunamadı. Ekranda: " + self._screen_hint())
-            b = bar.info.get("bounds") or {}
-            w = b["right"] - b["left"]
-            # profil sekmesi alt menünün en sağındadır
-            self.ui().click(b["right"] - w // 10, (b["top"] + b["bottom"]) // 2)
+            b = ref.info.get("bounds") or {}
+            w, _ = self.phone.size()
+            self.ui().click(int(w * 0.9), (b["top"] + b["bottom"]) // 2)
         self._pause(2, 3.5)
         self._dismiss_popups()
 
