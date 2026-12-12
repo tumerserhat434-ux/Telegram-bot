@@ -35,7 +35,8 @@ PHONE_MEM = os.getenv("PHONE_MEM", "3g")
 PKG = "com.instagram.android"
 RID = PKG + ":id/"
 MAX_SLOTS = 200
-GOST_REV = "sni1"       # köprü ayarlarının sürümü
+GOST_REV = "sni2"
+DOH_HOSTS = ("cloudflare-dns.com", "dns.google", "dns.quad9.net")       # köprü ayarlarının sürümü
 SCREEN_W = 720          # telefon ekran genişliği (CPU'yu yormamak için)
 
 # Instagram'ın "işlem engellendi" türü cevapları: hesap dinlendirilir
@@ -150,6 +151,8 @@ class Phone:
         self.props = phone_props(device)
         self.net = f"pb-ph{slot}"
         self.gost = f"pb-gost{slot}"
+        self.gdns = f"pb-gdns{slot}"     # proxy DNS'e izin vermezse: DNS sunucudan çözülür
+        self.dns_mode = ""
         self.name = f"pb-phone{slot}"
         self.subnet = f"172.30.{slot}.0/24"
         self.gw = f"172.30.{slot}.1"
@@ -172,21 +175,48 @@ class Phone:
             run(["docker", "network", "create", "--subnet", self.subnet, "--gateway", self.gw,
                  "--label", "postbot=1", self.net])
 
-    def _start_gost(self):
-        fwd = gost_forwarder(self.proxy)
-        tag = hashlib.sha256((fwd + GOST_REV).encode()).hexdigest()[:12]   # ayar değişince köprü yenilenir
-        if self._exists(self.gost):
+    def _pick_dns(self) -> str:
+        """Proxy'nin izin verdiği DNS-over-HTTPS adresini bulur. Hiçbiri olmazsa "" (DNS sunucudan çözülür).
+        Siteye bağlantılar yine proxy'den gider ve proxy'ye site adı gönderilir; DNS'i Instagram görmez."""
+        import requests
+        from .utils import normalize_proxy
+        px = normalize_proxy(self.proxy)
+        for host in DOH_HOSTS:
+            try:
+                r = requests.get(f"https://{host}/dns-query", params={"name": "i.instagram.com", "type": "A"},
+                                 headers={"accept": "application/dns-json"},
+                                 proxies={"http": px, "https": px}, timeout=12)
+                if r.status_code < 500:
+                    return f"https://{host}/dns-query"
+            except Exception as e:  # noqa: BLE001
+                log.info("@%s proxy %s adresine izin vermiyor: %s", self.username, host, str(e)[:100])
+        return ""
+
+    def _run_bridge(self, name: str, tag: str, args: list[str]):
+        if self._exists(name):
             cur = run(["docker", "inspect", "-f", "{{index .Config.Labels \"proxytag\"}}|{{.State.Running}}",
-                       self.gost], check=False).strip()
+                       name], check=False).strip()
             if cur == f"{tag}|true":
                 return
-            run(["docker", "rm", "-f", self.gost], check=False)
-        # DNS'i proxy üzerinden HTTPS (443) ile çöz: çoğu proxy UDP'yi ve 53 portunu taşımaz
-        run(["docker", "run", "-d", "--name", self.gost, "--network", "host", "--restart", "unless-stopped",
-             "--label", "postbot=1", "--label", f"proxytag={tag}", GOST_IMAGE,
-             "-L", f"red://{self.gw}:{self.red_port}?sniffing=true",
-             "-L", f"dns://{self.gw}:53/https://cloudflare-dns.com/dns-query",
-             "-F", fwd])
+            run(["docker", "rm", "-f", name], check=False)
+        run(["docker", "run", "-d", "--name", name, "--network", "host", "--restart", "unless-stopped",
+             "--label", "postbot=1", "--label", f"proxytag={tag}", GOST_IMAGE, *args])
+
+    def _start_gost(self):
+        fwd = gost_forwarder(self.proxy)
+        doh = self._pick_dns()
+        self.dns_mode = (f"proxy üzerinden ({doh.split('/')[2]})" if doh else
+                         "sunucudan (proxy DNS sitelerine izin vermiyor; bağlantılar yine proxy'den)")
+        tag = hashlib.sha256((fwd + GOST_REV + doh).encode()).hexdigest()[:12]   # ayar değişince köprü yenilenir
+        args = ["-L", f"red://{self.gw}:{self.red_port}?sniffing=true"]
+        if doh:   # DNS proxy üzerinden HTTPS (443) ile: çoğu proxy UDP'yi ve 53 portunu taşımaz
+            args += ["-L", f"dns://{self.gw}:53/{doh}"]
+        self._run_bridge(self.gost, tag, args + ["-F", fwd])
+        if doh:
+            run(["docker", "rm", "-f", self.gdns], check=False, timeout=60)
+        else:
+            self._run_bridge(self.gdns, hashlib.sha256((GOST_REV + "direct").encode()).hexdigest()[:12],
+                             ["-L", f"dns://{self.gw}:53/udp://1.1.1.1:53"])
 
     def _rules(self) -> list[tuple[str, list[str]]]:
         s, g = self.subnet, self.gw
@@ -242,12 +272,12 @@ class Phone:
             self.wait_boot()
 
     def stop(self):
-        for n in (self.name, self.gost):
+        for n in (self.name, self.gost, self.gdns):
             run(["docker", "stop", "-t", "15", n], check=False, timeout=60)
 
     def remove(self):
         """Konteynerleri ve ağ kurallarını siler; telefonun verisi (giriş, uygulama) diskte kalır."""
-        for n in (self.name, self.gost):
+        for n in (self.name, self.gost, self.gdns):
             run(["docker", "rm", "-f", n], check=False, timeout=60)
         self._delete_rules()
         run(["docker", "network", "rm", self.net], check=False)
@@ -317,10 +347,18 @@ class Phone:
     def bridge_logs(self, tail: int = 400) -> str:
         """gost kayıtları (stderr'e yazar)."""
         try:
-            r = subprocess.run(["docker", "logs", "--tail", str(tail), self.gost], capture_output=True, timeout=15)
+            out = b""
+            for n in (self.gost, self.gdns):
+                r = subprocess.run(["docker", "logs", "--tail", str(tail), n], capture_output=True, timeout=15)
+                out += r.stdout + r.stderr
         except (OSError, subprocess.TimeoutExpired):
             return ""
-        return (r.stdout + r.stderr).decode("utf-8", "replace")
+        return out.decode("utf-8", "replace")
+
+    def dns_desc(self) -> str:
+        if self.dns_mode:
+            return self.dns_mode
+        return "sunucudan (proxy DNS sitelerine izin vermiyor)" if self._exists(self.gdns) else "proxy üzerinden"
 
     def bridge_errors(self, n: int = 3) -> list[str]:
         """Proxy köprüsünün son hataları (proxy reddetti, şifre yanlış vb.)."""
@@ -716,6 +754,7 @@ class PhoneInsta(PhoneActions):
                                           if "Exception" in l or "FATAL" in l)[-300:]
                 out["ip"] = p.public_ip()
                 out["bridge"] = p.bridge_errors()
+                out["dns"] = p.dns_desc()
                 try:
                     out["diag"] = p.diagnose()
                 except Exception as e:  # noqa: BLE001
