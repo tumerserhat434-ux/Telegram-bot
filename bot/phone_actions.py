@@ -419,7 +419,8 @@ class PhoneActions:
         ext = Path(path).suffix.lower() or ".jpg"
         name = f"pb_{int(time.time())}{ext}"
         remote = f"/sdcard/Pictures/{name}"
-        self.phone.shell("mkdir -p /sdcard/Pictures; rm -f /sdcard/Pictures/pb_*", timeout=20, check=False)
+        self.phone.shell("mkdir -p /sdcard/Pictures", timeout=20, check=False)
+        self.phone.clean_media()
         self.phone.adb("push", path, remote, timeout=180)
         self.phone.shell(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{remote}",
                          timeout=20, check=False)

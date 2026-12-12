@@ -409,6 +409,25 @@ class Phone:
         out.append(f"5) Köprüye gelen: {n_red} bağlantı, {n_dns} DNS sorgusu (son kayıtlarda)")
         return out
 
+    def crash_log(self) -> str:
+        """Son çökmenin sebebi: hata adı ve "Caused by" satırları (çökme ve ana kayıttan)."""
+        raw = self.shell("logcat -d -b crash -t 300; logcat -d -b main -t 4000 *:E | "
+                         "grep -E 'AndroidRuntime|FATAL|Caused by|Exception|instagram' | tail -80",
+                         timeout=30, check=False)
+        keep = []
+        for l in raw.splitlines():
+            if not any(k in l for k in ("FATAL", "Exception", "Caused by", "Error:")):
+                continue
+            t = l.split(": ", 1)[-1].strip()
+            if t and t not in keep:
+                keep.append(t)
+        return " | ".join(keep[-6:])[-600:]
+
+    def clean_media(self):
+        """Botun galeriye koyduğu eski resimleri galeri kaydından da sil (silinmiş dosya kaydı uygulamayı bozmasın)."""
+        self.shell("content delete --uri content://media/external/images/media "
+                   "--where \"_display_name LIKE 'pb_%'\"; rm -f /sdcard/Pictures/pb_*", timeout=30, check=False)
+
     def last_exit(self, pkg: str = PKG) -> str:
         """Instagram en son neden kapandı (Android'in kaydı): çökme, bellek yetmedi, kullanıcı/bot kapattı..."""
         out = self.shell(f"dumpsys activity exit-info {pkg}", timeout=20, check=False)
@@ -587,6 +606,7 @@ class PhoneInsta(PhoneActions):
         try:
             self.phone.start()
             self.phone.first_setup()
+            self.phone.clean_media()
             if not self.phone.installed():
                 apk = apk_path(self.base_dir)
                 if not apk:
@@ -769,9 +789,7 @@ class PhoneInsta(PhoneActions):
                 out["instagram"] = p.installed()
                 focus = p.shell("dumpsys window | grep -m1 mCurrentFocus", timeout=15, check=False).strip()
                 out["focus"] = focus.split()[-1].rstrip("}") if focus else ""
-                crash = p.shell("logcat -d -b crash -t 40", timeout=15, check=False)
-                out["crash"] = " | ".join(l.split(": ", 1)[-1] for l in crash.splitlines()
-                                          if "Exception" in l or "FATAL" in l)[-300:]
+                out["crash"] = p.crash_log()
                 out["exit"] = p.last_exit()
                 out["ip"] = p.public_ip()
                 out["bridge"] = p.bridge_errors()
