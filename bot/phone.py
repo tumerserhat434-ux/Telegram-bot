@@ -301,10 +301,18 @@ class Phone:
             raise PhoneError("Bilinmeyen tuş")
         self.shell(f"input keyevent {code}", timeout=10)
 
+    def bridge_logs(self, tail: int = 400) -> str:
+        """gost kayıtları (stderr'e yazar)."""
+        try:
+            r = subprocess.run(["docker", "logs", "--tail", str(tail), self.gost], capture_output=True, timeout=15)
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        return (r.stdout + r.stderr).decode("utf-8", "replace")
+
     def bridge_errors(self, n: int = 3) -> list[str]:
         """Proxy köprüsünün son hataları (proxy reddetti, şifre yanlış vb.)."""
         import json
-        out = run(["docker", "logs", "--tail", "200", self.gost], check=False, timeout=15)
+        out = self.bridge_logs(200)
         errs = []
         for line in out.splitlines():
             try:
@@ -316,6 +324,34 @@ class Phone:
                 if msg not in errs:
                     errs.append(msg)
         return errs[-n:]
+
+    def diagnose(self) -> list[str]:
+        """Ağ testi: hangi adımda koptuğunu gösterir."""
+        out = []
+        missing = [w for w, r in self._rules()
+                   if subprocess.run(["iptables", "-t", w.split()[0], "-C", w.split()[1], *r],
+                                     capture_output=True).returncode != 0]
+        out.append("1) Yönlendirme kuralları: " + ("tamam ✓" if not missing else f"EKSİK ✗ ({len(missing)})"))
+        def port_open(flags: str, addr: str) -> str:
+            try:
+                return "tamam ✓" if addr in run(["ss", flags], check=False, timeout=10) else "HAYIR ✗"
+            except PhoneError:
+                return "bilinmiyor"
+        out.append(f"2) Köprü dinliyor: {port_open('-ltn', f'{self.gw}:{self.red_port}')} · "
+                   f"DNS köprüsü: {port_open('-lun', f'{self.gw}:53')}")
+        ping = self.shell("ping -c 1 -W 3 i.instagram.com 2>&1 | head -1", timeout=20, check=False).strip()
+        m = re.search(r"\((\d+\.\d+\.\d+\.\d+)\)", ping)
+        out.append("3) DNS (adres çözme): " + (f"çalışıyor ✓ ({m.group(1)})" if m else f"ÇALIŞMIYOR ✗ {ping[:80]}"))
+        raw = self.shell("printf 'GET / HTTP/1.0\\r\\nHost: api.ipify.org\\r\\n\\r\\n' | nc -w 10 104.26.12.205 80 2>&1 | tail -3",
+                         timeout=25, check=False)
+        ips = re.findall(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b", raw)
+        out.append("4) DNS'siz bağlantı: " + (f"çalışıyor ✓ (çıkış IP'si {ips[-1]})" if ips else
+                                              f"ÇALIŞMIYOR ✗ {' '.join(raw.split())[:80] or 'cevap yok'}"))
+        logs = self.bridge_logs(400)
+        n_red = sum(1 for l in logs.splitlines() if '"listener":"red' in l and '"msg"' in l and " <> " in l)
+        n_dns = sum(1 for l in logs.splitlines() if '"handler":"dns"' in l and " <> " in l)
+        out.append(f"5) Köprüye gelen: {n_red} bağlantı, {n_dns} DNS sorgusu (son kayıtlarda)")
+        return out
 
     def open_app(self, pkg: str = PKG):
         self.shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1", timeout=20, check=False)
@@ -578,6 +614,10 @@ class PhoneInsta:
                                           if "Exception" in l or "FATAL" in l)[-300:]
                 out["ip"] = p.public_ip()
                 out["bridge"] = p.bridge_errors()
+                try:
+                    out["diag"] = p.diagnose()
+                except Exception as e:  # noqa: BLE001
+                    out["diag"] = [f"Ağ testi yapılamadı: {e}"]
         except PhoneError as e:
             out["error"] = str(e)
         return out

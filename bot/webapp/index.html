@@ -1123,6 +1123,7 @@ $("#phInfo").onclick = async () => {
       i.android ? `Android ${i.android}` : "", i.instagram != null ? `Instagram: ${i.instagram ? "kurulu ✓" : "kurulu değil"}` : "",
       i.focus ? `Ekrandaki uygulama: ${i.focus}` : "", i.crash ? `💥 Çökme kaydı: ${i.crash}` : "",
       i.running ? `İnternet IP'si: ${i.ip || "alınamadı (proxy 80 portuna izin vermiyor ya da çalışmıyor olabilir)"}` : "",
+      (i.diag || []).length ? "🔧 Ağ testi:\n" + i.diag.join("\n") : "",
       (i.bridge || []).length ? `⚠️ Proxy köprüsü hataları:\n• ${i.bridge.join("\n• ")}` : (i.running ? "Proxy köprüsü: hata yok ✓" : ""), i.error ? `⚠️ ${i.error}` : "", apkLine()].filter(Boolean).join("\n");
   } catch (e) { $("#phInfoBox").textContent = "⚠️ " + e.message; }
 };
