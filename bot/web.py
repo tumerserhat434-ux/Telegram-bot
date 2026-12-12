@@ -269,6 +269,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "queue_win": engine.wset(w, "queue_max_min") * 60,
                 "slow": round(w.slow, 1),
                 "error": w.last_error,
+                "comment_error": w.comment_error,
                 "paused_left": max(0, int(w.paused_until - now)),
                 "login_left": 0 if w.insta.logged_in else max(0, int(w.next_login_at - now)),
                 "setup": setup,

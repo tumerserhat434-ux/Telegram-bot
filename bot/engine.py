@@ -147,6 +147,7 @@ class Worker:
         self.next_login_at = 0.0
         self.logging_in = False
         self.last_error: str | None = None
+        self.comment_error: str | None = None   # son yorum denemesinin hatası (başarıda silinir)
         self.login_task: asyncio.Task | None = None
         self.scan_task: asyncio.Task | None = None
         self.setup_task: asyncio.Task | None = None
@@ -1430,6 +1431,7 @@ class Engine:
                         w.last_error = f"Bir yorum reddedildi, 15 dk sonra tekrar dener — {_ig_message(e)[:120]}"
                     return
                 log.warning("@%s yorum hatası (%s): %s", w.username, p["code"], e)
+                w.comment_error = f"Son yorum denemesi olmadı: {_short(e)[:150]}"
                 w.next_comment_at = time.time() + 120
                 w.comment_fails += 1
                 tried = self.post_tried.setdefault(pk, set())
@@ -1456,6 +1458,7 @@ class Engine:
             self.db.log_comment(pk, p["target_pk"], p["target"], p["code"], text, w.username)
             self.db.finish_post(pk, "done", w.username)
             w.comment_fails = 0
+            w.comment_error = None
             self.post_tried.pop(pk, None)
             self.db.update_target(p["target_pk"], last_commenter=w.username)
             limit = max(1, self.wset(w, "hourly_limit"))

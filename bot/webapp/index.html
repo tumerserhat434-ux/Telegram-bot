@@ -847,6 +847,7 @@ function renderIG() {
         <button class="iconbtn del" data-deligu="${esc(a.username)}" aria-label="Sil">${icon("trash")}</button>
         <button class="switch ${a.active ? "on" : ""}" data-igtoggle="${esc(a.username)}" aria-label="Aktif"></button>
       </div>
+      ${a.comment_error && ["ready", "rest"].includes(a.status) ? `<div class="desc err" style="font-size:12.5px;margin:8px 0 0 54px">${esc(a.comment_error)}</div>` : ""}
       ${a.error && !["ready", "rest"].includes(a.status) ? `<div class="desc err" style="font-size:12.5px;margin:8px 0 0 54px">${esc(a.error)}</div>` : ""}
       ${suHtml}
       ${testResults.has(a.username) ? `<div style="margin:10px 0 0 54px">${testHtml(testResults.get(a.username))}</div>` : ""}

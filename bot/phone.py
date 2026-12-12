@@ -711,6 +711,21 @@ class PhoneInsta(PhoneActions):
     def comment_post(self, code: str, kind: str, text: str):
         if time.time() < self.manual_until:
             raise PhoneError("Ekran şu an panelden kullanılıyor")
+        try:
+            return self._comment_post(code, kind, text)
+        except Exception:
+            # hata olunca yarım kalan yorum ekranında takılı kalmasın
+            if time.time() >= self.manual_until:
+                try:
+                    self.hide_keyboard()
+                    for _ in range(2):
+                        self.ui().press("back")
+                        time.sleep(0.6)
+                except Exception:  # noqa: BLE001
+                    pass
+            raise
+
+    def _comment_post(self, code: str, kind: str, text: str):
         d = self.ui()
         url = f"https://www.instagram.com/{'reel' if kind == 'reel' else 'p'}/{code}/"
         self.phone.shell(f"am start -a android.intent.action.VIEW -d '{url}' {PKG}", timeout=20)
@@ -748,18 +763,48 @@ class PhoneInsta(PhoneActions):
             self._pause(0.5, 1.2)
             d.press("back")
 
+    COMPOSER_SELS = [
+        {"resourceId": RID + "layout_comment_thread_edittext"},
+        {"textMatches": "(?i)^(add a comment|start the conversation|join the conversation|yorum ekle|sohbeti başlat|sohbete katıl).*"},
+        {"descriptionMatches": "(?i)^(add a comment|start the conversation|join the conversation|yorum ekle|sohbeti başlat|sohbete katıl).*"},
+    ]
+
     def _fill_comment(self, text: str) -> bool:
         """Yorum kutusunu bulup yazar. Instagram kutuyu açılırken yeniden çizdiği için
-        eski eleman kaybolabiliyor: her denemede kutuyu baştan bulur, olmazsa odaktaki alana yapıştırır."""
+        eski eleman kaybolabiliyor: her denemede kutuyu baştan bulur, olmazsa odaktaki alana yapıştırır.
+        Postta hiç yorum yoksa kutu "Start the conversation…" yazan sahte bir alan olabiliyor:
+        ona dokunup gerçek kutunun açılmasını bekler."""
         sels = [{"resourceId": RID + "layout_comment_thread_edittext"},
                 {"className": "android.widget.EditText", "focused": True},
                 {"className": "android.widget.EditText"}]
         d = self.ui()
         found = False
         for attempt in range(3):
-            field = self._first(sels, timeout=8)
+            field = self._first(sels, timeout=5 if attempt == 0 else 4)
             if field is None:
-                break
+                comp = self._first(self.COMPOSER_SELS, timeout=4)
+                if comp is None:
+                    if attempt == 0:
+                        self.hide_keyboard()
+                        continue
+                    break
+                found = True
+                try:
+                    comp.click()
+                except Exception:  # noqa: BLE001
+                    pass
+                self._pause(1, 2)
+                field = self._first(sels, timeout=6)
+                if field is None:
+                    try:                       # kutu odakta ama EditText görünmüyor: yapıştır
+                        d.send_keys(text)
+                        self._pause(0.5, 1)
+                        self.hide_keyboard()
+                        if self._typed(text):
+                            return True
+                    except Exception as e:  # noqa: BLE001
+                        log.info("@%s yorum yapıştırılamadı: %s", self.username, str(e)[:120])
+                    continue
             found = True
             try:
                 # Önce tıklamadan yaz: tıklayınca klavye açılıp kutuyu kapatıyor (kutu ekrandan kayboluyor)
