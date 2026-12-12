@@ -776,61 +776,78 @@ class PhoneInsta(PhoneActions):
                 {"className": "android.widget.EditText"}]
         return self._first(sels, timeout=timeout)
 
-    def _keep_after_hide(self, text: str) -> bool:
-        """Yazı girdi: klavyeyi kapat; kapatınca yazı silindiyse klavye açık bırakılıp tekrar yazılır."""
-        self.hide_keyboard()
-        if self._typed(text):
-            return True
-        log.info("@%s klavye kapanınca yorum silindi, klavye açıkken yazıp gönderecek", self.username)
-        return self._type_focused(text, hide=False)
+    @staticmethod
+    def _norm(t: str) -> str:
+        return "".join(ch for ch in (t or "").lower() if ch.isalnum())
 
-    def _type_focused(self, text: str, hide: bool = True) -> bool:
-        """Kutuya dokunup (odak) yazar: önce set_text, olmazsa panodan yapıştır."""
-        d = self.ui()
-        el = self._comment_field(3) or self._first(self.COMPOSER_SELS, timeout=3)
-        if el is None:
-            return False
+    def _field_text(self) -> str:
         try:
-            el.click()
+            f = self._comment_field(2)
+            return (f.get_text() or "") if f is not None else ""
         except Exception:  # noqa: BLE001
-            pass
-        self._pause(1.2, 2)
-        for how in ("set", "paste"):
+            return ""
+
+    def _full(self, text: str) -> bool:
+        """Kutuda yorumun TAMAMI var mı (yarım ya da iki kez yazılmış olmasın)."""
+        return self._norm(self._field_text()) == self._norm(text)
+
+    def _clear_field(self):
+        cur = self._field_text()
+        if not self._norm(cur) or "conversation" in cur.lower() or "yorum ekle" in cur.lower():
+            return                          # boş (gösterilen ipucu yazısı)
+        self.phone.shell("input keyevent 123", timeout=10, check=False)           # imleci sona al
+        n = min(300, len(cur) + 5)
+        self.phone.shell("input keyevent " + " ".join(["67"] * n), timeout=40, check=False)   # sil
+        self._pause(0.5, 1)
+
+    def _paste(self, text: str):
+        """Panoya koyup tek seferde yapıştırır (harf harf yazınca Instagram yarıda kesiyordu)."""
+        self.ui().set_clipboard(text)
+        self._pause(0.3, 0.6)
+        self.phone.shell("input keyevent 279", timeout=10, check=False)           # KEYCODE_PASTE
+
+    def _fill_comment(self, text: str) -> bool:
+        """Yorum kutusuna dokunur, içini temizler, yorumu yapıştırır ve TAMAMININ girdiğini doğrular.
+        Postta hiç yorum yoksa kutu "Start the conversation…" yazan farklı bir alan oluyor."""
+        methods = ("paste", "set", "paste")
+        for attempt, how in enumerate(methods):
+            field = self._comment_field(5 if attempt == 0 else 3)
+            if field is None:
+                field = self._first(self.COMPOSER_SELS, timeout=3)
+                if field is None:
+                    break
             try:
-                if how == "set":
-                    f = self._comment_field(4)
+                field.click()
+            except Exception:  # noqa: BLE001
+                pass
+            self._pause(1, 2)
+            try:
+                self._clear_field()
+                if how == "paste":
+                    self._paste(text)
+                else:
+                    f = self._comment_field(3)
                     if f is None:
                         continue
                     f.set_text(text)
-                else:
-                    d.send_keys(text)
             except Exception as e:  # noqa: BLE001
                 log.info("@%s yorum yazma (%s) olmadı: %s", self.username, how, str(e)[:120])
-                continue
-            self._pause(0.6, 1.2)
-            if self._typed(text):
-                return self._keep_after_hide(text) if hide else True
-        return False
-
-    def _fill_comment(self, text: str) -> bool:
-        """Yorum kutusunu bulup yazar. Instagram kutuyu açılırken yeniden çizdiği için
-        eski eleman kaybolabiliyor: her denemede kutuyu baştan bulur. Sırayla dener:
-        1) tıklamadan set_text  2) kutuya dokunup set_text / yapıştır.
-        Postta hiç yorum yoksa kutu "Start the conversation…" yazan farklı bir alan oluyor."""
-        for attempt in range(2):
-            field = self._comment_field(5 if attempt == 0 else 3)
-            if field is not None:
+            self._pause(1.5, 2.5)
+            if self._full(text):
+                # klavyeyi kapat; kapatınca yazı silinirse klavye açıkken gönderilir
+                self.hide_keyboard()
+                if self._full(text):
+                    return True
+                self._clear_field()
                 try:
-                    field.set_text(text)
-                    self._pause(0.6, 1.2)
-                    if self._typed(text):
-                        return self._keep_after_hide(text)
-                except Exception as e:  # noqa: BLE001  (UiObjectNotFoundError vb.)
-                    log.info("@%s yorum kutusu kaçtı: %s", self.username, str(e)[:120])
-            if self._type_focused(text):
-                return True
-            self.hide_keyboard()
-            self._pause(1, 2)
+                    self._paste(text)
+                except Exception:  # noqa: BLE001
+                    pass
+                self._pause(1, 2)
+                if self._full(text):
+                    return True
+            log.info("@%s kutuda eksik/yanlış yazı (%s): %r", self.username, how, self._field_text()[:80])
+        self._clear_field()
         return False
 
     def _input_diag(self) -> str:
