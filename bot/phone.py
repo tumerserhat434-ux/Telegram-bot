@@ -342,11 +342,16 @@ class Phone:
         ping = self.shell("ping -c 1 -W 3 i.instagram.com 2>&1 | head -1", timeout=20, check=False).strip()
         m = re.search(r"\((\d+\.\d+\.\d+\.\d+)\)", ping)
         out.append("3) DNS (adres çözme): " + (f"çalışıyor ✓ ({m.group(1)})" if m else f"ÇALIŞMIYOR ✗ {ping[:80]}"))
-        raw = self.shell("printf 'GET / HTTP/1.0\\r\\nHost: api.ipify.org\\r\\n\\r\\n' | nc -w 10 104.26.12.205 80 2>&1 | tail -3",
+        raw = self.shell("printf 'GET / HTTP/1.0\\r\\nHost: api.ipify.org\\r\\n\\r\\n' | nc -w 10 104.26.12.205 443 2>&1 | head -c 300",
                          timeout=25, check=False)
-        ips = re.findall(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b", raw)
-        out.append("4) DNS'siz bağlantı: " + (f"çalışıyor ✓ (çıkış IP'si {ips[-1]})" if ips else
-                                              f"ÇALIŞMIYOR ✗ {' '.join(raw.split())[:80] or 'cevap yok'}"))
+        ok443 = "HTTP/" in raw
+        out.append("4) Güvenli (443) bağlantı — Instagram bunu kullanır: " +
+                   ("çalışıyor ✓" if ok443 else f"ÇALIŞMIYOR ✗ {' '.join(raw.split())[:60] or 'cevap yok'}"))
+        raw80 = self.shell("printf 'GET / HTTP/1.0\\r\\nHost: api.ipify.org\\r\\n\\r\\n' | nc -w 8 104.26.12.205 80 2>&1 | tail -3",
+                           timeout=20, check=False)
+        ips = re.findall(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b", raw80)
+        out.append("   80 portu (önemsiz): " + (f"açık ✓ (çıkış IP'si {ips[-1]})" if ips else
+                                               "proxy izin vermiyor (sorun değil, Instagram 443 kullanır)"))
         logs = self.bridge_logs(400)
         n_red = sum(1 for l in logs.splitlines() if '"listener":"red' in l and '"msg"' in l and " <> " in l)
         n_dns = sum(1 for l in logs.splitlines() if '"handler":"dns"' in l and " <> " in l)
@@ -396,10 +401,24 @@ class Phone:
 
     def public_ip(self) -> str:
         """Telefonun internete çıktığı IP (proxy IP'si olmalı)."""
-        out = self.shell("printf 'GET / HTTP/1.0\\r\\nHost: api.ipify.org\\r\\n\\r\\n' | nc -w 10 api.ipify.org 80",
-                         timeout=25, check=False)
+        out = self.shell("printf 'GET / HTTP/1.0\\r\\nHost: api.ipify.org\\r\\n\\r\\n' | nc -w 8 api.ipify.org 80",
+                         timeout=20, check=False)
         m = re.findall(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b", out)
-        return m[-1] if m else ""
+        if m:
+            return m[-1]
+        # Çoğu proxy 80 portuna izin vermez: aynı proxy'den güvenli (https) sorup çıkış IP'sini bul.
+        # Telefonun tüm trafiği bu proxy'den geçtiği için IP aynıdır.
+        try:
+            import requests
+            from .utils import normalize_proxy
+            px = normalize_proxy(self.proxy)
+            r = requests.get("https://api.ipify.org", proxies={"http": px, "https": px}, timeout=20)
+            ip = r.text.strip()
+            if re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", ip):
+                return ip + " (proxy üzerinden)"
+        except Exception as e:  # noqa: BLE001
+            log.info("proxy IP sorgusu olmadı: %s", e)
+        return ""
 
 
 def apk_path(base_dir: Path) -> Optional[Path]:
