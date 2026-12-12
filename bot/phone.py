@@ -806,11 +806,38 @@ class PhoneInsta(PhoneActions):
         self._pause(0.3, 0.6)
         self.phone.shell("input keyevent 279", timeout=10, check=False)           # KEYCODE_PASTE
 
+    def _quiet_keyboard(self) -> bool:
+        """Ekranı kaplamayan klavyeye (uiautomator AdbKeyboard) geçer. Instagram'ın yorum kutusu
+        normal klavye açılınca kayboluyordu; bununla kutu hep ekranda kalır, yazı yine klavyeden girer."""
+        if getattr(self, "_ime_ok", None) is False:
+            return False
+        try:
+            self.ui().set_input_ime(True)      # zaten seçiliyse hemen döner
+            if not getattr(self, "_ime_ok", False):
+                log.info("@%s görünmez klavyeye geçildi", self.username)
+            self._ime_ok = True
+        except Exception as e:  # noqa: BLE001
+            log.info("@%s görünmez klavye kurulamadı: %s", self.username, str(e)[:120])
+            self._ime_ok = False
+        return self._ime_ok
+
+    def _settled_full(self, text: str) -> bool:
+        """Yazı tam girdi mi? Klavye kutuyu gizlemiş olabilir: gerekirse klavyeyi indirip yine bakar."""
+        if self._full(text):
+            self.hide_keyboard()
+            return self._full(text)
+        self.hide_keyboard()
+        self._pause(0.8, 1.5)
+        return self._full(text)
+
     def _fill_comment(self, text: str) -> bool:
-        """Yorum kutusuna dokunur, içini temizler, yorumu yapıştırır ve TAMAMININ girdiğini doğrular.
+        """Yorum kutusuna dokunur, içini temizler, yorumu yazar ve TAMAMININ girdiğini doğrular.
         Postta hiç yorum yoksa kutu "Start the conversation…" yazan farklı bir alan oluyor."""
-        methods = ("paste", "set", "paste")
+        d = self.ui()
+        ime = self._quiet_keyboard()
+        methods = ("ime", "paste", "set") if ime else ("paste", "set", "paste")
         for attempt, how in enumerate(methods):
+            self.hide_keyboard()
             field = self._comment_field(5 if attempt == 0 else 3)
             if field is None:
                 field = self._first(self.COMPOSER_SELS, timeout=3)
@@ -822,8 +849,17 @@ class PhoneInsta(PhoneActions):
                 pass
             self._pause(1, 2)
             try:
-                self._clear_field()
-                if how == "paste":
+                if ime:
+                    try:
+                        d.clear_text()
+                    except Exception:  # noqa: BLE001
+                        self._clear_field()
+                else:
+                    self._clear_field()
+                self._pause(0.4, 0.8)
+                if how == "ime":
+                    d.send_keys(text)
+                elif how == "paste":
                     self._paste(text)
                 else:
                     f = self._comment_field(3)
@@ -833,21 +869,13 @@ class PhoneInsta(PhoneActions):
             except Exception as e:  # noqa: BLE001
                 log.info("@%s yorum yazma (%s) olmadı: %s", self.username, how, str(e)[:120])
             self._pause(1.5, 2.5)
-            if self._full(text):
-                # klavyeyi kapat; kapatınca yazı silinirse klavye açıkken gönderilir
-                self.hide_keyboard()
-                if self._full(text):
-                    return True
-                self._clear_field()
-                try:
-                    self._paste(text)
-                except Exception:  # noqa: BLE001
-                    pass
-                self._pause(1, 2)
-                if self._full(text):
-                    return True
+            if self._settled_full(text):
+                return True
             log.info("@%s kutuda eksik/yanlış yazı (%s): %r", self.username, how, self._field_text()[:80])
-        self._clear_field()
+        try:
+            d.clear_text() if ime else self._clear_field()
+        except Exception:  # noqa: BLE001
+            pass
         return False
 
     def _input_diag(self) -> str:
