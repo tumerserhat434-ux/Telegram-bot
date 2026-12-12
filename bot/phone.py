@@ -739,7 +739,8 @@ class PhoneInsta(PhoneActions):
         btn.click()
         self._pause(1.5, 3)
         if not self._fill_comment(text):
-            self._raise_from_page("Yorum kutusuna yazılamadı")
+            diag = self._input_diag()
+            self._raise_from_page("Yorum kutusuna yazılamadı" + (f" [{diag}]" if diag else ""))
         self._pause(1, 2.5)
         send = self._first([{"resourceId": RID + "layout_comment_thread_post_button_click_area"},
                             {"resourceId": RID + "layout_comment_thread_post_button"},
@@ -769,69 +770,89 @@ class PhoneInsta(PhoneActions):
         {"descriptionMatches": "(?i)^(add a comment|start the conversation|join the conversation|yorum ekle|sohbeti başlat|sohbete katıl).*"},
     ]
 
-    def _fill_comment(self, text: str) -> bool:
-        """Yorum kutusunu bulup yazar. Instagram kutuyu açılırken yeniden çizdiği için
-        eski eleman kaybolabiliyor: her denemede kutuyu baştan bulur, olmazsa odaktaki alana yapıştırır.
-        Postta hiç yorum yoksa kutu "Start the conversation…" yazan sahte bir alan olabiliyor:
-        ona dokunup gerçek kutunun açılmasını bekler."""
+    def _comment_field(self, timeout: float = 4):
         sels = [{"resourceId": RID + "layout_comment_thread_edittext"},
                 {"className": "android.widget.EditText", "focused": True},
                 {"className": "android.widget.EditText"}]
+        return self._first(sels, timeout=timeout)
+
+    def _keep_after_hide(self, text: str) -> bool:
+        """Yazı girdi: klavyeyi kapat; kapatınca yazı silindiyse klavye açık bırakılıp tekrar yazılır."""
+        self.hide_keyboard()
+        if self._typed(text):
+            return True
+        log.info("@%s klavye kapanınca yorum silindi, klavye açıkken yazıp gönderecek", self.username)
+        return self._type_focused(text, hide=False)
+
+    def _type_focused(self, text: str, hide: bool = True) -> bool:
+        """Kutuya dokunup (odak) yazar: önce set_text, olmazsa panodan yapıştır."""
         d = self.ui()
-        found = False
-        for attempt in range(3):
-            field = self._first(sels, timeout=5 if attempt == 0 else 4)
-            if field is None:
-                comp = self._first(self.COMPOSER_SELS, timeout=4)
-                if comp is None:
-                    if attempt == 0:
-                        self.hide_keyboard()
-                        continue
-                    break
-                found = True
-                try:
-                    comp.click()
-                except Exception:  # noqa: BLE001
-                    pass
-                self._pause(1, 2)
-                field = self._first(sels, timeout=6)
-                if field is None:
-                    try:                       # kutu odakta ama EditText görünmüyor: yapıştır
-                        d.send_keys(text)
-                        self._pause(0.5, 1)
-                        self.hide_keyboard()
-                        if self._typed(text):
-                            return True
-                    except Exception as e:  # noqa: BLE001
-                        log.info("@%s yorum yapıştırılamadı: %s", self.username, str(e)[:120])
-                    continue
-            found = True
+        el = self._comment_field(3) or self._first(self.COMPOSER_SELS, timeout=3)
+        if el is None:
+            return False
+        try:
+            el.click()
+        except Exception:  # noqa: BLE001
+            pass
+        self._pause(1.2, 2)
+        for how in ("set", "paste"):
             try:
-                # Önce tıklamadan yaz: tıklayınca klavye açılıp kutuyu kapatıyor (kutu ekrandan kayboluyor)
-                if attempt:
-                    field.click()
-                    self._pause(0.8, 1.6)
-                    self.hide_keyboard()
-                    field = self._first(sels, timeout=5) or field
-                field.set_text(text)
-                self._pause(0.5, 1)
-                self.hide_keyboard()
-                if self._typed(text):
-                    return True
-            except Exception as e:  # noqa: BLE001  (UiObjectNotFoundError vb.)
-                log.info("@%s yorum kutusu kaçtı, tekrar deneniyor: %s", self.username, str(e)[:120])
-                self.hide_keyboard()
-                self._pause(1, 2)
-        if not found:
-            return False
-        try:                       # son çare: odaktaki alana yapıştır
-            d.send_keys(text)
-            self._pause(0.5, 1)
+                if how == "set":
+                    f = self._comment_field(4)
+                    if f is None:
+                        continue
+                    f.set_text(text)
+                else:
+                    d.send_keys(text)
+            except Exception as e:  # noqa: BLE001
+                log.info("@%s yorum yazma (%s) olmadı: %s", self.username, how, str(e)[:120])
+                continue
+            self._pause(0.6, 1.2)
+            if self._typed(text):
+                return self._keep_after_hide(text) if hide else True
+        return False
+
+    def _fill_comment(self, text: str) -> bool:
+        """Yorum kutusunu bulup yazar. Instagram kutuyu açılırken yeniden çizdiği için
+        eski eleman kaybolabiliyor: her denemede kutuyu baştan bulur. Sırayla dener:
+        1) tıklamadan set_text  2) kutuya dokunup set_text / yapıştır.
+        Postta hiç yorum yoksa kutu "Start the conversation…" yazan farklı bir alan oluyor."""
+        for attempt in range(2):
+            field = self._comment_field(5 if attempt == 0 else 3)
+            if field is not None:
+                try:
+                    field.set_text(text)
+                    self._pause(0.6, 1.2)
+                    if self._typed(text):
+                        return self._keep_after_hide(text)
+                except Exception as e:  # noqa: BLE001  (UiObjectNotFoundError vb.)
+                    log.info("@%s yorum kutusu kaçtı: %s", self.username, str(e)[:120])
+            if self._type_focused(text):
+                return True
             self.hide_keyboard()
-            return self._typed(text)
-        except Exception as e:  # noqa: BLE001
-            log.info("@%s yapıştırma olmadı: %s", self.username, str(e)[:120])
-            return False
+            self._pause(1, 2)
+        return False
+
+    def _input_diag(self) -> str:
+        """Yazılamayınca ekrandaki yazı kutularının özeti (hata mesajına eklenir)."""
+        try:
+            xml = self.ui().dump_hierarchy(compressed=False)
+        except Exception:  # noqa: BLE001
+            return ""
+        out = []
+        for m in re.finditer(r"<node ([^>]*)>", xml):
+            at = dict(re.findall(r'([\w-]+)="([^"]*)"', m.group(1)))
+            cls = at.get("class", "").rsplit(".", 1)[-1]
+            rid = at.get("resource-id", "").rsplit("/", 1)[-1]
+            txt = (at.get("text") or at.get("hint") or at.get("content-desc") or "")[:30]
+            if cls == "EditText" or "comment" in rid or "conversation" in txt.lower() or at.get("focused") == "true":
+                out.append(f"{cls}:{rid or '-'}:{txt or '-'}" + (":F" if at.get("focused") == "true" else ""))
+        try:
+            ims = self.phone.shell("dumpsys input_method | grep -m1 mInputShown", timeout=10, check=False)
+            out.append("klavye " + ("açık" if "mInputShown=true" in ims else "kapalı"))
+        except Exception:  # noqa: BLE001
+            pass
+        return " | ".join(out[:8])
 
     def hide_keyboard(self):
         """Klavye açıksa kapat (yorum kutusu ve Paylaş butonu klavyenin altında kalıyor).

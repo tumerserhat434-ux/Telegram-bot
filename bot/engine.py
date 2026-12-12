@@ -1431,7 +1431,7 @@ class Engine:
                         w.last_error = f"Bir yorum reddedildi, 15 dk sonra tekrar dener — {_ig_message(e)[:120]}"
                     return
                 log.warning("@%s yorum hatası (%s): %s", w.username, p["code"], e)
-                w.comment_error = f"Son yorum denemesi olmadı: {_short(e)[:150]}"
+                w.comment_error = f"Son yorum denemesi olmadı: {e}"[:400]
                 w.next_comment_at = time.time() + 120
                 w.comment_fails += 1
                 tried = self.post_tried.setdefault(pk, set())
