@@ -581,13 +581,8 @@ class PhoneInsta:
         self._pause()
         btn.click()
         self._pause(1.5, 3)
-        field = self._first([{"resourceId": RID + "layout_comment_thread_edittext"},
-                             {"className": "android.widget.EditText"}], timeout=12)
-        if field is None:
-            self._raise_from_page("Yorum kutusu açılmadı")
-        field.click()
-        self._pause(0.6, 1.5)
-        field.set_text(text)
+        if not self._fill_comment(text):
+            self._raise_from_page("Yorum kutusuna yazılamadı")
         self._pause(1, 2.5)
         send = self._first([{"resourceId": RID + "layout_comment_thread_post_button_click_area"},
                             {"resourceId": RID + "layout_comment_thread_post_button"},
@@ -610,6 +605,55 @@ class PhoneInsta:
         for _ in range(2):
             self._pause(0.5, 1.2)
             d.press("back")
+
+    def _fill_comment(self, text: str) -> bool:
+        """Yorum kutusunu bulup yazar. Instagram kutuyu açılırken yeniden çizdiği için
+        eski eleman kaybolabiliyor: her denemede kutuyu baştan bulur, olmazsa odaktaki alana yapıştırır."""
+        sels = [{"resourceId": RID + "layout_comment_thread_edittext"},
+                {"className": "android.widget.EditText", "focused": True},
+                {"className": "android.widget.EditText"}]
+        d = self.ui()
+        found = False
+        for _ in range(3):
+            field = self._first(sels, timeout=8)
+            if field is None:
+                break
+            found = True
+            try:
+                field.click()
+                self._pause(0.8, 1.6)
+                field = self._first(sels, timeout=5) or field   # tıklayınca yenilenmiş olabilir
+                field.set_text(text)
+                self._pause(0.5, 1)
+                if self._typed(text):
+                    return True
+            except Exception as e:  # noqa: BLE001  (UiObjectNotFoundError vb.)
+                log.info("@%s yorum kutusu kaçtı, tekrar deneniyor: %s", self.username, str(e)[:120])
+                self._pause(1, 2)
+        if not found:
+            return False
+        try:                       # son çare: odaktaki alana yapıştır
+            d.send_keys(text)
+            self._pause(0.5, 1)
+            return self._typed(text)
+        except Exception as e:  # noqa: BLE001
+            log.info("@%s yapıştırma olmadı: %s", self.username, str(e)[:120])
+            return False
+
+    def _typed(self, text: str) -> bool:
+        """Yazı kutuya girdi mi? (kutunun içeriği ya da ekrandaki yazılar)"""
+        norm = lambda t: "".join(ch for ch in (t or "").lower() if ch.isalnum())  # noqa: E731
+        probe = norm(text)[:10]
+        if not probe:
+            return True
+        try:
+            for sel in ({"resourceId": RID + "layout_comment_thread_edittext"}, {"className": "android.widget.EditText"}):
+                el = self.ui()(**sel)
+                if el.exists and probe in norm(el.get_text()):
+                    return True
+        except Exception:  # noqa: BLE001
+            pass
+        return probe in norm(self.page_text())
 
     def _check_blocks(self, page: str):
         if any(k in page for k in BLOCK_KEYS):
