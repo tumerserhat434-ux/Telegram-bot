@@ -170,12 +170,17 @@ class PhoneActions:
         """Etiketin altındaki yazı kutusu (düzenleme aynı ekrandaysa) ya da açılan tek kutu."""
         d = self.ui()
         boxes = []
-        try:
-            for el in d(className="android.widget.EditText"):
-                b = el.info.get("bounds") or {}
-                boxes.append((b.get("top", 0), bool(el.info.get("focused")), el))
-        except Exception:  # noqa: BLE001
-            pass
+        for _ in range(4):   # ekran geçişi bitmeden sayılırsa eleman kaybolur: oturana kadar tekrar dene
+            boxes = []
+            try:
+                n = d(className="android.widget.EditText").count
+                for i in range(n):
+                    el = d(className="android.widget.EditText", instance=i)
+                    info = el.info
+                    boxes.append(((info.get("bounds") or {}).get("top", 0), bool(info.get("focused")), el))
+                break
+            except Exception:  # noqa: BLE001
+                time.sleep(1.5)
         if not boxes:
             return None
         if len(boxes) == 1:
@@ -210,6 +215,16 @@ class PhoneActions:
 
     def _edit_text_field(self, labels: tuple[str, ...], value: str, what: str):
         from .phone import PhoneError
+        try:
+            self._edit_text_field_inner(labels, value, what)
+        except PhoneError:
+            raise
+        except Exception as e:  # noqa: BLE001  (uiautomator: eleman ekran değişirken kayboldu vb.)
+            raise PhoneError(f"{what}: ekran beklenmedik şekilde değişti ({type(e).__name__}). "
+                             f"Ekranda: {self._screen_hint()}") from e
+
+    def _edit_text_field_inner(self, labels: tuple[str, ...], value: str, what: str):
+        from .phone import PhoneError
         norm = lambda t: "".join(ch for ch in (t or "").lower() if ch.isalnum())  # noqa: E731
         self._begin()
         self._open_edit_profile()
@@ -242,8 +257,8 @@ class PhoneActions:
             raise PhoneError(f"{what}: Kaydet/Bitti butonu bulunamadı. Ekranda: {self._screen_hint()}")
         time.sleep(random.uniform(2.5, 4))
         # "Kullanıcı adını değiştir?" gibi onaylar
-        self._tap(words("Change username", "Kullanıcı adını değiştir", "Change", "Değiştir", "Confirm", "Onayla"),
-                  timeout=2)
+        self._tap(words("Change name", "Change username", "Adı değiştir", "İsmi değiştir", "Kullanıcı adını değiştir",
+                        "Change", "Değiştir", "Confirm", "Onayla"), timeout=4)
         time.sleep(random.uniform(1.5, 3))
         page = self.page_text()
         self._check_blocks(page)
