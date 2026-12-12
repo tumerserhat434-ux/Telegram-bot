@@ -140,16 +140,77 @@ class PhoneActions:
         self._pause(2, 3.5)
         self._dismiss_popups()
 
+    def _on_edit_profile(self) -> bool:
+        return self._first(words("Bio", "Biyografi"), timeout=1.5) is not None and \
+            self._first(words("Name", "Ad", "İsim", "Username", "Kullanıcı adı"), timeout=1.5) is not None
+
     def _open_edit_profile(self):
+        if self._on_edit_profile():     # zaten açık: uygulamayı baştan açma
+            return
         self._open_own_profile()
         if not self._tap([{"resourceId": RID + "profile_header_edit_profile_button"},
                           *words("Edit profile", "Edit Profile", "Profili düzenle", "Profili Düzenle")], timeout=12):
-            self._raise_from_page("“Profili düzenle” butonu bulunamadı")
+            self._raise_from_page("“Profili düzenle” butonu bulunamadı. Ekranda: " + self._screen_hint())
         self._pause(2, 3.5)
         self._dismiss_popups()
 
+    def _screen_hint(self, n: int = 14) -> str:
+        """Hata mesajına ekrandaki yazı/açıklamalardan birkaçı (neyin bulunamadığını anlamak için)."""
+        try:
+            xml = self.ui().dump_hierarchy(compressed=True)
+        except Exception:  # noqa: BLE001
+            return "?"
+        seen = []
+        for t in re.findall(r'(?:text|content-desc)="([^"]{1,40})"', xml):
+            if t not in seen:
+                seen.append(t)
+        return ", ".join(seen[:n]) or "boş"
+
+    def _edit_box_near(self, label_top: int):
+        """Etiketin altındaki yazı kutusu (düzenleme aynı ekrandaysa) ya da açılan tek kutu."""
+        d = self.ui()
+        boxes = []
+        try:
+            for el in d(className="android.widget.EditText"):
+                b = el.info.get("bounds") or {}
+                boxes.append((b.get("top", 0), bool(el.info.get("focused")), el))
+        except Exception:  # noqa: BLE001
+            pass
+        if not boxes:
+            return None
+        if len(boxes) == 1:
+            return boxes[0][2]
+        focused = [x for x in boxes if x[1]]
+        if focused:
+            return focused[0][2]
+        below = sorted((x for x in boxes if x[0] >= label_top - 10), key=lambda x: x[0])
+        return (below or boxes)[0][2]
+
+    def _replace_text(self, field, value: str) -> str:
+        """Kutudaki eski yazıyı tamamen silip yenisini yazar (Instagram'ın klavyeden yazılmış gibi görmesi için)."""
+        norm = lambda t: "".join(ch for ch in (t or "").lower() if ch.isalnum())  # noqa: E731
+        field.click()
+        self._pause(0.8, 1.5)
+        cur = field.get_text() or ""
+        self.phone.shell("input keyevent 123", timeout=10, check=False)            # imleci sona al
+        n = min(200, len(cur) + 5)
+        self.phone.shell("input keyevent " + " ".join(["67"] * n), timeout=30, check=False)   # sil
+        self._pause(0.5, 1)
+        try:
+            self.ui().send_keys(value)      # klavyeden yapıştırır (Türkçe harf/emoji olur)
+        except Exception:  # noqa: BLE001
+            field.set_text(value)
+        self._pause(0.8, 1.5)
+        got = field.get_text() or ""
+        if norm(got) != norm(value):
+            field.set_text(value)
+            self._pause(0.5, 1)
+            got = field.get_text() or ""
+        return got
+
     def _edit_text_field(self, labels: tuple[str, ...], value: str, what: str):
         from .phone import PhoneError
+        norm = lambda t: "".join(ch for ch in (t or "").lower() if ch.isalnum())  # noqa: E731
         self._begin()
         self._open_edit_profile()
         d = self.ui()
@@ -161,17 +222,24 @@ class PhoneActions:
                 pass
             lab = self._first(words(*labels), timeout=4)
         if lab is None:
-            raise PhoneError(f"Profil düzenlemede {what} alanı bulunamadı")
+            raise PhoneError(f"Profil düzenlemede {what} alanı bulunamadı. Ekranda: {self._screen_hint()}")
+        label_top = (lab.info.get("bounds") or {}).get("top", 0)
         lab.click()
         self._pause(1.5, 3)
-        field = self._first(EDIT_FIELD, timeout=10)
+        field = self._edit_box_near(label_top)
         if field is None:
-            raise PhoneError(f"{what} kutusu açılmadı")
-        field.set_text(value)
-        self._pause(1, 2)
+            raise PhoneError(f"{what} kutusu açılmadı. Ekranda: {self._screen_hint()}")
+        if norm(field.get_text()) == norm(value):     # zaten öyle
+            self.hide_keyboard()
+            if not self._on_edit_profile():
+                self._back()
+            return
+        got = self._replace_text(field, value)
+        if norm(got) != norm(value):
+            raise PhoneError(f"{what} kutusuna yazılamadı (kutuda: {got[:40]})")
         self.hide_keyboard()
         if not self._tap(DONE_SELS, timeout=8):
-            raise PhoneError(f"{what}: Kaydet/Bitti butonu bulunamadı")
+            raise PhoneError(f"{what}: Kaydet/Bitti butonu bulunamadı. Ekranda: {self._screen_hint()}")
         time.sleep(random.uniform(2.5, 4))
         # "Kullanıcı adını değiştir?" gibi onaylar
         self._tap(words("Change username", "Kullanıcı adını değiştir", "Change", "Değiştir", "Confirm", "Onayla"),
@@ -181,12 +249,16 @@ class PhoneActions:
         self._check_blocks(page)
         # Hâlâ aynı düzenleme ekranındaysa kaydedilmedi (ör. ad 14 günde 2 kez değişir, kullanıcı adı alınmış)
         still = self._first(EDIT_FIELD, timeout=1.5)
-        if still is not None and self._first(DONE_SELS, timeout=1) is not None:
+        if still is not None and self._first(DONE_SELS, timeout=1) is not None and not self._on_edit_profile():
             msg = self._dialog_text() or page[:150]
             self._tap(words("OK", "Tamam"), timeout=1)
             self._back(2)
             raise PhoneError(f"{what} kaydedilmedi: {msg}")
-        self._back(2)
+        if not self._on_edit_profile():
+            self._back()
+        # Gerçekten kaydedildi mi: profil düzenleme ekranında yeni değer görünmeli
+        if self._on_edit_profile() and norm(value)[:20] not in norm(self.page_text()):
+            raise PhoneError(f"{what} kaydedilmedi (Instagram eski değeri gösteriyor)")
 
     def set_full_name(self, name: str):
         self._edit_text_field(("Name", "Ad", "İsim", "Ad soyad"), name, "ad soyad")
@@ -219,14 +291,15 @@ class PhoneActions:
         back_home = words("Edit profile", "Edit Profile", "Profili düzenle", "Profili Düzenle")
         for _ in range(5):
             if self._first(words("Name", "Ad", "İsim", "Bio", "Biyografi"), timeout=1.5) and \
-                    self._first(back_home, timeout=0.5):
+                    self._first(back_home, timeout=1.5):
                 break
             if not self._tap(NEXT_SELS + DONE_SELS, timeout=6):
                 break
             time.sleep(random.uniform(2.5, 4))
         time.sleep(random.uniform(3, 6))   # fotoğraf yükleniyor
         self._check_blocks(self.page_text())
-        self._back(2)
+        if not self._on_edit_profile():     # sıradaki düzenleme için profil düzenlemede kal
+            self._back()
 
     def _pick_newest_photo(self):
         """Instagram'ın galerisinde en yeni fotoğrafa (az önce gönderdiğimiz) dokun."""
@@ -243,9 +316,10 @@ class PhoneActions:
         self._begin()
         self._open_own_profile()
         d = self.ui()
-        if not self._tap([{"descriptionMatches": "(?i)^(options|seçenekler|menu|menü)$"},
-                          {"resourceId": RID + "action_bar_overflow_icon"}], timeout=8):
-            raise PhoneError("Profildeki menü (≡) bulunamadı")
+        if not self._tap([{"descriptionMatches": "(?i)^(options|seçenekler|menu|menü|settings|ayarlar)$"},
+                          {"resourceId": RID + "action_bar_overflow_icon"},
+                          {"descriptionMatches": "(?i).*(options|seçenekler|menu|menü).*"}], timeout=8):
+            raise PhoneError("Profildeki menü (≡) bulunamadı. Ekranda: " + self._screen_hint())
         self._pause(1.5, 3)
         self._tap(words("Settings and activity", "Settings and privacy", "Ayarlar ve hareketler",
                         "Ayarlar ve gizlilik", "Settings", "Ayarlar"), timeout=6)
@@ -257,7 +331,7 @@ class PhoneActions:
             except Exception:  # noqa: BLE001
                 pass
         if not self._tap([{"textMatches": rx}], timeout=5):
-            raise PhoneError("Ayarlarda “Hesap gizliliği” bulunamadı")
+            raise PhoneError("Ayarlarda “Hesap gizliliği” bulunamadı. Ekranda: " + self._screen_hint())
         self._pause(2, 3)
         sw = self._first([{"className": "android.widget.Switch"}, {"className": "android.widget.CompoundButton"},
                           {"checkable": True}], timeout=8)
@@ -380,7 +454,7 @@ class PhoneActions:
 
     def _tray_open(self) -> bool:
         return self._first(words("Location", "Konum"), timeout=1) is not None and \
-            self._first(words("Poll", "Anket", "Questions", "Sorular", "Countdown", "Geri sayım"), timeout=0.5) is not None
+            self._first(words("Poll", "Anket", "Questions", "Sorular", "Countdown", "Geri sayım"), timeout=1.5) is not None
 
     def _close_tray(self):
         """Çıkartma listesi açık kaldıysa kapat (Hikayen butonunu örtüyor)."""

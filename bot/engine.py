@@ -398,7 +398,10 @@ class Engine:
 
         new = (s["new_username"] or "").strip().lower()
         renamed = False
-        if new and new != u:
+        if new and new == u and w.phone:
+            # telefonda ad panelde değişmiş ama Instagram'da değişmemiş olabilir: aynıysa telefon dokunmadan geçer
+            await step("kullanıcı adı", w.insta.edit_profile, username=new)
+        elif new and new != u:
             if self.db.ig_get(new):
                 errs.append(f"kullanıcı adı: @{new} zaten panelde kayıtlı")
             else:
