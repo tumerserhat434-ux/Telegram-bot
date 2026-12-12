@@ -416,10 +416,21 @@ class Phone:
         return out
 
     def crash_log(self) -> str:
-        """Son çökmenin sebebi: önce "FATAL EXCEPTION" bloğu (asıl çökme), yoksa son hata satırları."""
-        fatal = self.shell("logcat -d -b all | grep -A14 'FATAL EXCEPTION' | tail -15", timeout=30, check=False)
-        lines = [l.split(": ", 1)[-1].strip() for l in fatal.splitlines()
-                 if any(k in l for k in ("FATAL", "Exception", "Error", "Caused by", "Process:"))]
+        """Son çökmenin sebebi: son "FATAL EXCEPTION" bloğu (süreç, hata, Caused by ve ilk satırlar)."""
+        raw = self.shell("logcat -d -b all | grep -A40 'FATAL EXCEPTION' | tail -42", timeout=30, check=False)
+        block = raw.split("FATAL EXCEPTION")[-1] if "FATAL EXCEPTION" in raw else ""
+        lines, frames = [], 0
+        for l in block.splitlines()[1:]:
+            t = l.split(": ", 1)[-1].strip() if ": " in l else l.strip()
+            if not t:
+                continue
+            if t.startswith("at "):
+                if frames < 3:
+                    lines.append(t)
+                    frames += 1
+            elif "Exception" in t or "Error" in t or t.startswith("Process:") or "Caused by" in t:
+                lines.append(t)
+                frames = 0
         if not lines:
             raw = self.shell("logcat -d -b main -t 4000 *:E | grep -E 'AndroidRuntime|Caused by|Exception' | tail -40",
                              timeout=30, check=False)
@@ -428,7 +439,17 @@ class Phone:
         for t in lines:
             if t and t not in keep and "MISSING_INSTANCEID_SERVICE" not in t:
                 keep.append(t)
-        return " | ".join(keep[:6])[:600]
+        return " | ".join(keep[:12])[:900]
+
+    def wipe(self):
+        """Telefonu sıfırdan kurmak için: konteyneri ve telefonun tüm verisini siler (Instagram girişi de gider)."""
+        run(["docker", "rm", "-f", self.name], check=False, timeout=60)
+        if self.data_dir.exists():
+            import shutil
+            shutil.rmtree(self.data_dir, ignore_errors=True)
+        marker = self.data_dir.parent / f".{self.username}.setup"
+        marker.unlink(missing_ok=True)
+        self._size = None
 
     def repair_app(self, apk: Optional[Path]):
         """Instagram'ı onar, giriş kalır: kapat, önbellek ve derlenmiş kodu sil, aynı APK'yı üstüne yeniden kur."""

@@ -630,6 +630,7 @@
   <div class="phrow"><button class="btn phoneon" data-phapp="1">📸 Instagram'ı aç</button></div>
   <div class="phrow"><button class="btn" id="phDone">✅ Girdim / Bitti</button><button class="btn ghost" id="phInfo">🌐 Bilgi / IP</button><button class="btn ghost" id="phRestart">🔄 Yeniden başlat</button></div>
   <div class="phrow"><button class="btn ghost" id="phRepair">🧹 Instagram'ı onar</button><button class="btn ghost" id="phReset">♻️ Sıfırla</button></div>
+  <div class="phrow"><button class="btn ghost" id="phWipe">🗑 Telefonu sıfırdan kur</button></div>
   <div class="phrow"><label class="btn ghost" style="flex:1">📦 Instagram APK yükle<input type="file" id="phApk" hidden></label></div>
   <div class="phinfo" id="phInfoBox"></div>
 </div>
@@ -1134,6 +1135,11 @@ $("#phRepair").onclick = async () => {
   toast("Onarılıyor… 1-3 dk");
   try { await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: "repair" }); toast("✅ Onarıldı, Instagram açılıyor"); }
   catch (e) { toast(e.message || "Onarılamadı"); }
+};
+$("#phWipe").onclick = async () => {
+  if (!(await confirmBox("Telefon SIFIRDAN kurulsun mu?\nBu hesabın sanal telefonu tamamen silinip yenisi kurulur (aynı model, aynı proxy). Instagram otomatik yüklenir ama tekrar giriş yapman gerekir. 3-5 dakika sürer."))) return;
+  try { await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: "wipe" }); toast("Telefon sıfırdan kuruluyor… 3-5 dk sonra ekranı açıp Instagram'a gir"); }
+  catch (e) { toast(e.message || "Kurulamadı"); }
 };
 $("#phReset").onclick = async () => {
   if (!(await confirmBox("Instagram SIFIRLANSIN mı?\nUygulamanın tüm verisi silinir, Instagram'a tekrar giriş yapman gerekir. Önce “Onar”ı dene."))) return;

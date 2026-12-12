@@ -151,6 +151,15 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             await asyncio.to_thread(w.insta.phone.stop)
             engine.force_login(w.username)
             return ok()
+        if action == "wipe":
+            w.insta.logged_in = False
+            w.insta._d = None
+            try:
+                await asyncio.to_thread(w.insta.phone.wipe)
+            except Exception as e:  # noqa: BLE001
+                return bad(str(e))
+            engine.force_login(w.username)     # telefon baştan kurulur, Instagram otomatik yüklenir
+            return ok()
         if action in ("repair", "reset"):
             from .phone import apk_path
             w.insta.touch_manual(120)          # bot bu sırada telefona dokunmasın
