@@ -551,6 +551,11 @@ class PhoneInsta:
                 out["android"] = p.shell("getprop ro.build.version.release", timeout=10, check=False).strip()
                 out["reported_model"] = p.shell("getprop ro.product.model", timeout=10, check=False).strip()
                 out["instagram"] = p.installed()
+                focus = p.shell("dumpsys window | grep -m1 mCurrentFocus", timeout=15, check=False).strip()
+                out["focus"] = focus.split()[-1].rstrip("}") if focus else ""
+                crash = p.shell("logcat -d -b crash -t 40", timeout=15, check=False)
+                out["crash"] = " | ".join(l.split(": ", 1)[-1] for l in crash.splitlines()
+                                          if "Exception" in l or "FATAL" in l)[-300:]
                 out["ip"] = p.public_ip()
         except PhoneError as e:
             out["error"] = str(e)
