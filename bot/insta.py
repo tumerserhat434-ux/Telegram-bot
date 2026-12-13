@@ -222,6 +222,25 @@ def is_reel(m: dict) -> bool:
 REQ_TIMEOUT = (15, 40)   # (bağlanma, okuma) sn: takılan proxy bağlantısı hesabı sonsuza kadar kilitlemesin
 
 
+_FLAKY = ("bad_record_mac", "bad record mac", "decryption failed", "unexpected_eof", "eof occurred",
+          "connection reset", "connection aborted", "remotedisconnected")
+
+
+def _flaky(e: Exception) -> bool:
+    t = (str(e) + " " + repr(getattr(e, "__cause__", ""))).lower()
+    return any(k in t for k in _FLAKY) and "private transport" not in t
+
+
+def _reset_pools(sess):
+    from requests.adapters import HTTPAdapter
+    for ad in list(sess.adapters.values()):
+        if isinstance(ad, HTTPAdapter) and type(ad) is HTTPAdapter:
+            try:
+                ad.close()          # bağlantı havuzunu boşaltır, adaptör kullanılmaya devam eder
+            except Exception:  # noqa: BLE001
+                pass
+
+
 def _plain_transport(cl):
     try:
         cl._configure_private_session_retry("requests")
@@ -247,6 +266,13 @@ def _add_timeouts(cl):
             try:
                 return _orig(method, url, *a, **kw)
             except Exception as e:  # noqa: BLE001
+                if str(method).upper() == "GET" and _flaky(e):
+                    # mobil proxy IP değiştirirken açık bağlantı bozuluyor (bad record mac / EOF):
+                    # eski bağlantıları kapatıp okuma isteğini bir kez daha dene (POST tekrarlanmaz)
+                    log.info("bağlantı bozuldu (%s), yeni bağlantıyla tekrar deneniyor", str(e)[:80])
+                    _reset_pools(sess)
+                    time.sleep(2)
+                    return _orig(method, url, *a, **kw)
                 # instagrapi'nin yeni HTTP/2 (curl) bağlantısı bazı proxy'lerde kopuyor:
                 # bu hesap için klasik bağlantıya geçip isteği bir kez daha dene
                 if "private transport" not in str(e) or getattr(cl, "_pb_plain", False):
