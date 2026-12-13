@@ -1005,7 +1005,7 @@ function renderQueue() {
   $("#qList").innerHTML = S.queue.length ? S.queue.map(q => `<div class="qitem">
       <div class="avatar"><span>${esc(q.target[0])}</span></div>
       <div class="meta"><div class="name">@${esc(q.target)}</div>
-        <div class="desc">${q.kind === "reel" ? `<span class="tag blue">🎬 Reels</span>` : ""}${q.working ? `<span class="tag ok">Yorum atılıyor</span>` : `<span class="tag wait">Sırada</span>`}${ago(q.age)} bulundu · ${mins(q.left)} kaldı</div></div>
+        <div class="desc">${q.kind === "reel" ? `<span class="tag blue">🎬 Reels</span>` : ""}${q.working ? `<span class="tag ok">Yorum atılıyor</span>` : `<span class="tag wait">Sırada</span>`}${ago(q.age)} bulundu · ${mins(q.left)} kaldı</div>${q.why ? `<div class="desc" style="font-size:12px;margin-top:3px;opacity:.85">⏳ ${esc(q.why)}</div>` : ""}</div>
       <button class="open" data-post="${esc(q.code)}" style="margin:0">${icon("ext")}Aç</button></div>`).join("")
     : `<div class="empty"><div class="eic">${icon("inbox")}</div><b>Kuyruk boş</b>Takip edilenler yeni post atınca burada görünür.</div>`;
 }

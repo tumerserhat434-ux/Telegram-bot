@@ -1381,6 +1381,57 @@ class Engine:
                     self._spawn(self.comment_post(w, dict(p)))
                     break
 
+    def wait_reason(self, p) -> str:
+        """Paneldeki kuyruk için: bu post neden henüz yorum almadı (dispatch kurallarının özeti)."""
+        kind = p["kind"] or "post"
+        if p["media_pk"] in self.processing:
+            return ""
+        if not self.setting("running"):
+            return "Bot durdurulmuş"
+        if not self.db.comments(kind):
+            return "Yorum havuzu boş" if kind == "post" else "Reels yorum havuzu boş"
+        mx = self.kset(kind, "target_hourly_max")
+        done = self.db.target_count_since(p["target_pk"], 3600)
+        if done >= mx:
+            return (f"Bu kişiye son 1 saatte {done} yorum atıldı (ayar: kişi başı saatte en fazla {mx}), "
+                    f"süre dolunca sıradaki hesap alır")
+        target = self.db.target(p["target_pk"])
+        if kind == "reel":
+            cands = self._reel_commenters(p["target_pk"])
+        elif target and target["is_private"] == 0:
+            cands = [u for u in self.workers if self._post_commenter(u)]
+        else:
+            cands = [u for u in self.db.followers_of(p["target_pk"]) if self._post_commenter(u)]
+        tried = self.post_tried.get(p["media_pk"], set())
+        if not cands:
+            return "Bu kişiyi takip eden yorum hesabı yok"
+        why: dict[str, int] = {}
+        now = time.time()
+        for u in cands:
+            w = self.workers.get(u)
+            if w is None:
+                continue
+            if u in tried:
+                r = "denedi, hata aldı"
+            elif not w.ready:
+                r = "bağlı değil/dinleniyor"
+            elif w.commenting:
+                r = "başka yoruma yazıyor"
+            elif now < getattr(w.insta, "manual_until", 0):
+                r = "ekranı panelden kullanılıyor"
+            elif not self.working(w):
+                r = "molada"
+            elif not self.comment_ready(w):
+                r = "hazırlıkta"
+            elif now < w.next_comment_at:
+                r = "iki yorum arası bekliyor"
+            elif self.db.count_since(3600, u) >= self.wset(w, "hourly_limit"):
+                r = "saatlik limiti dolu"
+            else:
+                return "Hesap seçiliyor…"
+            why[r] = why.get(r, 0) + 1
+        return "Uygun hesap yok: " + ", ".join(f"{n} hesap {r}" for r, n in why.items())
+
     @staticmethod
     def pick_comment(pool: list[str], avoid: set[str]) -> str:
         cands = [c for c in pool if c not in avoid] or pool

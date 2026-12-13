@@ -287,11 +287,18 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             })
 
         max_ages = {k: engine.kset(k, "queue_max_min") * 60 for k in ("post", "reel")}
+
+        def _why(p):
+            try:
+                return engine.wait_reason(p)
+            except Exception:  # noqa: BLE001
+                return ""
         queue = [{
             "target": p["target"], "code": p["code"], "found_by": p["found_by"], "kind": p["kind"] or "post",
             "age": int(now - p["found_at"]),
             "left": max(0, int(p["found_at"] + max_ages[p["kind"] or "post"] - now)),
             "working": p["media_pk"] in engine.processing,
+            "why": _why(p),
         } for p in db.pending_posts()]
 
         counts = db.post_counts(86400)
