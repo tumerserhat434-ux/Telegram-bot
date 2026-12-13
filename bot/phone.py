@@ -731,13 +731,31 @@ class PhoneInsta(PhoneActions):
     def _comment_post(self, code: str, kind: str, text: str):
         d = self.ui()
         url = f"https://www.instagram.com/{'reel' if kind == 'reel' else 'p'}/{code}/"
+        # önceki denemeden açık kalmış yorum penceresi varsa kapat (yeni post onun arkasında açılıyordu)
+        for _ in range(2):
+            if self._first(self.COMPOSER_SELS + [{"text": "Comments"}, {"text": "Yorumlar"}], timeout=1) is None:
+                break
+            self.hide_keyboard()
+            d.press("back")
+            self._pause(0.6, 1.2)
         self.phone.shell(f"am start -a android.intent.action.VIEW -d '{url}' {PKG}", timeout=20)
         self._pause(3, 6)
-        btn = self._first([{"resourceId": RID + "row_feed_button_comment"},
-                           {"resourceId": RID + "comment_button"},
-                           {"descriptionMatches": "(?i)^(comment|yorum yap|yorum)$"}], timeout=15)
+        btn_sels = [{"resourceId": RID + "row_feed_button_comment"},
+                    {"resourceId": RID + "comment_button"},
+                    {"resourceIdMatches": ".*(button_comment|comment_button).*"},
+                    {"descriptionMatches": "(?i)^(comment|comments|yorum yap|yorum|yorumlar)$"}]
+        btn = self._first(btn_sels, timeout=15)
         if btn is None:
-            self._raise_from_page("Yorum butonu bulunamadı")
+            # uzun görselde butonlar ekranın altında kalabiliyor: biraz kaydırıp tekrar bak
+            try:
+                w, h = d.window_size()
+                d.swipe(w // 2, int(h * 0.7), w // 2, int(h * 0.4), duration=0.3)
+            except Exception:  # noqa: BLE001
+                pass
+            self._pause(1, 2)
+            btn = self._first(btn_sels, timeout=6)
+        if btn is None:
+            self._raise_from_page("Yorum butonu bulunamadı [ekranda: " + self._screen_hint(10) + "]")
         self._pause()
         btn.click()
         self._pause(1.5, 3)

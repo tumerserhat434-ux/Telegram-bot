@@ -222,6 +222,13 @@ def is_reel(m: dict) -> bool:
 REQ_TIMEOUT = (15, 40)   # (bağlanma, okuma) sn: takılan proxy bağlantısı hesabı sonsuza kadar kilitlemesin
 
 
+def _plain_transport(cl):
+    try:
+        cl._configure_private_session_retry("requests")
+    except Exception as e:  # noqa: BLE001
+        log.warning("klasik bağlantıya geçilemedi: %s", e)
+
+
 def _add_timeouts(cl):
     """instagrapi bazı isteklerde zaman aşımı vermiyor: cevap gelmeyen bağlantı sonsuza kadar bekliyordu."""
     for name in ("private", "public", "graphql"):
@@ -230,10 +237,24 @@ def _add_timeouts(cl):
             continue
         orig = sess.request
 
-        def request(method, url, *a, _orig=orig, **kw):
+        def request(method, url, *a, _orig=orig, _name=name, **kw):
             if kw.get("timeout") is None:
                 kw["timeout"] = REQ_TIMEOUT
-            return _orig(method, url, *a, **kw)
+            if _name != "private":
+                return _orig(method, url, *a, **kw)
+            if getattr(cl, "_pb_plain", False) and getattr(cl, "private_transport", "") != "requests":
+                _plain_transport(cl)          # kayıtlı ayar yüklenince curl'e dönmüş olabilir
+            try:
+                return _orig(method, url, *a, **kw)
+            except Exception as e:  # noqa: BLE001
+                # instagrapi'nin yeni HTTP/2 (curl) bağlantısı bazı proxy'lerde kopuyor:
+                # bu hesap için klasik bağlantıya geçip isteği bir kez daha dene
+                if "private transport" not in str(e) or getattr(cl, "_pb_plain", False):
+                    raise
+                log.warning("HTTP/2 bağlantısı proxy'de koptu (%s), klasik bağlantıya geçiliyor", e)
+                cl._pb_plain = True
+                _plain_transport(cl)
+                return _orig(method, url, *a, **kw)
 
         sess.request = request
         sess._pb_timeout = True
