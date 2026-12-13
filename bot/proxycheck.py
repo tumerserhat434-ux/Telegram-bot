@@ -59,15 +59,32 @@ def test_proxy(proxy: str) -> dict:
         org=info.get("org", ""),
     )
 
-    try:
-        r = s.get("https://www.instagram.com/", timeout=TIMEOUT, allow_redirects=True)
-        if r.status_code == 429:
-            result["instagram"] = "limited"
-        elif r.status_code < 500:
-            result["instagram"] = "ok"
-        else:
-            result["instagram"] = f"HTTP {r.status_code}"
-    except Exception as e:  # noqa: BLE001
-        result["instagram"] = "fail"
-        result["instagram_error"] = _explain(e)
+    # Bot asıl i.instagram.com'a bağlanıyor; ikisini de dene, biri geçerse yeter
+    errs = []
+    for url in ("https://www.instagram.com/", "https://i.instagram.com/api/v1/si/fetch_headers/"):
+        for _ in range(2):              # mobil proxy ilk denemede kopabiliyor
+            try:
+                r = s.get(url, timeout=TIMEOUT, allow_redirects=True)
+                if r.status_code == 429:
+                    result["instagram"] = "limited"
+                elif r.status_code < 500:
+                    result["instagram"] = "ok"
+                else:
+                    result["instagram"] = f"HTTP {r.status_code}"
+                result.pop("instagram_error", None)
+                return result
+            except Exception as e:  # noqa: BLE001
+                errs.append(e)
+                time.sleep(1)
+    e = errs[-1]
+    result["instagram"] = "fail"
+    detail = str(e)
+    for key in ("UNEXPECTED_EOF", "EOF occurred", "Connection reset", "WRONG_VERSION", "CERTIFICATE_VERIFY", "handshake"):
+        if key.lower() in detail.lower():
+            detail = key
+            break
+    else:
+        detail = type(e).__name__
+    result["instagram_error"] = f"{_explain(e)} [{detail}] — ipinfo açılıyor ama Instagram açılmıyor: " \
+                                "proxy firması ya da hat Instagram'ı engelliyor olabilir"
     return result
