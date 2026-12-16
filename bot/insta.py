@@ -327,7 +327,17 @@ class Insta:
         _add_timeouts(self.cl)
         if proxy:
             self.cl.set_proxy(proxy)
-        if not session_file.exists():
+        phone_dev = session_file.with_suffix(".phonedev")
+        if not session_file.exists() and phone_dev.exists():
+            # Oturum telefon modundan aktarıldı: API aynı telefon ve aynı Instagram sürümü gibi görünsün
+            try:
+                import json
+                self.cl.set_device(json.loads(phone_dev.read_text()))
+                self.cl.set_user_agent()
+            except (OSError, ValueError) as e:
+                log.warning("@%s telefon cihaz bilgisi okunamadı: %s", username, e)
+                self.cl.set_device(pick_device(username, used_models(session_file.parent, username)))
+        elif not session_file.exists():
             # Yeni giriş: her hesaba farklı telefon. Kayıtlı oturumu olan hesabın cihazı
             # değiştirilmez (Instagram'a "yeni cihazdan giriş" gibi görünmesin).
             self.cl.set_device(pick_device(username, used_models(session_file.parent, username)))

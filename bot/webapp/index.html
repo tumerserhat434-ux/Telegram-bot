@@ -629,6 +629,7 @@
   <div class="phrow"><input id="phText" placeholder="Yazılacak metin (kullanıcı adı, şifre, kod…)" autocomplete="off"><button class="btn" id="phSend" style="flex:0 0 70px">Yaz</button></div>
   <div class="phrow"><button class="btn phoneon" data-phapp="1">📸 Instagram'ı aç</button></div>
   <div class="phrow"><button class="btn" id="phDone">✅ Girdim / Bitti</button><button class="btn ghost" id="phInfo">🌐 Bilgi / IP</button><button class="btn ghost" id="phRestart">🔄 Yeniden başlat</button></div>
+  <div class="phrow"><button class="btn" id="phTake">🔑 Oturumu al → normal moda geç</button></div>
   <div class="phrow"><button class="btn ghost" id="phRepair">🧹 Instagram'ı onar</button><button class="btn ghost" id="phReset">♻️ Sıfırla</button></div>
   <div class="phrow"><button class="btn ghost" id="phWipe">🗑 Telefonu sıfırdan kur</button></div>
   <div class="phrow"><label class="btn ghost" style="flex:1">📦 Instagram APK yükle<input type="file" id="phApk" hidden></label></div>
@@ -1139,6 +1140,14 @@ $("#phRepair").onclick = async () => {
   toast("Onarılıyor… 1-3 dk");
   try { await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: "repair" }); toast("✅ Onarıldı, Instagram açılıyor"); }
   catch (e) { toast(e.message || "Onarılamadı"); }
+};
+$("#phTake").onclick = async () => {
+  if (!(await confirmBox("Telefondaki Instagram oturumu alınsın mı?\nÖnce bu ekranda Instagram'a girmiş olman lazım (ana sayfa görünmeli). Bot oturum anahtarını telefondan alır, hesabı normal moda geçirir ve telefonu kapatır (telefonun verisi silinmez). Şifreyle giriş yapılmaz."))) return;
+  toast("Oturum alınıyor…");
+  try {
+    await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: "takesession" });
+    closePhone(); toast("✅ Oturum alındı, hesap normal modda bağlanıyor"); load();
+  } catch (e) { toast(e.message || "Oturum alınamadı", "err"); }
 };
 $("#phWipe").onclick = async () => {
   if (!(await confirmBox("Telefon SIFIRDAN kurulsun mu?\nBu hesabın sanal telefonu tamamen silinip yenisi kurulur (aynı model, aynı proxy). Instagram otomatik yüklenir ama tekrar giriş yapman gerekir. 3-5 dakika sürer."))) return;

@@ -160,6 +160,23 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 return bad(str(e))
             engine.force_login(w.username)     # telefon baştan kurulur, Instagram otomatik yüklenir
             return ok()
+        if action == "takesession":
+            # telefonda gerçek uygulamayla açılmış oturumu al, hesabı normal (API) moda geçir
+            try:
+                res = await w.call(w.insta.export_session)
+            except Exception as e:  # noqa: BLE001
+                return bad(str(e))
+            sess_dir = data_dir / "sessions"
+            sess_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                (sess_dir / f"{w.username}.json").unlink(missing_ok=True)   # eski (şifreli giriş) oturumu
+                (sess_dir / f"{w.username}.phonedev").write_text(json.dumps(res["device"]))
+            except OSError as e:
+                return bad(f"Oturum kaydedilemedi: {e}")
+            db.ig_update(w.username, sessionid=res["sessionid"], phone=0)
+            engine.sync()
+            engine.force_login(w.username)
+            return ok(user_id=res["ds_user_id"])
         if action in ("repair", "reset"):
             from .phone import apk_path
             w.insta.touch_manual(120)          # bot bu sırada telefona dokunmasın

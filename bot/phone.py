@@ -151,6 +151,7 @@ class Phone:
         self.slot, self.username, self.proxy = slot, username, proxy
         self.base_dir = base_dir
         self.data_dir = base_dir / "data" / (key or username)
+        self.device = dict(device)
         self.props = phone_props(device)
         self.net = f"pb-ph{slot}"
         self.gost = f"pb-gost{slot}"
@@ -617,6 +618,66 @@ class PhoneInsta(PhoneActions):
         from .insta import DEVICE_NAMES
         m = self.phone.props["model"] if self.phone else "?"
         return "📱 " + DEVICE_NAMES.get(m, m)
+
+    # --- oturumu normal moda aktarma ---
+    def export_session(self) -> dict:
+        """Telefondaki Instagram uygulamasının oturum anahtarını (IGT:2 / sessionid) okur.
+        Dönüş: sessionid, ds_user_id ve API'nin aynı cihaz/uygulama gibi görünmesi için cihaz bilgisi."""
+        import base64
+        import json as _json
+        from urllib.parse import unquote
+        from .utils import clean_sessionid
+        if self.phone is None or not self.phone.running():
+            raise PhoneError("Telefon kapalı: önce telefonu aç ve Instagram'a gir")
+        app = f"/data/data/{PKG}"
+        found: list[str] = []
+        for where in (f"{app}/shared_prefs", f"{app}/files", f"{app}/databases", app):
+            for flags in ("-rhoaE", "-rhoE"):
+                out = self.phone.shell(f"grep {flags} 'IGT:2:[A-Za-z0-9+/=_-]{{20,}}' {where} 2>/dev/null | head -50",
+                                       timeout=90, check=False)
+                found += re.findall(r"IGT:2:([A-Za-z0-9+/=_-]{20,})", out or "")
+                if found:
+                    break
+            if found:
+                break
+        cands: dict[str, tuple[str, str]] = {}
+        for tok in found:
+            raw = None
+            for dec in (base64.b64decode, base64.urlsafe_b64decode):
+                try:
+                    raw = _json.loads(dec(tok + "=" * (-len(tok) % 4)).decode("utf-8", "ignore"))
+                    break
+                except Exception:  # noqa: BLE001
+                    continue
+            if isinstance(raw, dict) and raw.get("sessionid"):
+                sid = str(raw["sessionid"])
+                cands[sid] = (str(raw.get("ds_user_id") or ""), sid)
+        if not cands:
+            # yedek yol: sessionid değeri düz yazıyla bir yerde duruyor olabilir (çerez dosyaları)
+            out = self.phone.shell(f"grep -rhoaE '[0-9]{{6,}}(%3A|:)[A-Za-z0-9]{{8,}}(%3A|:)[0-9]{{1,3}}(%3A|:)[A-Za-z0-9_-]{{10,}}' "
+                                   f"{app} 2>/dev/null | head -20", timeout=90, check=False)
+            for sid in re.findall(r"[0-9]{6,}(?:%3A|:)[A-Za-z0-9]{8,}(?:%3A|:)[0-9]{1,3}(?:%3A|:)[A-Za-z0-9_-]{10,}", out or ""):
+                cands[sid] = (sid.split("%3A")[0].split(":")[0], sid)
+        if not cands:
+            raise PhoneError("Telefonda oturum bulunamadı. Instagram'a telefonda giriş yaptığından emin ol "
+                             "(📱 Ekran'da ana sayfa görünmeli), sonra tekrar dene.")
+        # birden fazla hesap/oturum varsa en çok geçeni al
+        best = max(cands.values(), key=lambda v: found.count(v[1]))
+        uid, sid = best
+        try:
+            sid = clean_sessionid(unquote(sid) if "%" not in sid else sid)
+        except ValueError as e:
+            raise PhoneError(f"Telefondaki oturum okunamadı: {e}") from e
+        uid = uid or sid.split("%3A")[0]
+        # API tarafı aynı telefon ve aynı Instagram sürümü gibi görünsün
+        dev = {**self.phone.device, "android_version": 31, "android_release": "12"}
+        info = self.phone.shell(f"dumpsys package {PKG} | grep -m2 -E 'versionName|versionCode'", timeout=30, check=False)
+        m = re.search(r"versionName=([0-9.]+)", info or "")
+        c = re.search(r"versionCode=(\d+)", info or "")
+        if m and c:
+            dev["app_version"], dev["version_code"] = m.group(1), c.group(1)
+        log.info("@%s telefondan oturum alındı (kullanıcı %s, %d aday)", self.username, uid, len(cands))
+        return {"sessionid": sid, "ds_user_id": uid, "device": dev}
 
     def touch_manual(self, seconds: float = 90):
         self.manual_until = time.time() + seconds
