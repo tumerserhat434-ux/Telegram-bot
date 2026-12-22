@@ -31,13 +31,14 @@ log = logging.getLogger(__name__)
 
 IMAGE = os.getenv("PHONE_IMAGE", "redroid/redroid:12.0.0_64only-latest")
 GOST_IMAGE = os.getenv("PHONE_GOST_IMAGE", "gogost/gost:3")
-PHONE_MEM = os.getenv("PHONE_MEM", "3g")
+PHONE_MEM = os.getenv("PHONE_MEM", "4g")
+PHONE_FPS = os.getenv("PHONE_FPS", "30")
 PKG = "com.instagram.android"
 RID = PKG + ":id/"
 MAX_SLOTS = 200
 GOST_REV = "sni2"
 DOH_HOSTS = ("cloudflare-dns.com", "dns.google", "dns.quad9.net")       # köprü ayarlarının sürümü
-SCREEN_W = 720          # telefon ekran genişliği (CPU'yu yormamak için)
+SCREEN_W = int(os.getenv("PHONE_WIDTH", "540"))   # redroid ekran genişliği (küçük = daha az çizim, daha akıcı)
 
 # Instagram'ın "işlem engellendi" türü cevapları: hesap dinlendirilir
 BLOCK_KEYS = ("try again later", "daha sonra tekrar dene", "we restrict certain activity",
@@ -87,18 +88,19 @@ def run_bytes(cmd: list[str], timeout: float = 30) -> bytes:
     return r.stdout
 
 
-_ready_cache: tuple[float, str] = (0.0, "")
+_ready_cache: dict = {}
 
 
-def host_problem() -> str:
+def host_problem(backend: str = "") -> str:
     """Sunucu telefon moduna hazır mı? Boş metin = hazır, değilse sebebi (60 sn önbellek)."""
-    global _ready_cache
-    if time.time() - _ready_cache[0] < 60:
-        return _ready_cache[1]
     from . import emulator
-    if emulator.backend() == "emu":
+    b = backend if backend in ("emu", "redroid") else emulator.backend()
+    cached = _ready_cache.get(b)
+    if cached and time.time() - cached[0] < 60:
+        return cached[1]
+    if b == "emu":
         msg = emulator.host_problem()
-        _ready_cache = (time.time(), msg)
+        _ready_cache[b] = (time.time(), msg)
         return msg
     msg = ""
     if not shutil.which("docker"):
@@ -114,7 +116,7 @@ def host_problem() -> str:
             msg = "uiautomator2 kurulu değil"
     if msg:
         msg += ". Sunucuda çalıştır: bash deploy/setup_phones.sh"
-    _ready_cache = (time.time(), msg)
+    _ready_cache[b] = (time.time(), msg)
     return msg
 
 
@@ -261,7 +263,7 @@ class Phone:
                     break
 
     def start(self, wait_boot: bool = True):
-        problem = host_problem()
+        problem = host_problem("redroid")
         if problem:
             raise PhoneError(problem)
         self._ensure_network()
@@ -282,7 +284,7 @@ class Phone:
                  "--memory", PHONE_MEM, "--restart", "no", "--label", "postbot=1",
                  "-v", f"{self.data_dir.resolve()}:/data", IMAGE,
                  f"androidboot.redroid_width={p['width']}", f"androidboot.redroid_height={p['height']}",
-                 f"androidboot.redroid_dpi={p['dpi']}", "androidboot.redroid_fps=15",
+                 f"androidboot.redroid_dpi={p['dpi']}", f"androidboot.redroid_fps={PHONE_FPS}",
                  "androidboot.redroid_gpu_mode=guest", "androidboot.use_memfd=1",
                  "androidboot.redroid_net_ndns=1", f"androidboot.redroid_net_dns1={self.gw}",
                  f"ro.product.model={p['model']}", f"ro.product.brand={p['brand']}",
@@ -627,10 +629,12 @@ def phone_key(row) -> str:
     return (row["phone_key"] if "phone_key" in keys else "") or row["username"]
 
 
-def make_phone(slot: int, username: str, proxy: str, base_dir: Path, device: dict, key: str = "") -> Phone:
-    """Sunucuda Android emülatörü kuruluysa emülatör, değilse redroid (Docker) telefonu."""
+def make_phone(slot: int, username: str, proxy: str, base_dir: Path, device: dict, key: str = "",
+               backend: str = "") -> Phone:
+    """Hesapta seçilen telefon türü ("emu"/"redroid"); seçilmemişse sunucuda emülatör kuruluysa emülatör."""
     from . import emulator
-    if emulator.backend() == "emu":
+    b = backend if backend in ("emu", "redroid") else emulator.backend()
+    if b == "emu":
         return emulator.EmuPhone(slot, username, proxy, base_dir, device, key)
     return Phone(slot, username, proxy, base_dir, device, key)
 
@@ -656,7 +660,8 @@ class PhoneInsta(PhoneActions):
         self._init_error = ""
         try:
             self.phone = make_phone(int(row["phone_slot"] or 0), self.username, row["proxy"] or "", base_dir,
-                                    device, phone_key(row))
+                                    device, phone_key(row),
+                                    (row["phone_backend"] or "") if "phone_backend" in row.keys() else "")
         except PhoneError as e:      # bozuk kayıt tüm botu durdurmasın: hata girişte gösterilir
             self.phone, self._init_error = None, str(e)
         self.codes = CodeWaiter()

@@ -122,7 +122,8 @@ def _fingerprint(row) -> tuple:
     """Bu alanlar değişince hesabın bağlantısı baştan kurulur."""
     keys = row.keys()
     return (row["password"], row["proxy"], row["sessionid"],
-            bool(row["phone"]) if "phone" in keys else False, int(row["phone_slot"] or 0) if "phone_slot" in keys else 0)
+            bool(row["phone"]) if "phone" in keys else False, int(row["phone_slot"] or 0) if "phone_slot" in keys else 0,
+            (row["phone_backend"] or "") if "phone_backend" in keys else "")
 
 
 class Worker:

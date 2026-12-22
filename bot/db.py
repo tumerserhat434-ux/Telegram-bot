@@ -156,6 +156,8 @@ class DB:
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN phone_slot INTEGER DEFAULT 0")
             if "phone_key" not in cols:   # telefonun verisi ve modeli bu ada bağlı (kullanıcı adı değişse de aynı kalır)
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN phone_key TEXT DEFAULT ''")
+            if "phone_backend" not in cols:   # "" = sunucudaki varsayılan, "emu" = Android emülatörü, "redroid" = Docker
+                self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN phone_backend TEXT DEFAULT ''")
             if "phone_new" not in cols:   # telefonla eklendi: Instagram'a girilince adı telefondan okunacak
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN phone_new INTEGER DEFAULT 0")
             if "role" not in cols:   # both | comment (sadece yorum) | scan (sadece tarama)

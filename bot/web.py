@@ -87,9 +87,9 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
 
     phones_dir = data_dir / "phones"
 
-    def phone_host_problem() -> str:
+    def phone_host_problem(backend: str = "") -> str:
         from .phone import host_problem
-        return host_problem()
+        return host_problem(backend)
 
     def phone_apk_info():
         from .phone import apk_path
@@ -431,9 +431,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             return bad(str(e))
         if not proxy:
             return bad("Telefonla eklemek için proxy gerekli (sunucu IP'si asla kullanılmaz)")
-        problem = phone_host_problem()
+        backend = "redroid" if body.get("backend") == "redroid" else ""
+        problem = await asyncio.to_thread(phone_host_problem, backend)
         if problem:
-            return bad("Sunucu telefon moduna hazır değil: " + problem)
+            return bad(("Sunucu redroid telefonuna hazır değil: " if backend else "Sunucu telefon moduna hazır değil: ") + problem)
         slot = db.free_phone_slot()
         if not slot:
             return bad("Boş telefon yeri kalmadı")
@@ -444,7 +445,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             u = f"yeni_telefon{slot}_{n}"
         if not db.ig_add(u, "", proxy):
             return bad("Hesap eklenemedi")
-        db.ig_update(u, phone=1, phone_slot=slot, phone_key=f"tel{slot}_{int(time.time())}", phone_new=1)
+        db.ig_update(u, phone=1, phone_slot=slot, phone_key=f"tel{slot}_{int(time.time())}", phone_new=1,
+                     phone_backend=backend)
         engine.sync()
         return ok(username=u)
 

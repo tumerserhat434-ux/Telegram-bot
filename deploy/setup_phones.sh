@@ -15,7 +15,13 @@ fi
 
 echo "📦 Paketler kuruluyor (docker, adb)..."
 apt-get update -y >/dev/null
-apt-get install -y ca-certificates curl iptables adb >/dev/null
+apt-get install -y ca-certificates curl iptables >/dev/null
+# emülatör kuruluysa onun adb'si kullanılır: iki farklı adb sürümü birbirinin sunucusunu kapatır
+if [ -x /usr/local/bin/adb ] || [ -x /opt/android-sdk/platform-tools/adb ]; then
+  echo "   ✓ adb zaten var (Android SDK), apt'tan kurulmuyor"
+else
+  apt-get install -y adb >/dev/null
+fi
 if ! command -v docker >/dev/null; then
   apt-get install -y docker.io >/dev/null
 fi
@@ -46,6 +52,6 @@ systemctl restart postbot 2>/dev/null || true
 
 echo
 echo "✅ Telefon modu hazır."
-echo "👉 Panel → Hesaplar → hesabın kartı → 📱 Telefon modu (hesapta proxy olmalı)."
+echo "👉 Panel → Hesaplar → 🤖 Telefonla ekle (redroid) (sadece proxy yaz)."
 echo "👉 İlk seferde telefon ekranından Instagram APK'sını yükle: sunucu işlemcisi $(uname -m) →"
 echo "   Instagram'ın $( [ "$(uname -m)" = "x86_64" ] && echo x86_64 || echo arm64-v8a ) sürümünü indir."

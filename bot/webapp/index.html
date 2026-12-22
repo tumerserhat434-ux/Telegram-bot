@@ -393,7 +393,8 @@
         <input class="field" id="igSession" placeholder="Session ID (isteğe bağlı — giriş sorununda)" autocapitalize="off" autocorrect="off" spellcheck="false">
         <button class="btn block" id="igAdd" style="margin-top:2px"><svg><use href="#i-plus"/></svg>Hesabı ekle</button>
         <button class="btn ghost block" id="igAddPhone">📱 Telefonla ekle (sadece proxy)</button>
-        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>📱 Telefonla ekle: sadece proxy'yi yaz. Bot o proxy'yle yeni bir telefon açar; 📱 Ekran'dan Instagram'a kendin girersin, bot kullanıcı adını telefondan okuyup hesaba verir. Şifre gerekmez.</span></div>
+        <button class="btn ghost block" id="igAddRedroid" style="margin-top:8px">🤖 Telefonla ekle (redroid)</button>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>📱 Telefonla ekle: Android emülatörü, 🤖 redroid: daha hafif ve hızlı Docker telefonu. İkisinde de sadece proxy'yi yaz. Bot o proxy'yle yeni bir telefon açar; 📱 Ekran'dan Instagram'a kendin girersin, bot kullanıcı adını telefondan okuyup hesaba verir. Şifre gerekmez.</span></div>
         <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Yeni hesap kendi takiplerini taramaz; kaynak profilleri tarar ve gizli olmayan hesaplara yorum atar. Kendi takiplerini taraması için hesap kartından aç. Her hesaba ayrı proxy önerilir.</span></div>
       </div>
     </div>
@@ -1333,16 +1334,18 @@ $("#igAdd").onclick = () => {
     toast(`@${r.username} eklendi, giriş yapılıyor…`);
   });
 };
-$("#igAddPhone").onclick = () => {
+const addPhone = (backend) => {
   const proxy = $("#igProxy").value.trim();
   if (!proxy) return toast("Telefonla eklemek için proxy'yi yaz (kullanıcı adı ve şifre gerekmez)", "err");
   run(async () => {
-    const r = await post("/api/ig", { phone_new: true, proxy });
+    const r = await post("/api/ig", { phone_new: true, proxy, backend });
     $("#igProxy").value = ""; $("#igProxyResult").hidden = true;
     toast("📱 Telefon açılıyor (ilk seferde 3-5 dk). Sonra 📱 Ekran'dan Instagram'a gir");
     openPhone(r.username);
   });
 };
+$("#igAddPhone").onclick = () => addPhone("");
+$("#igAddRedroid").onclick = () => addPhone("redroid");
 $("#igProxyTest").onclick = () => {
   const v = $("#igProxy").value.trim();
   if (!v) return toast("Önce proxy'yi yaz", "err");
