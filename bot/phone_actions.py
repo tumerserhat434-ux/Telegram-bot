@@ -397,6 +397,8 @@ class PhoneActions:
         if norm(got) != norm(value):
             raise PhoneError(f"{what} kutusuna yazılamadı (kutuda: {got[:40]})")
         self.hide_keyboard()
+        if what == "kullanıcı adı":
+            self._wait_username_check()
         if not self._tap(DONE_SELS, timeout=8):
             raise PhoneError(f"{what}: Kaydet/Bitti butonu bulunamadı. Ekranda: {self._screen_hint()}")
         time.sleep(random.uniform(2.5, 4))
@@ -415,9 +417,43 @@ class PhoneActions:
             raise PhoneError(f"{what} kaydedilmedi: {msg}")
         if not self._on_edit_profile():
             self._back()
-        # Gerçekten kaydedildi mi: profil düzenleme ekranında yeni değer görünmeli
-        if self._on_edit_profile() and norm(value)[:20] not in norm(self.page_text()):
+        # Gerçekten kaydedildi mi: profil düzenleme ekranında yeni değer görünmeli (yavaş telefonda geç yenilenir)
+        if self._on_edit_profile():
+            for _ in range(4):
+                if norm(value)[:20] in norm(self.page_text()):
+                    return
+                time.sleep(2.5)
             raise PhoneError(f"{what} kaydedilmedi (Instagram eski değeri gösteriyor)")
+
+    TAKEN_KEYS = ("isn't available", "is not available", "not available", "already taken", "is taken",
+                  "kullanılamıyor", "alınmış", "kullanımda", "mevcut değil", "can't use", "kullanamazsın")
+
+    def _wait_username_check(self, timeout: float = 25):
+        """Instagram yazılan kullanıcı adının boşta olup olmadığını birkaç saniye kontrol eder:
+        kontrol bitip onay (Bitti) butonu açılmadan basılırsa ad kaydedilmiyordu."""
+        from .phone import PhoneError
+        d = self.ui()
+        time.sleep(3)
+        end, calm = time.time() + timeout, 0
+        while time.time() < end:
+            page = self.page_text()
+            if any(k in page for k in self.TAKEN_KEYS):
+                raise PhoneError("kullanıcı adı alınmış ya da kullanılamıyor: " + (self._dialog_text() or page[:120]))
+            try:
+                busy = d(className="android.widget.ProgressBar").exists
+            except Exception:  # noqa: BLE001
+                busy = False
+            done = self._first(DONE_SELS, timeout=1)
+            enabled = True
+            try:
+                enabled = bool(done.info.get("enabled", True)) if done is not None else False
+            except Exception:  # noqa: BLE001
+                pass
+            calm = calm + 1 if (enabled and not busy) else 0
+            if calm >= 2:          # iki kontrol üst üste sakin: kontrol bitti
+                return
+            time.sleep(1.5)
+        log.info("@%s kullanıcı adı kontrolü %d sn'de bitmedi, yine de kaydediliyor", self.username, int(timeout))
 
     def set_full_name(self, name: str):
         self._edit_text_field(("Name", "Ad", "İsim", "Ad soyad"), name, "ad soyad")
