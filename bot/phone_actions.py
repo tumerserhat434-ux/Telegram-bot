@@ -299,26 +299,62 @@ class PhoneActions:
         below = sorted((x for x in boxes if x[0] >= label_top - 10), key=lambda x: x[0])
         return (below or boxes)[0][2]
 
+    EDIT_ANY = r"android\.widget\.(EditText|AutoCompleteTextView|MultiAutoCompleteTextView)"
+
+    def _box_text(self, field) -> str:
+        """Kutudaki yazı. Ekran yavaşsa elde tutulan kutu kaybolabilir: odaktaki kutuyu yeniden bulur."""
+        d = self.ui()
+        for _ in range(3):
+            for el in (field, d(classNameMatches=self.EDIT_ANY, focused=True), d(classNameMatches=self.EDIT_ANY)):
+                try:
+                    if el is not None and el.exists:
+                        return el.get_text() or ""
+                except Exception:  # noqa: BLE001
+                    continue
+            time.sleep(1)
+        return ""
+
     def _replace_text(self, field, value: str) -> str:
-        """Kutudaki eski yazıyı tamamen silip yenisini yazar (Instagram'ın klavyeden yazılmış gibi görmesi için)."""
+        """Kutudaki eski yazıyı tamamen silip yenisini yazar (Instagram'ın klavyeden yazılmış gibi görmesi için).
+        Görünmez klavyeyle odaktaki kutuya yazar: ekran yavaşken kutu kaybolsa da yazı yarım kalmaz."""
         norm = lambda t: "".join(ch for ch in (t or "").lower() if ch.isalnum())  # noqa: E731
-        field.click()
-        self._pause(0.8, 1.5)
-        cur = field.get_text() or ""
-        self.phone.shell("input keyevent 123", timeout=10, check=False)            # imleci sona al
-        n = min(200, len(cur) + 5)
-        self.phone.shell("input keyevent " + " ".join(["67"] * n), timeout=30, check=False)   # sil
-        self._pause(0.5, 1)
+        d = self.ui()
         try:
-            self.ui().send_keys(value)      # klavyeden yapıştırır (Türkçe harf/emoji olur)
+            field.click()
         except Exception:  # noqa: BLE001
-            field.set_text(value)
+            pass
         self._pause(0.8, 1.5)
-        got = field.get_text() or ""
-        if norm(got) != norm(value):
-            field.set_text(value)
-            self._pause(0.5, 1)
-            got = field.get_text() or ""
+        got = ""
+        for attempt in range(3):
+            if self._quiet_keyboard() and attempt < 2:
+                try:
+                    d.clear_text()
+                    self._pause(0.4, 0.8)
+                    d.send_keys(value)
+                except Exception:  # noqa: BLE001
+                    pass
+            else:
+                cur = self._box_text(field)
+                self.phone.shell("input keyevent 123", timeout=10, check=False)            # imleci sona al
+                n = min(200, len(cur) + 5)
+                self.phone.shell("input keyevent " + " ".join(["67"] * n), timeout=30, check=False)   # sil
+                self._pause(0.5, 1)
+                try:
+                    d.send_keys(value)
+                except Exception:  # noqa: BLE001
+                    try:
+                        d(classNameMatches=self.EDIT_ANY, focused=True).set_text(value)
+                    except Exception:  # noqa: BLE001
+                        pass
+            self._pause(1.2, 2)
+            got = self._box_text(field)
+            if norm(got) == norm(value):
+                return got
+            try:      # odak kaçtıysa kutuya tekrar dokun
+                d(classNameMatches=self.EDIT_ANY).click()
+            except Exception:  # noqa: BLE001
+                pass
+            self._pause(0.8, 1.5)
         return got
 
     def _edit_text_field(self, labels: tuple[str, ...], value: str, what: str):
@@ -352,7 +388,7 @@ class PhoneActions:
         field = self._edit_box_near(label_top)
         if field is None:
             raise PhoneError(f"{what} kutusu açılmadı. Ekranda: {self._screen_hint()}")
-        if norm(field.get_text()) == norm(value):     # zaten öyle
+        if norm(self._box_text(field)) == norm(value):     # zaten öyle
             self.hide_keyboard()
             if not self._on_edit_profile():
                 self._back()
