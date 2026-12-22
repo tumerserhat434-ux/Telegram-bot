@@ -874,6 +874,7 @@ function renderIG() {
         <div class="seg" style="margin-top:6px;font-size:13px">
           ${[[24, "24 sa"], [48, "48 sa"], [72, "3 gün"], [168, "7 gün"], [-1, "Süresiz"]].map(([h, t]) => `<button type="button" data-idle="${h}" data-u="${esc(a.username)}">${t}</button>`).join("")}
         </div>
+        ${a.status === "limited" || a.scan_paused ? `<button class="btn ghost block" data-unpause="${esc(a.username)}" style="margin-top:6px;height:40px">▶️ Molayı / kısıtı kaldır, hemen devam etsin</button>` : ""}
         ${a.status === "idle" ? `<button class="btn ghost block" data-idle="0" data-u="${esc(a.username)}" style="margin-top:6px;height:40px">▶️ Bekletmeyi bitir, çalışmaya başlasın</button>` : ""}
         <div class="rowsw" style="margin-top:8px"><span><b style="font-weight:600">Kendi takiplerini tara</b><br><span class="desc" style="font-size:12px">Kapalıyken sadece kaynak profilleri tarar ve gizli olmayan hesaplara yorum atar.</span></span>
           <button class="switch ${a.scan_own ? "on" : ""}" data-scanown="${esc(a.username)}" aria-label="Kendi takiplerini tara"></button></div>
@@ -1454,6 +1455,9 @@ document.addEventListener("click", async e => {
     run(() => api(`/api/share/${d.delshare}`, { method: "DELETE" }), "Silindi");
   } else if (d.url) {
     tg?.openLink ? tg.openLink(d.url) : window.open(d.url, "_blank");
+  } else if (d.unpause) {
+    e.stopPropagation();
+    run(() => post(`/api/ig/${enc(d.unpause)}`, { unpause: true }), `@${d.unpause} molası kaldırıldı, devam ediyor`);
   } else if (d.srckind) {
     document.querySelectorAll("#srcKind button").forEach(x => x.classList.toggle("on", x === b));
   } else if (d.srcswap) {

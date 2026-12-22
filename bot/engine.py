@@ -627,6 +627,19 @@ class Engine:
             if w.active and not w.insta.logged_in and not (w.login_task and not w.login_task.done()):
                 w.login_task = self._spawn(self._login_loop(w))
 
+    def unpause(self, username: str) -> bool:
+        """Panelden "Molayı bitir": yorum/tarama molası ve hata sayaçları sıfırlanır."""
+        w = self.workers.get(username)
+        if w is None:
+            return False
+        w.paused_until = w.scan_paused_until = 0
+        w.next_comment_at = 0
+        w.comment_fails, w.feedback_hits, w.scan_fails = 0, [], 0
+        w.last_error = w.comment_error = None
+        w.wake.set()
+        self.wake()
+        return True
+
     def force_login(self, username: str | None = None):
         for w in self.workers.values():
             if username in (None, w.username) and w.active:
@@ -1536,12 +1549,16 @@ class Engine:
                 log.warning("@%s yorum hatası (%s): %s", w.username, p["code"], e)
                 w.comment_error = f"Son yorum denemesi olmadı: {e}"[:400]
                 w.next_comment_at = time.time() + 120
-                w.comment_fails += 1
+                # telefonun ekran sorunu (buton bulunamadı, yazılamadı...): Instagram engeli değil,
+                # hesabı dinlendirme ve kişiyi "kısıtlı" sayma
+                screen_err = bool(w.phone) and not any(k in str(e) for k in ("Post bulunamadı", "oturumu kapanmış"))
+                if not screen_err:
+                    w.comment_fails += 1
                 tried = self.post_tried.setdefault(pk, set())
                 tried.add(w.username)
                 # başka bir hesap denesin; iki farklı hesap da atamazsa sorun posttadır, post düşer
                 if len(tried) >= 2 or self.db.post_attempt(pk) >= 3:
-                    self.db.finish_post(pk, "failed", w.username, _short(e))
+                    self.db.finish_post(pk, "failed", w.username, ("📱 " if screen_err else "") + _short(e))
                     self.post_tried.pop(pk, None)
                     if len(tried) >= 2:   # hesapların suçu değil: art arda hata sayısına yazma
                         for u in tried:

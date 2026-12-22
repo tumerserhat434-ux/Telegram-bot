@@ -437,8 +437,9 @@ class DB:
 
     def target_failed_since(self, target_pk, since_sec: int) -> int:
         cutoff = int(time.time()) - since_sec
-        return self._q("SELECT COUNT(*) c FROM posts WHERE target_pk=? AND status='failed' AND found_at>=?",
-                       (target_pk, cutoff), one=True)["c"]
+        # "📱" ile başlayan hatalar telefonun ekran sorunu: kişinin yorumları kısıtlı sayılmaz
+        return self._q("SELECT COUNT(*) c FROM posts WHERE target_pk=? AND status='failed' AND found_at>=? "
+                       "AND COALESCE(error,'') NOT LIKE '📱%'", (target_pk, cutoff), one=True)["c"]
 
     def post_counts(self, since_sec: int) -> dict[str, int]:
         cutoff = int(time.time()) - since_sec

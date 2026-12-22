@@ -462,6 +462,10 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 fields["proxy"] = normalize_proxy(str(body["proxy"]))
             except ValueError as e:
                 return bad(str(e))
+        if body.get("unpause"):
+            if not engine.unpause(u):
+                return bad("Hesap bulunamadı")
+            return ok()
         if "idle_hours" in body:
             try:
                 hours = int(body["idle_hours"])
