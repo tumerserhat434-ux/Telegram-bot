@@ -137,15 +137,39 @@ class EmuPhone(Phone):
         self.gost_unit = f"pb-gost{slot}"
         self.gdns_unit = f"pb-gdns{slot}"
         self.name = self.unit
-        self.console_port = 6000 + 2 * slot           # emülatör konsolu (çift), adb bir fazlası
+        # emülatör konsolu (çift), adb bir fazlası. 5554-5584 arasını adb kendisi bulur ("emulator-5554"):
+        # adb yeniden başlasa da bağlantı kaybolmaz. 16'dan sonraki telefonlar adb connect ile bağlanır.
+        if slot <= 16:
+            self.console_port = 5552 + 2 * slot
+            self.serial = f"emulator-{self.console_port}"
+        else:
+            self.console_port = 6000 + 2 * slot
+            self.serial = f"127.0.0.1:{self.console_port + 1}"
         self.adb_port = self.console_port + 1
-        self.serial = f"127.0.0.1:{self.adb_port}"
         self.red_port = 12700 + slot
         self.dns_ip = f"127.0.77.{slot}"              # telefona özel DNS köprüsü (loopback)
 
     # --- durum ---
     def running(self) -> bool:
         return unit_active(self.unit)
+
+    def connect(self):
+        """Açılış sırasında adb bağlantısı takılabilir: zaman aşımı hata sayılmaz, tekrar denenir."""
+        try:
+            run(["adb", "start-server"], timeout=20, check=False)
+            if self.serial.startswith("emulator-"):
+                return
+            super().connect()
+        except PhoneError as e:
+            log.info("@%s adb bağlantısı bekleniyor: %s", self.username, e)
+
+    def adb_state(self) -> str:
+        try:
+            out = run(["adb", "devices"], timeout=15, check=False)
+        except PhoneError:
+            return "?"
+        line = next((l for l in out.splitlines() if l.startswith(self.serial + "\t")), "")
+        return line.split("\t")[-1].strip() if line else "yok"
 
     def _exists(self, name: str) -> bool:
         return unit_active(name)
@@ -273,6 +297,10 @@ class EmuPhone(Phone):
         self._ensure_user()
         self._start_gost()
         self._apply_rules()      # telefon açılmadan önce: ilk paketten itibaren proxy'den çıksın
+        desc = f"postbot telefon {self.console_port} @{self.username}"
+        if self.running() and f"telefon {self.console_port} " not in unit_desc(self.unit) + " ":
+            log.info("@%s emülatörü eski ayarlarla açık, yeniden başlatılıyor", self.username)
+            stop_unit(self.unit)
         if not self.running():
             self._ensure_avd()
             self._size = None
@@ -281,7 +309,7 @@ class EmuPhone(Phone):
                    "ANDROID_EMULATOR_HOME": str(self.data_dir / ".android"),
                    "ANDROID_USER_HOME": str(self.data_dir / ".android"),
                    "QT_QPA_PLATFORM": "offscreen"}
-            start_unit(self.unit, self.emulator_cmd(), f"postbot telefon @{self.username}", user=self.user,
+            start_unit(self.unit, self.emulator_cmd(), desc, user=self.user,
                        env=env, props=("Restart=no", "TimeoutStopSec=40", "KillMode=mixed"))
             log.info("@%s emülatörü başlatıldı (%s)", self.username, self.unit)
         if wait_boot:
@@ -293,10 +321,15 @@ class EmuPhone(Phone):
             if not self.running():
                 raise PhoneError("Emülatör kapandı. Sunucuda bak: journalctl -u " + self.unit + " -n 50")
             self.connect()
-            if self.shell("getprop sys.boot_completed", timeout=10, check=False).strip() == "1":
-                return
+            try:
+                if self.shell("getprop sys.boot_completed", timeout=15, check=False).strip() == "1":
+                    return
+            except PhoneError:
+                pass
             time.sleep(5)
-        raise PhoneError("Telefon açılmadı (7 dk). Sunucuda bak: journalctl -u " + self.unit + " -n 50")
+        state = self.adb_state()
+        hint = " (adb anahtarı onaylanmadı)" if state == "unauthorized" else ""
+        raise PhoneError(f"Telefon açılmadı (7 dk, adb: {state}{hint}). Sunucuda bak: journalctl -u {self.unit} -n 50")
 
     def stop(self):
         try:
