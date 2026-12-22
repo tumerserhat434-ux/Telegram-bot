@@ -866,19 +866,16 @@ class Engine:
         w.scanning = True
         reels = w.reels_mode
         targets: dict[str, object] = {}
-        if reels:   # Reels modu: sadece kendi takip ettikleri, sadece yeni reels'ler
+        if w.scan_own:   # kendi takip ettikleri (izin verildiyse)
             await self._check_feed(w)
             targets.update((t["pk"], t) for t in self.db.follows_of(w.username))
-        else:
-            if w.scan_own:   # kendi takip ettikleri (izin verildiyse)
-                await self._check_feed(w)
-                targets.update((t["pk"], t) for t in self.db.follows_of(w.username))
-            # kaynak profillerin takip ettiği gizli olmayan kişiler: tüm hesaplar paylaşır
-            targets.update((t["pk"], t) for t in self.db.source_targets())
+        # kaynak profillerin takip ettiği gizli olmayan kişiler: Reels hesapları "Reels" kaynaklarını,
+        # diğerleri "Post" kaynaklarını tarar (aynı moddaki hesaplar listeyi paylaşır)
+        targets.update((t["pk"], t) for t in self.db.source_targets("reel" if reels else "post"))
         # "sadece yorum" hesaplarının takip ettiklerini aynı moddaki tarayan hesaplar onun yerine tarar
         for o in self.workers.values():
             if (o is not w and o.active and not o.does_scan and o.reels_mode == reels
-                    and (reels or o.scan_own)):
+                    and o.scan_own):
                 targets.update((t["pk"], t) for t in self.db.follows_of(o.username))
         targets = list(targets.values())
         # En uzun süredir kontrol edilmeyenler önce: birden çok hesap listeyi kendiliğinden paylaşır,
@@ -996,6 +993,10 @@ class Engine:
         "takip etmeden de yorum at" ayarı açık Reels hesapları."""
         out = self._reel_followers(target_pk)
         t = self.db.target(target_pk)
+        if self.db.is_source_target(target_pk, "reel"):
+            # Reels kaynağından gelen gizli olmayan profil: takip şartı yok, tüm Reels hesapları yorum atabilir
+            return out + [u for u, w in self.workers.items()
+                          if u not in out and w.active and w.reels_mode and w.does_comment]
         if t is not None and t["is_private"] == 0:
             out += [u for u, w in self.workers.items()
                     if u not in out and w.active and w.reels_mode and w.reels_any and w.does_comment]
@@ -1012,7 +1013,7 @@ class Engine:
             return "post"
         if not any(self._post_commenter(u) for u in self.workers):
             return None   # yorum atacak hesap yok ("sadece tarama" hesapları yorum atmaz)
-        if self.db.is_source_target(target_pk):
+        if self.db.is_source_target(target_pk, "post"):
             return "post"
         # sadece "sadece tarama" hesabının takip ettiği kişi: profil açıksa başka hesap yorum atar
         t = self.db.target(target_pk)

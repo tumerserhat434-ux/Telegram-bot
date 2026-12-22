@@ -370,6 +370,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             "ig_accounts": ig,
             "sources": [{
                 "username": r["username"], "active": bool(r["active"]), "total": r["total"],
+                "kind": (r["kind"] if "kind" in r.keys() else None) or "post",
                 "public": r["public"], "synced": bool(r["synced_at"]),
                 "synced_ago": int(now - r["synced_at"]) if r["synced_at"] else None,
                 "error": r["last_error"],
@@ -522,10 +523,11 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
 
     # ----- kaynak profiller -----
     async def source_add(request):
-        u = clean_username(str((await request.json()).get("username", "")))
+        body = await request.json()
+        u = clean_username(str(body.get("username", "")))
         if not u:
             return bad("Geçersiz kullanıcı adı")
-        if not db.source_add(u):
+        if not db.source_add(u, "reel" if body.get("kind") == "reel" else "post"):
             return bad("Bu profil zaten ekli")
         engine.wake_sources()
         return ok(username=u)
@@ -537,6 +539,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             return bad("Profil bulunamadı")
         if "active" in body:
             db.source_update(u, active=int(bool(body["active"])))
+        if body.get("kind") in ("post", "reel"):
+            db.source_update(u, kind=body["kind"])
         engine.wake_all()
         engine.wake_sources()
         return ok()

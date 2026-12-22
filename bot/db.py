@@ -181,6 +181,9 @@ class DB:
                              ("highlight", "TEXT DEFAULT ''")):    # eklendiği öne çıkanın adı
                 if col not in cols:
                     self._conn.execute(f"ALTER TABLE shares ADD COLUMN {col} {typ}")
+            scols = {r[1] for r in self._conn.execute("PRAGMA table_info(sources)")}
+            if "kind" not in scols:   # "post": takip ettiklerinin postları, "reel": reels'leri (Reels modundaki hesaplar)
+                self._conn.execute("ALTER TABLE sources ADD COLUMN kind TEXT DEFAULT 'post'")
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(targets)")}
             if "closed_until" not in cols:   # kişi yorumları kısıtladıysa o zamana kadar atlanır
                 self._conn.execute("ALTER TABLE targets ADD COLUMN closed_until INTEGER DEFAULT 0")
@@ -315,9 +318,10 @@ class DB:
         return existed
 
     # ---------- kaynak profiller ----------
-    def source_add(self, username) -> bool:
+    def source_add(self, username, kind: str = "post") -> bool:
         try:
-            self._q("INSERT INTO sources(username, added_at) VALUES (?,?)", (username, int(time.time())))
+            self._q("INSERT INTO sources(username, added_at, kind) VALUES (?,?,?)",
+                    (username, int(time.time()), "reel" if kind == "reel" else "post"))
             return True
         except sqlite3.IntegrityError:
             return False
@@ -349,16 +353,24 @@ class DB:
                 "UPDATE sources SET synced_at=?, total=?, public=?, last_error=NULL WHERE username=?",
                 (int(time.time()), len(rows), sum(1 for r in rows if r[2] == 0), source))
 
-    def source_targets(self):
-        """Aktif kaynak profillerin takip ettiği, gizli OLMAYAN kişiler."""
+    @staticmethod
+    def _kind_sql(kind) -> str:
+        if kind == "reel":
+            return " AND s.kind='reel'"
+        if kind == "post":
+            return " AND COALESCE(s.kind,'post')<>'reel'"
+        return ""
+
+    def source_targets(self, kind: str | None = None):
+        """Aktif kaynak profillerin takip ettiği, gizli OLMAYAN kişiler (kind: "post"/"reel" kaynakları)."""
         return self._q(
             "SELECT DISTINCT t.* FROM source_targets st "
-            "JOIN sources s ON s.username=st.source AND s.active=1 "
+            "JOIN sources s ON s.username=st.source AND s.active=1" + self._kind_sql(kind) + " "
             "JOIN targets t ON t.pk=st.target_pk WHERE t.is_private=0")
 
-    def is_source_target(self, target_pk: str) -> bool:
+    def is_source_target(self, target_pk: str, kind: str | None = None) -> bool:
         return self._q(
-            "SELECT 1 FROM source_targets st JOIN sources s ON s.username=st.source AND s.active=1 "
+            "SELECT 1 FROM source_targets st JOIN sources s ON s.username=st.source AND s.active=1" + self._kind_sql(kind) + " "
             "JOIN targets t ON t.pk=st.target_pk WHERE st.target_pk=? AND t.is_private=0", (target_pk,), one=True) is not None
 
     def follows_of(self, ig_user: str):

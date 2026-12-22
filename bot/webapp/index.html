@@ -414,7 +414,8 @@
           <input class="field" id="srcUser" placeholder="Profil adı (ör. ornekhesap)" autocapitalize="off" autocorrect="off" spellcheck="false">
           <button class="btn" id="srcAdd"><svg><use href="#i-plus"/></svg>Ekle</button>
         </div>
-        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Bot bu profilin takip ettiği kişilerden <b>gizli olmayanları</b> sürekli tarar. Yeni post atan olursa hesaplarından biri yorum atar. Hesapların bu kişileri takip etmesi gerekmez.</span></div>
+        <div class="seg" id="srcKind"><button type="button" data-srckind="post" class="on">🖼 Postları</button><button type="button" data-srckind="reel">🎬 Reels'leri</button></div>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Bot bu profilin takip ettiği kişilerden <b>gizli olmayanları</b> sürekli tarar. Hesapların bu kişileri takip etmesi gerekmez.<br>🖼 <b>Postları</b>: normal hesaplar tarar, yeni postlara yorum atar. 🎬 <b>Reels'leri</b>: Reels modundaki hesaplar tarar, yeni reels'lere yorum atar. Türü değiştirmek için listedeki etikete dokun.</span></div>
       </div>
       <div id="srcList" class="list"></div>
     </div>
@@ -816,8 +817,8 @@ function renderIG() {
     const scanPct = a.scan_total ? Math.min(100, a.scan_pos / a.scan_total * 100) : 0;
     const scanTxt = a.phone_new ? "🆕 Telefonla eklendi: 📱 Ekran'ı aç, Instagram'a kendin gir, sonra ✅ Girdim'e bas (ad otomatik verilir)" : a.phone ? `📱 Telefon modu · telefon: ${a.phone_state || "—"} · taramaz, gerçek uygulamadan çalışır` : a.status === "setup" ? "" : a.role === "comment" ? "💬 Sadece yorum: taramıyor, takip ettiklerini diğer hesaplar tarar" : a.reels_mode ? (!a.follows_synced ? "takip listesi bekleniyor"
         : a.scanning ? `🎬 reels taranıyor ${a.scan_pos}/${a.scan_total}`
-        : "🎬 Reels modu: sadece kendi takiplerinin yeni reels'leri" + (a.last_pass != null ? ` · son tur ${ago(a.last_pass)}` : ""))
-      : !a.scan_own && !S.sources.some(x => x.active && x.public) ? "sadece yorum atıyor (tarama kapalı)"
+        : "🎬 Reels modu: " + (a.scan_own ? "kendi takipleri + " : "") + "🎬 Reels kaynak profilleri" + (a.last_pass != null ? ` · son tur ${ago(a.last_pass)}` : ""))
+      : !a.scan_own && !S.sources.some(x => x.active && x.public && x.kind !== "reel") ? "sadece yorum atıyor (tarama kapalı)"
       : !a.follows_synced ? "takip listesi bekleniyor"
       : a.scan_paused ? `⚠️ tarama durdu: profilleri açamıyor · ${mins(a.scan_paused)} sonra tekrar dener`
       : a.scanning ? `taranıyor ${a.scan_pos}/${a.scan_total}` + (a.pass_dur ? ` · tur ~${mins(a.pass_dur)} sürüyor` : "")
@@ -921,7 +922,7 @@ function renderSources() {
       : "takip listesi çekiliyor…";
     return `<div class="item">
       <div class="avatar ${r.active ? "" : "off"}"><span>${esc(r.username[0])}</span></div>
-      <div class="meta" style="flex:1;min-width:0"><div class="name">@${esc(r.username)}</div><div class="desc" style="white-space:normal;overflow:visible">${info}</div></div>
+      <div class="meta" style="flex:1;min-width:0"><div class="name">@${esc(r.username)} <button type="button" data-srcswap="${esc(r.username)}" style="font-size:12px;font-weight:600;padding:2px 8px;border-radius:8px;background:var(--soft);vertical-align:middle">${r.kind === "reel" ? "🎬 Reels" : "🖼 Post"}</button></div><div class="desc" style="white-space:normal;overflow:visible">${info}</div></div>
       <button class="iconbtn" data-srcrefresh="${esc(r.username)}" aria-label="Yenile" style="flex:none">${icon("refresh")}</button>
       <button class="iconbtn del" data-srcdel="${esc(r.username)}" aria-label="Sil">${icon("trash")}</button>
       <button class="switch ${r.active ? "on" : ""}" data-srctoggle="${esc(r.username)}" aria-label="Aktif"></button>
@@ -1360,7 +1361,8 @@ $("#testAll").onclick = () => {
 
 $("#srcAdd").onclick = () => {
   const v = $("#srcUser").value.trim(); if (!v) return;
-  run(async () => { const r = await post("/api/sources", { username: v }); $("#srcUser").value = ""; toast(`@${r.username} eklendi, takip listesi çekiliyor`); });
+  const kind = document.querySelector("#srcKind .on")?.dataset.srckind || "post";
+  run(async () => { const r = await post("/api/sources", { username: v, kind }); $("#srcUser").value = ""; toast(`@${r.username} eklendi (${kind === "reel" ? "🎬 reels'leri taranacak" : "🖼 postları taranacak"}), takip listesi çekiliyor`); });
 };
 
 $("#cAdd").onclick = () => {
@@ -1452,6 +1454,13 @@ document.addEventListener("click", async e => {
     run(() => api(`/api/share/${d.delshare}`, { method: "DELETE" }), "Silindi");
   } else if (d.url) {
     tg?.openLink ? tg.openLink(d.url) : window.open(d.url, "_blank");
+  } else if (d.srckind) {
+    document.querySelectorAll("#srcKind button").forEach(x => x.classList.toggle("on", x === b));
+  } else if (d.srcswap) {
+    const r = S.sources.find(x => x.username === d.srcswap);
+    const kind = r.kind === "reel" ? "post" : "reel";
+    run(() => post(`/api/sources/${enc(r.username)}`, { kind }),
+      kind === "reel" ? `@${r.username} artık 🎬 reels için taranacak (Reels modundaki hesaplar)` : `@${r.username} artık 🖼 postlar için taranacak (normal hesaplar)`);
   } else if (d.srctoggle) {
     const r = S.sources.find(x => x.username === d.srctoggle);
     b.classList.toggle("on");
