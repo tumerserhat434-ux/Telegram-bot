@@ -220,8 +220,33 @@ class PhoneActions:
                             return t
                 except Exception:  # noqa: BLE001
                     continue
+            name = self._username_from_header()
+            if name:
+                return name
             self._pause(1.5, 2.5)
         raise PhoneError("Profilde kullanıcı adı okunamadı. Ekranda: " + self._screen_hint())
+
+    NOT_NAMES = {"posts", "post", "followers", "following", "gönderi", "takipçi", "takip", "edit", "share",
+                 "profile", "discover", "people", "grid", "reels", "tagged", "home", "search", "gönderiler"}
+
+    def _username_from_header(self) -> str:
+        """Başlığın kimliği tanınmazsa: ekranın üst kısmında, gönderi/takipçi sayılarından önce görünen
+        ilk kullanıcı adı biçimindeki yazı."""
+        try:
+            xml = self.ui().dump_hierarchy(compressed=False)
+        except Exception:  # noqa: BLE001
+            return ""
+        _, h = self.phone.size()
+        for m in re.finditer(r'<node[^>]*?\btext="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
+            t = m.group(1).strip().lstrip("@").lower()
+            top = int(m.group(3))
+            if t in ("posts", "gönderi", "gönderiler"):
+                break                       # sayılara geldik: kullanıcı adı bunlardan önce olmalı
+            if top > h * 0.3 or t in self.NOT_NAMES:
+                continue
+            if re.fullmatch(r"[a-z0-9._]{1,30}", t) and re.search(r"[a-z]", t):
+                return t
+        return ""
 
     def _on_edit_profile(self) -> bool:
         return self._first(words("Bio", "Biyografi"), timeout=1.5) is not None and \
