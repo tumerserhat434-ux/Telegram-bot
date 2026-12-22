@@ -638,6 +638,7 @@
   <div class="phrow"><button class="btn ghost" id="phAppsOff">🧩 Gereksiz uygulamaları kapat</button><button class="btn ghost" id="phAppsOn">↩️ Geri aç</button></div>
   <div class="phrow"><button class="btn ghost" id="phRepair">🧹 Instagram'ı onar</button><button class="btn ghost" id="phReset">♻️ Sıfırla</button></div>
   <div class="phrow"><button class="btn ghost" id="phWipe">🗑 Telefonu sıfırdan kur</button></div>
+  <div class="phrow"><label class="btn ghost" style="flex:1">🖼 Telefona foto / video gönder<input type="file" id="phPhotos" accept="image/*,video/*" multiple hidden></label></div>
   <div class="phrow"><label class="btn ghost" style="flex:1">📦 Instagram APK yükle<input type="file" id="phApk" hidden></label></div>
   <div class="phinfo" id="phInfoBox"></div>
 </div>
@@ -1193,6 +1194,20 @@ $("#phRestart").onclick = async () => {
   if (!(await confirmBox("Telefon yeniden başlatılsın mı? (Instagram girişi silinmez)"))) return;
   try { await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: "restart" }); toast("Telefon yeniden açılıyor…"); }
   catch (e) { toast(e.message, "err"); }
+};
+$("#phPhotos").onchange = async e => {
+  const files = [...e.target.files]; if (!files.length) return;
+  const mb = files.reduce((s, f) => s + f.size, 0) / 1e6;
+  $("#phInfoBox").textContent = `⏳ ${files.length} dosya telefona gönderiliyor (${mb.toFixed(1)} MB)…`;
+  const fd = new FormData(); files.forEach(f => fd.append("photo", f));
+  try {
+    const res = await fetch(`/api/phone/${encodeURIComponent(phUser)}/photos`, { method: "POST", headers: phHeaders(), body: fd });
+    const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error || `Hata ${res.status}`);
+    $("#phInfoBox").textContent = `✅ ${j.count} dosya telefonun galerisine kondu (Kamera klasörü). Instagram'da paylaşırken galeriden seçebilirsin.`
+      + (j.errors && j.errors.length ? `\n⚠️ ${j.errors.join("\n⚠️ ")}` : "");
+    toast(`🖼 ${j.count} dosya telefona gönderildi`);
+  } catch (err) { $("#phInfoBox").textContent = "⚠️ " + err.message; }
+  e.target.value = "";
 };
 $("#phApk").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;

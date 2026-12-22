@@ -525,6 +525,25 @@ class Phone:
         for perm in ("READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "CAMERA", "RECORD_AUDIO"):
             self.shell(f"pm grant {PKG} android.permission.{perm}", timeout=15, check=False)
 
+    GALLERY_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".gif", ".mp4", ".mov", ".3gp", ".webm"}
+
+    def add_to_gallery(self, path: Path, idx: int = 0) -> str:
+        """Panelden gönderilen foto/videoyu telefonun galerisine (Kamera klasörü) koyar.
+        Botun paylaşım için koyduğu geçici "pb_" dosyalarından ayrı: otomatik silinmez."""
+        ext = path.suffix.lower()
+        if ext not in self.GALLERY_EXT:
+            raise PhoneError(f"Desteklenmeyen dosya türü: {ext or '?'}")
+        if not self.running():
+            raise PhoneError("Telefon kapalı: önce telefonu aç")
+        video = ext in (".mp4", ".mov", ".3gp", ".webm")
+        name = time.strftime(("VID_%Y%m%d_%H%M%S" if video else "IMG_%Y%m%d_%H%M%S")) + f"_{idx}{ext}"
+        remote = f"/sdcard/DCIM/Camera/{name}"
+        self.shell("mkdir -p /sdcard/DCIM/Camera", timeout=20, check=False)
+        self.adb("push", str(path), remote, timeout=300)
+        self.shell(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{remote}",
+                   timeout=20, check=False)
+        return name
+
     def clean_media(self):
         """Botun galeriye koyduğu eski resimleri galeri kaydından da sil (silinmiş dosya kaydı uygulamayı bozmasın)."""
         self.shell("content delete --uri content://media/external/images/media "

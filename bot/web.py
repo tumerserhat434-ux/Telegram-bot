@@ -12,6 +12,8 @@ import logging
 import os
 import re
 import secrets
+import shutil
+import tempfile
 import time
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -102,6 +104,47 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             raise web.HTTPBadRequest(text=json.dumps({"error": "Bu hesap telefon modunda değil"}),
                                      content_type="application/json")
         return w
+
+    async def phone_photos(request):
+        """📱 Ekran → "Telefona foto/video gönder": dosyalar telefonun galerisine girer (paylaşırken seçilir)."""
+        w = phone_worker(request)
+        ph = w.insta.phone
+        if ph is None:
+            return bad("Telefon kaydı bozuk")
+        reader = await request.multipart()
+        tmpdir = Path(tempfile.mkdtemp(prefix="pbup_"))
+        sent, errors = [], []
+        try:
+            idx = 0
+            while (part := await reader.next()) is not None:
+                if part.name != "photo" or not part.filename:
+                    continue
+                idx += 1
+                ext = Path(part.filename).suffix.lower()
+                if ext not in ph.GALLERY_EXT:
+                    errors.append(f"{part.filename}: desteklenmeyen tür")
+                    continue
+                f = tmpdir / f"{idx}{ext}"
+                size = 0
+                with f.open("wb") as fh:
+                    while chunk := await part.read_chunk(1 << 20):
+                        size += len(chunk)
+                        if size > 300 * 1024 * 1024:
+                            break
+                        fh.write(chunk)
+                if size > 300 * 1024 * 1024:
+                    errors.append(f"{part.filename}: çok büyük (en fazla 300 MB)")
+                    continue
+                try:
+                    await asyncio.to_thread(ph.add_to_gallery, f, idx)
+                    sent.append(part.filename)
+                except Exception as e:  # noqa: BLE001
+                    errors.append(f"{part.filename}: {e}")
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+        if not sent:
+            return bad("Gönderilemedi: " + ("; ".join(errors)[:300] or "dosya seçilmedi"))
+        return ok(count=len(sent), errors=errors)
 
     async def phone_screen(request):
         w = phone_worker(request)
@@ -852,6 +895,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         web.post("/api/ig/{u}/code", ig_code),
         web.get("/api/phone/{u}/screen", phone_screen),
         web.post("/api/phone/{u}/input", phone_input),
+        web.post("/api/phone/{u}/photos", phone_photos),
         web.post("/api/phone/{u}/action", phone_action),
         web.post("/api/phone_apk", phone_apk),
         web.post("/api/proxy/test", proxy_test),
