@@ -277,6 +277,14 @@ class EmuPhone(Phone):
         cfg_path.write_text("".join(f"{k}={v}\n" for k, v in cfg.items()))
         (avd_home / "phone.ini").write_text(
             f"avd.ini.encoding=UTF-8\npath={avd.resolve()}\npath.rel=avd/phone.avd\ntarget=android-{EMU_API}\n")
+        # zorla kapatılan emülatör kilit dosyalarını bırakır: yenisi "bu telefon zaten açık" deyip kapanıyordu
+        for lock in avd.glob("*.lock"):
+            if lock.is_dir():
+                shutil.rmtree(lock, ignore_errors=True)
+            else:
+                lock.unlink(missing_ok=True)
+        # boş konsol anahtarı: bot telefonu "adb emu kill" ile düzgün kapatabilsin
+        (self.data_dir / ".emulator_console_auth_token").write_text("")
         emu_home = self.data_dir / ".android"
         emu_home.mkdir(parents=True, exist_ok=True)
         pub = self._adb_key()
@@ -303,7 +311,7 @@ class EmuPhone(Phone):
         desc = f"postbot {sig} @{self.username}"
         if self.running() and f"{sig} " not in unit_desc(self.unit) + " ":
             log.info("@%s emülatörü eski ayarlarla açık, yeniden başlatılıyor", self.username)
-            stop_unit(self.unit)
+            self._graceful_stop()
         if not self.running():
             self._ensure_avd()
             self._size = None
@@ -313,7 +321,7 @@ class EmuPhone(Phone):
                    "ANDROID_USER_HOME": str(self.data_dir / ".android"),
                    "QT_QPA_PLATFORM": "offscreen"}
             start_unit(self.unit, self.emulator_cmd(), desc, user=self.user,
-                       env=env, props=("Restart=no", "TimeoutStopSec=40", "KillMode=mixed"))
+                       env=env, props=("Restart=no", "TimeoutStopSec=60", "KillMode=mixed"))
             log.info("@%s emülatörü başlatıldı (%s)", self.username, self.unit)
         if wait_boot:
             self.wait_boot()
@@ -322,7 +330,8 @@ class EmuPhone(Phone):
         end = time.time() + timeout
         while time.time() < end:
             if not self.running():
-                raise PhoneError("Emülatör kapandı. Sunucuda bak: journalctl -u " + self.unit + " -n 50")
+                tail = " | ".join(l.strip() for l in self.emulator_log(6).splitlines() if l.strip())[-400:]
+                raise PhoneError(f"Emülatör kapandı: {tail or 'kayıt yok'} (sunucuda: journalctl -u {self.unit} -n 50)")
             self.connect()
             try:
                 if self.shell("getprop sys.boot_completed", timeout=15, check=False).strip() == "1":
@@ -334,12 +343,23 @@ class EmuPhone(Phone):
         hint = " (adb anahtarı onaylanmadı)" if state == "unauthorized" else ""
         raise PhoneError(f"Telefon açılmadı (7 dk, adb: {state}{hint}). Sunucuda bak: journalctl -u {self.unit} -n 50")
 
-    def stop(self):
+    def _graceful_stop(self):
+        """Önce Android'i düzgün kapat (veri bozulmasın, kilit kalmasın), olmazsa systemd kapatır."""
+        if not self.running():
+            return
         try:
             self.adb("emu", "kill", timeout=15, check=False)
         except PhoneError:
             pass
-        for u in (self.unit, self.gost_unit, self.gdns_unit):
+        for _ in range(20):
+            if not self.running():
+                break
+            time.sleep(1.5)
+        stop_unit(self.unit)
+
+    def stop(self):
+        self._graceful_stop()
+        for u in (self.gost_unit, self.gdns_unit):
             stop_unit(u)
 
     def remove(self):
@@ -348,7 +368,7 @@ class EmuPhone(Phone):
         self._delete_rules()
 
     def wipe(self):
-        stop_unit(self.unit)
+        self._graceful_stop()
         if self.data_dir.exists():
             shutil.rmtree(self.data_dir, ignore_errors=True)
         self._marker().unlink(missing_ok=True)
