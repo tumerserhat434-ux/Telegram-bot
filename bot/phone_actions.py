@@ -200,6 +200,29 @@ class PhoneActions:
         self._pause(2, 3.5)
         self._dismiss_popups()
 
+    TITLE_SELS = [{"resourceId": RID + "action_bar_large_title_auto_size"}, {"resourceId": RID + "action_bar_large_title"},
+                  {"resourceId": RID + "action_bar_title"}, {"resourceId": RID + "action_bar_textview_title"},
+                  {"resourceIdMatches": r".*action_bar.*title.*"}]
+
+    def own_username(self) -> str:
+        """Telefonda girilmiş Instagram hesabının kullanıcı adı (kendi profilinin başlığından)."""
+        from .phone import PhoneError
+        self._begin()
+        self._open_own_profile()
+        for _ in range(3):
+            d = self.ui()
+            for sel in self.TITLE_SELS:
+                try:
+                    els = d(**sel)
+                    for i in range(min(els.count, 3)):
+                        t = (els[i].get_text() or "").strip().lstrip("@").lower()
+                        if re.fullmatch(r"[a-z0-9._]{1,30}", t):
+                            return t
+                except Exception:  # noqa: BLE001
+                    continue
+            self._pause(1.5, 2.5)
+        raise PhoneError("Profilde kullanıcı adı okunamadı. Ekranda: " + self._screen_hint())
+
     def _on_edit_profile(self) -> bool:
         return self._first(words("Bio", "Biyografi"), timeout=1.5) is not None and \
             self._first(words("Name", "Ad", "İsim", "Username", "Kullanıcı adı"), timeout=1.5) is not None

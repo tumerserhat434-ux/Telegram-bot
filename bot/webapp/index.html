@@ -392,6 +392,8 @@
         <div id="igProxyResult" hidden></div>
         <input class="field" id="igSession" placeholder="Session ID (isteğe bağlı — giriş sorununda)" autocapitalize="off" autocorrect="off" spellcheck="false">
         <button class="btn block" id="igAdd" style="margin-top:2px"><svg><use href="#i-plus"/></svg>Hesabı ekle</button>
+        <button class="btn ghost block" id="igAddPhone">📱 Telefonla ekle (sadece proxy)</button>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>📱 Telefonla ekle: sadece proxy'yi yaz. Bot o proxy'yle yeni bir telefon açar; 📱 Ekran'dan Instagram'a kendin girersin, bot kullanıcı adını telefondan okuyup hesaba verir. Şifre gerekmez.</span></div>
         <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Yeni hesap kendi takiplerini taramaz; kaynak profilleri tarar ve gizli olmayan hesaplara yorum atar. Kendi takiplerini taraması için hesap kartından aç. Her hesaba ayrı proxy önerilir.</span></div>
       </div>
     </div>
@@ -629,7 +631,9 @@
   <div class="phrow"><input id="phText" placeholder="Yazılacak metin (kullanıcı adı, şifre, kod…)" autocomplete="off"><button class="btn" id="phSend" style="flex:0 0 70px">Yaz</button></div>
   <div class="phrow"><button class="btn phoneon" data-phapp="1">📸 Instagram'ı aç</button></div>
   <div class="phrow"><button class="btn" id="phDone">✅ Girdim / Bitti</button><button class="btn ghost" id="phInfo">🌐 Bilgi / IP</button><button class="btn ghost" id="phRestart">🔄 Yeniden başlat</button></div>
+  <div class="phrow"><button class="btn ghost" id="phReadName">🔎 Kullanıcı adını telefondan al</button><button class="btn ghost" id="phSetName">✏️ Kutudaki adı ver</button></div>
   <div class="phrow"><button class="btn" id="phTake">🔑 Oturumu al → normal moda geç</button></div>
+  <div class="phrow"><button class="btn ghost" id="phAppsOff">🧩 Gereksiz uygulamaları kapat</button><button class="btn ghost" id="phAppsOn">↩️ Geri aç</button></div>
   <div class="phrow"><button class="btn ghost" id="phRepair">🧹 Instagram'ı onar</button><button class="btn ghost" id="phReset">♻️ Sıfırla</button></div>
   <div class="phrow"><button class="btn ghost" id="phWipe">🗑 Telefonu sıfırdan kur</button></div>
   <div class="phrow"><label class="btn ghost" style="flex:1">📦 Instagram APK yükle<input type="file" id="phApk" hidden></label></div>
@@ -809,7 +813,7 @@ function renderIG() {
     }
     const pct = Math.min(100, a.hour / a.limit * 100);
     const scanPct = a.scan_total ? Math.min(100, a.scan_pos / a.scan_total * 100) : 0;
-    const scanTxt = a.phone ? `📱 Telefon modu · telefon: ${a.phone_state || "—"} · taramaz, gerçek uygulamadan çalışır` : a.status === "setup" ? "" : a.role === "comment" ? "💬 Sadece yorum: taramıyor, takip ettiklerini diğer hesaplar tarar" : a.reels_mode ? (!a.follows_synced ? "takip listesi bekleniyor"
+    const scanTxt = a.phone_new ? "🆕 Telefonla eklendi: 📱 Ekran'ı aç, Instagram'a kendin gir, sonra ✅ Girdim'e bas (ad otomatik verilir)" : a.phone ? `📱 Telefon modu · telefon: ${a.phone_state || "—"} · taramaz, gerçek uygulamadan çalışır` : a.status === "setup" ? "" : a.role === "comment" ? "💬 Sadece yorum: taramıyor, takip ettiklerini diğer hesaplar tarar" : a.reels_mode ? (!a.follows_synced ? "takip listesi bekleniyor"
         : a.scanning ? `🎬 reels taranıyor ${a.scan_pos}/${a.scan_total}`
         : "🎬 Reels modu: sadece kendi takiplerinin yeni reels'leri" + (a.last_pass != null ? ` · son tur ${ago(a.last_pass)}` : ""))
       : !a.scan_own && !S.sources.some(x => x.active && x.public) ? "sadece yorum atıyor (tarama kapalı)"
@@ -1132,7 +1136,7 @@ $("#phInfo").onclick = async () => {
       i.running ? `İnternet IP'si: ${i.ip || "alınamadı (proxy cevap vermiyor olabilir)"}` : "",
       i.dns ? `DNS: ${i.dns}` : "",
       (i.diag || []).length ? "🔧 Ağ testi:\n" + i.diag.join("\n") : "",
-      (i.bridge || []).length ? `⚠️ Proxy köprüsü hataları:\n• ${i.bridge.join("\n• ")}` : (i.running ? "Proxy köprüsü: hata yok ✓" : ""), i.error ? `⚠️ ${i.error}` : "", apkLine()].filter(Boolean).join("\n");
+      (i.bridge || []).length ? `⚠️ Proxy köprüsü hataları:\n• ${i.bridge.join("\n• ")}` : (i.running ? "Proxy köprüsü: hata yok ✓" : ""), i.error ? `⚠️ ${i.error}` : "", i.log ? `🧾 Emülatör kaydı:\n${i.log}` : "", apkLine()].filter(Boolean).join("\n");
   } catch (e) { $("#phInfoBox").textContent = "⚠️ " + e.message; }
 };
 $("#phRepair").onclick = async () => {
@@ -1149,6 +1153,29 @@ $("#phTake").onclick = async () => {
     closePhone(); toast("✅ Oturum alındı, hesap normal modda bağlanıyor"); load();
   } catch (e) { toast(e.message || "Oturum alınamadı", "err"); }
 };
+async function phRenamed(r) {
+  phUser = r.username; $("#phTitle").textContent = `📱 @${r.username}`;
+  toast(`✅ Hesabın adı: @${r.username}`); load();
+}
+$("#phReadName").onclick = async () => {
+  toast("Kullanıcı adı telefondan okunuyor…");
+  try { await phRenamed(await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: "readname" })); }
+  catch (e) { toast(e.message || "Okunamadı", "err"); }
+};
+$("#phSetName").onclick = async () => {
+  const name = $("#phText").value.trim().replace(/^@/, "");
+  if (!name) return toast("Önce yukarıdaki yazı kutusuna Instagram kullanıcı adını yaz", "err");
+  if (!(await confirmBox(`Bu telefonun hesabı @${name} olarak adlandırılsın mı?\nTelefonda girdiğin Instagram hesabının kullanıcı adı olmalı.`))) return;
+  try { await phRenamed(await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: "setname", name })); $("#phText").value = ""; }
+  catch (e) { toast(e.message || "Ad verilemedi", "err"); }
+};
+const phApps = on => async () => {
+  toast(on ? "Uygulamalar açılıyor…" : "Gereksiz uygulamalar kapatılıyor…");
+  try { const r = await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: on ? "apps_on" : "apps_off" }); toast(`✅ ${r.count} uygulama ${on ? "açıldı" : "kapatıldı"}`); }
+  catch (e) { toast(e.message || "Olmadı", "err"); }
+};
+$("#phAppsOff").onclick = phApps(false);
+$("#phAppsOn").onclick = phApps(true);
 $("#phWipe").onclick = async () => {
   if (!(await confirmBox("Telefon SIFIRDAN kurulsun mu?\nBu hesabın sanal telefonu tamamen silinip yenisi kurulur (aynı model, aynı proxy). Instagram otomatik yüklenir ama tekrar giriş yapman gerekir. 3-5 dakika sürer."))) return;
   try { await post(`/api/phone/${encodeURIComponent(phUser)}/action`, { action: "wipe" }); toast("Telefon sıfırdan kuruluyor… 3-5 dk sonra ekranı açıp Instagram'a gir"); }
@@ -1304,6 +1331,16 @@ $("#igAdd").onclick = () => {
     $("#igUser").value = $("#igPass").value = $("#igProxy").value = $("#igSession").value = "";
     $("#igProxyResult").hidden = true;
     toast(`@${r.username} eklendi, giriş yapılıyor…`);
+  });
+};
+$("#igAddPhone").onclick = () => {
+  const proxy = $("#igProxy").value.trim();
+  if (!proxy) return toast("Telefonla eklemek için proxy'yi yaz (kullanıcı adı ve şifre gerekmez)", "err");
+  run(async () => {
+    const r = await post("/api/ig", { phone_new: true, proxy });
+    $("#igProxy").value = ""; $("#igProxyResult").hidden = true;
+    toast("📱 Telefon açılıyor (ilk seferde 3-5 dk). Sonra 📱 Ekran'dan Instagram'a gir");
+    openPhone(r.username);
   });
 };
 $("#igProxyTest").onclick = () => {

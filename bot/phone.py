@@ -95,6 +95,11 @@ def host_problem() -> str:
     global _ready_cache
     if time.time() - _ready_cache[0] < 60:
         return _ready_cache[1]
+    from . import emulator
+    if emulator.backend() == "emu":
+        msg = emulator.host_problem()
+        _ready_cache = (time.time(), msg)
+        return msg
     msg = ""
     if not shutil.which("docker"):
         msg = "Docker kurulu değil"
@@ -234,18 +239,24 @@ class Phone:
             ("filter INPUT", ["-s", s, "-d", g, "-p", "udp", "--dport", "53", "-j", "ACCEPT"]),
         ]
 
+    def _rule_list(self) -> list[tuple[str, str, str, list[str]]]:
+        """(araç, tablo, zincir, kural) listesi."""
+        return [("iptables", *where.split(), rule) for where, rule in self._rules()]
+
+    def _missing_rules(self) -> list:
+        return [r for r in self._rule_list()
+                if subprocess.run([r[0], "-t", r[1], "-C", r[2], *r[3]], capture_output=True).returncode != 0]
+
     def _apply_rules(self):
-        for where, rule in self._rules():
-            table, chain = where.split()
-            if subprocess.run(["iptables", "-t", table, "-C", chain, *rule], capture_output=True).returncode == 0:
+        for tool, table, chain, rule in self._rule_list():
+            if subprocess.run([tool, "-t", table, "-C", chain, *rule], capture_output=True).returncode == 0:
                 continue
-            run(["iptables", "-t", table, "-I", chain, "1", *rule], timeout=15)
+            run([tool, "-t", table, "-I", chain, "1", *rule], timeout=15)
 
     def _delete_rules(self):
-        for where, rule in self._rules():
-            table, chain = where.split()
+        for tool, table, chain, rule in self._rule_list():
             for _ in range(5):
-                if subprocess.run(["iptables", "-t", table, "-D", chain, *rule], capture_output=True).returncode:
+                if subprocess.run([tool, "-t", table, "-D", chain, *rule], capture_output=True).returncode:
                     break
 
     def start(self, wait_boot: bool = True):
@@ -354,6 +365,13 @@ class Phone:
             raise PhoneError("Bilinmeyen tuş")
         self.shell(f"input keyevent {code}", timeout=10)
 
+    def _bridge_addrs(self) -> tuple[str, str]:
+        return f"{self.gw}:{self.red_port}", f"{self.gw}:53"
+
+    def root_shell(self, cmd: str, timeout: float = 60, check: bool = True) -> str:
+        """Uygulama verisine erişen komutlar (redroid zaten root)."""
+        return self.shell(cmd, timeout=timeout, check=check)
+
     def bridge_logs(self, tail: int = 400) -> str:
         """gost kayıtları (stderr'e yazar)."""
         try:
@@ -389,17 +407,16 @@ class Phone:
     def diagnose(self) -> list[str]:
         """Ağ testi: hangi adımda koptuğunu gösterir."""
         out = []
-        missing = [w for w, r in self._rules()
-                   if subprocess.run(["iptables", "-t", w.split()[0], "-C", w.split()[1], *r],
-                                     capture_output=True).returncode != 0]
+        missing = self._missing_rules()
         out.append("1) Yönlendirme kuralları: " + ("tamam ✓" if not missing else f"EKSİK ✗ ({len(missing)})"))
         def port_open(flags: str, addr: str) -> str:
             try:
                 return "tamam ✓" if addr in run(["ss", flags], check=False, timeout=10) else "HAYIR ✗"
             except PhoneError:
                 return "bilinmiyor"
-        out.append(f"2) Köprü dinliyor: {port_open('-ltn', f'{self.gw}:{self.red_port}')} · "
-                   f"DNS köprüsü: {port_open('-lun', f'{self.gw}:53')}")
+        red_addr, dns_addr = self._bridge_addrs()
+        out.append(f"2) Köprü dinliyor: {port_open('-ltn', red_addr)} · "
+                   f"DNS köprüsü: {port_open('-lun', dns_addr)}")
         ping = self.shell("ping -c 1 -W 3 i.instagram.com 2>&1 | head -1", timeout=20, check=False).strip()
         m = re.search(r"\((\d+\.\d+\.\d+\.\d+)\)", ping)
         out.append("3) DNS (adres çözme): " + (f"çalışıyor ✓ ({m.group(1)})" if m else f"ÇALIŞMIYOR ✗ {ping[:80]}"))
@@ -576,6 +593,14 @@ def phone_key(row) -> str:
     return (row["phone_key"] if "phone_key" in keys else "") or row["username"]
 
 
+def make_phone(slot: int, username: str, proxy: str, base_dir: Path, device: dict, key: str = "") -> Phone:
+    """Sunucuda Android emülatörü kuruluysa emülatör, değilse redroid (Docker) telefonu."""
+    from . import emulator
+    if emulator.backend() == "emu":
+        return emulator.EmuPhone(slot, username, proxy, base_dir, device, key)
+    return Phone(slot, username, proxy, base_dir, device, key)
+
+
 def apk_path(base_dir: Path) -> Optional[Path]:
     d = base_dir / "apk"
     files = sorted(d.glob("instagram.*"), key=lambda p: p.stat().st_mtime, reverse=True) if d.exists() else []
@@ -596,8 +621,8 @@ class PhoneInsta(PhoneActions):
         self.base_dir = base_dir
         self._init_error = ""
         try:
-            self.phone = Phone(int(row["phone_slot"] or 0), self.username, row["proxy"] or "", base_dir, device,
-                               phone_key(row))
+            self.phone = make_phone(int(row["phone_slot"] or 0), self.username, row["proxy"] or "", base_dir,
+                                    device, phone_key(row))
         except PhoneError as e:      # bozuk kayıt tüm botu durdurmasın: hata girişte gösterilir
             self.phone, self._init_error = None, str(e)
         self.codes = CodeWaiter()
@@ -616,6 +641,8 @@ class PhoneInsta(PhoneActions):
 
     def device_name(self) -> str:
         from .insta import DEVICE_NAMES
+        if getattr(self.phone, "is_emu", False):
+            return "📱 Android emülatörü"
         m = self.phone.props["model"] if self.phone else "?"
         return "📱 " + DEVICE_NAMES.get(m, m)
 
@@ -629,11 +656,12 @@ class PhoneInsta(PhoneActions):
         from .utils import clean_sessionid
         if self.phone is None or not self.phone.running():
             raise PhoneError("Telefon kapalı: önce telefonu aç ve Instagram'a gir")
+        self.phone.root_shell("id", timeout=20)     # veri klasörüne erişim yoksa burada anlaşılır hatayla durur
         app = f"/data/data/{PKG}"
         found: list[str] = []
         for where in (f"{app}/shared_prefs", f"{app}/files", f"{app}/databases", app):
             for flags in ("-rhoaE", "-rhoE"):
-                out = self.phone.shell(f"grep {flags} 'IGT:2:[A-Za-z0-9+/=_-]{{20,}}' {where} 2>/dev/null | head -50",
+                out = self.phone.root_shell(f"grep {flags} 'IGT:2:[A-Za-z0-9+/=_-]{{20,}}' {where} 2>/dev/null | head -50",
                                        timeout=90, check=False)
                 found += re.findall(r"IGT:2:([A-Za-z0-9+/=_-]{20,})", out or "")
                 if found:
@@ -654,7 +682,7 @@ class PhoneInsta(PhoneActions):
                 cands[sid] = (str(raw.get("ds_user_id") or ""), sid)
         if not cands:
             # yedek yol: sessionid değeri düz yazıyla bir yerde duruyor olabilir (çerez dosyaları)
-            out = self.phone.shell(f"grep -rhoaE '[0-9]{{6,}}(%3A|:)[A-Za-z0-9]{{8,}}(%3A|:)[0-9]{{1,3}}(%3A|:)[A-Za-z0-9_-]{{10,}}' "
+            out = self.phone.root_shell(f"grep -rhoaE '[0-9]{{6,}}(%3A|:)[A-Za-z0-9]{{8,}}(%3A|:)[0-9]{{1,3}}(%3A|:)[A-Za-z0-9_-]{{10,}}' "
                                    f"{app} 2>/dev/null | head -20", timeout=90, check=False)
             for sid in re.findall(r"[0-9]{6,}(?:%3A|:)[A-Za-z0-9]{8,}(?:%3A|:)[0-9]{1,3}(?:%3A|:)[A-Za-z0-9_-]{10,}", out or ""):
                 cands[sid] = (sid.split("%3A")[0].split(":")[0], sid)
@@ -671,6 +699,16 @@ class PhoneInsta(PhoneActions):
         uid = uid or sid.split("%3A")[0]
         # API tarafı aynı telefon ve aynı Instagram sürümü gibi görünsün
         dev = {**self.phone.device, "android_version": 31, "android_release": "12"}
+        sdk = self.phone.shell("getprop ro.build.version.sdk", timeout=15, check=False).strip()
+        rel = self.phone.shell("getprop ro.build.version.release", timeout=15, check=False).strip()
+        if sdk.isdigit() and rel:
+            dev["android_version"], dev["android_release"] = int(sdk), rel
+        if getattr(self.phone, "is_emu", False):    # emülatör kendi modelini söyler: API de aynısını söylesin
+            for k, prop in (("model", "ro.product.model"), ("device", "ro.product.device"),
+                            ("manufacturer", "ro.product.manufacturer")):
+                v = self.phone.shell(f"getprop {prop}", timeout=15, check=False).strip()
+                if v:
+                    dev[k] = v
         info = self.phone.shell(f"dumpsys package {PKG} | grep -m2 -E 'versionName|versionCode'", timeout=30, check=False)
         m = re.search(r"versionName=([0-9.]+)", info or "")
         c = re.search(r"versionCode=(\d+)", info or "")
@@ -1034,6 +1072,8 @@ class PhoneInsta(PhoneActions):
         out = {"model": self.device_name(), "state": self.state}
         try:
             out["running"] = p.running()
+            if not out["running"] and hasattr(p, "emulator_log"):
+                out["log"] = p.emulator_log(10)[-700:]
             if out["running"]:
                 p.connect()
                 out["android"] = p.shell("getprop ro.build.version.release", timeout=10, check=False).strip()

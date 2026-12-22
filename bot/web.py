@@ -177,6 +177,29 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             engine.sync()
             engine.force_login(w.username)
             return ok(user_id=res["ds_user_id"])
+        if action == "setname":
+            name = clean_username(str((await request.json()).get("name", "")))
+            if not name:
+                return bad("Geçersiz kullanıcı adı")
+            err = engine.rename_phone(w.username, name)
+            return bad(err) if err else ok(username=name)
+        if action == "readname":
+            try:
+                name = await w.call(w.insta.own_username)
+            except Exception as e:  # noqa: BLE001
+                return bad(str(e))
+            err = engine.rename_phone(w.username, name)
+            return bad(err) if err else ok(username=name)
+        if action in ("apps_on", "apps_off"):
+            ph = w.insta.phone
+            fn = getattr(ph, "enable_bloat" if action == "apps_on" else "disable_bloat", None)
+            if fn is None:
+                return bad("Bu telefon türünde yok (sadece emülatörde)")
+            try:
+                n = await asyncio.to_thread(fn)
+            except Exception as e:  # noqa: BLE001
+                return bad(str(e))
+            return ok(count=n)
         if action in ("repair", "reset"):
             from .phone import apk_path
             w.insta.touch_manual(120)          # bot bu sırada telefona dokunmasın
@@ -298,6 +321,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "reels_any": w.reels_any,
                 "role": w.role,
                 "phone": w.phone,
+                "phone_new": engine._phone_new(w.username) if w.phone else False,
                 "phone_state": getattr(w.insta, "state", "") if w.phone else "",
                 "idle_left": max(0, int(w.idle_until - now)) if w.idle else 0,
                 "idle_forever": w.idle and w.idle_until >= 4102444800,
@@ -370,6 +394,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
     # ----- Instagram hesapları -----
     async def ig_add(request):
         body = await request.json()
+        if body.get("phone_new"):
+            return await ig_add_phone(body)
         u = clean_username(str(body.get("username", "")))
         pw = str(body.get("password", ""))
         if not u:
@@ -386,6 +412,32 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             return bad(str(e))
         if not db.ig_add(u, pw, proxy, sessionid):
             return bad("Bu hesap zaten ekli")
+        engine.sync()
+        return ok(username=u)
+
+    async def ig_add_phone(body):
+        """📱 Telefonla ekle: sadece proxy. Telefon açılır, Instagram'a kullanıcı ekrandan kendisi girer,
+        bot kullanıcı adını telefondan okuyup hesaba verir. Bot şifreyle giriş yapmaz."""
+        try:
+            proxy = normalize_proxy(str(body.get("proxy", "")))
+        except ValueError as e:
+            return bad(str(e))
+        if not proxy:
+            return bad("Telefonla eklemek için proxy gerekli (sunucu IP'si asla kullanılmaz)")
+        problem = phone_host_problem()
+        if problem:
+            return bad("Sunucu telefon moduna hazır değil: " + problem)
+        slot = db.free_phone_slot()
+        if not slot:
+            return bad("Boş telefon yeri kalmadı")
+        u = f"yeni_telefon{slot}"
+        n = 1
+        while db.ig_get(u) is not None:
+            n += 1
+            u = f"yeni_telefon{slot}_{n}"
+        if not db.ig_add(u, "", proxy):
+            return bad("Hesap eklenemedi")
+        db.ig_update(u, phone=1, phone_slot=slot, phone_key=f"tel{slot}_{int(time.time())}", phone_new=1)
         engine.sync()
         return ok(username=u)
 

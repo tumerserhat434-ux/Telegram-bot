@@ -72,11 +72,29 @@ uygulamasıyla çalışır. Her telefonun kendi cihaz modeli vardır; bütün in
   (bunları **📱 Ekranı aç**'tan elle yap). Ekranı elle kullanırken bot o telefona 90 sn dokunmaz.
 - Telefon modunu kapatınca telefon kaldırılır ama verisi (`data/phones/`) saklanır; tekrar açınca giriş durur.
 
+### Android emülatörü (önerilen, KVM'li sunucu)
+Sunucuda `/dev/kvm` varsa (nested sanallaştırma açık) telefonlar redroid yerine **Android Studio emülatörü**yle
+açılır: Google Play hizmetli Android 13, ekransız. Kurulum (bir kere):
+```bash
+cd ~/postbot && git pull && bash deploy/setup_emulator.sh
+```
+- Kurulunca bot yeni telefonları otomatik emülatörle açar (`PHONE_BACKEND=redroid` ile eskisine dönülür).
+- Her yeni telefonda gereksiz uygulamalar (YouTube, Gmail, Haritalar, Chrome…) **kapatılır** (silinmez,
+  📱 Ekran → ↩️ Geri aç). Instagram Play Store'dan değil, panelden yüklenen **APK**'dan kurulur.
+- **📱 Telefonla ekle:** Hesaplar'da sadece proxy'yi yaz → **📱 Telefonla ekle**. Telefon açılır, 📱 Ekran'dan
+  Instagram'a kendin girersin, **✅ Girdim** deyince bot kullanıcı adını telefondan okuyup hesaba verir.
+  Okuyamazsa 📱 Ekran → **🔎 Kullanıcı adını telefondan al** ya da yazı kutusuna adı yazıp **✏️ Kutudaki adı ver**.
+- Her telefon ayrı Linux kullanıcısıyla çalışır; iptables o kullanıcının tüm trafiğini hesabın proxy'sine
+  zorlar (UDP/IPv6 engelli). Telefonlar bottan ayrı çalışır (`systemctl status pb-emu<no>`), bot güncellenince kapanmaz.
+- Telefon başına ~3 GB RAM, 2 çekirdek. Verisi: `/var/lib/postbot-phones/`.
+- Play Store'lu Android uygulama verisine erişim vermediği için **🔑 Oturumu al** emülatörde çalışmaz.
+- Kayıt: `journalctl -u pb-emu<no> -n 50` · Proxy köprüsü: `journalctl -u pb-gost<no> -n 50`
+
 ## Sunucu taşıma
 Eski sunucuda:
 ```bash
 systemctl stop postbot && systemctl disable postbot
-cd ~/postbot && tar czf /root/postbot-yedek.tgz data .env
+cd ~/postbot && tar czf /root/postbot-yedek.tgz --exclude=data/phones/data data .env
 scp /root/postbot-yedek.tgz root@YENI_SUNUCU_IP:/root/
 ```
 Yeni sunucuda (Ubuntu 22.04):
@@ -84,7 +102,8 @@ Yeni sunucuda (Ubuntu 22.04):
 apt-get update && apt-get install -y git
 git clone -b claude/kind-brown-g15m2h https://github.com/tumerserhat434-ux/Telegram-bot.git ~/postbot
 cd ~/postbot && tar xzf /root/postbot-yedek.tgz
-bash deploy/install.sh && bash deploy/setup_webapp.sh && bash deploy/setup_phones.sh
+bash deploy/install.sh && bash deploy/setup_webapp.sh
+bash deploy/setup_emulator.sh   # KVM varsa (yoksa: bash deploy/setup_phones.sh)
 ```
 Eski sunucuda bot **kapalı kalmalı** (aynı token ile iki bot çakışır, hesaplar iki yerden girmiş olur).
 

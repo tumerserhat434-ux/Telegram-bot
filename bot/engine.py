@@ -674,6 +674,10 @@ class Engine:
             if ok:
                 w.login_failures, w.last_error = 0, None
                 w.next_comment_at = time.time() + random.uniform(60, 240)
+                if w.phone and self._phone_new(w.username):
+                    if await self._adopt_phone_name(w):
+                        return      # hesap yeni adıyla baştan kuruldu
+                    w.next_comment_at = max(w.next_comment_at, time.time() + 300)
                 await self.notify(f"✅ @{w.username} Instagram'a bağlandı.")
                 w.wake.set()
                 return
@@ -705,6 +709,49 @@ class Engine:
                 f"❌ @{w.username} giriş yapamadı.\n{reason}\n"
                 f"⏳ {minutes} dk sonra tekrar denenecek (panelden hemen deneyebilirsin)."
             )
+
+    # ---------- telefonla eklenen hesap: adı telefondan ----------
+    def _phone_new(self, username: str) -> bool:
+        row = self.db.ig_get(username)
+        return bool(row is not None and "phone_new" in row.keys() and row["phone_new"])
+
+    def rename_phone(self, old: str, new: str) -> str:
+        """Telefon hesabını yeni kullanıcı adına taşır (telefon aynı kalır). Hata metni ya da boş."""
+        row = self.db.ig_get(old)
+        if row is None:
+            return "Hesap bulunamadı"
+        if new == old:
+            self.db.ig_update(old, phone_new=0)
+            return ""
+        if self.db.ig_get(new) is not None:
+            return (f"@{new} zaten hesap listesinde. Aynı hesap iki kez çalışmasın diye ad verilmedi: "
+                    f"önce listedeki @{new} kaydını sil, sonra tekrar dene.")
+        if not (row["phone_key"] if "phone_key" in row.keys() else ""):
+            self.db.ig_update(old, phone_key=old)      # telefonun verisi eski ada bağlı kalsın
+        self.db.rename_account(old, new)
+        self.db.ig_update(new, phone_new=0)
+        self.sync()
+        return ""
+
+    async def _adopt_phone_name(self, w: Worker) -> bool:
+        """Telefonla eklenen hesapta Instagram'a girilince kullanıcı adını telefondan okuyup hesaba verir."""
+        old = w.username
+        try:
+            name = await w.call(w.insta.own_username)
+        except Exception as e:  # noqa: BLE001
+            log.warning("@%s telefondan kullanıcı adı okunamadı: %s", old, e)
+            w.last_error = "Kullanıcı adı telefondan okunamadı: panel → 📱 Ekran → ✏️ Kullanıcı adını yaz"
+            await self.notify(f"⚠️ {old}: Instagram'a girildi ama kullanıcı adı telefondan okunamadı.\n"
+                              f"Panel → bu hesap → 📱 Ekran → ✏️ Kullanıcı adını yaz.\nAyrıntı: {str(e)[:200]}")
+            return False
+        err = self.rename_phone(old, name)
+        if err:
+            w.last_error = err[:200]
+            await self.notify(f"⚠️ {old}: {err}")
+            return False
+        # sync bu görevi (eski adın giriş döngüsü) iptal etti: bildirimi ayrı görevle gönder
+        self._spawn(self.notify(f"✅ Telefonla eklenen hesap Instagram'a bağlandı: @{name}\n(geçici ad: {old})"))
+        return True
 
     async def _on_limit(self, w: Worker, where: str, err: Exception | None = None):
         w.paused_until = time.time() + LIMIT_PAUSE
