@@ -28,8 +28,8 @@ log = logging.getLogger(__name__)
 SDK = Path(os.getenv("ANDROID_SDK_ROOT", "/opt/android-sdk"))
 EMU_API = os.getenv("PHONE_EMU_API", "33")
 EMU_TAG = os.getenv("PHONE_EMU_TAG", "google_apis_playstore")
-EMU_RAM = int(os.getenv("PHONE_EMU_RAM", "2048"))       # MB
-EMU_CORES = int(os.getenv("PHONE_EMU_CORES", "2"))
+EMU_RAM = int(os.getenv("PHONE_EMU_RAM", "4096"))       # MB
+EMU_CORES = int(os.getenv("PHONE_EMU_CORES", "4"))
 EMU_GPU = os.getenv("PHONE_EMU_GPU", "swiftshader_indirect")
 EMU_DIR = Path(os.getenv("PHONE_EMU_DIR", "/var/lib/postbot-phones"))   # /root dışında: telefon kullanıcısı erişebilsin
 GOST_BIN = os.getenv("PHONE_GOST_BIN", "/usr/local/bin/gost")
@@ -251,7 +251,7 @@ class EmuPhone(Phone):
             "abi.type": "x86_64", "hw.cpu.arch": "x86_64", "hw.cpu.ncore": str(EMU_CORES),
             "image.sysdir.1": sysimg_rel(), "tag.id": EMU_TAG,
             "tag.display": "Google Play" if "playstore" in EMU_TAG else "Google APIs",
-            "hw.ramSize": str(EMU_RAM), "vm.heapSize": "256", "disk.dataPartition.size": "8G",
+            "hw.ramSize": str(EMU_RAM), "vm.heapSize": "512", "disk.dataPartition.size": "8G",
             "hw.lcd.width": str(p["width"]), "hw.lcd.height": str(p["height"]), "hw.lcd.density": str(p["dpi"]),
             "hw.keyboard": "yes", "hw.mainKeys": "no", "hw.dPad": "no", "hw.trackBall": "no",
             "hw.gpu.enabled": "yes", "hw.gpu.mode": EMU_GPU,
@@ -297,8 +297,9 @@ class EmuPhone(Phone):
         self._ensure_user()
         self._start_gost()
         self._apply_rules()      # telefon açılmadan önce: ilk paketten itibaren proxy'den çıksın
-        desc = f"postbot telefon {self.console_port} @{self.username}"
-        if self.running() and f"telefon {self.console_port} " not in unit_desc(self.unit) + " ":
+        sig = f"telefon {self.console_port} r{EMU_RAM}c{EMU_CORES}"     # ayar değişince telefon yeniden açılır
+        desc = f"postbot {sig} @{self.username}"
+        if self.running() and f"{sig} " not in unit_desc(self.unit) + " ":
             log.info("@%s emülatörü eski ayarlarla açık, yeniden başlatılıyor", self.username)
             stop_unit(self.unit)
         if not self.running():

@@ -90,4 +90,4 @@ echo
 echo "✅ Telefon modu (Android emülatörü) hazır."
 echo "👉 Panel → Hesaplar → Proxy'yi yaz → '📱 Telefonla ekle'."
 echo "👉 İlk seferde telefon ekranından Instagram APK'sını yükle (x86_64 ya da arm64 sürümü)."
-echo "👉 Aynı anda rahat çalışan telefon sayısı: ~$(( $(free -g | awk '/Mem:/{print $2}') / 4 ))"
+echo "👉 Aynı anda rahat çalışan telefon sayısı: ~$(( $(free -g | awk '/Mem:/{print $2}') / 5 )) (telefon başına 4 GB RAM, 4 çekirdek)"
