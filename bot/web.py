@@ -169,10 +169,20 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             return ok()
         if action == "takesession":
             # telefonda gerçek uygulamayla açılmış oturumu al, hesabı normal (API) moda geçir
+            ph = getattr(w.insta, "phone", None)
+            if ph is not None and not getattr(ph, "can_root", True):
+                return bad("Bu telefon Google Play'li Android emülatörü: Android uygulama verisine erişime izin vermiyor, "
+                           "oturum buradan alınamaz. Oturumu alınacak hesapları 🤖 redroid telefonla ekle.")
+            try:   # telefon o an yorum/giriş yapıyorsa sonsuza kadar bekleme
+                await asyncio.wait_for(w.lock.acquire(), 90)
+            except asyncio.TimeoutError:
+                return bad("Telefon şu an meşgul (yorum ya da giriş yapıyor). 1-2 dakika sonra tekrar dene.")
             try:
-                res = await w.call(w.insta.export_session)
+                res = await asyncio.to_thread(w.insta.export_session)
             except Exception as e:  # noqa: BLE001
                 return bad(str(e))
+            finally:
+                w.lock.release()
             sess_dir = data_dir / "sessions"
             sess_dir.mkdir(parents=True, exist_ok=True)
             try:

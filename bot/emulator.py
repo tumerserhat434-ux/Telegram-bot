@@ -129,6 +129,8 @@ def start_unit(unit: str, cmd: list[str], desc: str, user: str = "", env: dict |
 
 class EmuPhone(Phone):
     is_emu = True
+    # Google Play'li Android'de "adb root" yok: uygulama verisi (oturum) okunamaz
+    can_root = "playstore" not in EMU_TAG
 
     def __init__(self, slot: int, username: str, proxy: str, base_dir: Path, device: dict, key: str = ""):
         super().__init__(slot, username, proxy, base_dir, device, key)

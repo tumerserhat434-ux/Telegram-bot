@@ -153,6 +153,8 @@ def phone_props(device: dict, screen_w: int = 0) -> dict:
 
 # ---------------- telefon (konteyner) ----------------
 class Phone:
+    can_root = True       # redroid zaten root
+
     def __init__(self, slot: int, username: str, proxy: str, base_dir: Path, device: dict, key: str = ""):
         if not 1 <= slot <= MAX_SLOTS:
             raise PhoneError("Geçersiz telefon numarası")
