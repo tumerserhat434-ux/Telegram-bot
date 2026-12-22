@@ -407,8 +407,9 @@ class Phone:
         return f"{self.gw}:{self.red_port}", f"{self.gw}:53"
 
     def root_shell(self, cmd: str, timeout: float = 60, check: bool = True) -> str:
-        """Uygulama verisine erişen komutlar (redroid zaten root)."""
-        return self.shell(cmd, timeout=timeout, check=check)
+        """Uygulama verisine erişen komutlar. adb kabuğu root olmayabiliyor (uygulama klasörünü boş görüyordu):
+        konteynerin içinde doğrudan root olarak çalıştır."""
+        return run(["docker", "exec", self.name, "sh", "-c", cmd], timeout=timeout, check=check)
 
     def bridge_logs(self, tail: int = 400) -> str:
         """gost kayıtları (stderr'e yazar)."""
