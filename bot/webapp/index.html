@@ -197,9 +197,11 @@
   .phwrap { position: fixed; inset: 0; z-index: 1000; background: #0b0b10; display: flex; flex-direction: column;
             align-items: center; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); gap: 8px; overflow-y: auto; }
   .phwrap[hidden] { display: none; }
+  .phwrap > * { flex-shrink: 0; }   /* ekran kutusu sığdırılmak için ezilip küçülmesin */
   .phtop { width: 100%; max-width: 420px; display: flex; align-items: center; gap: 8px; color: #fff; }
   .phtop b { flex: 1; font-size: 15px; }
-  .phscreen { position: relative; width: min(100%, 360px); aspect-ratio: 9 / 19.5; background: #111; border-radius: 18px;
+  .phscreen { position: relative; width: min(100%, 460px, calc((100vh - 76px) * 9 / 20));
+              width: min(100%, 460px, calc((100dvh - 76px) * 9 / 20)); aspect-ratio: 9 / 20; background: #111; border-radius: 18px;
               overflow: hidden; border: 3px solid #333; touch-action: none; user-select: none; }
   .phscreen img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
   .phscreen .phmsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #aaa;
