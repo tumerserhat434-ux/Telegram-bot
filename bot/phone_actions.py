@@ -423,6 +423,12 @@ class PhoneActions:
                 if norm(value)[:20] in norm(self.page_text()):
                     return
                 time.sleep(2.5)
+            if what == "kullanıcı adı":      # düzenleme ekranı yazıyı göstermeyebilir: profil başlığından bak
+                try:
+                    if norm(self.own_username()) == norm(value):
+                        return
+                except PhoneError:
+                    pass
             raise PhoneError(f"{what} kaydedilmedi (Instagram eski değeri gösteriyor)")
 
     TAKEN_KEYS = ("isn't available", "is not available", "not available", "already taken", "is taken",

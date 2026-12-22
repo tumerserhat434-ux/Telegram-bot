@@ -120,11 +120,12 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         f = lambda k: min(1.0, max(0.0, float(body.get(k, 0))))  # noqa: E731
         try:
             if kind == "tap":
-                await asyncio.to_thread(ph.tap, f("x"), f("y"))
+                await asyncio.to_thread(getattr(ins, "tap_at", None) or ph.tap, f("x"), f("y"))
             elif kind == "swipe":
-                await asyncio.to_thread(ph.swipe, f("x1"), f("y1"), f("x2"), f("y2"), int(body.get("ms", 300)))
+                await asyncio.to_thread(getattr(ins, "swipe_at", None) or ph.swipe, f("x1"), f("y1"), f("x2"), f("y2"),
+                                        int(body.get("ms", 300)))
             elif kind == "key":
-                await asyncio.to_thread(ph.key, str(body.get("key", "")))
+                await asyncio.to_thread(getattr(ins, "press_key", None) or ph.key, str(body.get("key", "")))
             elif kind == "text":
                 text = str(body.get("text", ""))[:500]
                 if not text:

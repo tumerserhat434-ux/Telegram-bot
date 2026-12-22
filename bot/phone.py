@@ -751,6 +751,34 @@ class PhoneInsta(PhoneActions):
     def _pause(a: float = 0.8, b: float = 2.2):
         time.sleep(random.uniform(a, b))
 
+    # --- panelden elle kullanım: uiautomator ile (adb "input" her seferinde yeni program açar, yavaş telefonda saniyeler sürer) ---
+    UI_KEYS = {"back": "back", "home": "home", "enter": "enter", "del": "delete", "apps": "recent", "power": "power"}
+
+    def press_key(self, name: str):
+        if name not in self.UI_KEYS:
+            raise PhoneError("Bilinmeyen tuş")
+        try:
+            self.ui().press(self.UI_KEYS[name])
+        except Exception:  # noqa: BLE001
+            self._d = None
+            self.phone.key(name)
+
+    def tap_at(self, xn: float, yn: float):
+        try:
+            w, h = self.phone.size()
+            self.ui().click(int(xn * w), int(yn * h))
+        except Exception:  # noqa: BLE001
+            self._d = None
+            self.phone.tap(xn, yn)
+
+    def swipe_at(self, x1: float, y1: float, x2: float, y2: float, ms: int = 300):
+        try:
+            w, h = self.phone.size()
+            self.ui().swipe(int(x1 * w), int(y1 * h), int(x2 * w), int(y2 * h), duration=max(0.05, ms / 1000))
+        except Exception:  # noqa: BLE001
+            self._d = None
+            self.phone.swipe(x1, y1, x2, y2, ms)
+
     def type_text(self, text: str):
         """Paneldeki "Yaz" kutusu: odaktaki alana yapıştırır (Türkçe karakter ve emoji dahil)."""
         self.ui().send_keys(text)
