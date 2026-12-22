@@ -694,6 +694,9 @@ class Engine:
                 # Instagram bunu çok deneme yapan girişlere de verir: sık denemek engeli uzatır
                 minutes = max(minutes, 180)
             w.next_login_at = time.time() + minutes * 60
+            if (err is not None and getattr(w.insta, "is_phone", False) and w.login_failures <= 3
+                    and any(k in str(err) for k in ("Emülatör kapandı", "Telefon açılmadı", "Telefon kapalı"))):
+                w.next_login_at = time.time() + 60     # telefon açılamadıysa yarım saat bekleme, hemen tekrar aç
             if err is not None and getattr(w.insta, "is_phone", False):
                 reason = f"📱 Telefon: {err}"
             elif err is not None and _limited(err):

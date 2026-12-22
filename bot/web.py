@@ -147,16 +147,22 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         action = (await request.json()).get("action")
         if action == "info":
             return ok(info=await asyncio.to_thread(w.insta.info))
+        if action in ("restart", "wipe") and w.lock.locked() and str(getattr(w.insta, "state", "")).startswith(("açılıyor", "Instagram kuruluyor")):
+            # açılmakta olan telefonu kapatmak açılışı bozuyordu
+            return bad("Telefon şu an açılıyor, birkaç dakika bekle (ekran gelince kullanabilirsin)")
         if action == "restart":
             w.insta.logged_in = False
-            await asyncio.to_thread(w.insta.phone.stop)
+            try:
+                await w.call(w.insta.phone.stop)
+            except Exception as e:  # noqa: BLE001
+                return bad(str(e))
             engine.force_login(w.username)
             return ok()
         if action == "wipe":
             w.insta.logged_in = False
             w.insta._d = None
             try:
-                await asyncio.to_thread(w.insta.phone.wipe)
+                await w.call(w.insta.phone.wipe)
             except Exception as e:  # noqa: BLE001
                 return bad(str(e))
             engine.force_login(w.username)     # telefon baştan kurulur, Instagram otomatik yüklenir
