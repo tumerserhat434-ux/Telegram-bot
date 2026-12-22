@@ -86,7 +86,7 @@ cd ~/postbot && git pull && bash deploy/setup_emulator.sh
   Okuyamazsa 📱 Ekran → **🔎 Kullanıcı adını telefondan al** ya da yazı kutusuna adı yazıp **✏️ Kutudaki adı ver**.
 - Her telefon ayrı Linux kullanıcısıyla çalışır; iptables o kullanıcının tüm trafiğini hesabın proxy'sine
   zorlar (UDP/IPv6 engelli). Telefonlar bottan ayrı çalışır (`systemctl status pb-emu<no>`), bot güncellenince kapanmaz.
-- Telefon başına 4 GB RAM, 4 çekirdek (`.env`: `PHONE_EMU_RAM=2048`, `PHONE_EMU_CORES=2` ile düşürülür). Verisi: `/var/lib/postbot-phones/`.
+- Telefon başına 4 GB RAM, 4 çekirdek, 540 px ekran (`.env`: `PHONE_EMU_RAM`, `PHONE_EMU_CORES`, `PHONE_EMU_WIDTH`). Verisi: `/var/lib/postbot-phones/`.
 - Play Store'lu Android uygulama verisine erişim vermediği için **🔑 Oturumu al** emülatörde çalışmaz.
 - Kayıt: `journalctl -u pb-emu<no> -n 50` · Proxy köprüsü: `journalctl -u pb-gost<no> -n 50`
 

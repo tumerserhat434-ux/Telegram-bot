@@ -21,7 +21,7 @@ import shutil
 import time
 from pathlib import Path
 
-from .phone import Phone, PhoneError, gost_forwarder, run
+from .phone import Phone, PhoneError, gost_forwarder, phone_props, run
 
 log = logging.getLogger(__name__)
 
@@ -30,6 +30,7 @@ EMU_API = os.getenv("PHONE_EMU_API", "33")
 EMU_TAG = os.getenv("PHONE_EMU_TAG", "google_apis_playstore")
 EMU_RAM = int(os.getenv("PHONE_EMU_RAM", "4096"))       # MB
 EMU_CORES = int(os.getenv("PHONE_EMU_CORES", "4"))
+EMU_WIDTH = int(os.getenv("PHONE_EMU_WIDTH", "540"))    # ekran genişliği: küçük ekran = daha az çizim, daha akıcı
 EMU_GPU = os.getenv("PHONE_EMU_GPU", "swiftshader_indirect")
 EMU_DIR = Path(os.getenv("PHONE_EMU_DIR", "/var/lib/postbot-phones"))   # /root dışında: telefon kullanıcısı erişebilsin
 GOST_BIN = os.getenv("PHONE_GOST_BIN", "/usr/local/bin/gost")
@@ -131,6 +132,7 @@ class EmuPhone(Phone):
     def __init__(self, slot: int, username: str, proxy: str, base_dir: Path, device: dict, key: str = ""):
         super().__init__(slot, username, proxy, base_dir, device, key)
         self.key = key or username
+        self.props = phone_props(device, EMU_WIDTH)
         self.data_dir = EMU_DIR / self.key
         self.user = f"pbemu{slot}"
         self.unit = f"pb-emu{slot}"
@@ -297,7 +299,7 @@ class EmuPhone(Phone):
         self._ensure_user()
         self._start_gost()
         self._apply_rules()      # telefon açılmadan önce: ilk paketten itibaren proxy'den çıksın
-        sig = f"telefon {self.console_port} r{EMU_RAM}c{EMU_CORES}"     # ayar değişince telefon yeniden açılır
+        sig = f"telefon {self.console_port} r{EMU_RAM}c{EMU_CORES}w{self.props['width']}"     # ayar değişince telefon yeniden açılır
         desc = f"postbot {sig} @{self.username}"
         if self.running() and f"{sig} " not in unit_desc(self.unit) + " ":
             log.info("@%s emülatörü eski ayarlarla açık, yeniden başlatılıyor", self.username)

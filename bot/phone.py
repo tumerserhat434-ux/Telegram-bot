@@ -132,7 +132,7 @@ def gost_forwarder(proxy: str) -> str:
     return urlunsplit((scheme, u.netloc, "", "", ""))
 
 
-def phone_props(device: dict) -> dict:
+def phone_props(device: dict, screen_w: int = 0) -> dict:
     """pick_device çıktısından Android özellikleri ve ekran boyutu."""
     manu = device.get("manufacturer", "samsung")
     manufacturer, _, brand = manu.partition("/")
@@ -140,11 +140,12 @@ def phone_props(device: dict) -> dict:
     w, _, h = device.get("resolution", "1080x2400").partition("x")
     w, h = int(w or 1080), int(h or 2400)
     dpi = int(str(device.get("dpi", "420dpi")).rstrip("dpi") or 420)
-    scale = SCREEN_W / w
+    sw = screen_w or SCREEN_W
+    scale = sw / w
     return {
         "model": device.get("model", "SM-A546B"), "device": device.get("device", "a54x"),
         "manufacturer": manufacturer, "brand": brand,
-        "width": SCREEN_W, "height": int(h * scale) // 2 * 2, "dpi": max(160, int(dpi * scale)),
+        "width": sw, "height": int(h * scale) // 2 * 2, "dpi": max(160, int(dpi * scale)),
     }
 
 
