@@ -334,8 +334,23 @@ class Phone:
         return self._size
 
     def screenshot_jpeg(self, max_w: int = 480) -> bytes:
+        from PIL import Image
+        im = None
         try:
-            png = run_bytes(["adb", "-s", self.serial, "exec-out", "screencap", "-p"], timeout=15)
+            # sıkıştırmasız (ham) görüntü: telefon PNG'ye çevirmekle uğraşmaz, küçültmeyi bot yapar (yavaş telefonda çok daha hızlı)
+            raw = run_bytes(["adb", "-s", self.serial, "exec-out", "screencap"], timeout=20)
+            im = self._raw_image(raw)
+        except PhoneError as e:
+            if "offline" in str(e) or "not found" in str(e) or not self.running():
+                pass   # aşağıdaki PNG denemesi anlaşılır hatayı verir
+            elif "timed out" in str(e):
+                raise PhoneError("Telefon şu an çok meşgul, ekran gelmedi (birkaç saniye sonra tekrar denenir)") from e
+            else:
+                log.info("ham ekran görüntüsü alınamadı: %s", str(e)[:120])
+        if im is not None:
+            return self._jpeg(im, max_w)
+        try:
+            png = run_bytes(["adb", "-s", self.serial, "exec-out", "screencap", "-p"], timeout=20)
         except PhoneError as e:
             if not self.running():
                 raise PhoneError("Telefon kapalı / açılıyor, biraz bekle…") from e
@@ -343,8 +358,26 @@ class Phone:
                 self.connect()
                 raise PhoneError("Telefon açılıyor, bağlanıyor… biraz bekle") from e
             raise
-        from PIL import Image
         im = Image.open(io.BytesIO(png)).convert("RGB")
+        return self._jpeg(im, max_w)
+
+    @staticmethod
+    def _raw_image(raw: bytes):
+        """screencap'in ham çıktısı: genişlik, yükseklik, biçim (+ renk uzayı) başlığı ve RGBA pikseller."""
+        import struct
+        from PIL import Image
+        if len(raw) < 16:
+            return None
+        w, h, fmt = struct.unpack("<III", raw[:12])
+        if not (0 < w < 5000 and 0 < h < 5000) or fmt != 1:     # 1 = RGBA_8888
+            return None
+        head = len(raw) - w * h * 4
+        if head not in (12, 16):
+            return None
+        return Image.frombuffer("RGBA", (w, h), raw[head:], "raw", "RGBA", 0, 1).convert("RGB")
+
+    @staticmethod
+    def _jpeg(im, max_w: int) -> bytes:
         if im.width > max_w:
             im = im.resize((max_w, int(im.height * max_w / im.width)))
         buf = io.BytesIO()
