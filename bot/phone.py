@@ -699,16 +699,19 @@ class PhoneInsta(PhoneActions):
             raise PhoneError("Telefon kapalı: önce telefonu aç ve Instagram'a gir")
         self.phone.root_shell("id", timeout=20)     # veri klasörüne erişim yoksa burada anlaşılır hatayla durur
         app = f"/data/data/{PKG}"
+        t0 = time.time()
+        # tek geçişte ara; önbellek ve büyük dosyaları (video, resim) atla: yavaş telefonda dakikalarca sürüyordu
+        files = (f"find {app} -type f -size -4096k ! -path '*/cache/*' ! -path '*/code_cache/*' "
+                 f"! -path '*/app_webview/*' 2>/dev/null")
         found: list[str] = []
-        for where in (f"{app}/shared_prefs", f"{app}/files", f"{app}/databases", app):
-            for flags in ("-rhoaE", "-rhoE"):
-                out = self.phone.root_shell(f"grep {flags} 'IGT:2:[A-Za-z0-9+/=_-]{{20,}}' {where} 2>/dev/null | head -50",
-                                       timeout=90, check=False)
-                found += re.findall(r"IGT:2:([A-Za-z0-9+/=_-]{20,})", out or "")
-                if found:
-                    break
+        for where in (f"{app}/shared_prefs", app):
+            out = self.phone.root_shell(
+                f"{files.replace(app, where, 1)} | xargs grep -ohaE 'IGT:2:[A-Za-z0-9+/=_-]{{20,}}' 2>/dev/null | head -50",
+                timeout=120, check=False)
+            found += re.findall(r"IGT:2:([A-Za-z0-9+/=_-]{20,})", out or "")
             if found:
                 break
+        log.info("@%s oturum araması %d sn sürdü (%d anahtar)", self.username, int(time.time() - t0), len(found))
         cands: dict[str, tuple[str, str]] = {}
         for tok in found:
             raw = None
@@ -723,8 +726,8 @@ class PhoneInsta(PhoneActions):
                 cands[sid] = (str(raw.get("ds_user_id") or ""), sid)
         if not cands:
             # yedek yol: sessionid değeri düz yazıyla bir yerde duruyor olabilir (çerez dosyaları)
-            out = self.phone.root_shell(f"grep -rhoaE '[0-9]{{6,}}(%3A|:)[A-Za-z0-9]{{8,}}(%3A|:)[0-9]{{1,3}}(%3A|:)[A-Za-z0-9_-]{{10,}}' "
-                                   f"{app} 2>/dev/null | head -20", timeout=90, check=False)
+            out = self.phone.root_shell(f"{files} | xargs grep -ohaE '[0-9]{{6,}}(%3A|:)[A-Za-z0-9]{{8,}}(%3A|:)[0-9]{{1,3}}(%3A|:)[A-Za-z0-9_-]{{10,}}' "
+                                   f"2>/dev/null | head -20", timeout=120, check=False)
             for sid in re.findall(r"[0-9]{6,}(?:%3A|:)[A-Za-z0-9]{8,}(?:%3A|:)[0-9]{1,3}(?:%3A|:)[A-Za-z0-9_-]{10,}", out or ""):
                 cands[sid] = (sid.split("%3A")[0].split(":")[0], sid)
         if not cands:
