@@ -17,6 +17,7 @@ import hashlib
 import logging
 import os
 import pwd
+import shlex
 import shutil
 import time
 from pathlib import Path
@@ -320,8 +321,12 @@ class EmuPhone(Phone):
                    "ANDROID_EMULATOR_HOME": str(self.data_dir / ".android"),
                    "ANDROID_USER_HOME": str(self.data_dir / ".android"),
                    "QT_QPA_PLATFORM": "offscreen"}
-            start_unit(self.unit, self.emulator_cmd(), desc, user=self.user,
-                       env=env, props=("Restart=no", "TimeoutStopSec=60", "KillMode=mixed"))
+            # emülatör çökerse (SEGV) systemd 15 sn sonra kendisi yeniden açar; önce çökmenin bıraktığı kilitleri siler.
+            # Bot "adb emu kill" ile düzgün kapatınca çıkış kodu 0 olur, yeniden açılmaz.
+            avd = shlex.quote(str(self.data_dir / "avd" / "phone.avd"))
+            cmd = ["/bin/sh", "-c", f"rm -rf {avd}/*.lock; exec " + " ".join(shlex.quote(c) for c in self.emulator_cmd())]
+            start_unit(self.unit, cmd, desc, user=self.user, env=env,
+                       props=("Restart=on-failure", "RestartSec=15", "TimeoutStopSec=60", "KillMode=mixed"))
             log.info("@%s emülatörü başlatıldı (%s)", self.username, self.unit)
         if wait_boot:
             self.wait_boot()
