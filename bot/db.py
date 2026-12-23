@@ -135,6 +135,10 @@ class DB:
                     at        INTEGER
                 );
                 CREATE INDEX IF NOT EXISTS share_clicks_id ON share_clicks(share_id);
+                CREATE TABLE IF NOT EXISTS wa_sent (
+                    media_pk  TEXT PRIMARY KEY,
+                    at        INTEGER
+                );
                 CREATE TABLE IF NOT EXISTS settings (
                     key   TEXT PRIMARY KEY,
                     value TEXT
@@ -156,6 +160,8 @@ class DB:
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN phone_slot INTEGER DEFAULT 0")
             if "phone_key" not in cols:   # telefonun verisi ve modeli bu ada bağlı (kullanıcı adı değişse de aynı kalır)
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN phone_key TEXT DEFAULT ''")
+            if "wa_notify" not in cols:   # bulduğu reels'leri WhatsApp'a bildir
+                self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN wa_notify INTEGER DEFAULT 0")
             if "phone_backend" not in cols:   # "" = sunucudaki varsayılan, "emu" = Android emülatörü, "redroid" = Docker
                 self._conn.execute("ALTER TABLE ig_accounts ADD COLUMN phone_backend TEXT DEFAULT ''")
             if "phone_new" not in cols:   # telefonla eklendi: Instagram'a girilince adı telefondan okunacak
@@ -564,6 +570,14 @@ class DB:
             c.execute("UPDATE follow_queue SET username=? WHERE username=?", (new, old))
 
     # ---------- ayarlar ----------
+    def wa_mark(self, media_pk: str) -> bool:
+        """Bu reels için WhatsApp bildirimi daha önce gönderilmediyse işaretle ve True dön."""
+        try:
+            self._q("INSERT INTO wa_sent(media_pk, at) VALUES (?,?)", (str(media_pk), int(time.time())))
+            return True
+        except sqlite3.IntegrityError:
+            return False
+
     def get(self, key, default=None):
         row = self._q("SELECT value FROM settings WHERE key=?", (key,), one=True)
         return row["value"] if row else default

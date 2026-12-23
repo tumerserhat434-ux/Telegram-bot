@@ -377,6 +377,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 "requests": w.requests,
                 "requests_more": w.requests_more,
                 "scan_own": w.scan_own,
+                "wa_notify": w.wa_notify,
                 "reels_mode": w.reels_mode,
                 "reels_any": w.reels_any,
                 "role": w.role,
@@ -432,6 +433,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             "public_url": public_url(),
             "phone_host": phone_host_problem(),
             "phone_apk": phone_apk_info(),
+            "whatsapp": {"phone": db.get("wa_phone") or "", "key_set": bool(db.get("wa_apikey"))},
             "highlight_names": db.highlight_names(),
             "shares": [{
                 "id": r["id"], "username": r["username"], "kind": r["kind"], "status": r["status"],
@@ -531,6 +533,8 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             return ok()
         if "scan_own" in body:
             fields["scan_own"] = int(bool(body["scan_own"]))
+        if "wa_notify" in body:
+            fields["wa_notify"] = int(bool(body["wa_notify"]))
         if "reels_mode" in body:
             fields["reels_mode"] = int(bool(body["reels_mode"]))
         if "reels_any" in body:
@@ -865,6 +869,31 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         engine.wake_all()
         return ok()
 
+    async def whatsapp(request):
+        """Ayarlar → WhatsApp bildirimi: numara + CallMeBot API anahtarı, isteğe bağlı test mesajı."""
+        body = await request.json()
+        if "phone" in body:
+            raw = re.sub(r"[^\d+]", "", str(body["phone"]))
+            if raw.startswith("00"):
+                raw = "+" + raw[2:]
+            elif raw.startswith("0"):
+                raw = "+90" + raw[1:]          # 05xx… → Türkiye
+            elif raw and not raw.startswith("+"):
+                raw = "+" + raw
+            if raw and not re.fullmatch(r"\+\d{10,15}", raw):
+                return bad("Numara geçersiz (ör. +905551112233)")
+            db.set("wa_phone", raw)
+        if "apikey" in body and str(body["apikey"]).strip():
+            key = str(body["apikey"]).strip()
+            if not re.fullmatch(r"[A-Za-z0-9_-]{3,64}", key):
+                return bad("API anahtarı geçersiz")
+            db.set("wa_apikey", key)
+        if body.get("test"):
+            err = await asyncio.to_thread(engine.send_whatsapp, "✅ Bot WhatsApp bildirimi çalışıyor. Yeni reels bulununca buraya link gelecek.")
+            if err:
+                return bad(err)
+        return ok()
+
     async def control(request):
         action = (await request.json()).get("action")
         if action == "start":
@@ -917,6 +946,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         web.post("/api/comments/clear", clear_comments),
         web.delete("/api/comments/{id:\\d+}", delete_comment),
         web.post("/api/settings", settings),
+        web.post("/api/whatsapp", whatsapp),
         web.post("/api/control", control),
         web.static("/static", STATIC),
     ])

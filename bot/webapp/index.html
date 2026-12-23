@@ -522,6 +522,16 @@
   <!-- Ayarlar -->
   <section data-page="settings" hidden class="fade">
     <div class="card">
+      <div class="card-h">📲 WhatsApp bildirimi</div>
+      <div class="pad form-grid">
+        <input class="field" id="waPhone" placeholder="WhatsApp numaran (ör. +905551112233)" inputmode="tel" autocomplete="off">
+        <input class="field" id="waKey" placeholder="CallMeBot API anahtarı" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+        <div class="row"><button class="btn" id="waSave" style="flex:1">Kaydet</button><button class="btn ghost" id="waTest" style="flex:1">Test mesajı gönder</button></div>
+        <div class="desc" id="waState" style="font-size:12.5px;white-space:normal"></div>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Kurulum (bir kerelik): callmebot.com sitesindeki WhatsApp API sayfasında yazan CallMeBot numarasını rehberine ekle, ona WhatsApp'tan <b>I allow callmebot to send me messages</b> yaz. Gelen API anahtarını buraya gir. Sonra bildirim istediğin tarama hesabının kartında <b>📲 Bulduğu reels'leri WhatsApp'a bildir</b>'i aç.</span></div>
+      </div>
+    </div>
+    <div class="card">
       <div class="pad">
         <div class="seg" id="setMode"><button type="button" data-mode="post" class="on">📸 Normal hesaplar</button><button type="button" data-mode="reel">🎬 Reels modu</button></div>
         <div class="desc" id="setModeHint" style="font-size:12.5px;margin-top:8px;white-space:normal"></div>
@@ -755,7 +765,7 @@ function render() {
   $("#sQueue").innerHTML = `${S.stats.queue} <small>post</small>`;
   $("#sIg").innerHTML = `${S.stats.ig_ready} <small>/ ${S.stats.ig_total}</small>`;
 
-  renderAlerts(); renderIG(); renderSources(); renderShare(); renderSetupForm(); renderQueue(); renderComments(); renderActivity(); renderSettings();
+  renderAlerts(); renderIG(); renderSources(); renderWa(); renderShare(); renderSetupForm(); renderQueue(); renderComments(); renderActivity(); renderSettings();
 }
 
 function keepInputs(box, html) {
@@ -881,6 +891,8 @@ function renderIG() {
         ${a.status === "idle" ? `<button class="btn ghost block" data-idle="0" data-u="${esc(a.username)}" style="margin-top:6px;height:40px">▶️ Bekletmeyi bitir, çalışmaya başlasın</button>` : ""}
         <div class="rowsw" style="margin-top:8px"><span><b style="font-weight:600">Kendi takiplerini tara</b><br><span class="desc" style="font-size:12px">Kapalıyken sadece kaynak profilleri tarar ve gizli olmayan hesaplara yorum atar.</span></span>
           <button class="switch ${a.scan_own ? "on" : ""}" data-scanown="${esc(a.username)}" aria-label="Kendi takiplerini tara"></button></div>
+        <div class="rowsw" style="margin-top:8px"><span><b style="font-weight:600">📲 Bulduğu reels'leri WhatsApp'a bildir</b><br><span class="desc" style="font-size:12px">Bu hesap yeni bir reels bulunca WhatsApp'a link gelir (Ayarlar → WhatsApp bildirimi). Hesap reels'leri taramalı: Reels modu açık olmalı.</span></span>
+          <button class="switch ${a.wa_notify ? "on" : ""}" data-wanotify="${esc(a.username)}" aria-label="WhatsApp'a bildir"></button></div>
         <div class="btns">
           <button class="btn ghost" data-login="${esc(a.username)}">${icon("key")}Giriş</button>
           <button class="btn ghost" data-ptest="${esc(a.username)}">${icon("activity")}Proxy test</button>
@@ -1377,6 +1389,25 @@ $("#testAll").onclick = () => {
   S.ig_accounts.forEach(a => runTest(a.username, { username: a.username }, rerenderIG));
 };
 
+function renderWa() {
+  const w = S.whatsapp || {};
+  if (document.activeElement !== $("#waPhone") && !$("#waPhone").dataset.dirty) $("#waPhone").value = w.phone || "";
+  $("#waKey").placeholder = w.key_set ? "API anahtarı kayıtlı ✓ (değiştirmek için yenisini yaz)" : "CallMeBot API anahtarı";
+  const on = (S.ig_accounts || []).filter(a => a.wa_notify).map(a => "@" + a.username);
+  $("#waState").textContent = !(w.phone && w.key_set) ? "Henüz ayarlanmadı." : on.length ? `✓ Ayarlı. Bildirim atan hesaplar: ${on.join(", ")}` : "✓ Ayarlı. Hiçbir hesapta bildirim açık değil (hesap kartından aç).";
+}
+$("#waPhone").oninput = () => { $("#waPhone").dataset.dirty = "1"; };
+const waSend = test => run(async () => {
+  const body = { phone: $("#waPhone").value.trim(), test };
+  if ($("#waKey").value.trim()) body.apikey = $("#waKey").value.trim();
+  await post("/api/whatsapp", body);
+  $("#waKey").value = ""; delete $("#waPhone").dataset.dirty;
+  toast(test ? "✅ Test mesajı gönderildi, WhatsApp'ına bak" : "WhatsApp ayarı kaydedildi");
+  load();
+});
+$("#waSave").onclick = () => waSend(false);
+$("#waTest").onclick = () => waSend(true);
+
 $("#srcAdd").onclick = () => {
   const v = $("#srcUser").value.trim(); if (!v) return;
   const kind = document.querySelector("#srcKind .on")?.dataset.srckind || "post";
@@ -1472,6 +1503,13 @@ document.addEventListener("click", async e => {
     run(() => api(`/api/share/${d.delshare}`, { method: "DELETE" }), "Silindi");
   } else if (d.url) {
     tg?.openLink ? tg.openLink(d.url) : window.open(d.url, "_blank");
+  } else if (d.wanotify) {
+    e.stopPropagation();
+    const a = S.ig_accounts.find(x => x.username === d.wanotify);
+    if (!a.wa_notify && !(S.whatsapp && S.whatsapp.phone && S.whatsapp.key_set)) toast("Önce Ayarlar → WhatsApp bildirimi'nden numara ve API anahtarını gir", "err");
+    b.classList.toggle("on");
+    run(() => post(`/api/ig/${enc(a.username)}`, { wa_notify: !a.wa_notify }),
+      a.wa_notify ? `@${a.username} artık WhatsApp'a bildirim atmayacak` : `📲 @${a.username} bulduğu reels'leri WhatsApp'a bildirecek`);
   } else if (d.unpause) {
     e.stopPropagation();
     run(() => post(`/api/ig/${enc(d.unpause)}`, { unpause: true }), `@${d.unpause} molası kaldırıldı, devam ediyor`);

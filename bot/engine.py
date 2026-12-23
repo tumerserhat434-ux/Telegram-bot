@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import random
+import re
 import time
 from pathlib import Path
 from typing import Callable
@@ -135,6 +136,7 @@ class Worker:
         self.scan_own = bool(row["scan_own"]) if "scan_own" in row.keys() else True
         self.reels_mode = bool(row["reels_mode"]) if "reels_mode" in row.keys() else False
         self.reels_any = bool(row["reels_any"]) if "reels_any" in row.keys() else False   # takip şartı yok
+        self.wa_notify = bool(row["wa_notify"]) if "wa_notify" in row.keys() else False   # bulduğu reels → WhatsApp
         self.role = (row["role"] or "both") if "role" in row.keys() else "both"   # both | comment | scan
         self.phone = bool(row["phone"]) if "phone" in row.keys() else False      # 📱 Telefon modu
         self.cycle_start = int(row["cycle_start"] or 0) if "cycle_start" in row.keys() else 0
@@ -212,6 +214,7 @@ class Engine:
         self._tasks: set[asyncio.Task] = set()
         self._warned_empty: set[str] = set()
         self._sources_wake = asyncio.Event()
+        self._wa_queue: asyncio.Queue = asyncio.Queue(maxsize=500)
         self.post_tried: dict[str, set[str]] = {}   # post -> hata alan hesaplar
         self._source_retry: dict[str, float] = {}
         self._shares_wake = asyncio.Event()
@@ -593,6 +596,7 @@ class Engine:
                 w.scan_own = bool(row["scan_own"])
                 w.reels_mode = bool(row["reels_mode"])
                 w.reels_any = bool(row["reels_any"]) if "reels_any" in row.keys() else False
+                w.wa_notify = bool(row["wa_notify"]) if "wa_notify" in row.keys() else False
                 w.role = row["role"] or "both"
                 w.cycle_start = int(row["cycle_start"] or 0)
                 w.idle_until = int(row["idle_until"] or 0)
@@ -961,6 +965,7 @@ class Engine:
             t = self.db.target(m["user_pk"])
             # last_pk henüz yoksa kişi ilk kez profil kontrolünde kaydedilecek
             if t and t["last_pk"] is not None and int(m["pk"]) > int(t["last_pk"]):
+                self._wa_found(w, m, t)
                 kind = self._wanted_kind(m, t["pk"])
                 if kind:
                     self._register(m, t, w.username, kind)
@@ -978,6 +983,7 @@ class Engine:
         for m in sorted(medias, key=lambda x: int(x["pk"])):
             if int(m["pk"]) <= int(last):
                 continue
+            self._wa_found(w, m, t)
             kind = self._wanted_kind(m, t["pk"])
             if not kind:
                 continue
@@ -1045,6 +1051,50 @@ class Engine:
     def event_count(self, kind: str, within: int = 86400) -> int:
         now = time.time()
         return sum(1 for t, k in self.scan_events if k == kind and now - t < within)
+
+    # ---------- WhatsApp bildirimi (CallMeBot) ----------
+    WA_MAX_AGE = 3 * 3600    # bundan eski reels için bildirim atılmaz (geç bulunmuş sayılır)
+
+    def _wa_found(self, w: Worker, m: dict, t):
+        """"WhatsApp'a bildir" açık hesap yeni bir reels bulduysa bildirimi sıraya koy (yorum işinden bağımsız)."""
+        if not w.wa_notify or not is_reel(m) or time.time() - (m.get("taken_at") or 0) > self.WA_MAX_AGE:
+            return
+        if not (self.db.get("wa_phone") and self.db.get("wa_apikey")):
+            return
+        if not self.db.wa_mark(m["pk"]):
+            return      # bu reels için zaten gönderildi
+        text = (f"🎬 Yeni reels bulundu: @{t['username'] or m.get('username') or '?'}\n"
+                f"https://www.instagram.com/reel/{m['code']}/\n(@{w.username} buldu)")
+        self._wa_queue.put_nowait(text)
+
+    def send_whatsapp(self, text: str) -> str:
+        """Tek mesaj gönderir. Boş metin = gönderildi, değilse hata."""
+        import requests
+        phone, key = self.db.get("wa_phone") or "", self.db.get("wa_apikey") or ""
+        if not phone or not key:
+            return "WhatsApp numarası ve API anahtarı girilmemiş"
+        try:
+            r = requests.get("https://api.callmebot.com/whatsapp.php",
+                             params={"phone": phone, "text": text, "apikey": key}, timeout=40)
+        except requests.RequestException as e:
+            return f"CallMeBot'a ulaşılamadı: {e}"[:200]
+        body = r.text or ""
+        low = body.lower()
+        if r.status_code != 200 or "apikey is invalid" in low or "error" in low[:300] and "queued" not in low:
+            msg = re.sub(r"<[^>]+>", " ", body)
+            return f"CallMeBot hatası ({r.status_code}): {' '.join(msg.split())[:200]}"
+        return ""
+
+    async def _wa_loop(self):
+        while True:
+            text = await self._wa_queue.get()
+            for attempt in range(3):
+                err = await asyncio.to_thread(self.send_whatsapp, text)
+                if not err:
+                    break
+                log.warning("WhatsApp bildirimi gönderilemedi (%d. deneme): %s", attempt + 1, err)
+                await asyncio.sleep(30 * (attempt + 1))
+            await asyncio.sleep(5)    # CallMeBot çok sık mesajı yavaşlatır: aralarına süre koy
 
     def _register(self, m: dict, t, found_by: str, kind: str = "post"):
         if self.db.add_post(m["pk"], m["id"], t["pk"], t["username"], m["code"], m["taken_at"], found_by, kind):
@@ -1343,6 +1393,7 @@ class Engine:
     async def run_forever(self):
         self.sync()
         self._spawn(self._sources_loop())
+        self._spawn(self._wa_loop())
         self._spawn(self._shares_loop())
         self._spawn(self._stats_loop())
         while True:
