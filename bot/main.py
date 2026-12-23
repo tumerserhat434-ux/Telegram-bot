@@ -2,6 +2,9 @@
 import asyncio
 import logging
 import os
+import random
+import re
+import subprocess
 import time
 import uuid
 from functools import wraps
@@ -29,6 +32,7 @@ from .db import DB
 from .engine import Engine
 from .media import ensure_mp4, make_thumb, probe
 from .story import make_cover
+from . import effects
 from .secret import Vault
 from .utils import fmt_time
 from .web import build_app, start_web
@@ -46,6 +50,9 @@ WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip().rstrip("/")
 WEB_HOST = os.getenv("WEB_HOST", "127.0.0.1")
 WEB_PORT = int(os.getenv("WEB_PORT", "8090"))
 TG_MAX_DOWNLOAD = 20 * 1024 * 1024  # Telegram botları en fazla 20 MB indirebilir
+TG_MAX_UPLOAD = 48 * 1024 * 1024    # botlar en fazla 50 MB gönderebilir
+WM_RE = re.compile(r"^@?([A-Za-z0-9._]{1,30})$")
+FX_SEM = asyncio.Semaphore(1)       # aynı anda tek efekt işi (sunucu yorulmasın)
 
 db = DB(DATA_DIR / "bot.db")
 vault = Vault(DATA_DIR)
@@ -70,8 +77,10 @@ Videolarını ve açıklamalarını sen eklersin; bot hesabının en iyi saatler
 analiz eder ve videoyu o saatte *kendisi* paylaşır.
 
 📱 /panel: kontrol paneli (hesap, video, analiz, proxy)
-🎥 Bana video gönder: açıklamasıyla birlikte sıraya eklerim (20 MB'a kadar,
-daha büyükleri panelden yükle)
+🎥 Bana video gönder: sıraya eklerim ya da *rastgele efekt + filigran* verip
+sana geri gönderirim (20 MB'a kadar)
+⚡ Kısayol: videonun açıklamasına sadece `@kullaniciadi` yaz, direkt efekt +
+o adın filigranı eklenip geri gelir
 
 /sira: sıradaki videolar ve saatleri
 /durum: hesapların durumu
@@ -181,16 +190,18 @@ async def on_video(update: Update, context):
                              reply_markup=panel_markup())
         return
     accounts = [a["username"] for a in db.accounts() if a["active"]]
-    if not accounts:
-        await msg.reply_text("Önce panelden bir Instagram hesabı ekle.", reply_markup=panel_markup())
-        return
     key = uuid.uuid4().hex[:10]
-    context.bot_data.setdefault("pending", {})[key] = {"file_id": media.file_id, "caption": msg.caption or ""}
-    if len(accounts) == 1:
-        await add_from_telegram(msg, context, key, accounts[0])
+    caption = (msg.caption or "").strip()
+    context.bot_data.setdefault("pending", {})[key] = {"file_id": media.file_id, "caption": caption}
+    # Kısayol: açıklama sadece "@kullaniciadi" ise direkt efekt + filigran
+    m = WM_RE.match(caption) if caption.startswith("@") else None
+    if m:
+        context.bot_data["pending"].pop(key, None)
+        await run_fx(msg, context, media.file_id, m.group(1))
         return
-    buttons = [[InlineKeyboardButton(f"@{u}", callback_data=f"add:{key}:{u}")] for u in accounts]
-    await msg.reply_text("Bu video hangi hesaba?", reply_markup=InlineKeyboardMarkup(buttons))
+    buttons = [[InlineKeyboardButton(f"📥 @{u} sırasına ekle", callback_data=f"add:{key}:{u}")] for u in accounts]
+    buttons.append([InlineKeyboardButton("✨ Efekt + filigran ver, bana geri gönder", callback_data=f"fx:{key}")])
+    await msg.reply_text("Bu videoyla ne yapayım?", reply_markup=InlineKeyboardMarkup(buttons))
 
 
 async def add_from_telegram(msg, context, key, username):
@@ -265,6 +276,105 @@ async def on_callback(update: Update, context):
     if len(parts) == 3 and parts[0] == "add":
         await q.edit_message_text(f"@{parts[2]} seçildi.")
         await add_from_telegram(q.message, context, parts[1], parts[2])
+    elif len(parts) == 2 and parts[0] == "fx":
+        if parts[1] not in context.bot_data.get("pending", {}):
+            await q.edit_message_text("Bu video artık geçerli değil, tekrar gönder.")
+            return
+        context.user_data["await_wm"] = parts[1]
+        names = list(dict.fromkeys(context.bot_data.get("wm_recent", []) + [a["username"] for a in db.accounts()]))[:6]
+        buttons = [[InlineKeyboardButton(f"@{n}", callback_data=f"wm:{parts[1]}:{n}")] for n in names]
+        await q.edit_message_text("💧 Filigranda hangi kullanıcı adı yazsın?\nYaz (örn. @kullaniciadi)"
+                                  + (" ya da aşağıdan seç." if names else "."),
+                                  reply_markup=InlineKeyboardMarkup(buttons) if buttons else None)
+    elif len(parts) == 3 and parts[0] == "wm":
+        item = context.bot_data.get("pending", {}).pop(parts[1], None)
+        context.user_data.pop("await_wm", None)
+        if not item:
+            await q.edit_message_text("Bu video artık geçerli değil, tekrar gönder.")
+            return
+        await q.edit_message_text(f"💧 Filigran: @{parts[2]}")
+        await run_fx(q.message, context, item["file_id"], parts[2])
+    elif len(parts) == 2 and parts[0] == "again":
+        job = context.bot_data.get("fxjobs", {}).get(parts[1])
+        if not job:
+            await q.message.reply_text("Bu video artık geçerli değil, tekrar gönder.")
+            return
+        await run_fx(q.message, context, job["file_id"], job["name"], exclude=job["eff"])
+
+
+@admin_only
+async def on_text(update: Update, context):
+    """Efekt için filigran kullanıcı adı bekleniyorsa yazılan adı alır."""
+    key = context.user_data.get("await_wm")
+    if not key:
+        return
+    m = WM_RE.match((update.message.text or "").strip())
+    if not m:
+        await update.message.reply_text("Geçersiz kullanıcı adı. Örnek: @kullaniciadi (harf, rakam, nokta, alt çizgi)")
+        return
+    item = context.bot_data.get("pending", {}).pop(key, None)
+    context.user_data.pop("await_wm", None)
+    if not item:
+        await update.message.reply_text("Bu video artık geçerli değil, tekrar gönder.")
+        return
+    await run_fx(update.message, context, item["file_id"], m.group(1))
+
+
+def _shrink(src: Path, out: Path, max_bytes: int) -> Path:
+    """Telegram'ın 50 MB sınırına sığması için bit hızını düşürerek yeniden kodlar."""
+    dur = max(probe(src)["duration"], 1)
+    kbps = max(300, int(max_bytes * 8 / dur / 1000 * 0.9) - 128)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(src), "-c:v", "libx264", "-preset", "fast",
+                    "-b:v", f"{kbps}k", "-maxrate", f"{kbps}k", "-bufsize", f"{kbps * 2}k",
+                    "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(out)],
+                   check=True, timeout=1800, capture_output=True)
+    return out
+
+
+async def run_fx(msg, context, file_id: str, name: str, exclude: str | None = None):
+    """Videoya rastgele efekt + @name filigranı verip sohbete geri gönderir."""
+    name = name.lstrip("@")
+    recent = context.bot_data.setdefault("wm_recent", [])
+    if name in recent:
+        recent.remove(name)
+    recent.insert(0, name)
+    del recent[6:]
+    eff = random.choice([k for k in effects.EFFECTS if k != exclude])
+    eff_name = effects.EFFECTS[eff]["name"]
+    wait = await msg.reply_text(f"⏳ Efekt veriliyor: {eff_name} · 💧 @{name}\n(video uzunluğuna göre 1-3 dk)")
+    MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+    src = MEDIA_DIR / f"fx_{uuid.uuid4().hex}.mp4"
+    out = src.with_name(src.stem + "_out.mp4")
+    small = src.with_name(src.stem + "_small.mp4")
+    try:
+        async with FX_SEM:
+            f = await context.bot.get_file(file_id)
+            await f.download_to_drive(src)
+            src2 = await asyncio.to_thread(ensure_mp4, src)
+            await asyncio.to_thread(effects.apply, src2, out, eff, f"@{name}", db.get("wm_pos") or "move", 21)
+            if src2 != src:
+                src2.unlink(missing_ok=True)
+            send = out
+            if out.stat().st_size > TG_MAX_UPLOAD:
+                send = await asyncio.to_thread(_shrink, out, small, TG_MAX_UPLOAD)
+        jid = uuid.uuid4().hex[:10]
+        jobs = context.bot_data.setdefault("fxjobs", {})
+        jobs[jid] = {"file_id": file_id, "name": name, "eff": eff}
+        while len(jobs) > 50:
+            jobs.pop(next(iter(jobs)))
+        with send.open("rb") as fh:
+            await context.bot.send_video(
+                msg.chat_id, fh, caption=f"✨ {eff_name} · 💧 @{name}", supports_streaming=True,
+                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🎲 Başka efekt", callback_data=f"again:{jid}")]]),
+                write_timeout=300, read_timeout=300,
+            )
+        await wait.delete()
+    except Exception as e:  # noqa: BLE001
+        log.warning("Efekt işi hatası: %s", e)
+        await wait.edit_text(f"❌ Efekt verilemedi: {e}")
+    finally:
+        for p in (src, out, small):
+            p.unlink(missing_ok=True)
 
 
 # ---------- başlatma ----------
@@ -310,6 +420,7 @@ def main():
     app.add_handler(CommandHandler("kod", code_cmd))
     app.add_handler(MessageHandler(filters.VIDEO | filters.Document.VIDEO, on_video))
     app.add_handler(MessageHandler(filters.PHOTO, on_photo))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
     app.add_handler(CallbackQueryHandler(on_callback))
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 

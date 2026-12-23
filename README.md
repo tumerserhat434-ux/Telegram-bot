@@ -22,6 +22,9 @@ saatlerini analiz eder ve videoyu o saatte, yoğunluk başlamadan birkaç dakika
 - **Hesap yönetimi:** profil resmi, ad, biyografi, bağlantı, hikaye paylaşma (hikayeye bağlantı
   çıkartması eklenebilir), profesyonel hesaba geçiş (dijital içerik üreticisi / işletme),
   hesabı gizli ya da herkese açık yapma
+- **Telegram'dan efekt + filigran:** bota video at → "✨ Efekt + filigran" seç → kullanıcı adını yaz;
+  bot 60 efektten rastgele birini ve @kullanıcıadı filigranını ekleyip videoyu geri gönderir
+  ("🎲 Başka efekt" ile tekrar). Kısayol: videonun açıklamasına sadece `@kullaniciadi` yaz.
 - **Kapak fotoğrafı:** video eklerken ya da düzenlerken kendi fotoğrafını kapak yap (videonun oranına
   ortadan kırpılır) ya da videodan istediğin saniyedeki kareyi seç.
 - **Kullanıcı adı değiştirme:** hesap menüsünden; bottaki sıra, istatistik ve hikayeler yeni ada taşınır.

@@ -112,10 +112,10 @@ def _run(args: list[str], effect: str, wm_text: str, wm_pos: str, timeout: int):
         tf.unlink(missing_ok=True)
 
 
-def apply(video: Path, out: Path, effect: str, wm_text: str, wm_pos: str) -> Path:
+def apply(video: Path, out: Path, effect: str, wm_text: str, wm_pos: str, crf: int = 18) -> Path:
     """Efekti ve filigranı uygular. Yüksek kalitede yeniden kodlar, ses olduğu gibi kalır."""
     _run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-vf", "__VF__",
-          "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-c:a", "copy",
+          "-c:v", "libx264", "-preset", "fast", "-crf", str(crf), "-c:a", "copy",
           "-movflags", "+faststart", str(out)], effect, wm_text, wm_pos, timeout=1800)
     return out
 
