@@ -420,7 +420,10 @@ async def post_init(app: Application):
         return Insta(row["username"], row["password"], SESSIONS / f"{row['username']}.json",
                      notify_threadsafe, row["proxy"] or "", row["sessionid"] or "")
 
-    engine = Engine(db, notify, make_insta)
+    async def send_to(chat_id: int, text: str):
+        await app.bot.send_message(chat_id, text, disable_web_page_preview=False)
+
+    engine = Engine(db, notify, make_insta, send_to)
     app.bot_data["engine"] = engine
 
     await app.bot.set_my_commands([BotCommand(n, d) for n, _, d in COMMANDS])

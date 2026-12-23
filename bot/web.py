@@ -434,6 +434,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
             "phone_host": phone_host_problem(),
             "phone_apk": phone_apk_info(),
             "whatsapp": {"phone": db.get("wa_phone") or "", "key_set": bool(db.get("wa_apikey"))},
+            "tg_notify": db.get("tg_notify_id") or "",
             "highlight_names": db.highlight_names(),
             "shares": [{
                 "id": r["id"], "username": r["username"], "kind": r["kind"], "status": r["status"],
@@ -894,6 +895,20 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
                 return bad(err)
         return ok()
 
+    async def tg_notify(request):
+        """Ayarlar → Reels bildirimi (Telegram): bildirimin gideceği başka bir Telegram hesabının ID'si."""
+        body = await request.json()
+        if "chat_id" in body:
+            raw = str(body["chat_id"]).strip()
+            if raw and not re.fullmatch(r"-?\d{5,15}", raw):
+                return bad("Telegram ID'si sadece rakam olmalı (o hesap bota /start yazınca ID'sini söyler)")
+            db.set("tg_notify_id", raw)
+        if body.get("test"):
+            err = await engine.send_telegram("✅ Reels bildirimleri bu hesaba gelecek. Yeni reels bulununca link burada.")
+            if err:
+                return bad(err)
+        return ok()
+
     async def control(request):
         action = (await request.json()).get("action")
         if action == "start":
@@ -947,6 +962,7 @@ def build_app(*, db, engine, bot_token: str, admin_ids: set[int], data_dir: Path
         web.delete("/api/comments/{id:\\d+}", delete_comment),
         web.post("/api/settings", settings),
         web.post("/api/whatsapp", whatsapp),
+        web.post("/api/tg_notify", tg_notify),
         web.post("/api/control", control),
         web.static("/static", STATIC),
     ])

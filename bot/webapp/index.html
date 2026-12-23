@@ -522,6 +522,15 @@
   <!-- Ayarlar -->
   <section data-page="settings" hidden class="fade">
     <div class="card">
+      <div class="card-h">📨 Reels bildirimi (Telegram)</div>
+      <div class="pad form-grid">
+        <input class="field" id="tgnId" placeholder="Bildirim gidecek Telegram ID'si (ör. 123456789)" inputmode="numeric" autocomplete="off">
+        <div class="row"><button class="btn" id="tgnSave" style="flex:1">Kaydet</button><button class="btn ghost" id="tgnTest" style="flex:1">Test mesajı gönder</button></div>
+        <div class="desc" id="tgnState" style="font-size:12.5px;white-space:normal"></div>
+        <div class="hint" style="margin-top:0"><svg><use href="#i-info"/></svg><span>Bildirimin gideceği <b>diğer Telegram hesabından</b> bu bota gir ve <b>/start</b> yaz: bot "Telegram ID'n: …" diye ID'sini söyler. O sayıyı buraya yaz. Sonra bildirim istediğin tarama hesabının kartında <b>📲 Bulduğu reels'leri bildir</b>'i aç.</span></div>
+      </div>
+    </div>
+    <div class="card">
       <div class="card-h">📲 WhatsApp bildirimi</div>
       <div class="pad form-grid">
         <input class="field" id="waPhone" placeholder="WhatsApp numaran (ör. +905551112233)" inputmode="tel" autocomplete="off">
@@ -765,7 +774,7 @@ function render() {
   $("#sQueue").innerHTML = `${S.stats.queue} <small>post</small>`;
   $("#sIg").innerHTML = `${S.stats.ig_ready} <small>/ ${S.stats.ig_total}</small>`;
 
-  renderAlerts(); renderIG(); renderSources(); renderWa(); renderShare(); renderSetupForm(); renderQueue(); renderComments(); renderActivity(); renderSettings();
+  renderAlerts(); renderIG(); renderSources(); renderTgn(); renderWa(); renderShare(); renderSetupForm(); renderQueue(); renderComments(); renderActivity(); renderSettings();
 }
 
 function keepInputs(box, html) {
@@ -891,7 +900,7 @@ function renderIG() {
         ${a.status === "idle" ? `<button class="btn ghost block" data-idle="0" data-u="${esc(a.username)}" style="margin-top:6px;height:40px">▶️ Bekletmeyi bitir, çalışmaya başlasın</button>` : ""}
         <div class="rowsw" style="margin-top:8px"><span><b style="font-weight:600">Kendi takiplerini tara</b><br><span class="desc" style="font-size:12px">Kapalıyken sadece kaynak profilleri tarar ve gizli olmayan hesaplara yorum atar.</span></span>
           <button class="switch ${a.scan_own ? "on" : ""}" data-scanown="${esc(a.username)}" aria-label="Kendi takiplerini tara"></button></div>
-        <div class="rowsw" style="margin-top:8px"><span><b style="font-weight:600">📲 Bulduğu reels'leri WhatsApp'a bildir</b><br><span class="desc" style="font-size:12px">Bu hesap yeni bir reels bulunca WhatsApp'a link gelir (Ayarlar → WhatsApp bildirimi). Hesap reels'leri taramalı: Reels modu açık olmalı.</span></span>
+        <div class="rowsw" style="margin-top:8px"><span><b style="font-weight:600">📲 Bulduğu reels'leri bildir</b><br><span class="desc" style="font-size:12px">Bu hesap yeni bir reels bulunca linki Ayarlar'daki Telegram hesabına (ve WhatsApp ayarlıysa oraya) gelir. Hesap reels'leri taramalı: Reels modu açık olmalı.</span></span>
           <button class="switch ${a.wa_notify ? "on" : ""}" data-wanotify="${esc(a.username)}" aria-label="WhatsApp'a bildir"></button></div>
         <div class="btns">
           <button class="btn ghost" data-login="${esc(a.username)}">${icon("key")}Giriş</button>
@@ -1389,6 +1398,20 @@ $("#testAll").onclick = () => {
   S.ig_accounts.forEach(a => runTest(a.username, { username: a.username }, rerenderIG));
 };
 
+function renderTgn() {
+  if (document.activeElement !== $("#tgnId") && !$("#tgnId").dataset.dirty) $("#tgnId").value = S.tg_notify || "";
+  const on = (S.ig_accounts || []).filter(a => a.wa_notify).map(a => "@" + a.username);
+  $("#tgnState").textContent = !S.tg_notify ? "Henüz ayarlanmadı." : on.length ? `✓ Ayarlı. Bildirim atan hesaplar: ${on.join(", ")}` : "✓ Ayarlı. Hiçbir hesapta bildirim açık değil (hesap kartından aç).";
+}
+$("#tgnId").oninput = () => { $("#tgnId").dataset.dirty = "1"; };
+const tgnSend = test => run(async () => {
+  await post("/api/tg_notify", { chat_id: $("#tgnId").value.trim(), test });
+  delete $("#tgnId").dataset.dirty;
+  toast(test ? "✅ Test mesajı gönderildi, diğer Telegram hesabına bak" : "Telegram bildirim hesabı kaydedildi");
+  load();
+});
+$("#tgnSave").onclick = () => tgnSend(false);
+$("#tgnTest").onclick = () => tgnSend(true);
 function renderWa() {
   const w = S.whatsapp || {};
   if (document.activeElement !== $("#waPhone") && !$("#waPhone").dataset.dirty) $("#waPhone").value = w.phone || "";
@@ -1506,10 +1529,10 @@ document.addEventListener("click", async e => {
   } else if (d.wanotify) {
     e.stopPropagation();
     const a = S.ig_accounts.find(x => x.username === d.wanotify);
-    if (!a.wa_notify && !(S.whatsapp && S.whatsapp.phone && S.whatsapp.key_set)) toast("Önce Ayarlar → WhatsApp bildirimi'nden numara ve API anahtarını gir", "err");
+    if (!a.wa_notify && !S.tg_notify && !(S.whatsapp && S.whatsapp.phone && S.whatsapp.key_set)) toast("Önce Ayarlar → Reels bildirimi'nden Telegram ID'sini gir", "err");
     b.classList.toggle("on");
     run(() => post(`/api/ig/${enc(a.username)}`, { wa_notify: !a.wa_notify }),
-      a.wa_notify ? `@${a.username} artık WhatsApp'a bildirim atmayacak` : `📲 @${a.username} bulduğu reels'leri WhatsApp'a bildirecek`);
+      a.wa_notify ? `@${a.username} artık reels bildirimi atmayacak` : `📲 @${a.username} bulduğu reels'leri bildirecek`);
   } else if (d.unpause) {
     e.stopPropagation();
     run(() => post(`/api/ig/${enc(d.unpause)}`, { unpause: true }), `@${d.unpause} molası kaldırıldı, devam ediyor`);

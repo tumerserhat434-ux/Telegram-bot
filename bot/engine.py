@@ -203,9 +203,10 @@ class Worker:
 
 
 class Engine:
-    def __init__(self, db: DB, notify, make_insta: Callable):
+    def __init__(self, db: DB, notify, make_insta: Callable, send_to=None):
         self.db = db
         self.notify = notify            # async def notify(text)
+        self.send_to = send_to          # async def send_to(chat_id, text): başka bir Telegram hesabına
         self.make_insta = make_insta    # row -> Insta
         self.workers: dict[str, Worker] = {}
         self.processing: set[str] = set()
@@ -1059,13 +1060,36 @@ class Engine:
         """"WhatsApp'a bildir" açık hesap yeni bir reels bulduysa bildirimi sıraya koy (yorum işinden bağımsız)."""
         if not w.wa_notify or not is_reel(m) or time.time() - (m.get("taken_at") or 0) > self.WA_MAX_AGE:
             return
-        if not (self.db.get("wa_phone") and self.db.get("wa_apikey")):
+        if not (self.tg_target() or (self.db.get("wa_phone") and self.db.get("wa_apikey"))):
             return
         if not self.db.wa_mark(m["pk"]):
             return      # bu reels için zaten gönderildi
         text = (f"🎬 Yeni reels bulundu: @{t['username'] or m.get('username') or '?'}\n"
                 f"https://www.instagram.com/reel/{m['code']}/\n(@{w.username} buldu)")
         self._wa_queue.put_nowait(text)
+
+    def tg_target(self) -> int:
+        try:
+            return int(self.db.get("tg_notify_id") or 0)
+        except ValueError:
+            return 0
+
+    async def send_telegram(self, text: str) -> str:
+        """Reels bildirimini ayarlardaki Telegram hesabına gönderir. Boş metin = gönderildi."""
+        cid = self.tg_target()
+        if not cid:
+            return "Bildirim gidecek Telegram ID'si girilmemiş"
+        if self.send_to is None:
+            return "Telegram gönderimi hazır değil"
+        try:
+            await self.send_to(cid, text)
+        except Exception as e:  # noqa: BLE001
+            msg = str(e)
+            if "chat not found" in msg.lower() or "forbidden" in msg.lower() or "blocked" in msg.lower():
+                return ("Bu hesaba mesaj atılamıyor: o Telegram hesabından bota girip /start yazmış olmalı "
+                        f"(ve botu engellememiş olmalı). [{msg[:80]}]")
+            return f"Telegram'a gönderilemedi: {msg[:150]}"
+        return ""
 
     def send_whatsapp(self, text: str) -> str:
         """Tek mesaj gönderir. Boş metin = gönderildi, değilse hata."""
@@ -1088,13 +1112,23 @@ class Engine:
     async def _wa_loop(self):
         while True:
             text = await self._wa_queue.get()
-            for attempt in range(3):
-                err = await asyncio.to_thread(self.send_whatsapp, text)
-                if not err:
-                    break
-                log.warning("WhatsApp bildirimi gönderilemedi (%d. deneme): %s", attempt + 1, err)
-                await asyncio.sleep(30 * (attempt + 1))
-            await asyncio.sleep(5)    # CallMeBot çok sık mesajı yavaşlatır: aralarına süre koy
+            if self.tg_target():
+                for attempt in range(3):
+                    err = await self.send_telegram(text)
+                    if not err:
+                        break
+                    log.warning("Telegram reels bildirimi gönderilemedi (%d. deneme): %s", attempt + 1, err)
+                    await asyncio.sleep(20 * (attempt + 1))
+            if self.db.get("wa_phone") and self.db.get("wa_apikey"):
+                for attempt in range(3):
+                    err = await asyncio.to_thread(self.send_whatsapp, text)
+                    if not err:
+                        break
+                    log.warning("WhatsApp bildirimi gönderilemedi (%d. deneme): %s", attempt + 1, err)
+                    await asyncio.sleep(30 * (attempt + 1))
+                await asyncio.sleep(5)    # CallMeBot çok sık mesajı yavaşlatır: aralarına süre koy
+            else:
+                await asyncio.sleep(1)
 
     def _register(self, m: dict, t, found_by: str, kind: str = "post"):
         if self.db.add_post(m["pk"], m["id"], t["pk"], t["username"], m["code"], m["taken_at"], found_by, kind):
