@@ -81,7 +81,7 @@ const Post={grade:'sinema',scale:1,ao:true,bloom:true,exp:1,
   setGrade(g){this.grade=GRADES[g]?g:'dogal';const G=GRADES[this.grade],u=this.mF.uniforms;u.uLift.value.set(...G.lift);u.uGam.value.set(...G.gam);u.uGain.value.set(...G.gain);u.uTint.value.set(...G.tint);u.uSat.value=G.sat;u.uCon.value=G.con;u.uVig.value=G.vig},
   size(w,h,ms){for(const k of['a','b','c','o','q','p','s','v'])this[k]?.dispose();w=Math.max(16,w|0);h=Math.max(16,h|0);this.w=w;this.h=h;const HF=THREE.HalfFloatType,L=THREE.LinearFilter,o={type:HF,depthBuffer:false,minFilter:L,magFilter:L};
     this.a=new THREE.WebGLRenderTarget(w,h,{type:HF,samples:ms,minFilter:L,magFilter:L});this.a.depthTexture=new THREE.DepthTexture(w,h,THREE.UnsignedIntType);
-    this.b=new THREE.WebGLRenderTarget(w,h,o);this.o=new THREE.WebGLRenderTarget(w>>1,h>>1,{type:HF,depthBuffer:false,minFilter:L});
+    this.b=new THREE.WebGLRenderTarget(w,h,o);this.o=new THREE.WebGLRenderTarget(G.q=='ultra'?w:w>>1,G.q=='ultra'?h:h>>1,{type:HF,depthBuffer:false,minFilter:L});
     this.c=new THREE.WebGLRenderTarget(w,h,o);this.v=new THREE.WebGLRenderTarget(w>>1,h>>1,{depthBuffer:false,minFilter:L});const w4=w>>2,h4=h>>2;this.q=new THREE.WebGLRenderTarget(w4,h4,o);this.p=new THREE.WebGLRenderTarget(w4,h4,o);this.s=new THREE.WebGLRenderTarget(w4,h4,o);
     this.tD.value=this.a.depthTexture;Particles.mat.uniforms.tDepth.value=this.a.depthTexture},
   render(scene,fx,t){const r=this.r,c=this.cam;this.nf.set(c.near,c.far);r.setRenderTarget(this.a);r.setClearColor(0,0);r.clear();r.render(scene,c);

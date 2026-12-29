@@ -2,7 +2,7 @@
 // ---- Nakliye şirketi: kuruluş, seviye, tonaj ve kazanç, sipariş üretimi ----
 // JOBT: [nereden, nereye, yük, adet]
 const UNVAN=['Çırak','Şoför','Yol eri','Usta şoför','Çamur ustası','Rampacı','Dağ kurdu','Ağır yükçü','Filo sahibi','Yol efsanesi'];
-const SRENK=['#1557b0','#c4281f','#0b6b3a','#e07b12','#6b2a6e','#17191b','#0f8a8a','#a8791c'];
+const SRENK=['#b35416','#8f231c','#34506b','#4c5f3a','#7a5c2b','#2b2d31','#3d6464','#5d3b4a'];
 const SLOGO={teker:'<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="7"/><path d="M24 7v10M24 31v10M7 24h10M31 24h10M12 12l7 7M29 29l7 7M36 12l-7 7M19 29l-7 7"/>',dag:'<path d="M4 39 18 13l8 13 5-8 13 21z"/><path d="M13 23l5 4 5-5"/>',tir:'<path d="M4 13h23v20H4zM27 20h9l7 7v6H27z"/><circle cx="12" cy="35" r="4"/><circle cx="35" cy="35" r="4"/>',yildiz:'<path d="M24 5l5.600 12.200 13.400 1.500-10 9 2.800 13.300L24 34.300 12.200 41 15 27.700l-10-9 13.400-1.500z"/>',ok:'<path d="M6 12l15 12L6 36M23 12l15 12-15 12"/>',kalkan:'<path d="M24 5l16 5v13c0 10-7 16-16 20C15 39 8 33 8 23V10z"/><path d="M16 24l6 6 11-12"/>'};
 const Sirket={d:null,xp:0,
   yeni:()=>({ad:'',renk:SRENK[0],logo:'teker',kaz:0,ton:0,km:0,agac:0,cik:0,gun:{},son:[]}),

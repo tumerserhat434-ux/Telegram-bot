@@ -14,7 +14,7 @@ function tirDef(k){const t=TIRLAR[k],[a,b,c]=t.z,b0=VDEF.tir,hl=(t.on+3.1)/2,f=(
 const Dorse={
   async yukle(){const D=window.DORSE;window.DORSE=null;const b=atob(D.g),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
     const tx=async(s,c,n)=>{const im=(await loadImg(s)).image;let src=im;if(n<im.width){src=document.createElement('canvas');src.width=src.height=n;src.getContext('2d').drawImage(im,0,0,n,n)}const t=new THREE.Texture(src);t.flipY=false;t.colorSpace=c?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=c?8:4;t.needsUpdate=true;return t},n=G.q=='dusuk'?1024:2048;
-    const[g,c,o,nr]=await Promise.all([new THREE.GLTFLoader().parseAsync(a.buffer,''),tx(D.c,1,n),tx(D.o,0,n/2),tx(D.n,0,G.q=='yuksek'?2048:1024)]);const m={};for(const q of g.scene.children)m[q.name]=q.geometry;this.foto=[c,o,nr];this.ref=D.ref;
+    const[g,c,o,nr]=await Promise.all([new THREE.GLTFLoader().parseAsync(a.buffer,''),tx(D.c,1,n),tx(D.o,0,n/2),tx(D.n,0,G.q=='yuksek'||G.q=='ultra'?2048:1024)]);const m={};for(const q of g.scene.children)m[q.name]=q.geometry;this.foto=[c,o,nr];this.ref=D.ref;
     this.g=this.kat([[m.dorse_s,1,1],[m.dorse_s,-1,1],[m.dorse_a,1,1],[m.dorse_g,1,1],[m.dorse_g,-1,-1]]);
     // lambalar: araç malzemesinin ışık bayrakları (3 fren, 4/5 sinyal, 6 geri, 8 işaret)
     const R={l_fren:[3,.27,.004,.003],l_stop:[3,.27,.004,.003],l_sig:[4,.75,.2,.005],l_geri:[6,.72,.72,.72],l_yan:[8,.87,.25,.0],l_ust:[8,.87,.25,.0]},P=[];

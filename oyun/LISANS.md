@@ -8,6 +8,7 @@
 | Kırılan dal sesi | OpenGameArt, Fantasy Sound Effects (TinySized SFX) | CC0 |
 | Darbe sesleri | Godot demo projects, `truck_town` | MIT, © Godot Engine contributors |
 | three.js r170 | threejs.org | MIT |
+| Ana menü müziğinin çalgı kayıtları | FluidR3 GM soundfont, Frank Wen | MIT. Beste bu proje için yazıldı |
 
 ## Freesound kayıtları
 

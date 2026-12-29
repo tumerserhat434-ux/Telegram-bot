@@ -21,22 +21,32 @@ Ana menüdeki Ekip ya da haritanın yanındaki ekip düğmesi. Oda kur, arkadaş
 
 Bağlantı claude.ai sayfasının `room` yeteneğiyle kurulur: yalnız sayfayı claude.ai hesabıyla açan davetliler birbirini görür. Dosyadan açınca oyun tek kişiliktir. Kod: `js/ag.js` (başındaki not kuralları anlatır); `tools/oda_taklit.js` bağlantıyı yerelde taklit eder.
 
-## Klavye
+## Klavye ve fare
+
+Bilgisayarda her şey klavyeden yapılır, fare yalnız kamerayı döndürür (tekerlek yaklaştırır). Tuşların hepsi Ayarlar > Tuşlar bölümünden değişir; oyundaki yazılar ve öğretici seçtiğin tuşu gösterir.
 
 | Tuş | İş |
 | --- | --- |
-| W A S D / oklar | Yürü, sür |
-| Esc | Ana menü / geri |
-| E | Bin, in, etkileşim; ağaç keserken basılı tut |
-| I | Kontak |
-| Boşluk | El freni |
+| W A S D / oklar | Yürü, sür. S önce frendir, durunca geri vitese geçer |
+| E / Enter | Bin, al, kullan / araçtan in |
+| I, Boşluk | Kontak, el freni |
+| 1 2 3 | D, N, R vites |
+| L K H | Far, dörtlü, korna |
 | X / Z | Diferansiyel kilidi / 4x4 |
-| V | Vinç |
-| L / C | Far / kamera |
-| M / B | Siparişler / ekip |
-| N | Büyük harita |
-| Q | Çanta (yaya) |
-| R F, T G | Çatal, kepçe ve damper kolları |
+| R F, T G, Y | Çatal, kepçe, damper ve ekskavatör kolları |
+| V / B / N | Vinç: çek / sal / halatı topla |
+| M, J | Harita, en yakın servise yol tarifi |
+| Tab, Q, P | Siparişler, çanta (yaya), ekip |
+| C, Shift, F1 | Kamera, koş, tuş listesi |
+| Esc | Ana menü / geri |
+
+## Bakım
+
+Tır kullandıkça motor yağı, radyatör suyu, fren balatası ve lastikler eskir; çarpınca tamir yüzdesi hemen artar. Bakımsız tır güç kaybeder, hararet yapar, geç durur. Haritada anahtar simgesi olan on tamirciden birine gir ve E'ye bas.
+
+## Grafik
+
+Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gölge, daha uzak ve sık orman, sık ot, tam çözünürlük ortam gölgesi. Oyun yavaşlarsa çözünürlük kendiliğinden düşer.
 
 ## Geliştirme
 
@@ -50,4 +60,6 @@ Bağlantı claude.ai sayfasının `room` yeteneğiyle kurulur: yalnız sayfayı 
 - `tools/`: içerik üretimi. `vehicles.py` ve `props.py` Blender (`bpy`) ile araç ve binaları, `insan.py`, `agac.py`, `ot.py`, `tarama.py`, `doku.py`, `ses.py` hazır içerikleri oyun biçimine çevirir; `pack.sh` hepsini paketler. `simtest.js` fizik testidir.
 - `js/menu.js`: garaj salonu, ana menü, şirket kurma ve kariyer. `js/sirket.js`: seviye, tonaj, kazanç ve sipariş üretimi. `js/devrik.js`: yola devrilen ağaçlar, testere, taşıma. `js/saha2.js`: dokuz yeni yer.
 - `tools/garaj.py` salonu kurup ışığını pişirir, `garaj_paket.py` paketler (`assets/garaj.js`). `tools/devrik.py` devrik ağacı, `tools/props3.py` yeni yerlerin yapılarını ve testereyi üretir.
+- `js/tus.js`: tuş atamaları ve fare. `js/nav.js`: 3D navigasyon ve büyük harita. `js/ogret.js`: ilk işin öğreticisi. `js/bakim.js`: servis noktaları, aşınma ve tamirciler.
+- `tools/muzik.py` ana menü müziğini notalardan çalar (`assets/muzik.js`), `tools/props4.py` tamirci binasını üretir (`assets/tamirci.js`).
 - Hazır içeriklerin kaynakları ve lisansları: [LISANS.md](LISANS.md).

@@ -35,8 +35,8 @@ canta(b){if(b.cnt)return;const k=b.o.getObjectByName('Bip01_Spine2')||b.o.getObj
     if(this.is)this.isle(dt);const yaya=!G.veh&&!G.yolcu;if(!yaya)this.kum=false;if(!this.kum&&yaya)G.tus=0;this.canta(Me.b);if(Me.b.cnt)Me.b.cnt.visible=yaya;for(const p of Ag.P.values())if(p.adam){this.canta(p.adam);if(p.adam.cnt)p.adam.cnt.visible=!Ag.bul(p.b)}},
   el(b,o){const h=b.o.getObjectByName('Bip01_R_Finger2')||b.o.getObjectByName('Bip01_R_Hand');return h.getWorldPosition(o)},
   // saplanınca sıradaki adımı söyle
-  ne(t,w){if(G.veh==t){if(t.bat.h&&(!t.awd||!t.diff))return'Hafif batak: 4x4 ve diferansiyel kilidini aç, yavaş çık';if(w&&w.v==t&&!w.el)return'Halat bağlı: Çek\'e basılı tut ya da inip kumandayı kullan';return Ag.oda&&Ag.P.size?'Arkadaşından yardım iste ya da in, halatı al':'Saplandın: el frenini çek, in, ön tampondan halatı al'}
-    if(G.veh||G.yolcu)return'';if(!w)return'Tırın ön tamponuna git, halatı tamburdan al';if(w.el)return'Halatı ileri götür: ağaca bağla ya da kazık çak';return this.kum?'ÇEK tuşuna basılı tut':'Kumandayı çantadan al, tırı çek'},
+  ne(t,w){if(G.veh==t){if(t.bat.h&&(!t.awd||!t.diff))return'Hafif batak: 4x4 {awd} ve diferansiyel kilidini {diff} aç, yavaş çık';if(w&&w.v==t&&!w.el)return'Halat bağlı: {cek|Çek} basılı tut ya da inip kumandayı kullan';return Ag.oda&&Ag.P.size?'Arkadaşından yardım iste ya da in, halatı al':'Saplandın: el frenini çek, in, ön tampondan halatı al'}
+    if(G.veh||G.yolcu)return'';if(!w)return'Tırın ön tamponuna git, halatı tamburdan al';if(w.el)return'Halatı ileri götür: ağaca bağla ya da kazık çak';return this.kum?'{cek|ÇEK} basılı tut':'Kumandayı çantadan al, tırı çek'},
   on(v,o){return vincN(v,o).addScaledVector(v.fwd,.35)},
   // --- yerdeki eylemler
   act(){const w=G.winch,p=Me.pos;if(!this.is&&!w?.el){const d=Devrik.act();if(d)return d}if(this.is)return{t:this.is.k=='cak'?'Kazık çakılıyor':'Kazık sökülüyor',f(){}};const d=q=>Math.hypot(q.x-p.x,q.z-p.z),k=this.kz;

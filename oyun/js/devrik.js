@@ -34,7 +34,7 @@ const Devrik={P:null,U:[],tas:null,ks:0,ipucu:'',ot:0,
       if(!t.d&&D<42&&!_.o){if(!t.s){t.s=1;if(G.veh)G.msg('Yola ağaç devrilmiş! Yol kapalı','kotu')}this.ipucu=this.ne(t,D)}else if(!t.d&&D<130)t.s=1}
     this.tasi(dt)},
   dik(t,a){const[x,z]=this.dip(t),y=macroH(x,z)+.05,c=Math.cos(a),s=Math.sin(a);t._.m.forEach((m,i)=>{const q=DV.m[i];m.position.set(x+Math.sin(t.a)*c*q,y+s*q+c*DV.r[i],z+Math.cos(t.a)*c*q);m.rotation.set(-a,t.a,0)})},
-  ne(t){const w=G.winch;if(G.veh)return w?.dv?.t==t?'Çek\'e bas ya da geri git: ağaç kenara döner':'Yol kapalı: in, ağacı testereyle kes ya da halatla çek';if(this.tas)return'Parçayı yolun dışına taşı';if(w?.el)return'Halatı ağacın tepesine bağla';if(w?.dv?.t==t)return'Kumandayla ağacı yol kenarına çek';if(this.ks>0)return'';return t.c==0?'Gövdenin ortasına yaklaş, testereyle iki yerden kes':t.c==3?'Kesilen parçaları yol kenarına taşı':'Bir yerden daha kes'},
+  ne(t){const w=G.winch;if(G.veh)return w?.dv?.t==t?'{cek|Çek} basılı tut ya da geri git: ağaç kenara döner':'Yol kapalı: in, ağacı testereyle kes ya da halatla çek';if(this.tas)return'Parçayı yolun dışına taşı';if(w?.el)return'Halatı ağacın tepesine bağla';if(w?.dv?.t==t)return'Kumandayla ağacı yol kenarına çek';if(this.ks>0)return'';return t.c==0?'Gövdenin ortasına yaklaş, testereyle iki yerden kes':t.c==3?'Kesilen parçaları yol kenarına taşı':'Bir yerden daha kes'},
   // --- yaya eylemleri
   uz(t,i,x,z){const k=t._.k[i];if(!k)return 1e9;const dx=x-k.x,dz=z-k.z,w=clamp(dx*k.s+dz*k.c,-k.hl,k.hl);return Math.hypot(dx-k.s*w,dz-k.c*w)},
   act(){if(this.tas)return{t:'Yere bırak',f:()=>this.birak()};const p=Me.pos;let b=null,bd=1.55;for(const t of this.U){if(t.f||Math.hypot(t.x-p.x,t.z-p.z)>17)continue;

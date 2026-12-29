@@ -1,6 +1,6 @@
 'use strict';
 // ---- Malzemeler, arazi LOD (displacement), bitki örtüsü (instancing), parçacıklar ----
-const GU={uWet:{value:0},uNight:{value:0},uTime:{value:0},tAlb:{value:null},tNrm:{value:null},tH:{value:null},tDat:{value:null},tDt2:{value:null},uGol:{value:[0,1,2,3].map(()=>new THREE.Vector4(0,0,-1,0))},tMN:{value:null},tNoi:{value:null},tDef:{value:null},uDefC:{value:new THREE.Vector2()},uCamP:{value:V3()},uRain:{value:0},uBat:{value:[V3(),V3(),V3()]},uYk:{value:new THREE.Vector4()},uYa:{value:0},uYer:{value:[V3(),V3(),V3(),V3()]}};
+const GU={uWet:{value:0},uNight:{value:0},uTime:{value:0},tAlb:{value:null},tNrm:{value:null},tH:{value:null},tDat:{value:null},tDt2:{value:null},uGol:{value:[0,1,2,3].map(()=>new THREE.Vector4(0,0,-1,0))},tMN:{value:null},tNoi:{value:null},tDef:{value:null},uDefC:{value:new THREE.Vector2()},uCamP:{value:V3()},uRain:{value:0},uBat:{value:[V3(),V3(),V3()]},uYk:{value:new THREE.Vector4()},uYa:{value:0},uYer:{value:[0,0,0,0].map(()=>new THREE.Vector4())}};
 const pick=(...k)=>Object.fromEntries(k.map(n=>[n,GU[n]]));
 const WGL=`
 uniform highp sampler2D tH;uniform highp sampler2D tDat;uniform highp sampler2D tDt2;uniform sampler2D tDef;uniform vec2 uDefC;uniform float uWet;uniform vec3 uBat[3];
@@ -90,16 +90,16 @@ function uberMat(o={}){
       #endif`)};
   m.customProgramCacheKey=()=>o.foto?o.foto[2]?'uberFN':'uberF':'uber';return m}
 // --- Arazi: CDLOD dörtlü ağaç + köşe gölgelendiricide displacement
-const Terrain={leaf:4,K:7,G:16,cap:2000,
+const Terrain={leaf:4,K:7,G:16,cap:4200,uK:{value:7},
   init(scene,lowq){this.leaf=lowq?8:4;const G=this.G,g=new THREE.InstancedBufferGeometry(),p=[],ix=[];for(let j=0;j<=G;j++)for(let i=0;i<=G;i++)p.push(i,0,j);
     for(let j=0;j<G;j++)for(let i=0;i<G;i++){const a=j*(G+1)+i,b=a+1,c=a+G+1,d=c+1;(i+j)&1?ix.push(a,c,b,b,c,d):ix.push(a,c,d,a,d,b)}
     g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(p.map((_,i)=>i%3==1?1:0),3));g.setIndex(ix);
     this.inst=new THREE.InstancedBufferAttribute(new Float32Array(this.cap*3),3);this.inst.setUsage(THREE.DynamicDrawUsage);g.setAttribute('inst',this.inst);
     const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0});this.uL={value:this.leaf};
-    m.onBeforeCompile=s=>{Object.assign(s.uniforms,pick('uGol','tH','tDat','tDt2','uBat','tMN','tNoi','tDef','uDefC','uWet','tAlb','tNrm','uCamP','uTime','uRain'),{uCH:Terrain.uCH});
-      s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\n${WGL}attribute vec3 inst;uniform vec3 uCamP;uniform float uCH;varying vec3 vWP;`)
+    m.onBeforeCompile=s=>{Object.assign(s.uniforms,pick('uGol','tH','tDat','tDt2','uBat','tMN','tNoi','tDef','uDefC','uWet','tAlb','tNrm','uCamP','uTime','uRain'),{uCH:Terrain.uCH,uKK:Terrain.uK});
+      s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\n${WGL}attribute vec3 inst;uniform vec3 uCamP;uniform float uCH,uKK;varying vec3 vWP;`)
        .replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);')
-       .replace('#include <begin_vertex>',`float cell=inst.z/${G}.;vec2 wp=inst.xy+position.xz*cell;float dd=length(vec3(wp-uCamP.xz,uCH));float RR=inst.z*${this.K}.;float mo=smoothstep(.7*RR,.98*RR,dd);
+       .replace('#include <begin_vertex>',`float cell=inst.z/${G}.;vec2 wp=inst.xy+position.xz*cell;float dd=length(vec3(wp-uCamP.xz,uCH));float RR=inst.z*uKK;float mo=smoothstep(.7*RR,.98*RR,dd);
          wp-=fract(position.xz*.5)*2.*cell*mo;float hh=mH(wp);float df=1.-smoothstep(70.,150.,dd);if(df>0.)hh+=detH(wp,dat(wp))*df;hh+=defH(wp);vec3 transformed=vec3(wp.x,hh,wp.y);vWP=transformed;`);
       s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\ngl_FragColor.a=1.-gRef;').replace('#include <common>',`#include <common>\n${WGL}uniform highp sampler2DArray tAlb,tNrm;uniform sampler2D tMN;uniform vec3 uCamP;uniform float uTime,uRain;uniform vec4 uGol[4];uniform sampler2D tNoi;varying vec3 vWP;float gR,gRef,gRg,gFa;vec3 gN;
          vec3 sA(float l,vec2 q,vec2 a,vec2 b){return textureGrad(tAlb,vec3(q,l),a,b).rgb;}vec3 sN(float l,vec2 q,vec2 a,vec2 b){return textureGrad(tNrm,vec3(q,l),a,b).rgb;}
@@ -160,7 +160,7 @@ function makeWater(scene){const g=new THREE.PlaneGeometry(WS,460,1,1);g.rotateX(
 // --- Bitki örtüsü
 const Col={cells:new Map(),add(c){const k=(x,z)=>x*4096+z,r=c.r||Math.hypot(c.hw,c.hl);for(let i=Math.floor((c.x-r)/16);i<=Math.floor((c.x+r)/16);i++)for(let j=Math.floor((c.z-r)/16);j<=Math.floor((c.z+r)/16);j++){const q=k(i,j);if(!this.cells.has(q))this.cells.set(q,[]);this.cells.get(q).push(c)}return c},
   near(x,z,r,out){out.length=0;for(let i=Math.floor((x-r)/16);i<=Math.floor((x+r)/16);i++)for(let j=Math.floor((z-r)/16);j<=Math.floor((z+r)/16);j++){const a=this.cells.get(i*4096+j);if(a)for(const c of a)if(!out.includes(c))out.push(c)}return out}};
-const Forest={list:[],near:{},far:{},lx:1e9,lz:1e9,NR:105,N:['cam0','cam1','mese','cali','cam2'],SC:[1.12,1.45,1.75,.8,1.55],
+const Forest={list:[],near:{},far:{},lx:1e9,lz:1e9,NR:105,kat:1,N:['cam0','cam1','mese','cali','cam2'],SC:[1.12,1.45,1.75,.8,1.55],
   // ağaçlar 128 m'lik bölgelerde tutulur: çarpışma kutuları ve çizim yalnız yakın bölgelerden
   // bölge ilk gerektiğinde sabit tohumla kurulur; uzaktakiler bellekten atılır
   B:new Map(),
@@ -172,19 +172,19 @@ const Forest={list:[],near:{},far:{},lx:1e9,lz:1e9,NR:105,N:['cam0','cam1','mese
     for(let i=0;i<5;i++){const X=x0+r()*128,Z=z0+r()*128,s=.35+r()**3*2.6,rr=r()*TAU,D=dataAt(X,Z);if(Math.abs(X)>E||Math.abs(Z)>E||Math.abs(D[0])<5.6+s*1.4||D[3]>.02)continue;const h=macroH(X,Z);b.k.push({x:X,z:Z,y:h-.12*s,t:(I*3+J+i&1023)%3,s,r:rr})}return b},
   place(){},
   carp(x,z){for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const b=this.al(Math.floor(x/128)+i,Math.floor(z/128)+j);if(b.col)continue;b.col=true;for(const o of b.a)if(o.t!=3)Col.add({x:o.x,z:o.z,r:o.t==2?.17*o.s:.16*o.s,tree:1});for(const o of b.k)if(o.s>.55)Col.add({x:o.x,z:o.z,r:o.s*.95,rock:1})}},
-  init(scene,r,P,K){const names=this.N,cap=this.cap=[620,460,320,360,420],F=9000,A=this.tex,uber=uberMat({stat:1});
-    const patch=(m,far)=>{m.defines={...m.defines,SSS_YAPRAK:far?'.22':'.34'};m.onBeforeCompile=s=>{Object.assign(s.uniforms,pick('uTime','uWet'));
-      s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float uTime;varying float vTn,vAo;').replace('#include <begin_vertex>',`#include <begin_vertex>
-        float wp=instanceMatrix[3].x*.13+instanceMatrix[3].z*.17;vAo=mix(.42,1.12,clamp(length(normal.xz)*.45+position.y*.045,0.,1.));vTn=fract(sin(dot(instanceMatrix[3].xz,vec2(12.98,78.23)))*43758.5);${far?'':'transformed+=vec3(sin(uTime*1.1+wp),0.,cos(uTime*.9+wp*1.3))*position.y*position.y*.0011+vec3(sin(uTime*3.1+position.y*2.+position.x*3.+wp))*.02*smoothstep(1.,3.,position.y)*vec3(1.,.5,1.);'}`);
-      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vTn,vAo;uniform float uWet;').replace('#include <map_fragment>',`#include <map_fragment>
+  init(scene,r,P,K){const names=this.N,cap=(this.cap=[620,460,320,360,420]).map(q=>q*3),F=9000,A=this.tex,uber=uberMat({stat:1});
+    const patch=(m,far,gv=0)=>{m.defines={...m.defines,SSS_YAPRAK:far?'.22':'.34',GV:gv.toFixed(2)};m.onBeforeCompile=s=>{Object.assign(s.uniforms,pick('uTime','uWet'));
+      s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float uTime;varying float vTn,vAo,vYl;').replace('#include <begin_vertex>',`#include <begin_vertex>
+vYl=position.y;        float wp=instanceMatrix[3].x*.13+instanceMatrix[3].z*.17;vAo=mix(.42,1.12,clamp(length(normal.xz)*.45+position.y*.045,0.,1.));vTn=fract(sin(dot(instanceMatrix[3].xz,vec2(12.98,78.23)))*43758.5);${far?'':'transformed+=vec3(sin(uTime*1.1+wp),0.,cos(uTime*.9+wp*1.3))*position.y*position.y*.0011+vec3(sin(uTime*3.1+position.y*2.+position.x*3.+wp))*.02*smoothstep(1.,3.,position.y)*vec3(1.,.5,1.);'}`);
+      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vTn,vAo,vYl;uniform float uWet;').replace('#include <map_fragment>',`#include <map_fragment>
         {vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));float ed=abs(dot(normalize(vViewPosition),fn));diffuseColor.a*=smoothstep(${far?'.02,.2':'.03,.24'},ed);
-        float gr=smoothstep(.0,.06,diffuseColor.g-diffuseColor.r*.92);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.44,.58,.46),vec3(.8,.78,.52),vTn)*${far?'.8':'1.'},gr)*(1.-uWet*.25)*vAo;}`)
+        float gr=smoothstep(.0,.06,diffuseColor.g-diffuseColor.r*.92);if(vYl<GV&&gr<.3)diffuseColor.a=0.;/* gövdesi ayrı silindir: karttaki kopya gövde ve kök gizlenir */diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.44,.58,.46),vec3(.8,.78,.52),vTn)*${far?'.8':'1.'},gr)*(1.-uWet*.25)*vAo;}`)
        .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);')};return m};
     this.kinds=names.map((n,i)=>{const k=K.k[n],h=k.h,R=k.R,p=[],u=[],nn=[],ix=[],q=(a,b,c,d,uv)=>{const o=p.length/3;for(const[v,t]of[[a,uv[0]],[b,uv[1]],[c,uv[2]],[d,uv[3]]]){p.push(...v);u.push(...t);const l=V3(v[0]/R*.9,(v[1]/h-.45)*1.1+.35,v[2]/R*.9).normalize();nn.push(l.x,l.y,l.z)}ix.push(o,o+1,o+2,o,o+2,o+3)};
       for(let c=0;c<4;c++){const t=c*PI/4,x=Math.cos(t)*R,z=-Math.sin(t)*R,S=4;for(let j=0;j<S;j++)for(let e=0;e<2;e++){const y0=h*j/S,y1=h*(j+1)/S,a=e-1,b=e,v0=.75*(1-j/S),v1=.75*(1-(j+1)/S),u0=(c+e*.5)/4,u1=(c+e*.5+.5)/4;q([x*a,y0,z*a],[x*b,y0,z*b],[x*b,y1,z*b],[x*a,y1,z*a],[[u0,v0],[u1,v0],[u1,v1],[u0,v1]])}}
       k.z.forEach((y,c)=>{const d=R*.16;for(const[a,b]of[[-1,-1],[0,-1],[-1,0],[0,0]]){const V=(x,z)=>[x*R,y+d*(1-Math.hypot(x,z)),z*R],T=(x,z)=>[(c+(x+1)/2)/4,.75+(z+1)/8];q(V(a,b+1),V(a+1,b+1),V(a+1,b),V(a,b),[T(a,b+1),T(a+1,b+1),T(a+1,b),T(a,b)])}});
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nn,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setIndex(ix);
-      const B=new THREE.InstancedMesh(g,patch(new THREE.MeshStandardMaterial({map:A.near[i],alphaTest:.45,side:THREE.DoubleSide,roughness:.78})),cap[i]);B.castShadow=B.receiveShadow=true;let T=null;
+      const B=new THREE.InstancedMesh(g,patch(new THREE.MeshStandardMaterial({map:A.near[i],alphaTest:.45,side:THREE.DoubleSide,roughness:.78}),0,i==2||i==3?0:k.z[0]*(i==0?1:.8)),cap[i]);B.castShadow=B.receiveShadow=true;let T=null;
       const tr=[.19,.085,0,0,.08][i];if(tr){const H=h*[.62,.8,0,0,.8][i],c=new THREE.CylinderGeometry(tr*.28,tr,H,9,3,true).translate(0,H/2,0),N=c.attributes.position.count,col=new Float32Array(N*3),rm=new Float32Array(N*2),lf=new Float32Array(N*2);for(let e=0;e<N;e++){const d=.62+.3*c.attributes.position.getY(e)/H;col.set([.36*d,.27*d,.2*d],e*3);rm[e*2]=.95;lf[e*2]=12/16}c.setAttribute('color',new THREE.BufferAttribute(col,3));c.setAttribute('uv',new THREE.BufferAttribute(rm,2));c.setAttribute('uv1',new THREE.BufferAttribute(lf,2));T=new THREE.InstancedMesh(c,uber,cap[i]);T.receiveShadow=true;T.castShadow=true;T.instanceMatrix=B.instanceMatrix}
       const w=k.uw/2,uu=i<4?i:4,col=[0,1,3,4,2][i],q0=new THREE.PlaneGeometry(w*2,h);q0.translate(0,h/2,0);const uv=q0.attributes.uv;for(let e=0;e<uv.count;e++)uv.setXY(e,(col+.004+uv.getX(e)*.992)/5,1-uv.getY(e));const gf=THREE.mergeGeometries([q0,q0.clone().rotateY(PI/2)]),pn=gf.attributes.normal,pp=gf.attributes.position;for(let e=0;e<pn.count;e++){const l=V3(pp.getX(e)/R*.9,(pp.getY(e)/h-.45)*1.1+.35,pp.getZ(e)/R*.9).normalize();pn.setXYZ(e,l.x,l.y,l.z)}
       const C=new THREE.InstancedMesh(gf,patch(new THREE.MeshStandardMaterial({map:A.far,alphaTest:.4,side:THREE.DoubleSide,roughness:.85}),1),F);for(const m of[B,C,T])if(m){m.frustumCulled=false;m.count=0;scene.add(m)}return{A:B,B:T,C}});
@@ -196,23 +196,23 @@ const Forest={list:[],near:{},far:{},lx:1e9,lz:1e9,NR:105,N:['cam0','cam1','mese
     const M=o=>{if(!o.m){o.m=new Float32Array(16);_m1.compose(_v1.set(o.x,o.y,o.z),_q1.setFromAxisAngle(_v2.set(0,1,0),o.r),_v3.setScalar(o.s)).toArray(o.m)}return o.m};
     const c=Math.cos(Math.min(PI,Math.atan(Math.tan(cam.fov*PI/360)*cam.aspect)+.42)),see=(o,d)=>d<2304||(o.x-x)*fx+(o.z-z)*fz>c*Math.sqrt(d)-12;
     const n=[0,0,0,0,0],m=[0,0,0,0,0],R=this.NR*this.NR;if(mv){this.lx=x;this.lz=z}const X=this.lx,Z=this.lz;if(mv){const L=[],I=Math.floor(X/128),J=Math.floor(Z/128);for(let i=-9;i<=9;i++)for(let j=-9;j<=9;j++)if(((I+i+.5)*128-X)**2+((J+j+.5)*128-Z)**2<1.32e6)L.push(this.al(I+i,J+j));this.L=L;if(this.B.size>900)for(const[k,b]of this.B)if(!b.col&&(b.x-X)**2+(b.z-Z)**2>3e6)this.B.delete(k)}const L=this.L,Y=L.filter(b=>(b.x-X)**2+(b.z-Z)**2<4.9e5);const near=(this.NR+92)**2;for(const b of L){if(!mv&&(b.x-X)**2+(b.z-Z)**2>near)continue;for(const o of b.a){const d=(o.x-X)**2+(o.z-Z)**2,k=this.kinds[o.t];
-      if(d<R&&n[o.t]<k.A.instanceMatrix.count){if(see(o,d))k.A.instanceMatrix.array.set(M(o),n[o.t]++*16)}else if(mv&&(o.t!=3||d<9e4)&&m[o.t]<9000&&d<1.1e6)k.C.instanceMatrix.array.set(M(o),m[o.t]++*16)}}
+      if(d<R&&n[o.t]<this.cap[o.t]*this.kat){if(see(o,d))k.A.instanceMatrix.array.set(M(o),n[o.t]++*16)}else if(mv&&(o.t!=3||d<9e4)&&m[o.t]<9000&&d<1.1e6)k.C.instanceMatrix.array.set(M(o),m[o.t]++*16)}}
     this.kinds.forEach((k,i)=>{k.A.count=n[i];if(k.B)k.B.count=n[i];if(mv){k.C.count=m[i];k.C.instanceMatrix.needsUpdate=true}k.A.instanceMatrix.needsUpdate=true});
     const w=[0,0,0,0,0,0];for(const b of Y)for(const o of b.k){const d=(o.x-X)**2+(o.z-Z)**2,t=o.t+(d>(26+22*o.s)**2?3:0);if(d<(70+150*o.s)**2&&w[t]<600&&see(o,d))this.rk[t].instanceMatrix.array.set(M(o),w[t]++*16)}this.rk.forEach((q,i)=>{q.count=w[i];q.instanceMatrix.needsUpdate=true})}
 };
 // çim ve taş: konum/displacement tamamen GPU'da, kamera çevresinde sarılır
-function scatter(scene,geo,mat,n,S,kind){const g=new THREE.InstancedBufferGeometry();g.index=geo.index;for(const k of['position','normal','color','uv'])if(geo.attributes[k])g.setAttribute(k,geo.attributes[k]);const r=rng(n),a=new Float32Array(n*4);for(let i=0;i<n*4;i++)a[i]=r();g.setAttribute('rn',new THREE.InstancedBufferAttribute(a,4));g.instanceCount=n;
-  mat.onBeforeCompile=s=>{Object.assign(s.uniforms,pick('tH','tDat','tDt2','uBat','tMN','tNoi','tDef','uDefC','uWet','uCamP','uTime','uYer'));
-    s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\n${WGL}uniform vec3 uYer[4];attribute vec4 rn;uniform vec3 uCamP;uniform float uTime;uniform sampler2D tMN,tNoi;`).replace('#include <begin_vertex>',`vec2 bs=uCamP.xz-${S/2}.;vec2 wp=bs+mod(rn.xy*${S}.-bs,${S}.);vec4 D=dat(wp);vec4 mn=textureLod(tMN,((wp+${WS/2}.)/${NC}.+.5)/${NN}.,0.);float dd=distance(wp,uCamP.xz);float fd=smoothstep(${S*.49},${S*.36},dd);
+function scatter(scene,geo,mat,n,S,kind){const g=new THREE.InstancedBufferGeometry();g.index=geo.index;for(const k of['position','normal','color','uv'])if(geo.attributes[k])g.setAttribute(k,geo.attributes[k]);const r=rng(n),a=new Float32Array(n*4);for(let i=0;i<n*4;i++)a[i]=r();const uS={value:S};g.setAttribute('rn',new THREE.InstancedBufferAttribute(a,4));g.instanceCount=n;
+  mat.onBeforeCompile=s=>{Object.assign(s.uniforms,pick('tH','tDat','tDt2','uBat','tMN','tNoi','tDef','uDefC','uWet','uCamP','uTime','uYer'),{uS});
+    s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\n${WGL}uniform vec4 uYer[4];uniform float uS;attribute vec4 rn;uniform vec3 uCamP;uniform float uTime;uniform sampler2D tMN,tNoi;`).replace('#include <begin_vertex>',`vec2 bs=uCamP.xz-uS*.5;vec2 wp=bs+mod(rn.xy*uS-bs,uS);vec4 D=dat(wp);vec4 mn=textureLod(tMN,((wp+${WS/2}.)/${NC}.+.5)/${NN}.,0.);float dd=distance(wp,uCamP.xz);float fd=smoothstep(uS*.49,uS*.36,dd);
       float hh=mH(wp),df=defH(wp);float sl=length(mn.rg*2.-1.);
       ${kind=='cim'?`float k=smoothstep(3.6,5.2,abs(D.x)+rn.w)*max(1.-smoothstep(.0,.25,D.w),.75*smoothstep(.62,.7,textureLod(tNoi,wp*.031,0.).b))*(1.-smoothstep(.42,.6,sl))*step(${WL+.5},hh)*fd*(1.-mn.b*.35)*(1.-smoothstep(.02,.08,-df))*(.35+.95*smoothstep(.3,.62,textureLod(tNoi,wp*.031,0.).b));float an=rn.z*6.283;float c=cos(an),s2=sin(an);vec3 q=position*k*(.62+rn.w*.8)*vec3(1.15,1.1,1.15);vUvO=vec2(floor(fract(rn.z*7.)*2.),floor(fract(rn.w*13.)*2.))*vec2(.5,.5);vGT=vec3(rn.w,rn.z,length(uCamP.xz-wp));q.xz=mat2(c,s2,-s2,c)*q.xz;q.xz+=vec2(sin(uTime*1.7+wp.x*.4+wp.y*.3),cos(uTime*1.3+wp.y*.5))*q.y*q.y*.35;`
       :`float k=max((1.-smoothstep(4.,6.,abs(D.x))),D.w)*fd*step(${WL-.6},hh);float an=rn.z*6.283;float c=cos(an),s2=sin(an);vec3 q=position*k*(.018+rn.w*rn.w*rn.w*rn.w*.13);q.xz=mat2(c,s2,-s2,c)*q.xz;`}
-      for(int i=0;i<4;i++){vec2 y=wp-uYer[i].xy;float yc=cos(uYer[i].z),ys=sin(uYer[i].z);if(abs(y.x*yc-y.y*ys)<4.1&&abs(y.x*ys+y.y*yc)<15.6)q*=0.;}
+      for(int i=0;i<4;i++){vec2 y=wp-uYer[i].xy;float yc=cos(uYer[i].z),ys=sin(uYer[i].z);if(abs(y.x*yc-y.y*ys)<mix(4.1,9.1,uYer[i].w)&&abs(y.x*ys+y.y*yc)<mix(15.6,8.6,uYer[i].w))q*=0.;}
       vec3 transformed=vec3(wp.x,hh+detH(wp,D)+df,wp.y)+q;`);
     if(kind=='cim'){s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vUvO;varying vec3 vGT;').replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);');
       s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vUvO;varying vec3 vGT;uniform float uWet;').replace('#include <map_fragment>','vec4 gt=texture2D(map,vMapUv+vUvO);diffuseColor.rgb*=gt.rgb*mix(vec3(.42,.52,.33),vec3(.9,.78,.5),vGT.x*.6+vGT.y*.4)*(.45+.75*smoothstep(0.,.5,1.-vMapUv.y*2.))*(1.-uWet*.25);diffuseColor.a*=gt.a;').replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);')}
     else s.vertexShader=s.vertexShader};
-  mat.customProgramCacheKey=()=>'sc'+kind+S;const m=new THREE.Mesh(g,mat);m.frustumCulled=false;m.receiveShadow=true;scene.add(m);return m}
+  mat.customProgramCacheKey=()=>'sc'+kind+S;const m=new THREE.Mesh(g,mat);m.uS=uS;m.frustumCulled=false;m.receiveShadow=true;scene.add(m);return m}
 function grassGeo(){const p=[],u=[],ix=[];for(let k=0;k<3;k++){const a=k*PI/3,c=Math.cos(a)*.52,d=Math.sin(a)*.52,o=p.length/3,lx=-d*.12,lz=c*.12;p.push(-c,-.02,-d,c,-.02,d,c+lx,.64,d+lz,-c+lx,.64,-d+lz);u.push(.004,.496,.496,.496,.496,.004,.004,.004);ix.push(o,o+1,o+2,o,o+2,o+3)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(p.map((_,i)=>i%3==1?1:0),3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setIndex(ix);return g}
 // --- Parçacık sistemi: duman, çamur, su, çakıl, toz

@@ -1,9 +1,9 @@
 'use strict';
 // ---- Ses: gerçek kayıtlar (dizel motorlar, adımlar, çakıl, çamur, yağmur, kuş). Kaynaklar LISANS.md içinde ----
-const Snd={on:false,vol:.9,B:{},last:{},
+const Snd={on:false,vol:.9,muz:.7,B:{},last:{},
   init(){if(this.x){this.x.resume();return}try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
     const X=this.x=new(window.AudioContext||window.webkitAudioContext)();X.resume();const sr=X.sampleRate,G_=(v,to)=>{const g=X.createGain();g.gain.value=v;g.connect(to);return g};
-    const lim=X.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=8;lim.attack.value=.003;lim.release.value=.2;lim.connect(X.destination);this.m=G_(this.vol,lim);
+    const lim=X.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=8;lim.attack.value=.003;lim.release.value=.2;lim.connect(X.destination);this.m=G_(this.vol,lim);this.mg=G_(0,lim);this.muzYuk();
     // dış dünya kabin içinde boğuklaşır
     this.lp=X.createBiquadFilter();this.lp.type='lowpass';this.lp.frequency.value=16000;this.lp.Q.value=.3;this.lp.connect(this.m);this.w=G_(1,this.lp);
     // vadi yankısı
@@ -13,6 +13,9 @@ const Snd={on:false,vol:.9,B:{},last:{},
   async load(){const X=this.x,D=SES.d;await Promise.all(Object.keys(D).map(async k=>{const s=atob(D[k][0]),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);const L=D[k][1];D[k]=null;try{this.B[k]={b:await new Promise((ok,no)=>{const p=X.decodeAudioData(a.buffer,ok,no);p&&p.catch&&p.catch(no)}),L}}catch(e){console.warn('ses',k,e)}}));
     const L=(k,to=this.w,o={})=>this.loop(k,to,o);this.gravel=L('d_cakil');this.mud=L('d_camur');this.slide=L('d_kay');this.water=L('d_su');this.creek=L('d_su',this.w,{f:2600});this.wind=L('ruzgar',this.m,{f:1400});this.rain=L('yagmur');this.rainC=L('yagmur_kabin',this.m);this.fis=L('fiskiye');this.gokT=9;this.birds=L('kuslar');this.birds2=L('kuslar2');this.hyd=L('hidrolik');this.pour=L('d_cakil',this.w,{f:5200});this.track=L('d_cakil',this.w,{f:1500,t:'bandpass'});
     this.eng=new EngineVoice(this);this.eng2=new EngineVoice(this);this.on=true;this.beepT=0;this.tickT=0},
+  // ana menü müziği (assets/muzik.js): 40 ölçü, dikişsiz döner
+  async muzYuk(){const M=window.MUZIK;if(!M)return;const X=this.x,s=atob(M.d),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);window.MUZIK=null;try{const b=await new Promise((ok,no)=>{const p=X.decodeAudioData(a.buffer,ok,no);p?.catch?.(no)}),q=this.mz=X.createBufferSource(),d=b.duration-M.L;q.buffer=b;q.loop=true;q.loopStart=d>.03?.025:0;q.loopEnd=Math.min(b.duration,q.loopStart+M.L);q.connect(this.mg);q.start(0,q.loopStart);this.muzik()}catch(e){console.warn('müzik',e)}},
+  muzik(){if(this.mg)this.set(this.mg.gain,Menu.ac?this.muz*this.vol*.62:0,Menu.ac?.7:.5)},
   loop(k,to,o={}){const X=this.x,q=this.B[k],s=X.createBufferSource(),g=X.createGain();g.gain.value=0;if(q){s.buffer=q.b;s.loop=true;s.loopStart=.05;s.loopEnd=.05+q.L;s.start(0,.05+Math.random()*q.L*.9)}let f=null;if(o.f){f=X.createBiquadFilter();f.type=o.t||'lowpass';f.frequency.value=o.f;f.Q.value=.5;s.connect(f);f.connect(g)}else s.connect(g);g.connect(to);return{s,g,f}},
   // tek atımlık kayıt; ad sonunda sayı varsa aynısı arka arkaya çalmaz
   play(k,v=1,r=1,o={}){if(!this.on)return;if(o.n){let i;do i=Math.random()*o.n|0;while(o.n>1&&i==this.last[k]);this.last[k]=i;k+=i+(k=='darbe'?1:0)}const q=this.B[k];if(!q)return;const X=this.x,s=X.createBufferSource(),g=X.createGain();s.buffer=q.b;s.playbackRate.value=r;g.gain.value=v;s.connect(g);let e=g;if(o.lp){e=X.createBiquadFilter();e.type='lowpass';e.frequency.value=o.lp;g.connect(e)}if(o.pan&&X.createStereoPanner){const p=X.createStereoPanner();p.pan.value=o.pan;e.connect(p);e=p}e.connect(o.to||this.w);if(o.rv)e.connect(this.rv);s.start(X.currentTime+(o.at||0));return s},

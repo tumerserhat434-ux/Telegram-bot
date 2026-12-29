@@ -30,7 +30,7 @@ const Catal={o:null,h:null,m:null,
   sur(v,h,sp,w){const f=v.fwd,x=f.x,z=f.z,n=Math.hypot(x,z)||1,o=this.o;o.sp=toward(o.sp||0,sp,h*2.2);v.v.x=x/n*o.sp;v.v.z=z/n*o.sp;v.w.y=w;v.sleep=0;v.sel=o.sp<-.02?'R':'D';v.thr=Math.abs(o.sp)*.3;v.brk=0;v.steer=toward(v.steer,clamp(w/(Math.abs(o.sp)+.25)*.9,-1,1)*(o.sp<0?-1:1),h*3);v.steerT=v.steer},
   adim(v,dt){const f=v.f;let o=this.o;if(o&&(o.v!=v||!v.on)){this.birak();o=null}
     if(!o){this.h=f.pal?null:this.sec(v);if(this.h)this.yardim(v,dt);return}
-    if(In.brk>.05||In.gas>.05||UI.wheelId!=null||In.kol.a||In.key.KeyW||In.key.KeyS||In.key.KeyA||In.key.KeyD||In.key.KeyR||In.key.KeyF){this.birak('Kumanda sende');return}
+    if(In.brk>.05||In.gas>.05||UI.wheelId!=null||In.kol.a||["ileri","geri","sol","sag","kolY","kolA"].some(i=>Tus.bas(i))){this.birak('Kumanda sende');return}
     o.t+=dt;const p=o.p;if(o.t>45||!G.pallets.includes(p)){this.birak('Olmadı, biraz geriden tekrar dene');return}
     f.it=0;f.il=0;f.tilt=toward(f.tilt,0,dt*.1);const git=y=>{const e=y-this.tip(v);f.il=clamp(e*7,-1,1);return Math.abs(e)<.045||e<0&&f.lift<.01&&e>-.12};
     const R=v.toW(_ct1.set(0,0,0),_ct1),F=v.fwd,yol=o.lx==null?0:((R.x-o.lx)*F.x+(R.z-o.lz)*F.z)/dt;o.lx=R.x;o.lz=R.z;/* dayandı mı: ortalama ilerleme istenenin altında */o.or=lerp(o.or??0,yol,1-Math.exp(-7*dt));o.dur=Math.abs(o.sp||0)>.25&&o.or/o.sp<.4?o.dur+dt:0;
