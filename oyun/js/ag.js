@@ -92,8 +92,8 @@ const Ag={ns:null,durum:'kapali',ben:'',ad:'',oda:null,kat:0,P:new Map(),lobi:[]
       if(st==1&&!v?.d.deck||st==2&&!v?.f)continue;if(S!=p.st||v!=p.v)deg=true;const kay=S!=p.st||v!=p.v;p.st=S;p.v=v;if(v){p.hd=[x,y,z,la];if(kay)[p.lx,p.ly,p.lz,p.la]=p.hd}else{p.hd=[x,y,z,la];if(kay||Math.hypot(p.pos.x-x,p.pos.z-z)>4){p.pos.set(x,y,z);p.a=la}}}
     if(deg)deckMass()},
   // --- uzak oyuncunun tırı
-  kurArac(pr){const mk=t=>{const v=new Vehicle(pr.id+t,t,Tir.P,Tir.P,G.scene);v.uzak=true;v.kisi=pr.id;v.root.visible=false;v.pos.set(0,-500,0);return v};pr.tir=mk('tir');pr.dorse=mk('dorse');pr.tir.trailer=pr.dorse;if(pr.tir.icn)Kabin.kur(pr.tir);pr.dorse.root.visible=false},
-  async tirGiy(pr,k,c){pr.kod=k;pr.boya=c;const v=pr.tir;Tir.govde(v,k);try{await Tir.giydir(v,k,0,()=>v.sil||pr.kod!=k);if(!v.sil&&pr.kod==k){Tir.renk(v,pr.boya);Tir.temizle()}}catch(e){console.warn('uzak tır',e);if(k!='emektar'&&!v.sil)this.tirGiy(pr,'emektar',c)}},
+  kurArac(pr){const mk=t=>{const v=new Vehicle(pr.id+t,t,Tir.P,Tir.P,G.scene);v.uzak=true;v.kisi=pr.id;v.root.visible=false;v.pos.set(0,-500,0);return v};pr.tir=mk('tir');pr.dorse=mk('dorse');pr.tir.trailer=pr.dorse;pr.dorse.root.visible=false},
+  async tirGiy(pr,k,c){pr.kod=k;pr.boya=c;const v=pr.tir;Tir.govde(v,k);if(v.icn&&!v.kb)Kabin.kur(v);try{await Tir.giydir(v,k,0,()=>v.sil||pr.kod!=k);if(!v.sil&&pr.kod==k){Tir.renk(v,pr.boya);Tir.temizle()}}catch(e){console.warn('uzak tır',e);if(k!='emektar'&&!v.sil)this.tirGiy(pr,'emektar',c)}},
   silArac(v){v.sil=1;const i=Vehs.indexOf(v);if(i>=0)Vehs.splice(i,1);G.scene.remove(v.root);for(const m of[v.mat,v.wmat,v.fm,v.fw])m?.dispose()},
   cikar(pr,ses){if(G.yolcu&&(G.yolcu.kisi==pr.id))this.yolcuIn(true);this.P.delete(pr.id);if(G.winch?.av?.kisi==pr.id)G.winch=null;
     for(const p of[...G.pallets]){if(p.kisi==pr.id){p.remove();continue}if(p.v?.kisi==pr.id||p.tt==pr.id&&p.st=='hava'){p.sync();p.st='yer';p.v=null;p.pos.y=groundH(p.pos.x,p.pos.z)+.01;if(!p.kisi)this.tut(p)}if(p.tt==pr.id){if(!p.kisi)this.tut(p);else p.tt=''}}
