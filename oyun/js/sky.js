@@ -1,0 +1,48 @@
+'use strict';
+// ---- Atmosferik saçılma (Rayleigh + Mie), gökyüzü, güneş, ortam ışığı ----
+const ATMO=`
+const float RG=6360e3,RT=6420e3; const vec3 bR=vec3(5.8e-6,13.5e-6,33.1e-6);
+vec2 rs(vec3 o,vec3 d,float r){float b=dot(o,d),c=dot(o,o)-r*r,h=b*b-c;if(h<0.)return vec2(1e9,-1e9);h=sqrt(h);return vec2(-b-h,-b+h);}
+vec3 scatter(vec3 d,vec3 sun,float I,float mie){
+  vec3 o=vec3(0.,RG+400.,0.);float t1=rs(o,d,RT).y;vec2 g=rs(o,d,RG);if(g.x>0.)t1=min(t1,g.x);
+  float mu=dot(d,sun),pR=3./(16.*3.14159)*(1.+mu*mu),G=.78,pM=3./(8.*3.14159)*((1.-G*G)*(1.+mu*mu))/((2.+G*G)*pow(1.+G*G-2.*G*mu,1.5));
+  float bM=21e-6*mie,oR=0.,oM=0.;vec3 sR=vec3(0.),sM=vec3(0.);const int N=16;
+  for(int i=0;i<N;i++){float a=float(i)/float(N),b=float(i+1)/float(N);a*=a;b*=b;float ds=(b-a)*t1;vec3 p=o+d*(a+b)*.5*t1;float h=length(p)-RG;
+    float hr=exp(-h/8000.)*ds,hm=exp(-h/1200.)*ds;oR+=hr;oM+=hm;
+    float tl=rs(p,sun,RT).y,lR=0.,lM=0.;vec2 gs=rs(p,sun,RG);float sh=gs.x>0.?0.:1.;
+    for(int j=0;j<6;j++){vec3 q=p+sun*(float(j)+.5)/6.*tl;float hh=max(0.,length(q)-RG);lR+=exp(-hh/8000.)*tl/6.;lM+=exp(-hh/1200.)*tl/6.;}
+    vec3 tau=bR*(oR+lR)+bM*1.1*(oM+lM);vec3 at=exp(-tau)*sh;sR+=at*hr;sM+=at*hm;}
+  return I*(sR*bR*pR+sM*bM*pM);}
+`;
+const LUTF=`
+uniform sampler2D tSky;
+vec2 skyUV(vec3 d){float a=atan(d.x,d.z)/6.2831853+.5;float e=asin(clamp(d.y,-1.,1.))/1.5707963;return vec2(a,.5+.5*sign(e)*sqrt(abs(e)));}
+vec3 skyL(vec3 d){return texture2D(tSky,skyUV(d)).rgb;}
+`;
+const FSV='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
+const FSQ=new THREE.Mesh(new THREE.PlaneGeometry(2,2),null);FSQ.frustumCulled=false;const FSC=new THREE.Scene();FSC.add(FSQ);const FCAM=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+function pass(r,mat,rt){FSQ.material=mat;r.setRenderTarget(rt);r.render(FSC,FCAM)}
+const SM=(fs,u,o={})=>new THREE.ShaderMaterial({vertexShader:FSV,fragmentShader:fs,uniforms:u,depthTest:false,depthWrite:false,toneMapped:false,...o});
+const Sky={hour:8.6,sun:V3(),cloud:.45,col:new THREE.Color(),last:-9,lastP:-9,
+  init(r){
+    this.rt=new THREE.WebGLRenderTarget(256,128,{type:THREE.HalfFloatType,depthBuffer:false,wrapS:THREE.RepeatWrapping,minFilter:THREE.LinearFilter,generateMipmaps:false});
+    this.mat=SM(`varying vec2 vUv;uniform vec3 uSun,uMoon;uniform float uCloud;${ATMO}
+      void main(){float a=(vUv.x-.5)*6.2831853,e=(vUv.y-.5)*2.;e=sign(e)*e*e*1.5707963;vec3 d=vec3(sin(a)*cos(e),sin(e),cos(a)*cos(e));
+      vec3 q=d;q.y=max(q.y,.012);q=normalize(q);vec3 c=scatter(q,uSun,20.,1.+uCloud*2.);c+=scatter(q,uMoon,.42,1.);
+      float l=dot(c,vec3(.3,.5,.2));c=mix(c,vec3(l)*vec3(.95,1.,1.06),uCloud*uCloud*.8);
+      if(d.y<0.)c=mix(c,c*vec3(.34,.3,.24),smoothstep(0.,-.12,d.y));
+      gl_FragColor=vec4(c+vec3(.0012,.0018,.0032),1.);}`,{uSun:{value:this.sun},uMoon:{value:V3()},uCloud:{value:0}});
+    this.pm=new THREE.PMREMGenerator(r);this.sc=new THREE.Scene();
+    this.dome=new THREE.Mesh(new THREE.SphereGeometry(10,32,24),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{tSky:{value:this.rt.texture}},vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 d;${LUTF}void main(){gl_FragColor=vec4(min(skyL(normalize(d)),vec3(12.)),1.);}`}));this.sc.add(this.dome);
+  },
+  update(r,scene,force){
+    const a=(this.hour-6)/12*PI,s=Math.sin(a),lat=.62;this.sun.set(Math.cos(a)*.92,s*Math.cos(lat)+.03,-s*Math.sin(lat)+.25).normalize();
+    this.mat.uniforms.uMoon.value.set(-this.sun.x*.6,Math.max(.35,-this.sun.y),.4).normalize();this.mat.uniforms.uCloud.value=clamp(this.cloud*1.1-.1);
+    // güneş rengi: atmosferden geçiş
+    const y=Math.max(this.sun.y,-.05),m=1/(Math.max(y,0)+.15*Math.pow(93.885-Math.acos(clamp(y))*57.3+0.001,-1.253)),up=sstep(-.045,.05,this.sun.y),k=(1-clamp(this.cloud*1.15-.25)*.88);
+    this.day=sstep(-.1,.12,this.sun.y);this.up=up;
+    this.col.setRGB(Math.exp(-.046*m-.02*m),Math.exp(-.108*m-.02*m),Math.exp(-.265*m-.02*m));this.I=6.2*up*k;
+    if(up<.02){this.dir=this.mat.uniforms.uMoon.value;this.col.setRGB(.55,.7,1);this.I=.42}else this.dir=this.sun;
+    if(force||Math.abs(this.hour-this.last)>.02){this.last=this.hour;pass(r,this.mat,this.rt);r.setRenderTarget(null)}
+    if(force||Math.abs(this.hour-this.lastP)>.16){this.lastP=this.hour;const o=this.env;this.env=this.pm.fromScene(this.sc,0,.1,50,{size:128});scene.environment=this.env.texture;if(o)o.dispose()}
+  }};

@@ -1,0 +1,29 @@
+# Çamur Yolu
+
+Çamurlu dağ yollarında tır ve kamyonla yük taşıma simülasyonu. Tarayıcıda çalışır, kurulum istemez: `index.html` dosyasını açman yeterli. Telefonda dik tutsan da oyun yatay görünür.
+
+## Nasıl oynanır
+
+1. Sağ üstteki tabletten sipariş al.
+2. Paletli işlerde forklifte bin, paletleri dorseye yükle, inip kayışla bağla. Mıcır işlerinde kepçe veya ekskavatörle damperli kamyonu doldur.
+3. Kontağı çevir, el frenini indir, D'ye al ve yola çık.
+4. Çamurda diferansiyel kilidini ve 4x4'ü aç. Yine kalırsan vinci ağaca bağla ve çek.
+5. Varınca kayışları çöz, paletleri yeşil alana indir ya da damperi kaldır.
+
+## Klavye
+
+| Tuş | İş |
+| --- | --- |
+| W A S D / oklar | Yürü, sür |
+| E | Bin, in, etkileşim |
+| I | Kontak |
+| Boşluk | El freni |
+| X / Z | Diferansiyel kilidi / 4x4 |
+| V | Vinç |
+| L / C | Far / kamera |
+| R F, T G | Çatal, kepçe ve damper kolları |
+
+## Geliştirme
+
+- `js/`: oyun kodu, düz script. `lib/`: three.js r170. `assets/`: modeller ve dokular (base64).
+- `tools/`: Blender (`bpy`) ile model ve doku üretimi, `simtest.js` fizik testi, `sestest.js` motor sesi ölçümü.

@@ -1,0 +1,159 @@
+'use strict';
+// ---- Araç fiziği: katı gövde + ışınlı süspansiyon + tekerlek kayması + çamura batma ----
+const VDEF={
+  tir:{ad:'Tır Çekici',node:'tir_body',mass:8600,com:[0,1.05,.35],I:[17000,19000,4200],box:[[0,-.05,1.25,3.1,.5,3.0]],
+    w:[[1.02,1.75,.52,'s','wheel_truck'],[.93,-1.1,.52,'d','wheel_dual'],[.93,-2.35,.52,'d','wheel_dual']],k:235e3,c:19e3,tq:2300,gears:[13.2,8.6,5.9,4.2,3.0,2.15,1.55,1.15],rev:[12.5,7],fin:4.3,idle:620,max:2150,kind:'truck',
+    seat:[.58,.7,1.52],eye:[.58,2.5,1.62],door:[1.9,2.25],exh:[[1.0,3.75,.5],[-1.0,3.75,.5]],paint:'#b3261e',tank:420,hitch:[0,1.24,-1.72],steer:.6,cam:[14,4.4],engZ:2},
+  dorse:{ad:'Dorse',node:'dorse_body',mass:5200,com:[0,1.0,-.9],I:[52000,54000,5200],box:[[0,0,1.25,5.5,.95,1.45]],
+    w:[[1.0,-2.4,.52,'','wheel_truck'],[1.0,-3.7,.52,'','wheel_truck'],[1.0,-5.0,.52,'','wheel_truck']],k:235e3,c:19e3,kind:'trailer',paint:'#24456b',pin:[0,1.24,4.45],deck:{y:1.375,hw:1.25,z0:-5.45,z1:5.35}},
+  kamyon:{ad:'Damperli Kamyon',node:'kamyon_body',mass:9800,com:[0,1.1,.1],I:[23000,25000,5200],box:[[0,-.15,1.25,3.75,.5,2.9]],
+    w:[[1.02,2.35,.52,'s','wheel_truck'],[.93,-1.5,.52,'d','wheel_dual'],[.93,-2.8,.52,'d','wheel_dual']],k:270e3,c:22e3,tq:2100,gears:[13.2,8.6,5.9,4.2,3.0,2.15,1.55,1.15],rev:[12.5,7],fin:4.4,idle:640,max:2200,kind:'truck',
+    seat:[.58,.7,2.12],eye:[.58,2.5,2.22],door:[1.9,2.85],exh:[[-1.05,3.35,1.2]],paint:'#d9a013',tank:360,steer:.6,cam:[13,4.2],bed:1,engZ:2.6},
+  fork:{ad:'Forklift',node:'fork_body',mass:3900,com:[0,.52,-.25],I:[2600,2900,1300],box:[[0,-.1,.58,1.25,.3,2.1]],
+    w:[[.5,.75,.36,'d','wheel_forkF'],[.46,-.85,.28,'r','wheel_forkR']],k:150e3,c:11e3,kind:'hydro',vmax:4.6,F:16000,idle:750,max:2300,seat:[0,.15,-.55],eye:[0,1.85,-.45],door:[1.05,-.1],exh:[[.3,1.0,-1.4]],paint:'#e08a12',tank:40,steer:1.15,cam:[5.6,2.5],engZ:-.8},
+  loder:{ad:'Lastikli Kepçe',node:'loader_body',mass:14500,com:[0,1.05,-.45],I:[30000,33000,11000],box:[[0,-1.4,1.05,1.9,.7,3.2],[0,1.1,1.0,1.0,.7,1.8]],
+    w:[[1.0,1.35,.78,'ds','wheel_loader'],[1.0,-1.75,.78,'dr','wheel_loader']],k:420e3,c:42e3,kind:'hydro',vmax:7,F:98000,idle:700,max:2200,seat:[0,1.02,-.74],eye:[0,2.75,-.6],door:[1.7,-.55],exh:[[-.4,2.75,-2.2]],paint:'#e5a50a',tank:200,steer:.34,cam:[10,4.2],engZ:-2},
+  exc:{ad:'Ekskavatör',node:'exc_body',mass:21500,com:[0,1.0,-.2],I:[52000,56000,30000],box:[[0,0,1.42,1.9,.3,2.9]],
+    w:[[1.12,1.2,.42,'d',null],[1.12,0,.42,'d',null],[1.12,-1.2,.42,'d',null]],k:420e3,c:52e3,kind:'track',vmax:1.6,F:190000,idle:800,max:1900,seat:[.72,.12,-.14],eye:[.72,2.55,.05],door:[2.1,.3],exh:[[-.6,2.65,-1.5]],paint:'#d9820f',tank:300,cam:[12.5,5.4],engZ:-1.4}
+};
+const LAYF={head:2,brake:3,sigL:4,sigR:5,rev:6,dash:7,beacon:8};
+const Vehs=[];const G9=9.81;
+class Vehicle{
+  constructor(id,type,P,wheelsP,scene){const d=this.d=VDEF[type];this.id=id;this.type=type;this.ad=d.ad;
+    this.pos=V3();this.q=new THREE.Quaternion();this.v=V3();this.w=V3();this.R=new THREE.Matrix3();this.mass0=d.mass;this.mass=d.mass;this.com=V3(...d.com);this.I=V3(...d.I);this.F=V3();this.T=V3();
+    this.mat=uberMat({paint:d.paint});this.mat.u.uMud.value=.12;this.wmat=uberMat({paint:d.paint});this.wmat.u=this.wmat.u;this.root=new THREE.Group();scene.add(this.root);this.n={};
+    const m=P[d.node].clone(true);m.position.set(0,0,0);this.root.add(m);m.traverse(o=>{this.n[o.name]=o;if(o.isMesh){if(o.name.endsWith('_glass')){o.material=MATS.glass;o.castShadow=false;o.renderOrder=3}else{o.material=this.mat;o.castShadow=o.receiveShadow=true}}});
+    this.rest={};for(const k in this.n)this.rest[k]={p:this.n[k].position.clone(),q:this.n[k].quaternion.clone()};
+    this.wh=[];const nW=d.w.length*2;for(const[x,z,r,f,nm]of d.w)for(const s of[1,-1]){const w={x:x*s,z,r,f,s:s,om:0,ang:0,st:0,comp:0,N:0,slip:0,skid:0,sink:0,mud:0,surf:0,water:0,mesh:null,roll:Math.random()*6,contact:false,drv:f.includes('d'),stF:f.includes('s')?1:f.includes('r')?-1:0};
+      if(nm){const g=new THREE.Group(),mm=wheelsP[nm].clone();mm.position.set(0,0,0);mm.material=this.wmat;mm.castShadow=mm.receiveShadow=true;if(s<0)mm.rotation.y=PI;g.add(mm);w.mesh=g;w.sp=mm;w.par=type=='loder'&&z>0?this.n.loader_front:this.root;w.par.add(g)}this.wh.push(w)}
+    this.nW=nW;this.Iw=d.kind=='track'?60:d.w[0][2]*d.w[0][2]*(type=='loder'?300:type=='fork'?60:170);
+    // girdiler
+    this.thr=0;this.brk=0;this.steer=0;this.steerT=0;this.gear=0;this.sel='N';this.park=true;this.on=false;this.crank=0;this.rpm=0;this.load=0;this.fuel=d.tank||0;this.dmg=0;this.mud=.12;this.diff=false;this.awd=false;this.lights=0;this.haz=false;this.sigT=0;this.sleep=0;this.occupied=false;this.trailer=null;this.cargoM=0;this.boost=1;this.tyre=0;this.shiftT=0;this.air=8;this.doorA=0;this.impact=0;this.bump=0;this.spin=0;this.water=0;this.tilt=0;
+    if(type=='fork')this.f={lift:.0,tilt:0,vl:0,vt:0,pal:null};if(type=='loder')this.b={arm:.12,buck:0,va:0,vb:0,fill:0,cap:3};if(type=='exc')this.b={slew:0,boom:-.35,stick:.95,buck:.5,vs:0,v1:0,v2:0,v3:0,fill:0,cap:1.3,walk:true};if(type=='kamyon')this.bed={a:0,v:0,fill:0,cap:14};
+    this.wp=wheelsP;Vehs.push(this)}
+  place(x,z,a){this.q.setFromAxisAngle(_v1.set(0,1,0),a);this.R.setFromMatrix4(_m1.makeRotationFromQuaternion(this.q));const h=groundH(x,z);this.pos.copy(this.com).applyMatrix3(this.R).add(_v1.set(x,h+.05,z));this.v.set(0,0,0);this.w.set(0,0,0);for(const w of this.wh)w.om=0;this.sleep=0}
+  toW(l,o){return o.copy(l).sub(this.com).applyMatrix3(this.R).add(this.pos)}
+  toL(p,o){const e=this.R.elements,x=p.x-this.pos.x,y=p.y-this.pos.y,z=p.z-this.pos.z;return o.set(e[0]*x+e[1]*y+e[2]*z,e[3]*x+e[4]*y+e[5]*z,e[6]*x+e[7]*y+e[8]*z).add(this.com)}
+  get fwd(){const e=this.R.elements;return _f.set(e[6],e[7],e[8])}
+  get speed(){const e=this.R.elements;return this.v.x*e[6]+this.v.y*e[7]+this.v.z*e[8]}
+  invI(t,o){const e=this.R.elements,I=this.I,ms=this.mass/this.mass0,a=(e[0]*t.x+e[1]*t.y+e[2]*t.z)/(I.x*ms),b=(e[3]*t.x+e[4]*t.y+e[5]*t.z)/(I.y*ms),c=(e[6]*t.x+e[7]*t.y+e[8]*t.z)/(I.z*ms);return o.set(e[0]*a+e[3]*b+e[6]*c,e[1]*a+e[4]*b+e[7]*c,e[2]*a+e[5]*b+e[8]*c)}
+  addF(fx,fy,fz,rx,ry,rz){this.F.x+=fx;this.F.y+=fy;this.F.z+=fz;this.T.x+=ry*fz-rz*fy;this.T.y+=rz*fx-rx*fz;this.T.z+=rx*fy-ry*fx}
+  impulse(ix,iy,iz,rx,ry,rz){const m=1/this.mass;this.v.x+=ix*m;this.v.y+=iy*m;this.v.z+=iz*m;this.invI(_i1.set(ry*iz-rz*iy,rz*ix-rx*iz,rx*iy-ry*ix),_i2);this.w.add(_i2);if(this.sleep>1)this.sleep=0}
+  invMassAt(nx,ny,nz,rx,ry,rz){this.invI(_i1.set(ry*nz-rz*ny,rz*nx-rx*nz,rx*ny-ry*nx),_i2);return 1/this.mass+(_i2.y*rz-_i2.z*ry)*nx+(_i2.z*rx-_i2.x*rz)*ny+(_i2.x*ry-_i2.y*rx)*nz}
+  velAt(rx,ry,rz,o){const v=this.v,w=this.w;return o.set(v.x+w.y*rz-w.z*ry,v.y+w.z*rx-w.x*rz,v.z+w.x*ry-w.y*rx)}
+  get asleep(){return this.sleep>1.2}
+  // motor + şanzıman (kare başına)
+  drive(dt){const d=this.d;const occ=this.occupied;if(!occ&&d.kind!='trailer'){this.thr=0;this.steerT=0;this.brk=this.park?1:.6}
+    if(this.crank>0){this.crank-=dt;this.rpm=170+45*Math.sin(this.crank*38);if(this.crank<=0){if(this.fuel>0){this.on=true;this.rpm=d.idle*1.55}else this.rpm=0}}
+    if(!this.on&&this.crank<=0)this.rpm=Math.max(0,this.rpm-dt*1100);
+    const sr=(this.type=='fork'?2.4:1.35)/(1+Math.abs(this.speed)*.06);this.steer=toward(this.steer,this.steerT,sr*dt*(this.steerT==0?1.6:1));
+    if(d.kind=='trailer')return;
+    if(this.on){const L=this.fuel;this.fuel=Math.max(0,this.fuel-dt*(d.kind=='truck'?.0035+.03*this.load*(this.rpm/2000):.004));if(L>0&&this.fuel<=0){this.on=false;G.msg('Yakıt bitti!')}}
+    const tr=this.on?this.thr:0;
+    if(d.kind=='truck'){let om=0,n=0;for(const w of this.wh)if(w.drv||(this.awd&&w.stF)){om+=w.om;n++}om/=n;const dir=this.sel=='D'?1:this.sel=='R'?-1:0;this.shiftT-=dt;
+      const G_=dir<0?d.rev:d.gears;this.gear=clamp(this.gear,0,G_.length-1);let ratio=G_[this.gear]*d.fin,wr=Math.max(0,om*dir)*ratio*9.549;
+      if(dir>0&&this.shiftT<=0){const up=1350+tr*420,dn=880+tr*170;if(wr>up&&this.gear<G_.length-1&&this.avgSlip<.35){this.gear++;this.shiftT=.55;Snd.shift(this)}else if(wr<dn&&this.gear>0){this.gear--;this.shiftT=.35;Snd.shift(this)}ratio=G_[this.gear]*d.fin}
+      if(dir<0&&this.gear>0&&wr<800)this.gear=0;
+      if(this.on){let tgt=dir?Math.max(d.idle+tr*620*(wr<1100?1-wr/1100:0),wr):d.idle+tr*(d.max-d.idle);if(this.shiftT>.2)tgt=Math.max(d.idle,tgt*.72);this.rpm=damp(this.rpm,Math.min(tgt,d.max*1.04),dir?7:5,dt)}
+      const r=this.rpm/d.max,cv=clamp(.55+1.5*r-1.15*r*r,.2,1),lim=this.rpm>d.max?0:1;let tq=dir*tr*cv*lim*d.tq*this.boost*ratio*.88;if(this.shiftT>.15)tq*=.12;if(tr<.03&&this.on&&dir)tq-=Math.sign(om)*Math.min(Math.abs(om)*600,ratio*150);
+      this.dT=tq;this.dN=n;this.load=damp(this.load,this.on?clamp(tr*(this.shiftT>.15?.2:1),0,1):0,9,dt)}
+    else{const act=this.f?Math.abs(this.f.vl)+Math.abs(this.f.vt):this.b?Math.min(1,Math.abs(this.b.va||0)+Math.abs(this.b.vb||0)+Math.abs(this.b.vs||0)*.5+Math.abs(this.b.v1||0)+Math.abs(this.b.v2||0)+Math.abs(this.b.v3||0)):0;if(this.on)this.rpm=damp(this.rpm,d.idle+(d.max-d.idle)*Math.max(tr*.95,act*.6),4,dt);this.load=damp(this.load,this.on?Math.max(tr*.8,act*.7):0,6,dt)}
+    if(occ&&this.brk>.3&&this.air>5)this.air-=dt*.15;if(this.on)this.air=Math.min(9.5,this.air+dt*.35)}
+  // alt adım kuvvetleri
+  forces(dt){W.pileOn=this.type=='loder'||this.type=='exc';const d=this.d,e=this.R.elements,F=this.F.set(0,-G9*this.mass,0),T=this.T.set(0,0,0),nW=this.nW,Ux=e[3],Uy=e[4],Uz=e[5],Fx=e[6],Fy=e[7],Fz=e[8];
+    const s0=this.mass0*G9/(nW*d.k),dir=this.sel=='D'?1:this.sel=='R'?-1:0;let sumO=0,nO=0,sl=0;const drvAll=this.awd;
+    this.water=0;
+    for(const w of this.wh){const lx=w.x-this.com.x,ly=w.r-this.com.y,lz=w.z-this.com.z;let rx=e[0]*lx+e[3]*ly+e[6]*lz,ry=e[1]*lx+e[4]*ly+e[7]*lz,rz=e[2]*lx+e[5]*ly+e[8]*lz;const X=this.pos.x+rx,Y=this.pos.y+ry,Z=this.pos.z+rz;
+      const g=ground(X,Z);let gh=g.h;w.mud=g.mud;w.surf=g.surf;w.water=g.water;const base=g.base,df=g.h-g.base;const k=w.r*.42;const h1=macroH(X+Fx*k,Z+Fz*k)+detailH(X+Fx*k,Z+Fz*k,dataAt(X+Fx*k,Z+Fz*k)),h2=macroH(X-Fx*k,Z-Fz*k)+detailH(X-Fx*k,Z-Fz*k,dataAt(X-Fx*k,Z-Fz*k));if(g.surf!=3)gh=Math.max(gh,h1+df-.09*w.r,h2+df-.09*w.r);
+      const uy=Math.max(Uy,.35),s=(gh+w.r-Y)/uy;let c=s+s0;
+      this.water=Math.max(this.water,w.water);
+      const ang=w.stF*this.steer*d.steer*(1+.06*w.s*Math.sign(this.steer))||0;w.st=ang;
+      if(c<=0||Uy<.05){w.contact=false;w.N=0;w.comp=damp(w.comp,-.2,8,dt);w.skid*=.95;const Td=w.drv||(drvAll&&w.stF)?this.dT/this.dN:0;w.om+=dt*(d.kind=='truck'?(Td||0):0)/this.Iw;w.om*=1-dt*(.3+this.brk*8);w.om=clamp(w.om,-70,70);if(w.drv){sumO+=w.om;nO++}continue}
+      w.contact=true;rx-=Ux*w.r;ry-=Uy*w.r;rz-=Uz*w.r;const vc=this.velAt(rx,ry,rz,_c1),vu=vc.x*Ux+vc.y*Uy+vc.z*Uz;
+      if(c>s0+.24)c+=(c-s0-.24)*3;let N=Math.max(0,d.k*c-d.c*vu*(vu<0?1:1.25));N=Math.min(N,d.k*.9);if(-vu>.9)this.bump=Math.max(this.bump,Math.min(1,(-vu-.7)*.5));w.comp=damp(w.comp,clamp(s,-.24,.26),30,dt);w.N=N;
+      this.addF(Ux*N,Uy*N,Uz*N,rx,ry,rz);
+      // zemin normali
+      const E=.7;let nx=-(h1-h2)/(2*k)*Fx,nz=-(h1-h2)/(2*k)*Fz;const sx=e[0],sz=e[2],l1=macroH(X+sx*E,Z+sz*E),l2=macroH(X-sx*E,Z-sz*E);nx-=(l1-l2)/(2*E)*sx;nz-=(l1-l2)/(2*E)*sz;if(g.surf==3){nx=nz=0}const nl=1/Math.hypot(nx,1,nz);const Nx=nx*nl,Ny=nl,Nz=nz*nl;
+      const cs=Math.cos(ang),sn=Math.sin(ang);let ax=Fx*cs+e[0]*sn,ay=Fy*cs+e[1]*sn,az=Fz*cs+e[2]*sn;const dn=ax*Nx+ay*Ny+az*Nz;ax-=Nx*dn;ay-=Ny*dn;az-=Nz*dn;const al=1/Math.hypot(ax,ay,az);ax*=al;ay*=al;az*=al;const bx=Ny*az-Nz*ay,by=Nz*ax-Nx*az,bz=Nx*ay-Ny*ax;
+      const vl=vc.x*ax+vc.y*ay+vc.z*az,vt=vc.x*bx+vc.y*by+vc.z*bz;
+      const depth=clamp(-df,0,.45),m=w.mud;let mu=g.surf==3?.75:g.surf==1?.82:g.surf==0?lerp(.82,.58,m):lerp(.68,.52,m);mu-=.07*W.wet;if(w.water>.05)mu*=.9;mu+=this.tyre*(.05+.1*m);
+      const spinv=Math.abs(w.om*w.r-vl);mu*=1-.16*clamp(spinv/5)*(1-.4*this.tyre);
+      const mS=Math.max(80,N/G9),C=.32*mS/dt;const R=w.r;let Td=0,drives=w.drv||(drvAll&&w.stF);
+      if(d.kind=='truck'){if(drives)Td=this.dT/this.dN}else if(d.kind=='hydro'&&this.on&&this.thr>.02&&dir){Td=clamp((dir*this.thr*d.vmax/R-w.om)*this.Iw*14,-1,1);Td=0;const n=this.wh.filter(q=>q.drv).length;Td=clamp((dir*this.thr*d.vmax-w.om*R)*d.F*1.2,-d.F,d.F)/n*R}
+      else if(d.kind=='track'&&this.on){const tg=clamp(dir*this.thr-w.s*this.steer*.75,-1,1)*d.vmax*(this.b.walk?1:0);Td=clamp((tg-w.om*R)*d.F*2.2,-d.F,d.F)/6*R}
+      let om=(w.om+dt/this.Iw*(Td+C*vl*R))/(1+dt*C*R*R/this.Iw);
+      // fren + yuvarlanma + çamur direnci
+      const crr=.011+m*.03+depth*(.25-.08*this.tyre)+(g.surf==2?.02:0)+(w.water>.1?Math.min(.12,w.water*.12):0);
+      const Bt=(d.kind=='truck'||d.kind=='trailer'?.85:.9)*N*R,br=(this.park?1:0)*(d.kind=='truck'?.8:1)+this.brk*(d.kind=='track'?0:1)+(d.kind!='truck'&&d.kind!='trailer'&&(this.thr<.02||!dir)?(d.kind=='track'?(Math.abs(this.steer)>.05?0:1):.35):0);
+      om=toward(om,0,dt*(Math.min(1.2,br)*Bt+crr*N*R)/(this.Iw+C*R*R*dt));
+      let fl=C*(om*R-vl),ft=-(d.kind=='track'?.1:m>.4?.2:.3)*mS/dt*vt;const mx=mu*N,tot=Math.hypot(fl,ft);w.skid=0;if(tot>mx){const q=mx/tot;fl*=q;ft*=q;w.skid=clamp((tot/mx-1)*.5+Math.abs(vt)*.25+spinv*.12);om=w.om+dt/this.Iw*(Td-fl*R);const o2=toward(om,0,dt*(Math.min(1.2,br)*Bt+crr*N*R*.5)/this.Iw);om=br>.1||Math.abs(om)<1?o2:om}
+      w.om=clamp(om,-65,65);w.slip=w.om*R-vl;if(drives){sumO+=w.om;nO++;sl+=Math.abs(w.slip)}
+      // roll direnci gövdeye
+      const rr=crr*.55*N*clamp(vl*3,-1,1);
+      this.addF(ax*(fl-rr)+bx*ft,ay*(fl-rr)+by*ft,az*(fl-rr)+bz*ft,rx,ry+ .32*w.r,rz);
+      w.cx=X-Ux*w.r;w.cy=gh;w.cz=Z-Uz*w.r;w.vl=vl;w.vt=vt}
+    this.avgSlip=nO?sl/nO:0;
+    if(d.kind=='truck'&&nO){const av=sumO/nO,k=this.diff?.55:.045;for(const w of this.wh)if(w.drv||(drvAll&&w.stF))w.om+=(av-w.om)*k}
+    const sp=this.v.length();F.addScaledVector(this.v,-(this.water>.3?900:18)-sp*4.2);
+    // şasi-zemin teması
+    for(const b of d.box)for(let i=0;i<8;i++){const x=b[0]+(i&1?1:-1)*b[2],z=b[1]+(i&2?1:-1)*b[3],y=i&4?b[5]:b[4];this.pt(x,y,z,dt)}}
+  pt(x,y,z,dt){const e=this.R.elements;x-=this.com.x;y-=this.com.y;z-=this.com.z;const rx=e[0]*x+e[3]*y+e[6]*z,ry=e[1]*x+e[4]*y+e[7]*z,rz=e[2]*x+e[5]*y+e[8]*z,X=this.pos.x+rx,Y=this.pos.y+ry,Z=this.pos.z+rz,m=macroH(X,Z);if(Y>m+.4&&!W.plats.length)return;const p=(Y>m+3.6||W.rivDist(X,Z)>40?m:groundH(X,Z))-Y;if(p<=0)return;const v=this.velAt(rx,ry,rz,_c1);const k=this.mass*70,c=this.mass*7,N=clamp(k*p-c*v.y,0,this.mass*60);const vh=Math.hypot(v.x,v.z)||1,f=Math.min(.5*N,vh*this.mass*3)/vh;this.addF(-v.x*f,N,-v.z*f,rx,ry,rz);if(v.y<-2.2)this.hit(-v.y*.5)}
+  hit(s){this.impact=Math.max(this.impact,s);if(this.d.kind!='trailer')this.dmg=Math.min(1,this.dmg+Math.max(0,s-1.2)*.006);G.cargoShock?.(this,s)}
+  integV(dt){this.v.addScaledVector(this.F,dt/this.mass);this.invI(this.T,_i2);this.w.addScaledVector(_i2,dt);this.w.multiplyScalar(1-.35*dt);const w=this.w.length();if(w>5)this.w.multiplyScalar(5/w)}
+  integP(dt){this.pos.addScaledVector(this.v,dt);const w=this.w,q=this.q,hx=w.x*dt*.5,hy=w.y*dt*.5,hz=w.z*dt*.5,{x,y,z,w:s}=q;q.set(x+hx*s+hy*z-hz*y,y+hy*s+hz*x-hx*z,z+hz*s+hx*y-hy*x,s-hx*x-hy*y-hz*z).normalize();this.R.setFromMatrix4(_m1.makeRotationFromQuaternion(q));
+    const still=this.v.lengthSq()<.006&&this.w.lengthSq()<.002&&(this.park||this.brk>.5||this.thr<.02)&&!(this.occupied&&(this.thr>.02||Math.abs(this.steer)>.05&&this.d.kind=='track'));this.sleep=still?this.sleep+dt:0}
+}
+const _f=V3(),_i1=V3(),_i2=V3(),_c1=V3(),_c2=V3(),_h1=V3(),_h2=V3();
+// 2B kutu-kutu / kutu-daire çarpışması
+function boxOf(v,b,o){const e=v.R.elements;let sx=e[6],sz=e[8];const l=1/Math.max(.2,Math.hypot(sx,sz));sx*=l;sz*=l;const p=v.toW(_c2.set(b[0],1,b[1]),_c2);o.x=p.x;o.z=p.z;o.y=p.y;o.s=sx;o.c=sz;o.hw=b[2];o.hl=b[3];return o}
+function sat(a,b,out){const ax=[[a.c,-a.s],[a.s,a.c],[b.c,-b.s],[b.s,b.c]],dx=b.x-a.x,dz=b.z-a.z;let best=1e9;for(const[nx,nz]of ax){const ra=a.hw*Math.abs(a.c*nx-a.s*nz)+a.hl*Math.abs(a.s*nx+a.c*nz),rb=b.hw*Math.abs(b.c*nx-b.s*nz)+b.hl*Math.abs(b.s*nx+b.c*nz),d=dx*nx+dz*nz,p=ra+rb-Math.abs(d);if(p<=0)return false;if(p<best){best=p;const s=d>0?-1:1;out.nx=nx*s;out.nz=nz*s}}out.p=best;
+  // temas noktası: b'nin a'ya en yakın köşesi / a'nınki
+  let px=0,pz=0,n=0;const inn=(q,x,z)=>{const u=x-q.x,w=z-q.z;return Math.abs(u*q.c-w*q.s)<=q.hw+.05&&Math.abs(u*q.s+w*q.c)<=q.hl+.05};for(const[q,o]of[[a,b],[b,a]])for(let i=0;i<4;i++){const u=(i&1?1:-1)*q.hw,w=(i&2?1:-1)*q.hl,x=q.x+u*q.c+w*q.s,z=q.z-u*q.s+w*q.c;if(inn(o,x,z)){px+=x;pz+=z;n++}}
+  out.x=n?px/n:(a.x+b.x)/2;out.z=n?pz/n:(a.z+b.z)/2;return true}
+const _ba={},_bb={},_o={},_nr=[];
+function resolve(v,o,u){const rx=o.x-v.pos.x,rz=o.z-v.pos.z,ry=-.2;const a=v.velAt(rx,ry,rz,_c1);let vx=a.x,vz=a.z,im=v.invMassAt(o.nx,0,o.nz,rx,ry,rz),r2x,r2z;if(u){r2x=o.x-u.pos.x;r2z=o.z-u.pos.z;const b=u.velAt(r2x,ry,r2z,_c2);vx-=b.x;vz-=b.z;im+=u.invMassAt(o.nx,0,o.nz,r2x,ry,r2z)}
+  const vn=vx*o.nx+vz*o.nz;let j=0;if(vn<0){j=-1.05*vn/im;const tx=-o.nz,tz=o.nx,vt=vx*tx+vz*tz,jt=clamp(-vt/im,-.3*j,.3*j);const ix=o.nx*j+tx*jt,iz=o.nz*j+tz*jt;v.impulse(ix,0,iz,rx,ry,rz);if(u)u.impulse(-ix,0,-iz,r2x,ry,r2z);if(-vn>.5){v.hit(-vn);if(u)u.hit(-vn*.6)}}
+  const k=Math.min(.25,Math.max(0,o.p-.02)*.4);if(u){const t=v.mass+u.mass;v.pos.x+=o.nx*k*u.mass/t;v.pos.z+=o.nz*k*u.mass/t;u.pos.x-=o.nx*k*v.mass/t;u.pos.z-=o.nz*k*v.mass/t}else{v.pos.x+=o.nx*k;v.pos.z+=o.nz*k}}
+function collide(){for(const v of Vehs){if(v.asleep)continue;for(const b of v.d.box){const A=boxOf(v,b,_ba),R=Math.hypot(b[2],b[3]);Col.near(A.x,A.z,R,_nr);for(const c of _nr){if(c.y1!=null&&A.y-1>c.y1)continue;
+        if(c.r){const dx=c.x-A.x,dz=c.z-A.z,u=dx*A.c-dz*A.s,w=dx*A.s+dz*A.c,cu=clamp(u,-A.hw,A.hw),cw=clamp(w,-A.hl,A.hl);let ex=cu-u,ez=cw-w,d=Math.hypot(ex,ez);if(d>=c.r)continue;if(d<1e-3){const pu=A.hw-Math.abs(u),pw=A.hl-Math.abs(w);if(pu<pw){ex=-Math.sign(u);ez=0;d=-pu}else{ex=0;ez=-Math.sign(w);d=-pw}}else{ex/=d;ez/=d}_o.nx=ex*A.c+ez*A.s;_o.nz=-ex*A.s+ez*A.c;_o.p=c.r-d;_o.x=A.x+cu*A.c+cw*A.s;_o.z=A.z-cu*A.s+cw*A.c;resolve(v,_o)}
+        else if(sat(A,c,_o))resolve(v,_o)}
+      for(const u of Vehs){if(u==v||u.trailer==v||v.trailer==u||(u.asleep==v.asleep&&Vehs.indexOf(u)<Vehs.indexOf(v)))continue;const D=u.pos.x-v.pos.x,E=u.pos.z-v.pos.z;if(D*D+E*E>260)continue;for(const b2 of u.d.box){const B=boxOf(u,b2,_bb);if(Math.abs(B.y-A.y)<2.2&&sat(A,B,_o))resolve(v,_o,u)}}}}}
+// beşinci teker (çekici-dorse) bağlantısı
+const _M=new THREE.Matrix3(),_r1=V3(),_r2=V3();
+function hitch(a,b,dt){a.toW(_h1.set(...a.d.hitch),_h1);b.toW(_h2.set(...b.d.pin),_h2);const e=_c2.subVectors(_h2,_h1);const r1=_r1.subVectors(_h1,a.pos),r2=_r2.subVectors(_h2,b.pos);
+  const v1=a.velAt(r1.x,r1.y,r1.z,_v3),v2=b.velAt(r2.x,r2.y,r2.z,_v4),B=.12/dt,rhs=[-(v2.x-v1.x)-e.x*B,-(v2.y-v1.y)-e.y*B,-(v2.z-v1.z)-e.z*B];
+  // etkin kütle matrisi
+  const K=[];for(let c=0;c<3;c++){const n=[+(c==0),+(c==1),+(c==2)];let o=[n[0]*(1/a.mass+1/b.mass),n[1]*(1/a.mass+1/b.mass),n[2]*(1/a.mass+1/b.mass)];for(const[s,r]of[[a,r1],[b,r2]]){s.invI(_i1.set(r.y*n[2]-r.z*n[1],r.z*n[0]-r.x*n[2],r.x*n[1]-r.y*n[0]),_i2);o[0]+=_i2.y*r.z-_i2.z*r.y;o[1]+=_i2.z*r.x-_i2.x*r.z;o[2]+=_i2.x*r.y-_i2.y*r.x}K.push(o)}
+  _M.set(K[0][0],K[1][0],K[2][0],K[0][1],K[1][1],K[2][1],K[0][2],K[1][2],K[2][2]).invert();const J=_v1.set(...rhs).applyMatrix3(_M),jx=J.x,jy=J.y,jz=J.z;b.impulse(jx,jy,jz,r2.x,r2.y,r2.z);a.impulse(-jx,-jy,-jz,r1.x,r1.y,r1.z);
+  // yalpa kilidi ve makaslama sınırı
+  const A=a.R.elements,E=b.R.elements;const sinR=-(A[3]*E[0]+A[4]*E[1]+A[5]*E[2]);const fx=E[6],fy=E[7],fz=E[8],wr=(b.w.x-a.w.x)*fx+(b.w.y-a.w.y)*fy+(b.w.z-a.w.z)*fz;const t=clamp((-sinR*-1*3.2e5)-wr*4.5e4,-1.6e5,1.6e5)*dt;const yaw=A[6]*E[0]+A[8]*E[2],cy=A[6]*E[6]+A[8]*E[8];
+  const tq=(s,x,y,z)=>{s.invI(_i1.set(x,y,z),_i2);s.w.add(_i2)};tq(b,fx*t,fy*t,fz*t);tq(a,-fx*t,-fy*t,-fz*t);
+  if(cy<.12){const k=(.12-cy)*4e5*Math.sign(yaw)*dt;tq(a,0,-k,0);tq(b,0,k,0)}
+  const wy=(b.w.y-a.w.y),ky=-wy*9000*dt;tq(b,0,ky,0);tq(a,0,-ky,0)}
+let physT=0;const HZ=120;
+function physics(dt){physT=Math.min(physT+dt,.1);const h=1/HZ;for(const v of Vehs)v.drive(dt);let n=0;
+  while(physT>=h&&n<10){physT-=h;n++;for(const v of Vehs){if(v.trailer){const a=v,b=v.trailer;b.brk=a.brk;b.park=a.park;if(a.asleep!=b.asleep||(a.occupied&&a.thr>.02))a.sleep=b.sleep=0}if(v.asleep){if(v.occupied&&(v.thr>.02&&!v.park||v.d.kind=='track'&&Math.abs(v.steer)>.05))v.sleep=0;else continue}v.forces(h);v.integV(h)}
+    if(G.winch)G.winchForce(h);
+    for(const v of Vehs)if(v.trailer&&!v.asleep)hitch(v,v.trailer,h);
+    collide();for(const v of Vehs)if(!v.asleep)v.integP(h)}
+  // çamur izleri + görsel efektler
+  for(const v of Vehs)if(!v.asleep)wheelFx(v,dt)}
+const MUDC=[.15,.095,.055],WATC=[.55,.58,.56],DUST=[.5,.42,.32];
+function wheelFx(v,dt){let sk=0,mu=0,spin=0;for(const w of v.wh){if(!w.contact)continue;const m=w.mud,sp=Math.abs(w.slip);sk=Math.max(sk,w.skid);mu=Math.max(mu,m);if(w.drv)spin=Math.max(spin,sp);const mv=Math.abs(w.vl)+sp;
+      if(w.surf!=3&&mv>.03){const wide=w.r*(v.type=='tir'||v.type=='kamyon'?w.drv?.62:.34:v.type=='exc'?.7:.4),dp=clamp((m*.17+W.wet*.02)*clamp(w.N/26000,.35,1.5)+m*Math.min(sp,6)*.032+.006,0,.42);const e=v.R.elements,st=Math.min(3,1+(Math.abs(w.vl)*dt/.25|0));for(let i=0;i<st;i++){const k=(i/st)*w.vl*dt;Deform.press(w.cx-e[6]*k,w.cz-e[8]*k,wide,dp,clamp(dt*(4+mv*2.2),0,.8),m>.12?dp*.45:0)}}
+      if(w.water>.06&&mv>.8){for(let i=0;i<2;i++)if(Math.random()<dt*22*Math.min(2,mv*.35))Particles.emit(2,w.cx+rnd(.4),WL+.05,w.cz+rnd(.4),v.v.x*.45+rnd(1.6),1+Math.random()*Math.min(4,mv*.6),v.v.z*.45+rnd(1.6),.03+Math.random()*.08,1.1,WATC,.55,.05,1,.2);if(Math.random()<dt*7)Particles.emit(0,w.cx,WL+.2,w.cz,rnd(.6)+v.v.x*.3,.7,rnd(.6)+v.v.z*.3,.35,.8,WATC,.22,.9,.1,.8)}
+      else if(m>.22&&mv>1.2&&Math.random()<dt*(6+sp*11)*m*1.6){const e=v.R.elements,dr=Math.sign(w.om)||1,k=1.2+Math.min(7,sp*.9+Math.abs(w.vl)*.18);const n=sp>2?2:1;for(let i=0;i<n;i++)Particles.emit(1+Math.random()*.9,w.cx-e[6]*dr*.35+rnd(.25),w.cy+.12,w.cz-e[8]*dr*.35+rnd(.25),v.v.x*.4-e[6]*dr*k*(.5+Math.random()*.7)+rnd(.8),1+Math.random()*k*.62,v.v.z*.4-e[8]*dr*k*(.5+Math.random()*.7)+rnd(.8),.018+Math.random()**2*.075,1.6,MUDC,1)}
+      else if(m<.3&&W.wet<.25&&mv>3.5&&Math.random()<dt*7*(.35-m)*3)Particles.emit(0,w.cx,w.cy+.15,w.cz,rnd(.5)+v.v.x*.25,.35+Math.random()*.4,rnd(.5)+v.v.z*.25,.35,2.2,DUST,.2,1.15,-.01,.9)}
+  v.skid=damp(v.skid||0,sk,10,dt);v.mudUnder=damp(v.mudUnder||0,mu,6,dt);v.spin=damp(v.spin,spin,10,dt);const s=v.v.length();if(mu>.2)v.mud=Math.min(1,v.mud+dt*mu*(.0016*s+.004*Math.min(6,spin)));if(v.water>.25&&s>.5)v.mud=Math.max(.15,v.mud-dt*.06);if(W.rain>.3)v.mud=Math.max(.2,v.mud-dt*.0012)}
+const rnd=k=>(Math.random()-.5)*2*k;
+// görsel güncelleme
+function syncVehicle(v,dt,t){const c=_v1.copy(v.com).applyMatrix3(v.R);v.root.position.copy(v.pos).sub(c);v.root.quaternion.copy(v.q);const d=v.d;const u=v.mat.u,uw=v.wmat.u;u.uMud.value=v.mud;uw.uMud.value=Math.min(1.3,v.mud*1.5+.25);u.uGY.value=uw.uGY.value=v.root.position.y;uw.uPaint.value=u.uPaint.value;
+  const L=u.uL.value,bl=(t*1.5%1)<.5?1:0;const el=v.on||v.lights;L[2]=v.lights?(v.lights>1?34:20):0;L[3]=(v.brk>.05&&v.occupied?9:0)+(v.lights?1.6:0);L[4]=bl&&(v.haz||v.steerT>.5&&v.occupied&&v.sig)?9:0;L[5]=bl&&(v.haz||v.steerT<-.5&&v.occupied&&v.sig)?9:0;L[6]=v.sel=='R'&&v.on?6:0;L[7]=v.on||v.crank>0?1.1:0;L[8]=(v.d.kind!='truck'&&v.on?(Math.sin(t*9)>.2?7:.3):v.lights?1.5:0);
+  if(v.trailer){const M=v.trailer.mat.u.uL.value;for(const i of[3,4,5,6,8])M[i]=L[i]}
+  for(const w of v.wh){w.ang=(w.ang+w.om*dt)%TAU;if(!w.mesh)continue;w.mesh.position.set(w.x,w.r+w.comp,w.z);w.mesh.rotation.y=v.type=='loder'?0:w.st;w.sp.rotation.set(0,w.s<0?PI:0,0);w.sp.rotateX(w.s<0?-w.ang:w.ang)}
+  const n=v.n,rs=v.rest;for(const p of['tir','kamyon']){if(n[p+'_steer']){n[p+'_steer'].quaternion.copy(rs[p+'_steer'].q).multiply(_q1.setFromAxisAngle(_v2.set(1,0,0),-.5)).multiply(_q2.setFromAxisAngle(_v2.set(0,1,0),v.steer*7));n[p+'_doorL'].rotation.y=v.doorA*1.15;const wp=W.rain>.05&&v.on&&v.occupied?(.5-.5*Math.cos(t*4.6))*1.45:0;n[p+'_wiper0'].rotation.z=-wp;n[p+'_wiper1'].rotation.z=-wp}}
+  if(v.f){const f=v.f;n.fork_mast.rotation.x=f.tilt;n.fork_carriage.position.y=rs.fork_carriage.p.y+f.lift;n.fork_inner.position.y=Math.max(0,f.lift-1.0);n.fork_steer.rotation.y=v.steer*5}
+  if(v.type=='kamyon'){n.kamyon_bed.rotation.x=-v.bed.a;n.kamyon_gate.rotation.x=v.bed.a>.12?v.bed.a*.95:0}
+  if(v.type=='loder'){const b=v.b;const a=v.steer*d.steer;n.loader_front.rotation.y=a*1.5;n.loader_arm.rotation.x=-b.arm;n.loader_bucket.rotation.x=b.arm-b.buck;n.loader_steer.rotation.y=v.steer*5}
+  if(v.type=='exc'){const b=v.b;n.exc_house.rotation.y=b.slew;n.exc_boom.rotation.x=b.boom;n.exc_stick.rotation.x=b.stick;n.exc_bucket.rotation.x=b.buck}
+  if(v.on&&d.exh){const r=v.type=='fork'?.35:1;for(const x of d.exh)if(Math.random()<dt*(3+v.load*17)*r){v.toW(_v2.set(...x),_v2);const k=v.load,g=lerp(.34,.05,k*k);Particles.emit(0,_v2.x,_v2.y,_v2.z,v.v.x*.6+rnd(.2),1.3+k*2.4,v.v.z*.6+rnd(.2),.09*r+.05,1.1+k*.8,[g,g,g*1.02],(.1+k*.4)*r+.05,.75+k*.5,-.03,1.1)}}}
