@@ -25,5 +25,6 @@
 
 ## Geliştirme
 
-- `js/`: oyun kodu, düz script. `lib/`: three.js r170. `assets/`: modeller ve dokular (base64).
-- `tools/`: Blender (`bpy`) ile model ve doku üretimi, `simtest.js` fizik testi, `sestest.js` motor sesi ölçümü.
+- `js/`: oyun kodu, düz script. `lib/`: three.js r170. `assets/`: modeller, dokular ve sesler (base64).
+- `tools/`: içerik üretimi. `vehicles.py` ve `props.py` Blender (`bpy`) ile araç ve binaları, `insan.py`, `agac.py`, `ot.py`, `tarama.py`, `doku.py`, `ses.py` hazır içerikleri oyun biçimine çevirir; `pack.sh` hepsini paketler. `simtest.js` fizik testidir.
+- Hazır içeriklerin kaynakları ve lisansları: [LISANS.md](LISANS.md).

@@ -8,12 +8,7 @@ def pallet(p):
         for z in(-.42,0,.42): p.box((x,.075,z),(.1,.085,.1),'wood2',0)
     for z in(-.43,-.215,0,.215,.43): p.box((0,.13,z),(1.2,.022,.12),'wood',.003)
 p=part('pal_kutu'); pallet(p)
-for y in range(3):
-    for x in range(3):
-        for z in range(2): p.box((-.39+x*.39+u(-.008,.008),.32+y*.35,-.24+z*.48+u(-.008,.008)),(.375,.34,.465),'card' if (x+y+z)%3 else 'card2',.012); p.box((-.39+x*.39,.492+y*.35,-.24+z*.48),(.05,.004,.45),'film',0)
 p=part('pal_cimento'); pallet(p)
-for y in range(6):
-    for i in range(4): x=(-.29 if i%2 else .29); z=(-.24 if i//2 else .24); p.box((x+u(-.01,.01),.215+y*.14,z),(.56,.145,.46),'sack' if (i+y)%2 else 'sack2',.05); p.box((x,.215+y*.14,z+(.232 if z>0 else -.232)),(.3,.07,.004),'signB',0)
 p=part('pal_tugla'); pallet(p)
 for y in range(7):
     for x in range(4):
@@ -28,9 +23,6 @@ for y in range(4):
     for z in range(4-y%2): zz=-.34+z*.225+(y%2)*.112; p.lathe([(-.8,.075),(-.8,.1),(.8,.1),(.8,.075),(-.8,.075)],'orange' if (y+z)%4 else 'steel',10,'x',(0,.245+y*.195,zz))
 for x in(-.45,.45): p.box((x,.55,0),(.03,.84,.99),'black',0)
 p=part('pal_varil'); pallet(p)
-for x in(-.3,.3):
-    for z in(-.25,.25): p.lathe([(0,.001),(0,.235),(.28,.235),(.3,.245),(.32,.235),(.58,.235),(.6,.245),(.62,.235),(.88,.235),(.86,.22),(.86,.001)][::1],'corrB' if 0 else 'signB',16,'y',(x,.145,z))
-p.box((0,.62,0),(1.12,.03,.99),'black',0)
 # çevre
 for i,(s,a) in enumerate((((1.2,.8,1),.5),((.9,1.1,.8),.6),((1.5,.6,1.1),.45))): part('rock%d'%i).rockify(1,s,i+2,'rock',3 if i<2 else 3,a)
 part('stone').rockify(1,(1,.7,.9),9,'gravel',1,.5)

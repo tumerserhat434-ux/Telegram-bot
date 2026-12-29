@@ -24,6 +24,7 @@ M=dict(
  skin=('c58d68',.6,0,0,0), hair=('1d1511',.8,0,0,0), cap=('9c1f1b',.85,0,0,0), eye=('f0ede6',.3,0,0,0),
 )
 MN=list(M)
+
 class Part:
     def __init__(s,name,loc=(0,0,0),parent=None):
         s.name,s.loc,s.parent=name,Vector(loc),parent
@@ -52,8 +53,11 @@ class Part:
         fs=[[i,(i+1)%seg,(i+1)%seg+seg,i+seg] for i in range(seg)]
         if cap: fs+=[list(range(seg))[::-1],list(range(seg,2*seg))]
         return s.add(vs,fs,mat)
-    def lathe(s,prof,mat,seg=24,axis='x',c=(0,0,0)):
+    def lathe(s,prof,mat,seg=24,axis='x',c=(0,0,0),auto=True):
         # prof: (eksen, yarıçap) listesi
+        if auto:              # yüzeyler hep dışa baksın: süpürülen hacmin işaretine göre sırala
+            V=sum((p[1]**2+p[1]*q[1]+q[1]**2)*(q[0]-p[0]) for p,q in zip(prof,prof[1:]))
+            if V>0: prof=prof[::-1]
         vs=[];fs=[];n=len(prof)
         for i in range(seg):
             t=i/seg*math.tau
@@ -64,14 +68,15 @@ class Part:
             j=(i+1)%seg
             for k in range(n-1): fs.append([i*n+k,i*n+k+1,j*n+k+1,j*n+k])
         return s.add(vs,fs,mat)
-    def prism(s,prof,x0,x1,mat,bev=0.0):
+    def prism(s,prof,x0,x1,mat,bev=0.0,seg=1):
         # prof: (z,y) kesit, x boyunca uzatılır
         n=len(prof); b=bmesh.new()
         A=[b.verts.new((x0,y,z)) for z,y in prof]; B=[b.verts.new((x1,y,z)) for z,y in prof]
         b.faces.new(A); b.faces.new(B[::-1])
         for i in range(n): b.faces.new([A[i],B[i],B[(i+1)%n],A[(i+1)%n]])
         bmesh.ops.recalc_face_normals(b,faces=b.faces)
-        if bev: bmesh.ops.bevel(b,geom=b.edges[:],offset=bev,segments=1,affect='EDGES',profile=.5)
+        if bev: bmesh.ops.bevel(b,geom=b.edges[:],offset=bev,segments=2 if seg>1 else 1,affect='EDGES',profile=.5)
+        for i in range(1,seg): bmesh.ops.bisect_plane(b,geom=b.verts[:]+b.edges[:]+b.faces[:],plane_co=(x0+(x1-x0)*i/seg,0,0),plane_no=(1,0,0))
         return s.bm(b,mat)
     def quad(s,p,mat): return s.add(p,[[0,1,2,3]],mat)
     def slab(s,p,t,mat):

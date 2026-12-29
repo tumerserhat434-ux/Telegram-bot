@@ -1,0 +1,32 @@
+# Kullanılan hazır içerikler
+
+| İçerik | Kaynak | Lisans |
+| --- | --- | --- |
+| İşçi karakterleri ve hareketleri | Microsoft Rocketbox | MIT, © Microsoft |
+| Zemin, kaya, metal ve ahşap dokuları, gökyüzü (HDRI), ağaç, ot, kaya, varil, bariyer, lastik, kütük, çimento torbası, koli taramaları | Poly Haven | CC0 |
+| Çamur, kum, yaprak ve ahşap adım sesleri, araç kapısı, marş, el freni, flaşör, yağmur (cam), su, kuş, hidrolik | OpenGameArt, CC0 koleksiyonları | CC0 |
+| Darbe sesleri | Godot demo projects, `truck_town` | MIT, © Godot Engine contributors |
+| three.js r170 | threejs.org | MIT |
+
+## Freesound kayıtları
+
+ESC-50 veri kümesi üzerinden alındı (Karol J. Piczak). Kayıtlar kesildi, süzüldü ve döngüye çevrildi. Lisanslar tek tek kayıtlara aittir.
+
+| Freesound no | Sahibi | Lisans | Oyunda |
+| --- | --- | --- | --- |
+| 128160 | ibirdfilm | CC0 | rölanti |
+| 22882 | Corsica_S | CC BY | rölanti gövdesi |
+| 243773, 243783 | fastson | CC0 | sürüş ve yük |
+| 259622 | Stevious42 | CC BY | dizel takırtısı |
+| 50661 | BoilingSand | CC BY | kepçe |
+| 209992 | Yuval | CC BY | ekskavatör |
+| 232272 | wikusv | CC BY | forklift |
+| 218304 | MentalSanityOff | CC0 | çakıl adımı |
+| 243025 | AdamWayneGistarb | CC BY | toprak adımı |
+| 194979 | soundmary | CC BY | ot adımı |
+| 136608 | TheSoundcatcher | CC BY | rüzgâr |
+| 157149 | klangfabrik | CC0 | yağmur |
+| 155577 | ducksingel | CC BY | kuşlar |
+| 54086 | guitarguy1985 | CC0 | korna |
+
+Araçlar, binalar, köprü ve arazi bu proje için üretildi.

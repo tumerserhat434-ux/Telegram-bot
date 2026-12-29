@@ -19,19 +19,28 @@ uniform sampler2D tSky;
 vec2 skyUV(vec3 d){float a=atan(d.x,d.z)/6.2831853+.5;float e=asin(clamp(d.y,-1.,1.))/1.5707963;return vec2(a,.5+.5*sign(e)*sqrt(abs(e)));}
 vec3 skyL(vec3 d){return texture2D(tSky,skyUV(d)).rgb;}
 `;
+// HDRI gökyüzü: güneş yüksekliğine göre dikeyde esnetilip güneşin yönüne çevrilir (Poly Haven, CC0)
+const HDG=`
+uniform sampler2D tG,tA,tK;uniform vec3 uHE,uHV,uHW;uniform vec2 uSA;
+vec3 hd1(sampler2D t,float az,float e,float te,float vs){float s=max(uSA.y,.05),q=e<s?e*te/s:te+(e-s)*(1.5707963-te)/(1.5707963-s);q=max(q,.004);vec3 c=textureLod(t,vec2(fract(.5+az/6.2831853),(1.-q/1.5707963)/vs),0.).rgb;return c*c*c*16.;}
+vec3 hdri(vec3 d){float az=atan(d.x,d.z)-uSA.x,e=asin(clamp(d.y,-1.,1.));vec3 c=vec3(0.);if(uHW.x>.01)c+=(hd1(tG,az,e,uHE.x,uHV.x)*1.1+vec3(.05,.055,.055))*uHW.x;if(uHW.y>.01)c+=hd1(tA,az,e,uHE.y,uHV.y)*uHW.y;if(uHW.z>.01)c+=hd1(tK,az,e,uHE.z,uHV.z)*uHW.z;return c;}
+`;
 const FSV='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const FSQ=new THREE.Mesh(new THREE.PlaneGeometry(2,2),null);FSQ.frustumCulled=false;const FSC=new THREE.Scene();FSC.add(FSQ);const FCAM=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 function pass(r,mat,rt){FSQ.material=mat;r.setRenderTarget(rt);r.render(FSC,FCAM)}
 const SM=(fs,u,o={})=>new THREE.ShaderMaterial({vertexShader:FSV,fragmentShader:fs,uniforms:u,depthTest:false,depthWrite:false,toneMapped:false,...o});
 const Sky={hour:8.6,sun:V3(),cloud:.45,col:new THREE.Color(),last:-9,lastP:-9,
+  async tex(){const f=async k=>{const G=GOK[k],i=new Image();i.src=G.i;await i.decode();const t=new THREE.Texture(i);t.flipY=false;t.wrapS=THREE.RepeatWrapping;t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return[t,G.el,G.v]};const[g,a,k]=await Promise.all(['gun','aksam','kapali'].map(f));window.GOK=null;
+    this.hu={tG:{value:g[0]},tA:{value:a[0]},tK:{value:k[0]},uHE:{value:V3(g[1],a[1],k[1])},uHV:{value:V3(g[2],a[2],k[2])},uHW:{value:V3(1,0,0)},uSA:{value:new THREE.Vector2()}}},
   init(r){
     this.rt=new THREE.WebGLRenderTarget(256,128,{type:THREE.HalfFloatType,depthBuffer:false,wrapS:THREE.RepeatWrapping,minFilter:THREE.LinearFilter,generateMipmaps:false});
-    this.mat=SM(`varying vec2 vUv;uniform vec3 uSun,uMoon;uniform float uCloud;${ATMO}
+    this.mat=SM(`varying vec2 vUv;uniform vec3 uSun,uMoon;uniform float uCloud,uHM;${ATMO}${HDG}
       void main(){float a=(vUv.x-.5)*6.2831853,e=(vUv.y-.5)*2.;e=sign(e)*e*e*1.5707963;vec3 d=vec3(sin(a)*cos(e),sin(e),cos(a)*cos(e));
       vec3 q=d;q.y=max(q.y,.012);q=normalize(q);vec3 c=scatter(q,uSun,20.,1.+uCloud*2.);c+=scatter(q,uMoon,.42,1.);
       float l=dot(c,vec3(.3,.5,.2));c=mix(c,vec3(l)*vec3(.95,1.,1.06),uCloud*uCloud*.8);
-      if(d.y<0.)c=mix(c,c*vec3(.34,.3,.24),smoothstep(0.,-.12,d.y));
-      gl_FragColor=vec4(c+vec3(.0012,.0018,.0032),1.);}`,{uSun:{value:this.sun},uMoon:{value:V3()},uCloud:{value:0}});
+      if(uHM>.01){vec3 h=vec3(0.);for(int j=-1;j<2;j++)for(int i=-1;i<2;i++)h+=min(hdri(normalize(vec3(sin(a+float(i)*.02)*cos(e),max(d.y,0.)+.012+float(j)*.012,cos(a+float(i)*.02)*cos(e)))),vec3(9.));c=mix(c,h/9.,uHM);}
+      if(d.y<0.)c=mix(c,c*vec3(.3,.27,.21),smoothstep(0.,-.12,d.y));
+      gl_FragColor=vec4(c+vec3(.0012,.0018,.0032),1.);}`,{uSun:{value:this.sun},uMoon:{value:V3()},uCloud:{value:0},uHM:{value:1},...this.hu});
     this.pm=new THREE.PMREMGenerator(r);this.sc=new THREE.Scene();
     this.dome=new THREE.Mesh(new THREE.SphereGeometry(10,32,24),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{tSky:{value:this.rt.texture}},vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 d;${LUTF}void main(){gl_FragColor=vec4(min(skyL(normalize(d)),vec3(12.)),1.);}`}));this.sc.add(this.dome);
   },
@@ -43,6 +52,8 @@ const Sky={hour:8.6,sun:V3(),cloud:.45,col:new THREE.Color(),last:-9,lastP:-9,
     this.day=sstep(-.1,.12,this.sun.y);this.up=up;
     this.col.setRGB(Math.exp(-.046*m-.02*m),Math.exp(-.108*m-.02*m),Math.exp(-.265*m-.02*m));this.I=6.2*up*k;
     if(up<.02){this.dir=this.mat.uniforms.uMoon.value;this.col.setRGB(.55,.7,1);this.I=.42}else this.dir=this.sun;
+    const el=Math.asin(this.sun.y),kp=sstep(.5,.82,this.cloud),ak=1-sstep(.1,.42,el),W_=this.hu.uHW.value;this.hm=sstep(-.13,.0,this.sun.y);const dim=lerp(.35,1,sstep(-.12,.16,this.sun.y));W_.set((1-kp)*(1-ak)*.95,(1-kp)*ak*.8*dim,kp*.6*dim);this.hu.uSA.value.set(Math.atan2(this.sun.x,this.sun.z),Math.max(el,.05));this.mat.uniforms.uHM.value=this.hm;
+    if(Math.abs(this.cloud-(this.lc??9))>.03){this.lc=this.cloud;force=true}
     if(force||Math.abs(this.hour-this.last)>.02){this.last=this.hour;pass(r,this.mat,this.rt);r.setRenderTarget(null)}
     if(force||Math.abs(this.hour-this.lastP)>.16){this.lastP=this.hour;const o=this.env;this.env=this.pm.fromScene(this.sc,0,.1,50,{size:128});scene.environment=this.env.texture;if(o)o.dispose()}
   }};

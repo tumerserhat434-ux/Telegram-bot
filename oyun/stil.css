@@ -10,7 +10,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 #oyun.rot{--l:max(10px,env(safe-area-inset-top));--r:max(10px,env(safe-area-inset-bottom));--t:max(8px,env(safe-area-inset-right));--b:max(8px,env(safe-area-inset-left))}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.55)}
-#hud>*{position:absolute}#hud button,#hud .joy,#hud .kol,#direk,#pedal>div{pointer-events:auto;touch-action:none}
+#hud>*{position:absolute}#hud button,#hud .jzon,#hud .kol,#direk,#pedal>div{pointer-events:auto;touch-action:none}
 #hud svg{width:calc(23px*var(--u));height:calc(23px*var(--u));display:block}
 #is{left:var(--l);top:var(--t);width:calc(214px*var(--u));background:var(--ys);border:2px solid #fff;outline:3px solid var(--ys);border-radius:7px;padding:5px 9px 6px;text-shadow:none}
 #is b{display:block;font-size:calc(17px*var(--u));font-weight:700;line-height:1.12}#is span{display:block;font-size:calc(13.500px*var(--u));font-weight:500;opacity:.92;margin-top:2px}
@@ -27,8 +27,9 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 .t{background:var(--mv);border-radius:6px;padding:5px 13px;font-size:calc(17px*var(--u));text-align:center;text-shadow:none;transition:opacity .35s}.t.kotu{background:var(--kr)}.t.iyi{background:var(--ys)}.t.x{opacity:0}
 #direk{left:var(--l);bottom:var(--b);width:calc(154px*var(--u));height:calc(154px*var(--u));opacity:.9}#hud #direk svg{width:100%;height:100%;filter:drop-shadow(0 2px 5px rgba(0,0,0,.5))}
 .yuv{left:calc(152px*var(--u) + var(--l));bottom:calc(6px + var(--b));width:calc(46px*var(--u));height:calc(46px*var(--u));border-radius:50%;background:var(--cam);display:grid!important;place-items:center}.yuv.bas{background:#fff;color:#111}
-.joy{width:calc(132px*var(--u));height:calc(132px*var(--u));border-radius:50%;background:rgba(18,20,22,.38);border:2.500px solid rgba(255,255,255,.65);display:grid;place-items:center;bottom:calc(8px + var(--b))}.joy i{width:44%;height:44%;border-radius:50%;background:#fff;opacity:.88;box-shadow:0 2px 8px rgba(0,0,0,.4)}
-#jl{left:calc(8px + var(--l))}#jr{right:calc(8px + var(--r))}
+.jzon{bottom:0;width:46%;height:72%}#jl{left:0}#jr{right:0}
+.joy{position:absolute;left:calc(82px*var(--u) + var(--l));top:calc(100% - 82px*var(--u) - var(--b));width:calc(140px*var(--u));height:calc(140px*var(--u));margin:calc(-70px*var(--u)) 0 0 calc(-70px*var(--u));border-radius:50%;background:rgba(18,20,22,.3);border:2px solid rgba(255,255,255,.5);display:grid;place-items:center;opacity:.6;pointer-events:none}.joy.ac{opacity:1}.joy i{width:42%;height:42%;border-radius:50%;background:#fff;opacity:.9;box-shadow:0 2px 8px rgba(0,0,0,.4);will-change:transform}
+#jr .joy{left:calc(100% - 82px*var(--u) - var(--r))}
 #pedal{right:var(--r);bottom:var(--b);display:flex;gap:calc(9px*var(--u));align-items:flex-end}
 #pedal>div{width:calc(66px*var(--u));display:grid;place-items:end center;padding-bottom:7px;border-radius:9px;background:repeating-linear-gradient(0deg,rgba(255,255,255,.13) 0 3px,transparent 3px 13px),rgba(22,24,26,.68);border:2px solid rgba(255,255,255,.5);font-size:calc(16px*var(--u))}
 #fren{height:calc(92px*var(--u))}#gaz{height:calc(128px*var(--u))}#pedal .bas{background-color:rgba(255,255,255,.42);transform:perspective(200px) rotateX(16deg);transform-origin:50% 100%}
@@ -40,11 +41,11 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 #kollar{right:calc(204px*var(--u) + var(--r));bottom:var(--b);display:none;gap:calc(7px*var(--u))}
 .kol{position:relative;width:calc(48px*var(--u));height:calc(126px*var(--u));border-radius:10px;background:var(--cam);border:2px solid rgba(255,255,255,.5);display:grid;place-items:center}.kol i{width:68%;aspect-ratio:1;border-radius:50%;background:#fff}.kol span{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);font-size:calc(13px*var(--u));white-space:nowrap}
 #bYuru{display:none;left:50%;bottom:calc(8px + var(--b));transform:translateX(-50%);background:var(--mv);border:2px solid #fff;border-radius:7px;padding:9px 18px;font-size:calc(17px*var(--u))}
-[data-m=yaya] .arac,[data-m=yaya] #jr,[data-m=tir] .joy,[data-m=kamyon] .joy,[data-m=fork] .joy,[data-m=loder] .joy{display:none!important}
+[data-m=yaya] .arac,[data-m=yaya] #jr,[data-m=tir] .jzon,[data-m=kamyon] .jzon,[data-m=fork] .jzon,[data-m=loder] .jzon{display:none!important}
 [data-m=fork] #kollar,[data-m=loder] #kollar,[data-m=kamyon] #kollar{display:flex}[data-m=kamyon] .k2{display:none}
 [data-m=fork] .ka::after{content:"Kaldır"}[data-m=fork] .kb::after{content:"Eğ"}[data-m=loder] .ka::after{content:"Kol"}[data-m=loder] .kb::after{content:"Kepçe"}[data-m=kamyon] .ka::after{content:"Damper"}
 [data-m=fork] .kmy,[data-m=loder] .kmy,[data-m=exc] .kmy{display:none!important}
-[data-m=exc] #bYuru{display:block}[data-m=exc] #gosterge,[data-m=exc]:not(.yuru) #direk,[data-m=exc]:not(.yuru) #pedal,[data-m=exc]:not(.yuru) #vites,[data-m=exc]:not(.yuru) .yuv,[data-m=exc].yuru .joy{display:none!important}[data-m=exc] #orta{bottom:calc(60px*var(--u) + var(--b))}
+[data-m=exc] #bYuru{display:block}[data-m=exc] #gosterge,[data-m=exc]:not(.yuru) #direk,[data-m=exc]:not(.yuru) #pedal,[data-m=exc]:not(.yuru) #vites,[data-m=exc]:not(.yuru) .yuv,[data-m=exc].yuru .jzon{display:none!important}[data-m=exc] #orta{bottom:calc(60px*var(--u) + var(--b))}
 [data-m=fork] #gosterge,[data-m=loder] #gosterge,[data-m=kamyon] #gosterge{left:calc(210px*var(--u) + var(--l));transform:none;width:calc(170px*var(--u));height:calc(58px*var(--u))}
 .kabin #gosterge{display:none!important}
 /* paneller */
@@ -70,3 +71,4 @@ input[type=range]{width:100%;height:36px;accent-color:var(--mv);touch-action:non
 #baslat{background:var(--ys);border:2.500px solid #fff;outline:4px solid var(--ys);border-radius:9px;padding:9px 48px;font-size:calc(30px*var(--u));font-weight:700}
 #hata{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--kr);padding:16px 22px;border-radius:9px;z-index:9;max-width:80%;font-size:19px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.emek{font-size:14px;line-height:1.45;margin:10px 0}.emek summary{cursor:pointer;font-weight:600;padding:6px 0}

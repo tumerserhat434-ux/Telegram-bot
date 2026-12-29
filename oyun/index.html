@@ -14,6 +14,8 @@
 <div id="oyun" data-m="yaya">
   <canvas id="cv"></canvas>
   <div id="hud">
+    <div id="jl" class="jzon" data-k="joyL"><div class="joy"><i></i></div></div>
+    <div id="jr" class="jzon" data-k="joyR"><div class="joy"><i></i></div></div>
     <div id="is"><b id="isb"></b><span id="iss"></span></div>
     <div id="ust" class="arac">
       <button id="bKontak" data-ic="kontak"><i>Kontak</i></button>
@@ -30,8 +32,6 @@
     <div id="toast"></div>
     <button id="bKorna" class="arac yuv" data-ic="korna" aria-label="Korna"></button>
     <div id="direk" class="arac"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="86" fill="none" stroke="#16181a" stroke-width="22"/><circle cx="100" cy="100" r="86" fill="none" stroke="#4b5054" stroke-width="3" transform="translate(0,-5)"/><path d="M22 92h156M100 112v72" stroke="#2a2d30" stroke-width="20"/><circle cx="100" cy="100" r="31" fill="#202326" stroke="#53595e" stroke-width="3"/><path d="M92 16h16" stroke="#fff" stroke-width="9"/></svg></div>
-    <div id="jl" class="joy" data-k="joyL"><i></i></div>
-    <div id="jr" class="joy" data-k="joyR"><i></i></div>
     <div id="pedal" class="arac"><div id="fren"><span>Fren</span></div><div id="gaz"><span>Gaz</span></div></div>
     <div id="vites" class="arac"><button data-v="D">D</button><button data-v="N">N</button><button data-v="R">R</button></div>
     <div id="kollar"><div class="kol" data-k="a"><i></i><span class="ka"></span></div><div class="kol k2" data-k="b"><i></i><span class="kb"></span></div></div>
@@ -44,8 +44,12 @@
   <div id="hata" hidden></div>
 </div>
 <script src="lib/three.r170.min.js"></script>
-<script src="assets/textures.js"></script>
+<script src="assets/doku.js"></script>
+<script src="assets/gok.js"></script>
+<script src="assets/agac.js"></script>
 <script src="assets/models.js"></script>
+<script src="assets/tarama.js"></script>
+<script src="assets/ses.js"></script>
 <script src="js/core.js"></script>
 <script src="js/world.js"></script>
 <script src="js/sky.js"></script>

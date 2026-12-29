@@ -10,7 +10,10 @@ def tyre(p,r,w,x,rimmat,lug=.03,n=22,seg=44,rim=.56,bolts=10,side=1):
             t=(i+(.5 if s>0 else 0))/n*math.tau; m=p.xf
             p.xf=m@Matrix.Rotation(t,4,'X'); p.box((x+s*h*.5,R+lug*.35,0),(h*.92,lug*1.3,r*.13),'rubber',0,rot=(0,s*.42,0)); p.xf=m
     o=x+side*h*.55
-    p.lathe([(x-side*h*.72,r*rim),(x-side*h*.3,r*rim*.93),(o,r*rim*.9),(o+side*.015,r*rim*.98),(o,r*rim*.8),(o-side*.05,r*rim*.62),(o-side*.03,r*.2),(o+side*.05,r*.17),(o+side*.06,0.001)],rimmat,28)
+    q=[(x+side*h*.74,r*rim*1.03),(x+side*h*.76,r*rim*.95),(o,r*rim*.9),(o+side*.015,r*rim*.98),(o,r*rim*.8),(o-side*.05,r*rim*.62),(o-side*.03,r*.2),(o+side*.05,r*.17),(o+side*.06,0.001)]
+    p.lathe(q if side<0 else q[::-1],rimmat,32,auto=False); p.lathe([(x-side*h*.74,r*rim*1.03),(x-side*h*.5,r*rim*.92),(x,r*rim*.9),(x+.001,.001)][::(1 if side>0 else -1)],'frame',24,auto=False)
+    for i in range(8):        # jant pencereleri
+        t=(i+.5)/8*math.tau; c=(o-side*.022,math.cos(t)*r*rim*.72,math.sin(t)*r*rim*.72); p.rod(c,(c[0]+side*.004,c[1],c[2]),r*.055,'dark',10)
     for i in range(bolts):
         t=i/bolts*math.tau; c=(o-side*.03,math.cos(t)*r*.27,math.sin(t)*r*.27); p.rod(c,(c[0]+side*.035,c[1],c[2]),.014,'chrome',6)
 w=part('wheel_truck'); tyre(w,.52,.34,0,'rim')
@@ -25,23 +28,28 @@ def cab(pre,z0,fairing,body):
     b.box((0,yb,z0),(2.4,.08,2.0),'plastic'); b.box((0,yb+.05,z0),(2.3,.02,1.9),'rug',0)
     b.box((0,(yb+yt)/2,zb),(2.44,yt-yb,.06),'paint',.02)                       # arka duvar
     b.box((0,2.35,zb+.05),(2.3,1.2,.04),'trim',.01)
-    b.prism([(zb,yt-.04),(zb,yt+.16),(z0-.2,yt+.24),(zt-.1,yt+.13),(zt+.06,yt-.03)],-X,X,'paint',.03)      # tavan
+    b.prism([(zb,yt-.04),(zb,yt+.16),(z0-.2,yt+.24),(zt-.1,yt+.13),(zt+.06,yt-.03)],-X,X,'paint',.045,14)      # tavan
     b.box((0,yt-.06,z0-.1),(2.2,.03,1.6),'trim',.01)
-    b.prism([(zf-.05,yb-.1),(zf+.05,yb),(zf+.05,yw-.12),(zf-.03,yw),(zf-.12,yw),(zf-.12,yb-.1)],-X,X,'paint',.02)          # ön panel
+    b.prism([(zf-.05,yb-.1),(zf+.05,yb),(zf+.05,yw-.12),(zf-.03,yw),(zf-.12,yw),(zf-.12,yb-.1)],-X,X,'paint',.035,14)          # ön panel
     for s in(-1,1):
         b.slab([(s*(X-.0),yw-.05,zf-.02),(s*(X-.13),yw-.05,zf+.0),(s*(X-.15),yt+.03,zt-.0),(s*(X-.0),yt+.03,zt-.06)],.07,'paint')  # A direği
         b.box((s*(X-.03),2.05,zb+.17),(.07,1.95,.34),'paint',.015)               # B direği
         b.box((s*(X-.03),yb+.03,z0+.1),(.06,.14,1.9),'paint',.01)
     # ızgara, tampon, farlar
-    b.box((0,1.62,zf+.06),(1.5,.5,.05),'black',.02)
-    for i in range(6): b.box((0,1.42+i*.08,zf+.09),(1.42,.028,.03),'chrome' if i%2 else 'frame',.006)
-    b.box((0,1.92,zf+.045),(.5,.07,.03),'chrome',.01)
-    b.prism([(zf-.45,.52),(zf+.18,.52),(zf+.24,.62),(zf+.22,1.0),(zf+.08,1.06),(zf-.45,1.06)],-1.24,1.24,'plastic',.03)
-    b.box((0,.74,zf+.235),(1.1,.16,.02),'dark',.01); b.box((0,.93,zf+.225),(.62,.13,.02),'white',.004)
+    b.prism([(zf+.03,1.3),(zf+.075,1.32),(zf+.075,1.86),(zf+.03,1.9)],-.86,.86,'black',.02,10)
+    for i in range(7): b.prism([(zf+.06,1.345+i*.072),(zf+.115,1.352+i*.072),(zf+.1,1.385+i*.072),(zf+.06,1.39+i*.072)],-.82,.82,'chrome' if i in(0,6) else 'plastic',.006,10)
+    for x in(-.5,-.17,.17,.5): b.box((x,1.6,zf+.085),(.022,.5,.03),'black',.004)
+    b.lathe([(0,.001),(.02,.075),(.03,.085),(.0,.095)],'chrome',20,'z',(0,1.6,zf+.11))
+    b.prism([(zf-.45,.48),(zf+.16,.46),(zf+.25,.58),(zf+.24,.98),(zf+.1,1.08),(zf-.45,1.08)],-1.24,1.24,'plastic',.04,14)
+    b.prism([(zf+.22,1.0),(zf+.28,1.0),(zf+.28,1.04),(zf+.14,1.07)],-1.0,1.0,'paint',.012,12)
+    b.box((0,.66,zf+.24),(1.0,.2,.03),'dark',.01); b.box((0,.88,zf+.245),(.56,.13,.02),'white',.004)
+    for i in range(3): b.box((0,.6+i*.06,zf+.262),(.98,.018,.02),'frame',.004)
     for s in(-1,1):
-        b.box((s*.92,.86,zf+.2),(.46,.2,.1),'black',.03); b.box((s*.86,.86,zf+.245),(.2,.14,.03),'head',.02); b.box((s*1.03,.86,zf+.242),(.1,.14,.03),'head',.02)
-        b.box((s*1.17,.86,zf+.2),(.08,.13,.1),'sigL' if s>0 else 'sigR',.02); b.rod((s*.75,.66,zf+.21),(s*.75,.66,zf+.26),.06,'head',12)
-        b.rod((s*.55,.6,zf+.22),(s*.55,.6,zf+.34),.03,'red',8)
+        b.box((s*.9,.8,zf+.235),(.6,.27,.09),'chrome',.03); b.box((s*.9,.8,zf+.262),(.55,.225,.06),'black',.02)
+        for x,q in((.77,.098),(1.0,.085)): b.lathe([(-.03,q*1.12),(.012,q*1.1),(.012,q),(-.02,q*.96)],'chrome',18,'z',(s*x,.8,zf+.29)); b.lathe([(.0,q*.98),(.02,q*.7),(.026,.001)],'head',18,'z',(s*x,.8,zf+.285))
+        b.box((s*1.16,.8,zf+.24),(.09,.2,.09),'sigL' if s>0 else 'sigR',.02); b.rod((s*.62,.6,zf+.21),(s*.62,.6,zf+.27),.055,'head',14)
+        b.rod((s*.4,.55,zf+.2),(s*.4,.55,zf+.33),.028,'red',8)
+        b.prism([(zf-.04,1.32),(zf+.07,1.34),(zf+.07,1.84),(zf-.04,1.9)],s*.98 if s>0 else -1.1,1.1 if s>0 else -.98,'black',.012)   # köşe hava deflektörü
         # çamurluk + basamak
         for k in range(7):
             a=math.radians(-15+k*30); a2=a+math.radians(30); r=.66; zc=z0+.1
@@ -51,10 +59,12 @@ def cab(pre,z0,fairing,body):
         b.box((s*1.47,2.44,zf+.08),(.2,.56,.1),'black',.03); b.box((s*1.47,2.44,zf+.025),(.16,.48,.01),'chrome',0)
         b.box((s*1.0,yt+.2,zt-.16),(.16,.06,.08),'beacon',.02)
     # güneşlik + korna boruları
-    b.slab([(1.1,yt+.1,zt+.02),(-1.1,yt+.1,zt+.02),(-1.08,yt-.08,zt+.26),(1.08,yt-.08,zt+.26)],.02,'black')
+    b.prism([(zt+.0,yt+.12),(zt+.02,yt+.14),(zt+.3,yt-.06),(zt+.28,yt-.09)],-1.12,1.12,'black',.006,12)
+    for x in(-.78,-.27,.27,.78): b.lathe([(-.09,.02),(-.05,.095),(.03,.105),(.035,.095)],'chrome',18,'z',(x,yt+.3,zt+.02)); b.lathe([(.0,.098),(.025,.06),(.03,.001)],'head',18,'z',(x,yt+.3,zt+.02)); b.rod((x,yt+.1,zt-.04),(x,yt+.22,zt-.02),.015,'black',6)
+    b.rod((-1.0,yt+.19,zt-.05),(1.0,yt+.19,zt-.05),.018,'chrome',8)
     for x in(-.35,-.55): b.rod((x,yt+.3,z0-.3),(x,yt+.3,z0+.25),.02,'chrome',8,.06)
     if fairing:
-        b.prism([(zb,yt+.12),(zb,yt+.72),(zb+.35,yt+.74),(zt-.35,yt+.2),(zt-.3,yt+.14)],-1.05,1.05,'paint',.05)
+        b.prism([(zb,yt+.12),(zb,yt+.72),(zb+.35,yt+.74),(zt-.35,yt+.2),(zt-.3,yt+.14)],-1.08,1.08,'paint',.07,10)
         b.box((0,yt+.5,z0-.02),(1.2,.1,.02),'white',0,rot=(-.5,0,0))
     # iç mekân
     b.prism([(zf-.12,1.5),(zf-.12,2.02),(zf-.35,2.03),(zf-.55,1.93),(zf-.55,1.72),(zf-.4,1.5)],-1.14,1.14,'plastic',.02)
@@ -72,7 +82,12 @@ def cab(pre,z0,fairing,body):
     st.rod((0,-.06,0),(0,.0,0),.07,'plastic',12); b.rod((.58,1.6,z0+.62),(.58,1.95,z0+.4),.035,'plastic',8)
     # camlar
     g=part(pre+'_glass',(0,0,0),body.name)
-    g.quad([(X-.12,yw-.03,zf-.02),(-X+.12,yw-.03,zf-.02),(-X+.14,yt+.02,zt-.02),(X-.14,yt+.02,zt-.02)],'glass')
+    for i in range(12):
+        u,v=1-i/6,1-(i+1)/6; g.quad([(u*(X-.12),yw-.03,zf-.02),(v*(X-.12),yw-.03,zf-.02),(v*(X-.14),yt+.02,zt-.02),(u*(X-.14),yt+.02,zt-.02)],'glass')
+    # ön yüz kavisi: köşeler geriye döner
+    for q in(b,g):
+        for i,p in enumerate(q.v):
+            w=min(1,max(0,(p.z-(zt-.32 if p.y>2.7 else zf-.34))/.22)); x=min(1.05,abs(p.x)/X); q.v[i]=Vector((p.x,p.y,p.z-w*.19*x**4))
     for s in(-1,1):
         n='L' if s>0 else 'R'
         d=part(pre+'_door'+n,(s*X,0,zf-.16),body.name); zz=1.5
