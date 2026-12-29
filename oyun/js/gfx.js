@@ -141,9 +141,9 @@ const Terrain={leaf:4,K:7,G:16,cap:4200,uK:{value:7},
          float tr=smoothstep(.02,.1,-dfm)+smoothstep(.03,.12,dfm);wM=max(wM,clamp(tr,0.,1.)*(1.-sit*.55));
          float sm=sit*smoothstep(.5,.62,ln);wM=max(wM,sm*.85);float nat=(1.-on)*(1.-sit)*(1.-clamp(tr,0.,1.));float wR=rk*(1.-on)*(1.-sit),wF=nat*mn.b*(1.-rk),wG=nat*(1.-mn.b)*(1.-rk);
          float wS=max(sit*(1.-.7*clamp(tr,0.,1.)),bed);wG*=1.-bed;wF*=1.-bed;wM*=1.-bed*.7;float bp=nat*(1.-rk)*(1.-bed)*smoothstep(.55,.66,no2.r*.5+no3.r*.3+no.g*.2);bp*=1.-.75*mn.b;wG*=1.-bp;wF*=1.-bp;wD+=bp*.8;
-         vec2 a=dFdx(P),b=dFdy(P);vec3 C=vec3(0.),NN=vec3(0.);float HH=0.,WW=1e-4;
+         vec2 a=dFdx(P)*.7,b=dFdy(P)*.7;vec3 C=vec3(0.),NN=vec3(0.);float HH=0.,WW=1e-4;
          add(C,NN,HH,WW,wM,0.,P/2.7,a/2.7,b/2.7);add(C,NN,HH,WW,wG,1.,P/2.3,a/2.3,b/2.3);
-         if(wR>.02){vec2 q=abs(nxz.x)>abs(nxz.y)?vec2(P.y,-vWP.y):vec2(P.x,-vWP.y);if(slope<.3)q=P;vec2 qa=dFdx(q),qb=dFdy(q);if(max(length(qa),length(qb))>4.*max(length(a),length(b))+.5){qa=a;qb=b;}add(C,NN,HH,WW,wR,2.,q/6.5,qa/6.5,qb/6.5);}
+         if(wR>.02){vec2 q=abs(nxz.x)>abs(nxz.y)?vec2(P.y,-vWP.y):vec2(P.x,-vWP.y);if(slope<.3)q=P;vec2 qa=dFdx(q)*.7,qb=dFdy(q)*.7;if(max(length(qa),length(qb))>4.*max(length(a),length(b))+.5){qa=a;qb=b;}add(C,NN,HH,WW,wR,2.,q/6.5,qa/6.5,qb/6.5);}
          add(C,NN,HH,WW,wS,3.,P/1.9,a/1.9,b/1.9);add(C,NN,HH,WW,wF,4.,P/2.5,a/2.5,b/2.5);add(C,NN,HH,WW,wD,5.,P/2.9,a/2.9,b/2.9);
          C/=WW;NN/=WW;gRg/=WW;{float f=wF*(1.-bp);C*=mix(vec3(1.),mix(vec3(1.5,1.52,1.2),vec3(1.12,1.55,.84),smoothstep(.38,.62,no2.a*.5+no3.g*.3+no.b*.2)),clamp(f,0.,1.));C*=mix(1.,clamp(.3+.7*dot(C,vec3(.333))/.046,.45,2.1),clamp(f,0.,1.));C*=1.+(no3.a-.5)*.5*smoothstep(16.,50.,cd);}C*=.72+mac2*.42;{float fv=smoothstep(15.,90.,cd);float n4=texture(tNoi,mat2(.8,.6,-.6,.8)*P*.0317+.17).g;C*=mix(1.,.5+no3.g*.24+n4*.48+no2.r*.35,fv*.8+.2);C*=mix(vec3(1.),vec3(1.3,1.12,.92),clamp(wM,0.,1.)*(1.-uWet*.5));}C*=mix(1.,.8,clamp(wR/max(wR+wG+wF+wM+wS+wD,.01),0.,1.));C*=mix(vec3(1.),mix(vec3(.72,.86,.6),vec3(1.28,1.08,.74),smoothstep(.25,.75,no.b*.65+no2.b*.35)),clamp(wG+wF*.6,0.,1.));C*=mix(1.,mn.a,.75);
          C*=1.-clamp(-dfm*1.6,0.,.45);
