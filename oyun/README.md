@@ -21,6 +21,10 @@ Ana menüdeki Ekip ya da haritanın yanındaki ekip düğmesi. Oda kur, arkadaş
 
 Bağlantı claude.ai sayfasının `room` yeteneğiyle kurulur: yalnız sayfayı claude.ai hesabıyla açan davetliler birbirini görür. Dosyadan açınca oyun tek kişiliktir. Kod: `js/ag.js` (başındaki not kuralları anlatır); `tools/oda_taklit.js` bağlantıyı yerelde taklit eder.
 
+### Sesli konuşma
+
+Odadayken Ekip ekranından mikrofonu aç. Varsayılan bas konuş'tur (O tuşu, telefonda Konuş düğmesi); istersen "Hep açık" seç. Yakındaki arkadaşın yan yanaymış gibi, uzaktaki telsizden duyulur; her oyuncu ayrı susturulabilir. İlk açışta claude.ai izin sorar ve sayfa bir kez yenilenir, oyun odana kendisi döner. Claude'un telefon uygulamasında mikrofon verilmez, orada oyunu tarayıcıdan aç. Ses hiçbir yere kaydedilmez. Kod: `js/konus.js` (12 kHz ADPCM, odaya ait ayrı bir `room` üzerinden).
+
 ## Klavye ve fare
 
 Bilgisayarda her şey klavyeden yapılır, fare yalnız kamerayı döndürür (tekerlek yaklaştırır). Tuşların hepsi Ayarlar > Tuşlar bölümünden değişir; oyundaki yazılar ve öğretici seçtiğin tuşu gösterir.
@@ -36,6 +40,7 @@ Bilgisayarda her şey klavyeden yapılır, fare yalnız kamerayı döndürür (t
 | R F, T G, Y | Çatal, kepçe, damper ve ekskavatör kolları |
 | V / B / N | Vinç: çek / sal / halatı topla |
 | M, J | Harita, en yakın servise yol tarifi |
+| O | Arkadaşlarla konuş (basılı tut) |
 | Tab, Q, P | Siparişler, çanta (yaya), ekip |
 | C, Shift, F1 | Kamera, koş, tuş listesi |
 | Esc | Ana menü / geri |
@@ -65,10 +70,14 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 - `tools/kabin.py` kabini kurar ve ışığını pişirir, `kabin_paket.py` paketler. Her tırın kendi kabini vardır; malzeme ve donanım farkları `tools/kabin_stil.py` içindedir. Hepsini üretmek için: `bash tools/kabin_tum.sh <çıktı> <bpy'li python> <gltf-transform klasörü> [stil…]`. Oyun `assets/kabin/<ad>.js` dosyasını yalnız o tır kullanılınca indirir.
 - `tools/dorse.py` dorseyi modeller ve dokularını pişirir, `dorse_paket.py` `assets/dorse.js` dosyasını yazar. `pisir.py` ortak modelleme ve pişirme parçalarıdır. Dorse çekicinin boyasını alır.
 - `tools/lastik.py` dişleri gerçek geometri olan lastikleri üretir (`assets/lastik.js`, `js/lastik.js`). `tools/istasyon.py` akaryakıt istasyonunu modeller ve ışığını pişirir, `istasyon_paket.py` paketler (`assets/istasyon.js`); elle yakıt doldurma `js/pompa.js` içindedir. `tools/malz.py` pişirilen işlerin ortak malzemeleridir.
+- `tools/jant.py` beş tırın jantlarını modeller: delikler, bijonlar ve göbekler gerçek geometri (`assets/jant.js`).
 - `tools/props2.py` yeni sahaların binalarını, yıkama köprüsünü ve kurtarma takımını üretir (`assets/ek.js`).
 - `tools/`: içerik üretimi. `vehicles.py` ve `props.py` Blender (`bpy`) ile araç ve binaları, `insan.py`, `agac.py`, `ot.py`, `tarama.py`, `doku.py`, `ses.py` hazır içerikleri oyun biçimine çevirir; `pack.sh` hepsini paketler. `simtest.js` fizik testidir.
 - `js/menu.js`: garaj salonu, ana menü, şirket kurma ve kariyer. `js/sirket.js`: seviye, tonaj, kazanç ve sipariş üretimi. `js/devrik.js`: yola devrilen ağaçlar, testere, taşıma. `js/saha2.js`: dokuz yeni yer.
 - `tools/garaj.py` salonu kurup ışığını pişirir, `garaj_paket.py` paketler (`assets/garaj.js`). `tools/devrik.py` devrik ağacı, `tools/props3.py` yeni yerlerin yapılarını ve testereyi üretir.
 - `js/tus.js`: tuş atamaları ve fare. `js/nav.js`: 3D navigasyon ve büyük harita. `js/ogret.js`: ilk işin öğreticisi. `js/bakim.js`: servis noktaları, aşınma ve tamirciler.
+- Harita: uzakta `assets/uydu.js` (oyunun kendi dünyasından çekilmiş uydu görüntüsü), yakında oyun dünyasının kendisi çizilir. Arazi, yol ya da saha değişirse yeniden üret: `node tools/uydu.js <klasör> 0 16`, sonra `python tools/uydu_paket.py <klasör> assets/uydu.js`.
+- Kalite: `js/main.js` içindeki `KAD` her kalitenin çözünürlük kademeleridir; oyun 60 kareyi tutturacak kademeyi kendisi seçer. Düşük çözünürlükte çizilen kare `js/post.js` içindeki EASU geçişiyle keskin büyütülür.
+- `tools/gok.py` gökyüzü panoramalarını paketler (`assets/gok.js`).
 - `tools/muzik.py` ana menü müziğini notalardan çalar (`assets/muzik.js`), `tools/props4.py` tamirci binasını üretir (`assets/tamirci.js`).
 - Hazır içeriklerin kaynakları ve lisansları: [LISANS.md](LISANS.md).

@@ -28,8 +28,8 @@ const Ag={ns:null,durum:'kapali',ben:'',ad:'',oda:null,kat:0,P:new Map(),lobi:[]
   gir(kod){if(this.oda)this.ayril(true);const yeni=!kod,dolu=kod&&this.lobi.filter(q=>q.oda==kod).length;if(!this.ns||!this.ben)return false;if(dolu>=AZAMI){G.msg('Oda dolu','kotu');return false}
     if(!yeni&&G.veh&&MAK.includes(G.veh.id))this.zorlaIn();this.oda=kod||Array.from({length:7},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.random()*31|0]).join('');this.kat=Date.now();this.t0=performance.now();this.k=0;this.dk={};this.E=[];this.Y=[];this.ya=null;this.yrd.clear();this.yerT=yeni?0:1.6;this.son='';
     for(const id of MAK){const v=Vehs.find(q=>q.id==id);if(!yeni&&v.f&&v.f.pal){const p=v.f.pal;v.f.pal=null;p.st='yer';p.v=null;p.pos.y=groundH(p.pos.x,p.pos.z)+.01}v.ep=yeni?1:0;v.tt=yeni?this.ben:'';v.uzak=!yeni;v.oks=0}
-    for(const p of G.pallets)this.kimlik(p);G.paused=false;this.dinle(this.ns.peers());this.gonder(true);G.msg(yeni?'Oda kuruldu':'Odaya katıldın','iyi');return true},
-  ayril(sessiz){if(!this.oda)return;this.oda=null;if(G.yolcu)this.yolcuIn(true);for(const pr of[...this.P.values()])this.cikar(pr,true);for(const id of MAK){const v=Vehs.find(q=>q.id==id);v.uzak=false;v.tt='';v.sleep=0;v.occupied=G.veh==v;if(v!=G.veh){v.thr=0;v.park=true}}for(const p of[...G.pallets]){p.tt='';p.uz=false}if(G.winch?.av)G.winch=null;if(this.ns)this.yay({oda:0,d:null});if(!sessiz)G.msg('Odadan ayrıldın');UI.ekipYenile?.()},
+    for(const p of G.pallets)this.kimlik(p);G.paused=false;this.dinle(this.ns.peers());this.gonder(true);G.msg(yeni?'Oda kuruldu':'Odaya katıldın','iyi');Konus.gir(this.oda);return true},
+  ayril(sessiz){if(!this.oda)return;this.oda=null;Konus.cik();if(G.yolcu)this.yolcuIn(true);for(const pr of[...this.P.values()])this.cikar(pr,true);for(const id of MAK){const v=Vehs.find(q=>q.id==id);v.uzak=false;v.tt='';v.sleep=0;v.occupied=G.veh==v;if(v!=G.veh){v.thr=0;v.park=true}}for(const p of[...G.pallets]){p.tt='';p.uz=false}if(G.winch?.av)G.winch=null;if(this.ns)this.yay({oda:0,d:null});if(!sessiz)G.msg('Odadan ayrıldın');UI.ekipYenile?.()},
   uyeler(){return[this.ben,...this.P.keys()]},
   kurucu(){let b=this.ben,k=this.kat;for(const p of this.P.values())if(p.kat<k||p.kat==k&&p.id<b){b=p.id;k=p.kat}return b},
   // --- kimlik
@@ -97,10 +97,11 @@ const Ag={ns:null,durum:'kapali',ben:'',ad:'',oda:null,kat:0,P:new Map(),lobi:[]
   silArac(v){v.sil=1;const i=Vehs.indexOf(v);if(i>=0)Vehs.splice(i,1);G.scene.remove(v.root);for(const m of[v.mat,v.wmat,v.fm,v.fw])m?.dispose()},
   cikar(pr,ses){if(G.yolcu&&(G.yolcu.kisi==pr.id))this.yolcuIn(true);this.P.delete(pr.id);if(G.winch?.av?.kisi==pr.id)G.winch=null;
     for(const p of[...G.pallets]){if(p.kisi==pr.id){p.remove();continue}if(p.v?.kisi==pr.id||p.tt==pr.id&&p.st=='hava'){p.sync();p.st='yer';p.v=null;p.pos.y=groundH(p.pos.x,p.pos.z)+.01;if(!p.kisi)this.tut(p)}if(p.tt==pr.id){if(!p.kisi)this.tut(p);else p.tt=''}}
-    this.silArac(pr.tir);this.silArac(pr.dorse);Tir.temizle();if(pr.adam)pr.adam.o.parent?.remove(pr.adam.o);if(pr.hat){G.scene.remove(pr.hat);pr.hat.geometry.dispose()}for(const m of[pr.kzm,pr.bal,pr.kmm])if(m)G.scene.remove(m);pr.et?.remove();Snd.kornaU(pr,false);deckMass();if(!ses)G.msg(pr.ad+' ayrıldı');UI.ekipYenile?.()},
+    this.silArac(pr.tir);this.silArac(pr.dorse);Tir.temizle();if(pr.adam)pr.adam.o.parent?.remove(pr.adam.o);if(pr.hat){G.scene.remove(pr.hat);pr.hat.geometry.dispose()}for(const m of[pr.kzm,pr.bal,pr.kmm])if(m)G.scene.remove(m);pr.et?.remove();Konus.sil(pr.id);Snd.kornaU(pr,false);deckMass();if(!ses)G.msg(pr.ad+' ayrıldı');UI.ekipYenile?.()},
   // --- her kare
   update(dt){const y=G.yolcu;if(!this.oda)return;this.gT-=dt;this.sT+=dt;const now=performance.now();
     for(const pr of[...this.P.values()]){if(pr.yok&&now-pr.yok>4500){this.cikar(pr);continue}this.oynat(pr,dt);this.kisi(pr,dt)}
+    Konus.kare(dt);
     // sahipsiz ortak araç: en küçük kimlik üstlenir
     this.oT=(this.oT||0)-dt;if(this.oT<0){this.oT=.5;const L=this.uyeler().sort();for(const id of MAK){const v=Vehs.find(q=>q.id==id);if(L.includes(v.tt)){v.oks=0;continue}v.oks=(v.oks||0)+.5;if(v.oks>3&&L[0]==this.ben&&now-this.t0>3500)this.al(v)}for(const p of G.pallets)if(!L.includes(p.tt)){if(!p.kisi)this.tut(p);else if(p.kisi&&this.P.has(p.kisi)&&L[0]==this.ben&&p.st=='yer')this.tut(p)}}
     if(this.yerT>0&&(this.yerT-=dt)<=0)this.yerAyir();

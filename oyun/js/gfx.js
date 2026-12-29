@@ -1,6 +1,6 @@
 'use strict';
 // ---- Malzemeler, arazi LOD (displacement), bitki örtüsü (instancing), parçacıklar ----
-const GU={uWet:{value:0},uNight:{value:0},uTime:{value:0},tAlb:{value:null},tNrm:{value:null},tH:{value:null},tDat:{value:null},tDt2:{value:null},uGol:{value:[0,1,2,3].map(()=>new THREE.Vector4(0,0,-1,0))},tMN:{value:null},tNoi:{value:null},tDef:{value:null},uDefC:{value:new THREE.Vector2()},uCamP:{value:V3()},uRain:{value:0},uBat:{value:[V3(),V3(),V3()]},uYk:{value:new THREE.Vector4()},uYa:{value:0},uYer:{value:[0,0,0,0].map(()=>new THREE.Vector4())}};
+const GU={uWet:{value:0},uHr:{value:0},uNight:{value:0},uTime:{value:0},tAlb:{value:null},tNrm:{value:null},tH:{value:null},tDat:{value:null},tDt2:{value:null},uGol:{value:[0,1,2,3].map(()=>new THREE.Vector4(0,0,-1,0))},tMN:{value:null},tNoi:{value:null},tDef:{value:null},uDefC:{value:new THREE.Vector2()},uCamP:{value:V3()},uRain:{value:0},uBat:{value:[V3(),V3(),V3()]},uYk:{value:new THREE.Vector4()},uYa:{value:0},uYer:{value:[0,0,0,0].map(()=>new THREE.Vector4())}};
 const pick=(...k)=>Object.fromEntries(k.map(n=>[n,GU[n]]));
 const WGL=`
 uniform highp sampler2D tH;uniform highp sampler2D tDat;uniform highp sampler2D tDt2;uniform sampler2D tDef;uniform vec2 uDefC;uniform float uWet;uniform vec3 uBat[3];
@@ -22,6 +22,8 @@ C.shadowmap_pars_fragment=a.slice(0,i)+`float getShadow(sampler2D m,vec2 S,float
  #if defined(SHADOWMAP_TYPE_PCF)
  for(int i=0;i<5;i++){float k=sqrt((float(i)+.5)/5.),t=float(i)*2.39996+g;float z=unpackRGBAToDepth(texture2D(m,c.xy+vec2(cos(t),sin(t))*k*px*7.));if(z<c.z){B+=z;n++;}}if(n<.5)return 1.;float w=clamp((c.z-B/n)*320.*.045/(px.x*70.),1.1,9.);
  for(int i=0;i<14;i++){float k=sqrt((float(i)+.5)/14.),t=float(i)*2.39996+g;s+=step(c.z,unpackRGBAToDepth(texture2D(m,c.xy+vec2(cos(t),sin(t))*k*px*w)));}s/=14.;
+ #elif defined(SHADOWMAP_TYPE_PCF_SOFT)
+ for(int i=0;i<6;i++){float k=sqrt((float(i)+.5)/6.),t=float(i)*2.39996+g;s+=step(c.z,unpackRGBAToDepth(texture2D(m,c.xy+vec2(cos(t),sin(t))*k*px*2.1)));}s/=6.;
  #else
  for(int i=0;i<4;i++){float t=float(i)*1.5708+g;s+=step(c.z,unpackRGBAToDepth(texture2D(m,c.xy+vec2(cos(t),sin(t))*px*1.1)));}s/=4.;
  #endif
@@ -69,7 +71,13 @@ function uberMat(o={}){
         vec4 a4=texture(tAlb,vec3(q/sc,float(ly)));vec3 al=a4.rgb;gRo=.55+a4.a*.55;vec3 nn=texture(tNrm,vec3(q/sc,float(ly))).rgb;diffuseColor.rgb*=ly==2||ly==3?al*3.4:al*1.12;gN=T*(nn.r*2.-1.)+B*(nn.g*2.-1.);}
       else if(fl<2||fl==8){vec3 a=abs(vON);vec2 q=a.y>a.x&&a.y>a.z?vOP.xz:a.x>a.z?vOP.zy:vOP.xy;vec3 g1=texture(tAlb,vec3(q/1.7,12.)).rgb,g2=texture(tAlb,vec3(q.yx/.53+.37,12.)).rgb;float ru=smoothstep(.2,.42,g1.r-g1.b)*smoothstep(.1,.4,g2.r-g2.b),sm=(g1.g+g2.g)*.5;gGr=sm;gRo=.72+sm*.95;diffuseColor.rgb*=.86+sm*.36;float ed=smoothstep(.55,.95,ru)*(fl==1?.45:.75*smoothstep(.25,.6,vRM.y))*(uStat>.5?.4:1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.075,.035),ed);gRo=mix(gRo,1.6,ed);}
       #endif
-      float hy=uStat>.5?vOP.y:vWP.y-uGY;float nz=n3(vOP*3.1)*.6+n3(vOP*11.)*.3+n3(vOP*31.)*.1;
+      float hy=uStat>.5?vOP.y:vWP.y-uGY;
+      #ifdef SHADOWMAP_TYPE_PCF
+      float nz=n3(vOP*3.1)*.6+n3(vOP*11.)*.3+n3(vOP*31.)*.1;
+      #else
+      float nz=n3(vOP*3.1)*.62+n3(vOP*13.)*.38;
+      #endif
+      
       gMd=uMud;gKp=0.;if(uYa>.5&&uStat<.5){float ys=dot(vWP.xz,uYk.xy)+(nz-.5)*.5,yf=1.-smoothstep(uYk.z-.12,uYk.z+.12,ys),yc=smoothstep(uYk.w-.12,uYk.w+.12,ys);yf=uYk.z>9e4?1.:yf;yc=uYk.w>9e4?0.:yc;gKp=yf*(1.-yc);gMd*=mix(1.,.05,yc)*mix(1.,.6,gKp);}
       gM=clamp((gMd*1.55-hy*.34-.12+(nz-.5)*1.5*smoothstep(0.,.25,gMd))*2.4,0.,1.)*step(.001,gMd);if(fl==2||fl==7)gM*=.35;
       float du=clamp(gMd*.55*(.35+.65*nz),0.,.5)*(1.-uWet*.6);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.165,.105),du*(1.-gM));
@@ -98,31 +106,46 @@ const Terrain={leaf:4,K:7,G:16,cap:4200,uK:{value:7},
     g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(p.map((_,i)=>i%3==1?1:0),3));g.setIndex(ix);
     this.inst=new THREE.InstancedBufferAttribute(new Float32Array(this.cap*3),3);this.inst.setUsage(THREE.DynamicDrawUsage);g.setAttribute('inst',this.inst);
     const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0});this.uL={value:this.leaf};
-    m.onBeforeCompile=s=>{Object.assign(s.uniforms,pick('uGol','tH','tDat','tDt2','uBat','tMN','tNoi','tDef','uDefC','uWet','tAlb','tNrm','uCamP','uTime','uRain'),{uCH:Terrain.uCH,uKK:Terrain.uK});
+    m.onBeforeCompile=s=>{Object.assign(s.uniforms,pick('uHr','uGol','tH','tDat','tDt2','uBat','tMN','tNoi','tDef','uDefC','uWet','tAlb','tNrm','uCamP','uTime','uRain'),{uCH:Terrain.uCH,uKK:Terrain.uK});
       s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\n${WGL}attribute vec3 inst;uniform vec3 uCamP;uniform float uCH,uKK;varying vec3 vWP;`)
        .replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);')
        .replace('#include <begin_vertex>',`float cell=inst.z/${G}.;vec2 wp=inst.xy+position.xz*cell;float dd=length(vec3(wp-uCamP.xz,uCH));float RR=inst.z*uKK;float mo=smoothstep(.7*RR,.98*RR,dd);
          wp-=fract(position.xz*.5)*2.*cell*mo;float hh=mH(wp);float df=1.-smoothstep(70.,150.,dd);if(df>0.)hh+=detH(wp,dat(wp))*df;hh+=defH(wp);vec3 transformed=vec3(wp.x,hh,wp.y);vWP=transformed;`);
-      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\ngl_FragColor.a=1.-gRef;').replace('#include <common>',`#include <common>\n${WGL}uniform highp sampler2DArray tAlb,tNrm;uniform sampler2D tMN;uniform vec3 uCamP;uniform float uTime,uRain;uniform vec4 uGol[4];uniform sampler2D tNoi;varying vec3 vWP;float gR,gRef,gRg,gFa;vec3 gN;
+      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\ngl_FragColor.a=1.-gRef;').replace('#include <common>',`#include <common>\n${WGL}uniform highp sampler2DArray tAlb,tNrm;uniform sampler2D tMN;uniform vec3 uCamP;uniform float uTime,uRain;uniform vec4 uGol[4];uniform sampler2D tNoi;varying vec3 vWP;float gR,gRef,gRg,gFa,gNk;vec3 gN;
          vec3 sA(float l,vec2 q,vec2 a,vec2 b){return textureGrad(tAlb,vec3(q,l),a,b).rgb;}vec3 sN(float l,vec2 q,vec2 a,vec2 b){return textureGrad(tNrm,vec3(q,l),a,b).rgb;}
-         void add(inout vec3 C,inout vec3 N,inout float H,inout float WW,float w,float l,vec2 q,vec2 a,vec2 b){if(w<.02)return;vec3 n=sN(l,q,a,b);float k=w*w*(.15+n.b*w*2.);vec4 c=textureGrad(tAlb,vec3(q,l),a,b);if(gFa>.03){mat2 r=mat2(.8,.6,-.6,.8)*.29;c=mix(c,textureGrad(tAlb,vec3(r*q+.37,l),r*a,r*b),gFa);}C+=c.rgb*k;gRg+=c.a*k;N+=n*k;WW+=k;}`)
+         
+         #ifdef SHADOWMAP_TYPE_PCF
+         #define ESIK .05
+         #else
+         #define ESIK .11
+         #endif
+         // katman: zayıf olanlar hiç okunmaz. Uzakta normal okunmaz, tekrar deseni yalnız geçiş kuşağında iki örnekle kırılır
+         uniform float uHr;
+         void add(inout vec3 C,inout vec3 N,inout float H,inout float WW,float w,float l,vec2 q,vec2 a,vec2 b){w-=ESIK;if(w<=0.)return;w/=1.-ESIK;vec3 n=vec3(.5,.5,.5);if(gNk>.01)n=mix(n,sN(l,q,a,b),gNk);float k=w*w*(.15+n.b*w*2.);mat2 r=mat2(.8,.6,-.6,.8)*.29;vec4 c;
+          if(gFa<.02)c=textureGrad(tAlb,vec3(q,l),a,b);else if(gFa>.98)c=textureGrad(tAlb,vec3(r*q+.37,l),r*a*(1.+8.*uHr),r*b*(1.+8.*uHr));else c=mix(textureGrad(tAlb,vec3(q,l),a,b),textureGrad(tAlb,vec3(r*q+.37,l),r*a*(1.+8.*uHr),r*b*(1.+8.*uHr)),gFa);C+=c.rgb*k;gRg+=c.a*k;N+=n*k;WW+=k;}`)
        .replace('#include <map_fragment>',`vec2 P=vWP.xz;float cd=distance(vWP,uCamP);vec4 D=dat(P);vec4 mn=texture2D(tMN,((P+${WS/2}.)/${NC}.+.5)/${NN}.);vec2 nxz=mn.rg*2.-1.;
          vec3 N0=normalize(vec3(nxz.x,sqrt(max(.05,1.-dot(nxz,nxz))),nxz.y));float nf=1.-smoothstep(55.,120.,cd);float det=0.,dfm=0.;
          if(nf>0.){float e=.16;det=detH(P,D);float hx=detH(P+vec2(e,0.),dat(P+vec2(e,0.))),hz=detH(P+vec2(0.,e),dat(P+vec2(0.,e)));dfm=defH(P);float fx=defH(P+vec2(e,0.)),fz=defH(P+vec2(0.,e));
            N0=normalize(N0-vec3(hx-det+fx-dfm,0.,hz-det+fz-dfm)/e*nf);}
-         vec4 no=texture(tNoi,P*.0043),no2=texture(tNoi,P*.021+.3);gRg=0.;gFa=.25+.45*smoothstep(12.,80.,cd);float mac=.05+(no.r*.6+no2.r*.4-.5)*.3,mac2=.78+(no2.g-.5)*.55;vec4 no3=texture(tNoi,P*.083);float ln=no.a*.4+no2.a*.4+no3.a*.2;
+         vec4 no=texture(tNoi,P*.0043),no2=texture(tNoi,P*.021+.3);gRg=0.;
+         #ifdef SHADOWMAP_TYPE_PCF
+         gFa=smoothstep(10.,60.,cd);gNk=1.-smoothstep(90.,150.,cd);
+         #else
+         gFa=smoothstep(22.,46.,cd);gNk=1.-smoothstep(45.,80.,cd);
+         #endif
+         float mac=.05+(no.r*.6+no2.r*.4-.5)*.3,mac2=.78+(no2.g-.5)*.55;vec4 no3=texture(tNoi,P*(.083-.0717*uHr)+.6*uHr);float ln=no.a*.4+no2.a*.4+no3.a*.2;
          float on=1.-smoothstep(2.7,4.9,abs(D.x)+(mac-.25)*5.),sit=smoothstep(.25,.75,D.w+(mac-.25)*1.3);
          float slope=1.-normalize(vec3(nxz.x,sqrt(max(.05,1.-dot(nxz,nxz))),nxz.y)).y;float rk=smoothstep(.17,.33,slope+(mac-.25)*.35);
          float wl=${WL}.;for(int i=0;i<4;i++)if(distance(P,uGol[i].xy)<uGol[i].z)wl=uGol[i].w;float bed=wl>${WL}.?0.:1.-smoothstep(${WL}.+.1,${WL}.+1.3,vWP.y+(mac-.25)*2.);
          float mud=clamp(D.y+uWet*.3,0.,1.),mg=mud+uWet*.3;float wM=on*smoothstep(.12,.5,mg)*(1.-sit),wD=max(on*(1.-smoothstep(.2,.6,mg)),.0)*(1.-sit);
          float tr=smoothstep(.02,.1,-dfm)+smoothstep(.03,.12,dfm);wM=max(wM,clamp(tr,0.,1.)*(1.-sit*.55));
          float sm=sit*smoothstep(.5,.62,ln);wM=max(wM,sm*.85);float nat=(1.-on)*(1.-sit)*(1.-clamp(tr,0.,1.));float wR=rk*(1.-on)*(1.-sit),wF=nat*mn.b*(1.-rk),wG=nat*(1.-mn.b)*(1.-rk);
-         float wS=max(sit*(1.-.7*clamp(tr,0.,1.)),bed);wG*=1.-bed;wF*=1.-bed;wM*=1.-bed*.7;float bp=nat*(1.-rk)*(1.-bed)*smoothstep(.55,.66,no2.r*.5+no3.r*.3+no.g*.2);wG*=1.-bp;wF*=1.-bp;wD+=bp*.8;
+         float wS=max(sit*(1.-.7*clamp(tr,0.,1.)),bed);wG*=1.-bed;wF*=1.-bed;wM*=1.-bed*.7;float bp=nat*(1.-rk)*(1.-bed)*smoothstep(.55,.66,no2.r*.5+no3.r*.3+no.g*.2);bp*=1.-.75*mn.b;wG*=1.-bp;wF*=1.-bp;wD+=bp*.8;
          vec2 a=dFdx(P),b=dFdy(P);vec3 C=vec3(0.),NN=vec3(0.);float HH=0.,WW=1e-4;
          add(C,NN,HH,WW,wM,0.,P/2.7,a/2.7,b/2.7);add(C,NN,HH,WW,wG,1.,P/2.3,a/2.3,b/2.3);
          if(wR>.02){vec2 q=abs(nxz.x)>abs(nxz.y)?vec2(P.y,-vWP.y):vec2(P.x,-vWP.y);if(slope<.3)q=P;vec2 qa=dFdx(q),qb=dFdy(q);if(max(length(qa),length(qb))>4.*max(length(a),length(b))+.5){qa=a;qb=b;}add(C,NN,HH,WW,wR,2.,q/6.5,qa/6.5,qb/6.5);}
          add(C,NN,HH,WW,wS,3.,P/1.9,a/1.9,b/1.9);add(C,NN,HH,WW,wF,4.,P/2.5,a/2.5,b/2.5);add(C,NN,HH,WW,wD,5.,P/2.9,a/2.9,b/2.9);
-         C/=WW;NN/=WW;gRg/=WW;C*=.72+mac2*.42;{float fv=smoothstep(15.,90.,cd);float n4=texture(tNoi,mat2(.8,.6,-.6,.8)*P*.0317+.17).g;C*=mix(1.,.5+no3.g*.24+n4*.48+no2.r*.35,fv*.8+.2);C*=mix(vec3(1.),vec3(1.3,1.12,.92),clamp(wM,0.,1.)*(1.-uWet*.5));}C*=mix(1.,.8,clamp(wR/max(wR+wG+wF+wM+wS+wD,.01),0.,1.));C*=mix(vec3(1.),mix(vec3(.72,.86,.6),vec3(1.28,1.08,.74),smoothstep(.25,.75,no.b*.65+no2.b*.35)),clamp(wG+wF*.6,0.,1.));C*=mix(1.,mn.a,.75);
+         C/=WW;NN/=WW;gRg/=WW;{float f=wF*(1.-bp);C*=mix(vec3(1.),mix(vec3(1.5,1.52,1.2),vec3(1.12,1.55,.84),smoothstep(.38,.62,no2.a*.5+no3.g*.3+no.b*.2)),clamp(f,0.,1.));C*=mix(1.,clamp(.3+.7*dot(C,vec3(.333))/.046,.45,2.1),clamp(f,0.,1.));C*=1.+(no3.a-.5)*.5*smoothstep(16.,50.,cd);}C*=.72+mac2*.42;{float fv=smoothstep(15.,90.,cd);float n4=texture(tNoi,mat2(.8,.6,-.6,.8)*P*.0317+.17).g;C*=mix(1.,.5+no3.g*.24+n4*.48+no2.r*.35,fv*.8+.2);C*=mix(vec3(1.),vec3(1.3,1.12,.92),clamp(wM,0.,1.)*(1.-uWet*.5));}C*=mix(1.,.8,clamp(wR/max(wR+wG+wF+wM+wS+wD,.01),0.,1.));C*=mix(vec3(1.),mix(vec3(.72,.86,.6),vec3(1.28,1.08,.74),smoothstep(.25,.75,no.b*.65+no2.b*.35)),clamp(wG+wF*.6,0.,1.));C*=mix(1.,mn.a,.75);
          C*=1.-clamp(-dfm*1.6,0.,.45);
          float loP=clamp(-(det+dfm*.8)*5.5-.5+.52*uWet+(NN.b-.5)*-.5,0.,1.);float wetB=clamp(mud*.75+uWet*.5,0.,1.)*max(wM,on*.6);
          float pud=smoothstep(.28,.62,loP*(.45+wetB)+uWet*.12*(1.-NN.b))*max(on,sit*uWet)*smoothstep(.2,.45,mud+uWet)*nf*(1.-rk);pud=max(pud,sit*smoothstep(.665-uWet*.06,.7-uWet*.06,ln+(NN.b-.5)*-.05)*nf);
@@ -132,7 +155,7 @@ const Terrain={leaf:4,K:7,G:16,cap:4200,uK:{value:7},
          vec2 tn=(NN.rg*2.-1.)*(1.-pud)*mix(1.25,.85,clamp(wM,0.,1.));tn+=(no3.rb-.5)*vec2(1.6)*smoothstep(20.,120.,cd)*(1.-pud);if(uRain>.02&&pud>.1){vec2 rp=P*5.;vec2 id=floor(rp);float hh=fract(sin(dot(id,vec2(12.98,78.23)))*43758.5),t=fract(uTime*1.6+hh);vec2 v=fract(rp)-.5;float l=length(v);tn+=normalize(v+1e-4)*sin((l-t*.5)*42.)*smoothstep(.12,0.,abs(l-t*.5))*(1.-t)*uRain*pud*.5;}
          gN=normalize(mix(N0,vec3(0.,1.,0.),pud*.93)+vec3(tn.x,0.,tn.y)*mix(1.,.55,smoothstep(20.,200.,cd)));diffuseColor.rgb=C;`)
        .replace('#include <roughnessmap_fragment>','float roughnessFactor=gR;').replace('#include <normal_fragment_maps>','normal=normalize((viewMatrix*vec4(gN,0.)).xyz);')};
-    this.mesh=new THREE.Mesh(g,m);this.mesh.frustumCulled=false;this.mesh.receiveShadow=true;scene.add(this.mesh);this.geo=g;
+    this.mesh=new THREE.Mesh(g,m);this.mesh.frustumCulled=false;this.mesh.receiveShadow=true;this.mesh.renderOrder=2;scene.add(this.mesh);this.geo=g;
     // düğüm yükseklik sınırları
     this.mm=[];let n=WS/8,H=W.H,a=new Float32Array(n*n*2);for(let j=0;j<n;j++)for(let i=0;i<n;i++){let lo=1e9,hi=-1e9;const x0=i*8/HC|0,x1=Math.min(HN-1,Math.ceil((i+1)*8/HC)),y0=j*8/HC|0,y1=Math.min(HN-1,Math.ceil((j+1)*8/HC));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const h=H[y*HN+x];if(h<lo)lo=h;if(h>hi)hi=h}a[(j*n+i)*2]=lo-.8;a[(j*n+i)*2+1]=hi+.6}this.mm.push([n,a]);
     while(n>WS/1024){const m2=n/2,b=new Float32Array(m2*m2*2);for(let j=0;j<m2;j++)for(let i=0;i<m2;i++){let lo=1e9,hi=-1e9;for(const[x,y]of[[0,0],[1,0],[0,1],[1,1]]){const q=((j*2+y)*n+i*2+x)*2;lo=Math.min(lo,a[q]);hi=Math.max(hi,a[q+1])}b[(j*m2+i)*2]=lo;b[(j*m2+i)*2+1]=hi}a=b;n=m2;this.mm.push([n,a])}
@@ -189,14 +212,14 @@ vYl=position.y;        float wp=instanceMatrix[3].x*.13+instanceMatrix[3].z*.17;
       const B=new THREE.InstancedMesh(g,patch(new THREE.MeshStandardMaterial({map:A.near[i],alphaTest:.45,side:THREE.DoubleSide,roughness:.78}),0,i==2||i==3?0:k.z[0]*(i==0?1:.8)),cap[i]);B.castShadow=B.receiveShadow=true;let T=null;
       const tr=[.19,.085,0,0,.08][i];if(tr){const H=h*[.62,.8,0,0,.8][i],c=new THREE.CylinderGeometry(tr*.28,tr,H,9,3,true).translate(0,H/2,0),N=c.attributes.position.count,col=new Float32Array(N*3),rm=new Float32Array(N*2),lf=new Float32Array(N*2);for(let e=0;e<N;e++){const d=.62+.3*c.attributes.position.getY(e)/H;col.set([.36*d,.27*d,.2*d],e*3);rm[e*2]=.95;lf[e*2]=12/16}c.setAttribute('color',new THREE.BufferAttribute(col,3));c.setAttribute('uv',new THREE.BufferAttribute(rm,2));c.setAttribute('uv1',new THREE.BufferAttribute(lf,2));T=new THREE.InstancedMesh(c,uber,cap[i]);T.receiveShadow=true;T.castShadow=true;T.instanceMatrix=B.instanceMatrix}
       const w=k.uw/2,uu=i<4?i:4,col=[0,1,3,4,2][i],q0=new THREE.PlaneGeometry(w*2,h);q0.translate(0,h/2,0);const uv=q0.attributes.uv;for(let e=0;e<uv.count;e++)uv.setXY(e,(col+.004+uv.getX(e)*.992)/5,1-uv.getY(e));const gf=THREE.mergeGeometries([q0,q0.clone().rotateY(PI/2)]),pn=gf.attributes.normal,pp=gf.attributes.position;for(let e=0;e<pn.count;e++){const l=V3(pp.getX(e)/R*.9,(pp.getY(e)/h-.45)*1.1+.35,pp.getZ(e)/R*.9).normalize();pn.setXYZ(e,l.x,l.y,l.z)}
-      const C=new THREE.InstancedMesh(gf,patch(new THREE.MeshStandardMaterial({map:A.far,alphaTest:.4,side:THREE.DoubleSide,roughness:.85}),1),F);for(const m of[B,C,T])if(m){m.frustumCulled=false;m.count=0;scene.add(m)}return{A:B,B:T,C}});
+      const C=new THREE.InstancedMesh(gf,patch(new THREE.MeshStandardMaterial({map:A.far,alphaTest:.4,side:THREE.DoubleSide,roughness:.85}),1),F);for(const m of[B,C,T])if(m){m.frustumCulled=false;m.count=0;m.renderOrder=m==C?3:1;scene.add(m)}return{A:B,B:T,C}});
     // taranmış kayalar: yakın ve uzak LOD
     const rm=G.T.kaya0.material;rm.roughness=1;rm.defines={...rm.defines};rm.onBeforeCompile=s=>{Object.assign(s.uniforms,pick('uWet'));s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uWet;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.33))),diffuseColor.rgb,.75)*(1.-uWet*.35);').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.35,uWet*.7);')};
     this.rm=rm;this.rk=[];for(let i=0;i<6;i++){const m=new THREE.InstancedMesh(G.T['kaya'+i%3+(i>2?'_uzak':'')].geometry,rm,600);m.castShadow=i<3;m.receiveShadow=true;m.frustumCulled=false;scene.add(m);m.count=0;this.rk.push(m)}},
   // yakın ağaç ve kayalar görüş konisine göre elenir; 48 m içindekiler gölge için hep kalır
   update(cam){const e=cam.matrixWorld.elements,x=e[12],z=e[14],l=Math.hypot(e[8],e[10])||1,fx=-e[8]/l,fz=-e[10]/l,mv=Math.hypot(x-this.lx,z-this.lz)>=9;if(!mv&&fx*this.fx+fz*this.fz>.978)return;this.fx=fx;this.fz=fz;
     const M=o=>{if(!o.m){o.m=new Float32Array(16);_m1.compose(_v1.set(o.x,o.y,o.z),_q1.setFromAxisAngle(_v2.set(0,1,0),o.r),_v3.setScalar(o.s)).toArray(o.m)}return o.m};
-    const c=Math.cos(Math.min(PI,Math.atan(Math.tan(cam.fov*PI/360)*cam.aspect)+.42)),see=(o,d)=>d<2304||(o.x-x)*fx+(o.z-z)*fz>c*Math.sqrt(d)-12;
+    const c=Math.cos(Math.min(PI,Math.atan(Math.tan(cam.fov*PI/360)*cam.aspect)+.42)),see=(o,d)=>cam.tum||d<2304||(o.x-x)*fx+(o.z-z)*fz>c*Math.sqrt(d)-12;
     const n=[0,0,0,0,0],m=[0,0,0,0,0],R=this.NR*this.NR;if(mv){this.lx=x;this.lz=z}const X=this.lx,Z=this.lz;if(mv){const L=[],I=Math.floor(X/128),J=Math.floor(Z/128);for(let i=-9;i<=9;i++)for(let j=-9;j<=9;j++)if(((I+i+.5)*128-X)**2+((J+j+.5)*128-Z)**2<1.32e6)L.push(this.al(I+i,J+j));this.L=L;if(this.B.size>900)for(const[k,b]of this.B)if(!b.col&&(b.x-X)**2+(b.z-Z)**2>3e6)this.B.delete(k)}const L=this.L,Y=L.filter(b=>(b.x-X)**2+(b.z-Z)**2<4.9e5);const near=(this.NR+92)**2;for(const b of L){if(!mv&&(b.x-X)**2+(b.z-Z)**2>near)continue;for(const o of b.a){const d=(o.x-X)**2+(o.z-Z)**2,k=this.kinds[o.t];
       if(d<R&&n[o.t]<this.cap[o.t]*this.kat){if(see(o,d))k.A.instanceMatrix.array.set(M(o),n[o.t]++*16)}else if(mv&&(o.t!=3||d<9e4)&&m[o.t]<9000&&d<1.1e6)k.C.instanceMatrix.array.set(M(o),m[o.t]++*16)}}
     this.kinds.forEach((k,i)=>{k.A.count=n[i];if(k.B)k.B.count=n[i];if(mv){k.C.count=m[i];k.C.instanceMatrix.needsUpdate=true}k.A.instanceMatrix.needsUpdate=true});
@@ -214,7 +237,7 @@ function scatter(scene,geo,mat,n,S,kind){const g=new THREE.InstancedBufferGeomet
     if(kind=='cim'){s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vUvO;varying vec3 vGT;').replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);');
       s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vUvO;varying vec3 vGT;uniform float uWet;').replace('#include <map_fragment>','vec4 gt=texture2D(map,vMapUv+vUvO);diffuseColor.rgb*=gt.rgb*mix(vec3(.42,.52,.33),vec3(.9,.78,.5),vGT.x*.6+vGT.y*.4)*(.45+.75*smoothstep(0.,.5,1.-vMapUv.y*2.))*(1.-uWet*.25);diffuseColor.a*=gt.a;').replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);')}
     else s.vertexShader=s.vertexShader};
-  mat.customProgramCacheKey=()=>'sc'+kind+S;const m=new THREE.Mesh(g,mat);m.uS=uS;m.frustumCulled=false;m.receiveShadow=true;scene.add(m);return m}
+  mat.customProgramCacheKey=()=>'sc'+kind+S;const m=new THREE.Mesh(g,mat);m.uS=uS;m.renderOrder=1;m.frustumCulled=false;m.receiveShadow=true;scene.add(m);return m}
 function grassGeo(){const p=[],u=[],ix=[];for(let k=0;k<3;k++){const a=k*PI/3,c=Math.cos(a)*.52,d=Math.sin(a)*.52,o=p.length/3,lx=-d*.12,lz=c*.12;p.push(-c,-.02,-d,c,-.02,d,c+lx,.64,d+lz,-c+lx,.64,-d+lz);u.push(.004,.496,.496,.496,.496,.004,.004,.004);ix.push(o,o+1,o+2,o,o+2,o+3)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(p.map((_,i)=>i%3==1?1:0),3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setIndex(ix);return g}
 // --- Parçacık sistemi: duman, çamur, su, çakıl, toz
