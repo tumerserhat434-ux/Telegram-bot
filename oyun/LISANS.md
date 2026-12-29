@@ -26,6 +26,12 @@ ESC-50 veri kümesi üzerinden alındı (Karol J. Piczak). Kayıtlar kesildi, s�
 | 194979 | soundmary | CC BY | ot adımı |
 | 136608 | TheSoundcatcher | CC BY | rüzgâr |
 | 157149 | klangfabrik | CC0 | yağmur |
+| 181766 | laura222 | CC0 | yağmur |
+| 17367 | cognito perceptu | CC0 | yıkama suyu |
+| 117625 | soundmary | CC0 | çatıya vuran yağmur |
+| 101296 | raoul_slayer | CC0 | gök gürültüsü |
+| 144891 | kijjaz | CC0 | gök gürültüsü |
+| 39441, 103050, 125070 | csengeri | CC BY | gök gürültüsü |
 | 155577 | ducksingel | CC BY | kuşlar |
 | 54086 | guitarguy1985 | CC0 | korna |
 

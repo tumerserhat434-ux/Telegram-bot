@@ -9,7 +9,7 @@ const TIRLAR={
   kral:{ad:'Yol Kralı',soz:'Kromlu Amerikan burun. En güçlüsü, en havalısı.',fiyat:38000,bg:640,m:9800,tq:3700,tank:800,grip:.3,z:[4.996,-1.0,-2.44],r:.52,on:5.68,ic:[-.05,.9],kz:3.3,exh:[[1.08,3.7,2.42],[-1.08,3.7,2.42]],far:[[.706,1.112,5.428,.07],[.843,1.097,5.412,.07]],par:1.6,ref:.0793,renk:'#6d1622',cam:[17,4.8],steer:.74}
 };
 function tirDef(k){const t=TIRLAR[k],[a,b,c]=t.z,b0=VDEF.tir,hl=(t.on+3.1)/2,f=(hl/3.1)**2*t.m/8600,x=t.r>.55?-.04:0;return{...b0,ad:t.ad,mass:t.m,tq:t.tq,tank:t.tank,grip:t.grip,com:[0,1.05,-1.72+.58*(a+1.72)],I:[17000*f,19000*f,4200*t.m/8600],box:[[0,t.on-hl,1.25,hl,.5,3]],
-  w:[[1.02+x,a,t.r,'s',null],[.93+x,b,t.r,'d',null],[.93+x,c,t.r,'d',null]],seat:[.58,.7+t.ic[0],1.52+t.ic[1]],eye:[.58,2.5+t.ic[0],1.62+t.ic[1]],door:[1.9,t.kz],exh:t.exh,cam:t.cam,steer:t.steer,engZ:a,on:t.on}}
+  w:[[1.02+x,a,t.r,'s',null],[.93+x,b,t.r,'d',null],[.93+x,c,t.r,'d',null]],seat:[.58,.75+t.ic[0],1.52+t.ic[1]],eye:[.58,2.51+t.ic[0],1.53+t.ic[1]],door:[1.9,t.kz],exh:t.exh,cam:t.cam,steer:t.steer,engZ:a,on:t.on}}
 const Tir={sahip:{emektar:1},aktif:'emektar',mal:{},P:null,
   // paketi yükle: ağ + kaplama; yalnız gereken tır bellekte durur
   yukle(k,uz){const K=uz&&!this.mal[k]?k+'~':k;return this.mal[K]||(this.mal[K]=(async()=>{if(!window.TIRV?.[k])await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`assets/tir/${k}.js`;s.onload=ok;s.onerror=()=>no(new Error('Tır dosyası inmedi'));document.head.append(s);setTimeout(()=>s.remove(),0)});

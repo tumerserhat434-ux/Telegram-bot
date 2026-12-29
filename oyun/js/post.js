@@ -13,12 +13,14 @@ const Post={grade:'sinema',scale:1,ao:true,bloom:true,exp:1,
       vec3 vpos(vec2 uv){float d=lin(texture2D(tDepth,uv).r);vec4 p=uPI*vec4(uv*2.-1.,1.,1.);vec3 q=p.xyz/p.w;return q/-q.z*d;}`;
     this.nf=new THREE.Vector2(cam.near,cam.far);const U={tDepth:n,uPI:P,uNF:{value:this.nf}};this.tD=n;
     this.mAO=SM(com+`uniform vec2 uPx;uniform float uPr;
-      void main(){vec3 p=vpos(vUv);float d=-p.z;if(d>90.){gl_FragColor=vec4(1.,d,0.,1.);return;}
-      vec3 a=vpos(vUv+vec2(uPx.x,0.))-p,b=p-vpos(vUv-vec2(uPx.x,0.)),c=vpos(vUv+vec2(0.,uPx.y))-p,e=p-vpos(vUv-vec2(0.,uPx.y));
+      // yarım çözünürlük pikselinin ortası tam çözünürlükte iki dokunun sınırına düşer: tek dokuya sabitle (yoksa dikey çizgiler çıkar)
+      vec3 vp(vec2 uv){vec2 z=vec2(textureSize(tDepth,0));return vpos((floor(uv*z-.25)+.5)/z);}
+      void main(){vec3 p=vp(vUv);float d=-p.z;if(d>90.){gl_FragColor=vec4(1.,d,0.,1.);return;}
+      vec3 a=vp(vUv+vec2(uPx.x,0.))-p,b=p-vp(vUv-vec2(uPx.x,0.)),c=vp(vUv+vec2(0.,uPx.y))-p,e=p-vp(vUv-vec2(0.,uPx.y));
       vec3 dx=abs(a.z)<abs(b.z)?a:b,dy=abs(c.z)<abs(e.z)?c:e,n=normalize(cross(dx,dy));
       float R=1.05,rot=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831,o=0.;
       for(int i=0;i<9;i++){float k=(float(i)+.6)/9.,an=rot+float(i)*2.39996;vec2 s=vec2(cos(an),sin(an))*k*R*uPr/max(d,1.2);s.x*=uPx.x/uPx.y;s=clamp(s,-.12,.12);
-        vec3 q=vpos(vUv+s)-p;float l=length(q);o+=max(0.,dot(q,n)-.02-d*.0012)/(l*l+.03)*smoothstep(R*1.6,R*.4,l);}
+        vec3 q=vp(vUv+s)-p;float l=length(q);o+=max(0.,dot(q,n)-.02-d*.0012)/(l*l+.03)*smoothstep(R*1.6,R*.4,l);}
       gl_FragColor=vec4(mix(clamp(1.-o*.33,0.,1.),1.,smoothstep(28.,75.,d)),d,0.,1.);}`,{...U,uPx:V2(),uPr:{value:1}});
     this.mComp=SM(com+LUTF+HDG+`uniform sampler2D tC,tAO,tVol;uniform mat4 uP;uniform float uSSR,uVol,uHM;uniform vec2 uPx;uniform mat4 uV;uniform vec3 uSun,uSunC,uCam;uniform float uVF,uFog,uT,uCloud,uAO,uDay,uHF,uLow;
       float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}

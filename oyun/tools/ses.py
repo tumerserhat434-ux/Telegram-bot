@@ -2,6 +2,7 @@
 # kullanım: python ses.py <kayıt klasörü> <assets çıktı klasörü> [dinleme klasörü]
 import sys,os,subprocess,json,base64,numpy as np
 from scipy.signal import butter,sosfiltfilt,fftconvolve
+from scipy.ndimage import uniform_filter1d
 A,O=sys.argv[1:3]; DBG=sys.argv[3] if len(sys.argv)>3 else None; SR=44100; R=np.random.default_rng(4)
 def ld(f): return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',f'{A}/{f}','-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout,'f4').astype('f8')
 def flt(x,k,f,o=2): return sosfiltfilt(butter(o,np.array(f)/(SR/2),k,output='sos'),x)
@@ -77,7 +78,20 @@ fr=cloud([bp(s,250,2600) for s in sm],4,150,.5,.8,7); q=cloud([bp(m,180,1500) fo
 sp=[trim(ld(f'splash{i}.wav')) for i in(1,2)]; put('d_su',lv(cloud(sp+[sp[0][:SR]],5,5,.6,1.2,9)/.05+cloud(sp,5,12,.8,1.6,10)/.05,.12),True)
 put('suya',one(sp[1][:int(1.2*SR)],.12))
 # --- ortam
-put('ruzgar',lv(loop(hp(ld('esc_3-136608-A.wav'),90),.6,False),.1),True); put('yagmur',lv(loop(ld('esc_3-157149-A.wav'),.6,False),.1),True); put('yagmur_kabin',lv(loop(ld('rainwin.wav')[SR:SR*8],.6,False),.1),True)
+put('ruzgar',lv(loop(hp(ld('esc_3-136608-A.wav'),90),.6,False),.1),True); 
+# yağmur: dört gerçek kayıt farklı boylarda üst üste (kulak tekrarı duymaz) -> açık hava; kabin: çatıya vuran damlalar
+def uz(x,n,W=1.2):   # kısa kaydı kendi üstüne çapraz geçişle n örneğe uzat
+    w=int(W*SR); y=np.zeros(n+w); i=0; r=np.random.default_rng(len(x))
+    while i<n: o=r.integers(0,max(1,len(x)//4)); q=x[o:].copy(); m=min(len(q),n+w-i); q=q[:m]; k=min(w,len(q)//2); q[:k]*=np.sqrt(np.linspace(0,1,k)); q[-k:]*=np.sqrt(np.linspace(1,0,k)); y[i:i+m]+=q; i+=m-k
+    return y[:n]
+def duz(x,s=.5): e=np.sqrt(np.maximum(uniform_filter1d(x**2,int(s*SR)),0))+1e-4; return x/e*rms(x)   # ses düzeyi dalgalanmasın
+n=int(14*SR); y1=hp(ld('esc_3-157149-A.wav'),140); y2=hp(ld('rain3.ogg')[SR*3:SR*24],160); y3=hp(ld('esc_1-17367-A.wav'),200); y4=hp(ld('esc_5-181766-A.wav'),260)
+z=1.0*uz(y1,n)/rms(y1)+.75*uz(duz(y2),n)/rms(y2)+.35*uz(y4,n)/rms(y4); z=lp(z,9500); put('yagmur',lv(loop(duz(z,1.5),1.2,False),.1),True,80)
+t1=hp(ld('esc_2-117625-A.wav'),70); t2=hp(ld('rainwin.wav')[SR:SR*8],90); z=1.0*uz(t1,n)/rms(t1)+.6*uz(t2,n)/rms(t2); z=eq(lp(z,5200),(120,420,4)); put('yagmur_kabin',lv(loop(duz(z,1.5),1.2,False),.1),True,80)
+z=.9*uz(y3,int(6*SR))/rms(y3)+.5*uz(y1,int(6*SR))/rms(y1); put('fiskiye',lv(loop(eq(z,(1200,6000,4)),.8,False),.11),True)
+# uzak gök gürültüsü: yavaş açılıp sönen, tizleri havada kaybolmuş gerçek kayıtlar
+for i,(f,k,c) in enumerate((('esc_3-144891-A.wav',.8,900),('esc_4-125070-A.wav',.74,700),('esc_2-39441-A.wav',.7,650),('esc_3-103050-A.wav',.85,420),('esc_1-101296-A.wav',.72,800))):
+    x=ld(f); m=np.abs(x)>1e-4; x=x[np.argmax(m):len(x)-np.argmax(m[::-1])]; x=lp(hp(rs(x,k),24),c); ir=np.random.default_rng(i).normal(size=int(2.6*SR))*np.exp(-np.arange(int(2.6*SR))/SR*1.7); ir=lp(ir,500); w=fftconvolve(np.concatenate([x,np.zeros(int(2.2*SR))]),ir/np.sqrt(np.sum(ir**2)))[:len(x)+int(2.2*SR)]; x=np.concatenate([x,np.zeros(int(2.2*SR))]); y=x/rms(x)*.75+w/rms(w)*.8; a=int(.25*SR); y[:a]*=np.linspace(0,1,a)**1.5; q=int(2.4*SR); y[-q:]*=np.linspace(1,0,q)**1.6; put(f'gok{i}',np.tanh(y*.16/rms(y)/.9)*.9,False,64)
 b=hp(ld('birds_i.ogg'),900); put('kuslar',lv(loop(b[SR*2:SR*20],1,False),.05,.6),True); b2=hp(ld('esc_3-155577-A.wav'),1600); put('kuslar2',lv(loop(b2,.6,False),.045,.6),True)
 # --- araç
 h=ld('esc_2-54086-A.wav'); e=np.sqrt(np.convolve(h**2,np.ones(2000)/2000,'same')); i0=int(1.12*SR); h=hp(h[i0:i0+int(.62*SR)],150); hh=loop(h,.12); n=int(1.4*SR)

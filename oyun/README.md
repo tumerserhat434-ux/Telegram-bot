@@ -7,12 +7,14 @@
 1. Sağ üstteki tabletten sipariş al.
 2. Paletli işlerde forklifte bin, paletleri dorseye yükle, inip kayışla bağla. Mıcır işlerinde kepçe veya ekskavatörle damperli kamyonu doldur.
 3. Kontağı çevir, el frenini indir, D'ye al ve yola çık.
-4. Çamurda diferansiyel kilidini ve 4x4'ü aç. Yine kalırsan vinci ağaca bağla ve çek.
-5. Varınca kayışları çöz, paletleri yeşil alana indir ya da damperi kaldır.
+4. Çamurda diferansiyel kilidini ve 4x4'ü aç.
+5. Yolda batağa saplanırsan (çoğu işte 1-2 kez, bazen hiç) in, ön tampondaki tamburdan halatı al, ağaca bağla ya da demir kazık çak, çantadan kumandayı alıp ÇEK'e basılı tut. Çıkınca halatı ve kazığı topla.
+6. Tır kirlenince depo, kasaba, maden ya da gümrükteki yıkama istasyonuna gir. Temiz araçla teslim %5 fazla öder.
+7. Varınca kayışları çöz, paletleri yeşil alana indir ya da damperi kaldır.
 
 ## Birlikte oynama
 
-"Arkadaşlarla oyna" ya da haritanın yanındaki ekip düğmesi. Oda kur, arkadaşın açık odalardan katılsın (en çok 6 kişi). Herkesin tırı ve siparişi kendine; forkliftler, kepçe, ekskavatör ve damperli kamyon ortak. Arkadaşının yükünü taşıyana sipariş bitince pay gelir; vinç arkadaşın tırına bağlanabilir, tırına yolcu binilebilir.
+"Arkadaşlarla oyna" ya da haritanın yanındaki ekip düğmesi. Oda kur, arkadaşın açık odalardan katılsın (en çok 6 kişi). Herkesin tırı ve siparişi kendine; forkliftler, kepçe, ekskavatör ve damperli kamyon ortak. Arkadaşının yükünü taşıyana sipariş bitince pay gelir; halat arkadaşın tırına bağlanabilir, onun vincini de kumandayla sen çekebilirsin, tırına yolcu binilebilir.
 
 Bağlantı claude.ai sayfasının `room` yeteneğiyle kurulur: yalnız sayfayı claude.ai hesabıyla açan davetliler birbirini görür. Dosyadan açınca oyun tek kişiliktir. Kod: `js/ag.js` (başındaki not kuralları anlatır); `tools/oda_taklit.js` bağlantıyı yerelde taklit eder.
 
@@ -28,6 +30,8 @@ Bağlantı claude.ai sayfasının `room` yeteneğiyle kurulur: yalnız sayfayı 
 | V | Vinç |
 | L / C | Far / kamera |
 | M / B | Siparişler / ekip |
+| N | Büyük harita |
+| Q | Çanta (yaya) |
 | R F, T G | Çatal, kepçe ve damper kolları |
 
 ## Geliştirme
@@ -35,5 +39,7 @@ Bağlantı claude.ai sayfasının `room` yeteneğiyle kurulur: yalnız sayfayı 
 - `js/`: oyun kodu, düz script. `lib/`: three.js r170. `assets/`: modeller, dokular ve sesler (base64).
 - `assets/tir/`: satın alınabilir beş tır (Emektar, Bozkır, Boz Ayı 6x6, Kuzey V8, Yol Kralı). Her tırın dosyası yalnız kullanılınca iner; tanımları ve galeri `js/tirlar.js` içindedir.
 - `tools/foto/`: tırları fotoğraftan modelleme. `kamera.py` fotoğrafın kamerasını çözer, `tirlar.py` ölçülen kesitlerden gövdeyi kurar, `foto.py` fotoğrafı kaplama olarak giydirir. Yeniden üretmek için: `bash tools/foto/yap.sh tools/foto/kaynak <geçici klasör> <python>`.
+- `js/yolda.js`: saplanma, kazık, halat ve kumanda. `js/yika.js`: yıkama. `js/saha.js`: yeni sahaların binaları. `js/kabin.js`: tır kabini ve direksiyonu tutan eller.
+- `tools/kabin.py` kabini kurar ve ışığını pişirir, `kabin_paket.py` paketler. `props2.py` yeni sahaların binalarını, yıkama köprüsünü ve kurtarma takımını üretir (`assets/ek.js`).
 - `tools/`: içerik üretimi. `vehicles.py` ve `props.py` Blender (`bpy`) ile araç ve binaları, `insan.py`, `agac.py`, `ot.py`, `tarama.py`, `doku.py`, `ses.py` hazır içerikleri oyun biçimine çevirir; `pack.sh` hepsini paketler. `simtest.js` fizik testidir.
 - Hazır içeriklerin kaynakları ve lisansları: [LISANS.md](LISANS.md).

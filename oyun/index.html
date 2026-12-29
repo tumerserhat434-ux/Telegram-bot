@@ -36,10 +36,14 @@
     <div id="pedal" class="arac"><div id="fren"><span>Fren</span></div><div id="gaz"><span>Gaz</span></div></div>
     <div id="vites" class="arac"><button data-v="D">D</button><button data-v="N">N</button><button data-v="R">R</button></div>
     <div id="kollar"><div class="kol" data-k="a"><i></i><span class="ka"></span></div><div class="kol k2" data-k="b"><i></i><span class="kb"></span></div></div>
+    <button id="bCanta" data-ic="canta" aria-label="Çanta"><i>Çanta</i></button>
+    <div id="kumanda" hidden><div class="ek"><b id="kmT"></b><u><i id="kmG"></i></u></div><button id="kmC">ÇEK</button><button id="kmS">SAL</button><button id="kmK" aria-label="Kumandayı bırak">Çantaya koy</button></div>
     <button id="bYuru"><span></span>Kola geç</button>
     <canvas id="gosterge" class="arac" width="440" height="150"></canvas>
     <div id="orta"><span id="ipucu" hidden></span><button id="eylem" hidden></button><button id="bCek" hidden>Çek</button></div>
   </div>
+  <div id="yikB" hidden><span>Araç yıkanıyor</span><u><i></i></u><button id="yikG">Geç</button></div>
+  <div id="harB" hidden><canvas></canvas><header><h2>Harita</h2><button id="harM">Bana git</button><button id="harA">Tümü</button><button class="kapat" aria-label="Kapat">✕</button></header><p id="harL"><span style="--c:#1557b0">Sen</span><span style="--c:#d3281f">Tır</span><span style="--c:#e2a713">İş makinesi</span><span style="--c:#1f9fd0">Yıkama</span><span style="--c:#17191b">Yakıt</span></p></div>
   <div id="panel" hidden></div>
   <div id="acilis"><h1>Çamur<br>Yolu</h1><p>Yükle, bağla, çamurdan çık, teslim et.</p><div id="yuk"><u><i></i></u><span id="yukt">Hazırlanıyor</span></div><div class="bsl"><button id="baslat" hidden>Başla</button><button id="birlikte" hidden>Arkadaşlarla oyna</button></div></div>
   <div id="hata" hidden></div>
@@ -50,6 +54,8 @@
 <script src="assets/agac.js"></script>
 <script src="assets/models.js"></script>
 <script src="assets/tarama.js"></script>
+<script src="assets/kabin.js"></script>
+<script src="assets/ek.js"></script>
 <script src="assets/ses.js"></script>
 <script src="assets/tir/emektar.js"></script>
 <script src="assets/tir/kucuk.js"></script>
@@ -60,8 +66,12 @@
 <script src="js/gfx.js"></script>
 <script src="js/vehicles.js"></script>
 <script src="js/tirlar.js"></script>
+<script src="js/kabin.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/saha.js"></script>
 <script src="js/game.js"></script>
+<script src="js/yolda.js"></script>
+<script src="js/yika.js"></script>
 <script src="js/ag.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

@@ -1,0 +1,36 @@
+# kabin.py çıktısını oyuna gömülü dosyaya çevirir: python kabin_paket.py <klasör> <assets/kabin.js>   (glb önceden gltfpack/meshopt ile küçültülür: kabin.q.glb)
+import os,sys,base64,io,bpy,cv2
+import numpy as np
+from PIL import Image
+O,out=sys.argv[1:3]
+rd=lambda n:cv2.imread(O+'/'+n,cv2.IMREAD_UNCHANGED)
+I=bpy.data.images.load(O+'/kabin_l.exr'); l=np.empty(len(I.pixels),'f4'); I.pixels.foreach_get(l); l=l.reshape(I.size[1],I.size[0],-1)[::-1].copy(); m=(l[...,:3].max(-1)>0).astype('f4'); g=l[...,:3].mean(-1)
+# maskeli gürültü süzme: log uzayda, ada sınırını aşmadan
+v=np.log(np.maximum(g,1e-3))
+for d,s in((7,1.3),(9,.9),(11,.6)):
+    num=np.zeros_like(v);den=np.zeros_like(v);r=d//2
+    md=cv2.medianBlur(v,3)
+    for y in range(-r,r+1):
+        for x in range(-r,r+1):
+            q=np.roll(v,(y,x),(0,1)); qm=np.roll(m,(y,x),(0,1)); w=qm*np.exp(-(x*x+y*y)/(2*(r*.6)**2)-((np.roll(md,(y,x),(0,1))-md)/s)**2); num+=w*q; den+=w
+    v=np.where(den>1e-6,num/np.maximum(den,1e-6),v)
+g=np.exp(v)*m
+print('ışık',np.percentile(g[m>0],[5,25,50,75,95]))
+ao=np.clip(g**.45*.86+.14,0,1)            # tek yönlü pencere ışığı: gölge derin ama siyah değil
+def doldur(a,mk,n=6):
+    a=a.copy();mk=mk.copy()
+    for _ in range(n):
+        k=np.ones((3,3),'f4'); w=cv2.filter2D(mk,-1,k); b=np.stack([cv2.filter2D(a[...,i]*mk,-1,k) for i in range(a.shape[2])],-1)/np.maximum(w,1e-6)[...,None]; t=(mk==0)&(w>0); a[t]=b[t]; mk[t]=1
+    return a
+a=rd('kabin_a.png')[...,:3][...,::-1].astype('f4'); a=255*(a/255)**.78; N=a.shape[0]
+r=rd('kabin_r.png')[...,:3][...,::-1].astype('f4'); r=cv2.resize(r,(N//2,N//2),interpolation=cv2.INTER_AREA)
+orm=np.dstack([ao*255,r[...,0],r[...,1]]); orm=doldur(orm,m)
+n=rd('kabin_n.png')[...,:3][...,::-1]
+if n.dtype!=np.uint8: n=(n/257).astype('u1')
+def jpg(x,q,sz=None):
+    im=Image.fromarray(np.clip(x,0,255).astype('u1'))
+    if sz: im=im.resize((sz,sz),Image.LANCZOS)
+    b=io.BytesIO(); im.save(b,'WEBP',quality=q,method=6); print(len(b.getvalue())//1024,'KB'); return 'data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
+c,o_,n_=jpg(a,86),jpg(orm,88),jpg(n,82)
+gl=base64.b64encode(open(O+'/kabin.q.glb','rb').read()).decode()
+open(out,'w').write('window.KABIN={g:"%s",\nc:"%s",\nn:"%s",\no:"%s"};\n'%(gl,c,n_,o_)); print(os.path.getsize(out)//1024,'KB toplam')
