@@ -10,8 +10,8 @@ float mH(vec2 p){vec2 u=clamp((p+${WS/2}.)/${HC}.,1.5,${HN-2.5});vec2 b=floor(u+
 vec4 dat(vec2 p){vec4 q=textureLod(tDat,((p+${WS/2}.)/${HC}.+.5)/${HN}.,0.);for(int i=0;i<3;i++)if(uBat[i].z>0.)q.y=max(q.y,1.-smoothstep(uBat[i].z*.6,uBat[i].z*1.2,distance(p,uBat[i].xy)));return q;}
 float detH(vec2 p,vec4 D){float d=abs(D.x),on=1.-smoothstep(2.9,4.6,d),m=clamp(D.y+uWet*.3,0.,1.)*(1.-D.w);
  float w1=sin(p.x*.9+sin(p.y*.7)*1.3)*sin(p.y*.83+sin(p.x*.6)*1.1),w2=sin(p.x*2.3+p.y*.7)*sin(p.y*2.1-p.x*.9);
- float r=(d-1.02)/.36,rut=exp(-r*r)*D.z;
- return on*(1.-D.w)*(-rut*(.15+.09*w1)*(.25+m)-max(0.,w1-.35)*.24*m+w2*.03)+(1.-on)*(1.-D.w)*(w1*.05+sin(p.x*.31+sin(p.y*.23)*2.)*sin(p.y*.27+sin(p.x*.19)*2.)*.14)+D.w*w2*.012;}
+ float r=(d-1.02)/.36,rut=exp(-r*r)*D.z,w3=sin(p.x*.41+sin(p.y*.29)*1.7)*sin(p.y*.37+sin(p.x*.23)*1.9);
+ return on*(1.-D.w)*(-rut*(.15+.09*w1)*(.25+m)-max(0.,w1-.35)*.24*m-smoothstep(.38,.8,w3)*.1*D.z+w2*.03)+(1.-on)*(1.-D.w)*(w1*.05+sin(p.x*.31+sin(p.y*.23)*2.)*sin(p.y*.27+sin(p.x*.19)*2.)*.14)+D.w*w2*.012;}
 float defH(vec2 p){vec2 q=abs(p/${Deform.R}-uDefC);float k=1.-smoothstep(${Deform.N/2-22}.,${Deform.N/2-4}.,max(q.x,q.y));return k<=0.?0.:k*(textureLod(tDef,p/${Deform.R*Deform.N},0.).r*255.-128.)/127.*${Deform.SC};}
 `;
 const MATS={};
@@ -106,7 +106,7 @@ const Terrain={leaf:4,K:7,G:16,cap:2000,
          float on=1.-smoothstep(2.7,4.9,abs(D.x)+(mac-.25)*5.),sit=smoothstep(.25,.75,D.w+(mac-.25)*1.3);
          float slope=1.-normalize(vec3(nxz.x,sqrt(max(.05,1.-dot(nxz,nxz))),nxz.y)).y;float rk=smoothstep(.17,.33,slope+(mac-.25)*.35);
          float bed=1.-smoothstep(${WL}.+.1,${WL}.+1.3,vWP.y+(mac-.25)*2.);
-         float mud=clamp(D.y+uWet*.3,0.,1.);float wM=on*smoothstep(.12,.5,mud)*(1.-sit),wD=max(on*(1.-smoothstep(.2,.6,mud)),.0)*(1.-sit);
+         float mud=clamp(D.y+uWet*.3,0.,1.),mg=mud+uWet*.3;float wM=on*smoothstep(.12,.5,mg)*(1.-sit),wD=max(on*(1.-smoothstep(.2,.6,mg)),.0)*(1.-sit);
          float tr=smoothstep(.02,.1,-dfm)+smoothstep(.03,.12,dfm);wM=max(wM,clamp(tr,0.,1.)*(1.-sit*.55));
          float sm=sit*smoothstep(.5,.62,ln);wM=max(wM,sm*.85);float nat=(1.-on)*(1.-sit)*(1.-clamp(tr,0.,1.));float wR=rk*(1.-on)*(1.-sit),wF=nat*mn.b*(1.-rk),wG=nat*(1.-mn.b)*(1.-rk);
          float wS=max(sit*(1.-.7*clamp(tr,0.,1.)),bed);wG*=1.-bed;wF*=1.-bed;wM*=1.-bed*.7;float bp=nat*(1.-rk)*(1.-bed)*smoothstep(.55,.66,no2.r*.5+no3.r*.3+no.g*.2);wG*=1.-bp;wF*=1.-bp;wD+=bp*.8;
@@ -116,10 +116,10 @@ const Terrain={leaf:4,K:7,G:16,cap:2000,
          add(C,NN,HH,WW,wS,3.,P/1.9,a/1.9,b/1.9);add(C,NN,HH,WW,wF,4.,P/2.5,a/2.5,b/2.5);add(C,NN,HH,WW,wD,5.,P/2.9,a/2.9,b/2.9);
          C/=WW;NN/=WW;gRg/=WW;C*=.72+mac2*.42;{float fv=smoothstep(15.,90.,cd);C*=mix(1.,.45+no3.g*.75+no2.r*.35,fv*.8+.2);C*=mix(vec3(1.),vec3(1.3,1.12,.92),clamp(wM,0.,1.)*(1.-uWet*.5));}C*=mix(1.,.8,clamp(wR/max(wR+wG+wF+wM+wS+wD,.01),0.,1.));C*=mix(vec3(1.),mix(vec3(.72,.86,.6),vec3(1.28,1.08,.74),smoothstep(.25,.75,no.b*.65+no2.b*.35)),clamp(wG+wF*.6,0.,1.));C*=mix(1.,mn.a,.75);
          C*=1.-clamp(-dfm*1.6,0.,.45);
-         float loP=clamp(-(det+dfm*.8)*5.5-.5+(NN.b-.5)*-.5,0.,1.);float wetB=clamp(mud*.75+uWet*.5,0.,1.)*max(wM,on*.6);
+         float loP=clamp(-(det+dfm*.8)*5.5-.5+.52*uWet+(NN.b-.5)*-.5,0.,1.);float wetB=clamp(mud*.75+uWet*.5,0.,1.)*max(wM,on*.6);
          float pud=smoothstep(.28,.62,loP*(.45+wetB)+uWet*.12*(1.-NN.b))*max(on,sit*uWet)*smoothstep(.2,.45,mud+uWet)*nf*(1.-rk);pud=max(pud,sit*smoothstep(.665-uWet*.06,.7-uWet*.06,ln+(NN.b-.5)*-.05)*nf);
          float under=smoothstep(${WL}.+.12,${WL}.-.05,vWP.y);
-         C*=1.-.42*max(wetB,uWet*.6);C=mix(C,vec3(.085,.06,.04),pud*.82);C*=1.-under*.45;
+         C*=1.-.5*max(wetB,uWet*.85);C=mix(C,vec3(.085,.06,.04),pud*.82);C*=1.-under*.45;
          gR=mix(clamp(gRg*1.12+.06,.3,1.),.2+.35*gRg,wetB*(.5+.5*(1.-NN.b)));gR=mix(gR,min(gR,.42),uWet*.6);gRef=clamp(pud*1.05-.03,0.,1.);gR=mix(gR,.05,pud);
          vec2 tn=(NN.rg*2.-1.)*(1.-pud)*mix(1.25,.85,clamp(wM,0.,1.));tn+=(no3.rb-.5)*vec2(1.6)*smoothstep(20.,120.,cd)*(1.-pud);if(uRain>.02&&pud>.1){vec2 rp=P*5.;vec2 id=floor(rp);float hh=fract(sin(dot(id,vec2(12.98,78.23)))*43758.5),t=fract(uTime*1.6+hh);vec2 v=fract(rp)-.5;float l=length(v);tn+=normalize(v+1e-4)*sin((l-t*.5)*42.)*smoothstep(.12,0.,abs(l-t*.5))*(1.-t)*uRain*pud*.5;}
          gN=normalize(mix(N0,vec3(0.,1.,0.),pud*.93)+vec3(tn.x,0.,tn.y)*mix(1.,.55,smoothstep(20.,200.,cd)));diffuseColor.rgb=C;`)

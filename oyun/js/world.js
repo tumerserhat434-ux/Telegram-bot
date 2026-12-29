@@ -111,8 +111,8 @@ function dataAt(x,z,o=_d){let u=clamp((x+WS/2)/HC,0,HN-1.001),v=clamp((z+WS/2)/H
   for(let q=0;q<4;q++)o[q]=HF[D[k+q]]*a+HF[D[k+4+q]]*b+HF[D[k+n+q]]*c+HF[D[k+n+4+q]]*d;for(const g of W.bat){const e=Math.hypot(x-g.x,z-g.z);if(e<g.r*1.2)o[1]=Math.max(o[1],1-sstep(g.r*.6,g.r*1.2,e))}return o}
 function detailH(x,z,D){const d=Math.abs(D[0]),on=1-sstep(2.9,4.6,d),m=clamp(D[1]+W.wet*.3)*(1-D[3]);
   const w1=Math.sin(x*.9+Math.sin(z*.7)*1.3)*Math.sin(z*.83+Math.sin(x*.6)*1.1),w2=Math.sin(x*2.3+z*.7)*Math.sin(z*2.1-x*.9);
-  const r=(d-1.02)/.36,rut=Math.exp(-r*r)*D[2];
-  return on*(1-D[3])*(-rut*(.15+.09*w1)*(.25+m)-Math.max(0,w1-.35)*.24*m+w2*.03)+(1-on)*(1-D[3])*(w1*.05+Math.sin(x*.31+Math.sin(z*.23)*2)*Math.sin(z*.27+Math.sin(x*.19)*2)*.14)+D[3]*w2*.012}
+  const r=(d-1.02)/.36,rut=Math.exp(-r*r)*D[2],w3=Math.sin(x*.41+Math.sin(z*.29)*1.7)*Math.sin(z*.37+Math.sin(x*.23)*1.9); // w3: yayvan su çukurları
+  return on*(1-D[3])*(-rut*(.15+.09*w1)*(.25+m)-Math.max(0,w1-.35)*.24*m-sstep(.38,.8,w3)*.1*D[2]+w2*.03)+(1-on)*(1-D[3])*(w1*.05+Math.sin(x*.31+Math.sin(z*.23)*2)*Math.sin(z*.27+Math.sin(x*.19)*2)*.14)+D[3]*w2*.012}
 // zemin sorgusu
 const GR={h:0,mud:0,surf:0,water:0,det:0};
 function ground(x,z,o=GR){const D=dataAt(x,z),m=macroH(x,z),det=detailH(x,z,D);let h=m+det;const on=1-sstep(3.4,5.2,Math.abs(D[0]));
@@ -143,4 +143,8 @@ const Deform={N:512,R:.18,A:new Uint8Array(512*512).fill(128),cx:0,cz:0,dirty:tr
 function nearestRoad(x,z){let b=1e9,o=null;for(const r of W.roads)for(let i=0;i<r.P.length;i++){const d=(r.P[i][0]-x)**2+(r.P[i][1]-z)**2;if(d<b){b=d;o={r,i,x:r.P[i][0],z:r.P[i][1]}}}const n=Math.min(o.r.P.length-1,o.i+1),p=Math.max(0,o.i-1);o.a=Math.atan2(o.r.P[n][0]-o.r.P[p][0],o.r.P[n][1]-o.r.P[p][1]);o.d=Math.sqrt(b);return o}
 // yol ağında rota (Dijkstra, düğüm: sahalar + kavşak)
 function route(from,to){const D={[from]:0},prev={},Q=new Set(['J',...Object.keys(SITES)]);while(Q.size){let u=null;for(const n of Q)if(D[n]!=null&&(u==null||D[n]<D[u]))u=n;if(u==null)break;Q.delete(u);W.roads.forEach(({n:[a,b],P},i)=>{const v=a==u?b:b==u?a:null;if(!v)return;const c=D[u]+P.length*2;if(D[v]==null||c<D[v]){D[v]=c;prev[v]=[u,i]}})}
-  const out=[];let n=to;while(prev[n]){const[u,i]=prev[n],P=W.roads[i].P;out.unshift(W.roads[i].n[0]==u?P:P.slice().reverse());n=u}return{pts:out.flat(),len:D[to]}}
+  if(D[to]==null)return{pts:[],len:0};const out=[];let n=to;while(prev[n]){const[u,i]=prev[n],P=W.roads[i].P;out.unshift(W.roads[i].n[0]==u?P:P.slice().reverse());n=u}return{pts:out.flat(),len:D[to]}}
+// bulunduğun yerden bir sahaya: en yakın yola çık, kısa ucundan devam et
+function rotaBul(x,z,to){const S=SITES[to];if(Math.hypot(x-S.x,z-S.z)<S.r)return{pts:[],len:0};for(const k in SITES){const s=SITES[k];if(Math.hypot(x-s.x,z-s.z)<s.r)return route(k,to)}
+  const o=nearestRoad(x,z),P=o.r.P;let b=null;for(const e of[0,1]){const n=o.r.n[e],q=n==to?{pts:[],len:0}:route(n,to);if(n!=to&&!q.pts.length)continue;const len=(e?P.length-1-o.i:o.i)*2+q.len;if(!b||len<b.len)b={len,pts:[[x,z],...(e?P.slice(o.i):P.slice(0,o.i+1).reverse()),...q.pts]}}
+  return b||{pts:[],len:0}}

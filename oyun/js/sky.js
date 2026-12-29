@@ -50,7 +50,7 @@ const Sky={hour:8.6,sun:V3(),cloud:.45,col:new THREE.Color(),last:-9,lastP:-9,
     // güneş rengi: atmosferden geçiş
     const y=Math.max(this.sun.y,-.05),m=1/(Math.max(y,0)+.15*Math.pow(93.885-Math.acos(clamp(y))*57.3+0.001,-1.253)),up=sstep(-.045,.05,this.sun.y),k=(1-clamp(this.cloud*1.15-.25)*.88);
     this.day=sstep(-.1,.12,this.sun.y);this.up=up;
-    this.col.setRGB(Math.exp(-.046*m-.02*m),Math.exp(-.108*m-.02*m),Math.exp(-.265*m-.02*m));this.I=6.2*up*k;
+    this.col.setRGB(Math.exp(-.046*m-.02*m),Math.exp(-.108*m-.02*m),Math.exp(-.265*m-.02*m));this.I=6.2*up*k;{const b=sstep(.6,.86,this.cloud);/* kapalı hava: güneş süzülür, sarılığı gider */if(b>0){const c=this.col,l=c.r*.4+c.g*.45+c.b*.15;c.r=lerp(c.r,l*.96,b*.85);c.g=lerp(c.g,l,b*.85);c.b=lerp(c.b,l*1.06,b*.85);this.I*=1-.4*b}}
     if(up<.02){this.dir=this.mat.uniforms.uMoon.value;this.col.setRGB(.55,.7,1);this.I=.42}else this.dir=this.sun;
     const el=Math.asin(this.sun.y),kp=sstep(.5,.82,this.cloud),ak=1-sstep(.1,.42,el),W_=this.hu.uHW.value;this.hm=sstep(-.13,.0,this.sun.y);const dim=lerp(.35,1,sstep(-.12,.16,this.sun.y));W_.set((1-kp)*(1-ak)*.95,(1-kp)*ak*.8*dim,kp*.6*dim);this.hu.uSA.value.set(Math.atan2(this.sun.x,this.sun.z),Math.max(el,.05));this.mat.uniforms.uHM.value=this.hm;
     if(Math.abs(this.cloud-(this.lc??9))>.03){this.lc=this.cloud;force=true}

@@ -66,7 +66,7 @@ class Vehicle{
     const s0=this.mass0*G9/(nW*d.k),dir=this.sel=='D'?1:this.sel=='R'?-1:0;let sumO=0,nO=0,sl=0;const drvAll=this.awd;
     this.water=0;
     for(const w of this.wh){const lx=w.x-this.com.x,ly=w.r-this.com.y,lz=w.z-this.com.z;let rx=e[0]*lx+e[3]*ly+e[6]*lz,ry=e[1]*lx+e[4]*ly+e[7]*lz,rz=e[2]*lx+e[5]*ly+e[8]*lz;const X=this.pos.x+rx,Y=this.pos.y+ry,Z=this.pos.z+rz;
-      const g=ground(X,Z);let gh=g.h;w.mud=g.mud;w.surf=g.surf;w.water=g.water;const base=g.base,df=g.h-g.base;const k=w.r*.42;const h1=macroH(X+Fx*k,Z+Fz*k)+detailH(X+Fx*k,Z+Fz*k,dataAt(X+Fx*k,Z+Fz*k)),h2=macroH(X-Fx*k,Z-Fz*k)+detailH(X-Fx*k,Z-Fz*k,dataAt(X-Fx*k,Z-Fz*k));if(g.surf!=3)gh=Math.max(gh,h1+df-.09*w.r,h2+df-.09*w.r);
+      const g=ground(X,Z);let gh=g.h;w.mud=g.mud;w.surf=g.surf;w.water=g.water;w.bir=g.surf==0?clamp((-g.det*5.5-.5+.52*W.wet)*1.8):0;const base=g.base,df=g.h-g.base;const k=w.r*.42;const h1=macroH(X+Fx*k,Z+Fz*k)+detailH(X+Fx*k,Z+Fz*k,dataAt(X+Fx*k,Z+Fz*k)),h2=macroH(X-Fx*k,Z-Fz*k)+detailH(X-Fx*k,Z-Fz*k,dataAt(X-Fx*k,Z-Fz*k));if(g.surf!=3)gh=Math.max(gh,h1+df-.09*w.r,h2+df-.09*w.r);
       const uy=Math.max(Uy,.35),s=(gh+w.r-Y)/uy;let c=s+s0;
       this.water=Math.max(this.water,w.water);
       const ang=w.stF*this.steer*d.steer*(1+.06*w.s*Math.sign(this.steer))||0;w.st=ang;
@@ -142,13 +142,14 @@ function physics(dt){physT=Math.min(physT+dt,.1);const h=1/HZ;for(const v of Veh
     collide();for(const v of Vehs)if(!v.asleep&&!v.uzak)v.integP(h)}
   // çamur izleri + görsel efektler
   for(const v of Vehs)if(!v.asleep)wheelFx(v,dt)}
-const MUDC=[.15,.095,.055],WATC=[.55,.58,.56],DUST=[.5,.42,.32];
+const MUDC=[.15,.095,.055],WATC=[.55,.58,.56],BIRC=[.4,.35,.29],DUST=[.5,.42,.32];
 function wheelFx(v,dt){let sk=0,mu=0,spin=0;for(const w of v.wh){if(!w.contact)continue;const m=w.mud,sp=Math.abs(w.slip);sk=Math.max(sk,w.skid);mu=Math.max(mu,m);if(w.drv)spin=Math.max(spin,sp);const mv=Math.abs(w.vl)+sp;
       if(w.surf!=3&&mv>.03){const wide=w.r*(v.type=='tir'||v.type=='kamyon'?w.drv?.62:.34:v.type=='exc'?.7:.4),dp=clamp((m*.17+W.wet*.02)*clamp(w.N/26000,.35,1.5)+m*Math.min(sp,6)*.032+.006,0,.42);const e=v.R.elements,st=Math.min(3,1+(Math.abs(w.vl)*dt/.25|0));for(let i=0;i<st;i++){const k=(i/st)*w.vl*dt;Deform.press(w.cx-e[6]*k,w.cz-e[8]*k,wide,dp,clamp(dt*(4+mv*2.2),0,.8),m>.12?dp*.45:0)}}
       if(w.water>.06&&mv>.8){for(let i=0;i<2;i++)if(Math.random()<dt*22*Math.min(2,mv*.35))Particles.emit(2,w.cx+rnd(.4),WL+.05,w.cz+rnd(.4),v.v.x*.45+rnd(1.6),1+Math.random()*Math.min(4,mv*.6),v.v.z*.45+rnd(1.6),.03+Math.random()*.08,1.1,WATC,.55,.05,1,.2);if(Math.random()<dt*7)Particles.emit(0,w.cx,WL+.2,w.cz,rnd(.6)+v.v.x*.3,.7,rnd(.6)+v.v.z*.3,.35,.8,WATC,.22,.9,.1,.8)}
+      else if(w.bir>.25&&Math.abs(w.vl)>1.4&&Math.random()<dt*26*w.bir*Math.min(2,mv*.25)){const e=v.R.elements,y=w.s||1;/* birikintiden su sıçrar */for(let i=0;i<2;i++){const k=1+Math.min(3.2,mv*.35);Particles.emit(2,w.cx+rnd(.25),w.cy+.06,w.cz+rnd(.25),v.v.x*.4+e[0]*y*k*Math.random()+rnd(.5),.7+Math.random()*k,v.v.z*.4+e[2]*y*k*Math.random()+rnd(.5),.02+Math.random()*.06,1,BIRC,.6,.05,1,.2)}if(Math.random()<.35)Particles.emit(0,w.cx,w.cy+.12,w.cz,rnd(.5)+v.v.x*.3,.5,rnd(.5)+v.v.z*.3,.3,.7,BIRC,.2,.9,.1,.7)}
       else if(m>.22&&mv>1.2&&Math.random()<dt*(6+sp*11)*m*1.6){const e=v.R.elements,dr=Math.sign(w.om)||1,k=1.2+Math.min(7,sp*.9+Math.abs(w.vl)*.18);const n=sp>2?2:1;for(let i=0;i<n;i++)Particles.emit(1+Math.random()*.9,w.cx-e[6]*dr*.35+rnd(.25),w.cy+.12,w.cz-e[8]*dr*.35+rnd(.25),v.v.x*.4-e[6]*dr*k*(.5+Math.random()*.7)+rnd(.8),1+Math.random()*k*.62,v.v.z*.4-e[8]*dr*k*(.5+Math.random()*.7)+rnd(.8),.018+Math.random()**2*.075,1.6,MUDC,1)}
       else if(m<.3&&W.wet<.25&&mv>3.5&&Math.random()<dt*7*(.35-m)*3)Particles.emit(0,w.cx,w.cy+.15,w.cz,rnd(.5)+v.v.x*.25,.35+Math.random()*.4,rnd(.5)+v.v.z*.25,.35,2.2,DUST,.2,1.15,-.01,.9)}
-  v.skid=damp(v.skid||0,sk,10,dt);v.mudUnder=damp(v.mudUnder||0,mu,6,dt);v.spin=damp(v.spin,spin,10,dt);const s=v.v.length();if(mu>.2)v.mud=Math.min(1,v.mud+dt*mu*(.0002*s+.0006*Math.min(6,spin)));if(v.water>.25&&s>.5)v.mud=Math.max(.15,v.mud-dt*.06);if(W.rain>.3&&v.mud>.2)v.mud=Math.max(.2,v.mud-dt*.0008)}
+  v.skid=damp(v.skid||0,sk,10,dt);v.mudUnder=damp(v.mudUnder||0,mu,6,dt);v.spin=damp(v.spin,spin,10,dt);const s=v.v.length();if(mu>.2)v.mud=Math.min(1,v.mud+dt*mu*(.00015*s+.00045*Math.min(6,spin)));if(v.water>.25&&s>.5)v.mud=Math.max(.15,v.mud-dt*.06);if(W.rain>.3&&v.mud>.2)v.mud=Math.max(.2,v.mud-dt*.0008)}
 const rnd=k=>(Math.random()-.5)*2*k;
 // görsel güncelleme
 function syncVehicle(v,dt,t){const c=_v1.copy(v.com).applyMatrix3(v.R);v.root.position.copy(v.pos).sub(c);v.root.quaternion.copy(v.q);const d=v.d;const u=v.mat.u,uw=v.wmat.u;u.uMud.value=v.mud;uw.uMud.value=Math.min(1.3,v.mud*1.5+.25);u.uGY.value=uw.uGY.value=v.root.position.y;uw.uPaint.value=u.uPaint.value;
