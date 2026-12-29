@@ -18,6 +18,17 @@ def tyre(p,r,w,x,rimmat,lug=.03,n=22,seg=44,rim=.56,bolts=10,side=1):
         t=i/bolts*math.tau; c=(o-side*.03,math.cos(t)*r*.27,math.sin(t)*r*.27); p.rod(c,(c[0]+side*.035,c[1],c[2]),.014,'chrome',6)
 w=part('wheel_truck'); tyre(w,.52,.34,0,'rim')
 w=part('wheel_dual'); tyre(w,.52,.29,.18,'rim'); tyre(w,.52,.29,-.16,'frame',bolts=0)
+# fotoğraf jantlı tırlar için yalnız lastik (dış yüz ayrı ağda)
+def tyre0(p,r,w,x):
+    h=w/2; R=r-.028
+    p.lathe([(x-h*.72,r*.56),(x-h,r*.66),(x-h*1.02,R*.84),(x-h*.9,R*.965),(x-h*.7,R),(x+h*.7,R),(x+h*.9,R*.965),(x+h*.98,R*.84),(x+h*.9,r*.6),(x+h*.2,r*.55),(x+h*.2,.001)],'rubber',40)
+    for i in range(24):
+        for s in(-1,1):
+            t=(i+(.5 if s>0 else 0))/24*math.tau; m=p.xf
+            p.xf=m@Matrix.Rotation(t,4,'X'); p.box((x+s*h*.5,R+.01,0),(h*.92,.036,r*.13),'rubber',0,rot=(0,s*.42,0)); p.xf=m
+    p.lathe([(x-h*.6,.001),(x-h*.6,r*.57)],'frame',20,auto=False)
+w=part('tekerF'); tyre0(w,.52,.32,0)
+w=part('tekerR'); tyre0(w,.52,.29,.125); tyre0(w,.52,.29,-.2)
 w=part('wheel_forkF'); tyre(w,.36,.26,0,'yellow',.02,16,32,.5,6)
 w=part('wheel_forkR'); tyre(w,.28,.2,0,'yellow',.015,14,28,.5,6)
 w=part('wheel_loader'); tyre(w,.78,.58,0,'yellow',.055,18,44,.5,12)
@@ -56,7 +67,7 @@ def cab(pre,z0,fairing,body):
             b.slab([(s*1.25,.52+math.sin(a)*r,zc+math.cos(a)*r),(s*1.25,.52+math.sin(a2)*r,zc+math.cos(a2)*r),(s*.82,.52+math.sin(a2)*r,zc+math.cos(a2)*r),(s*.82,.52+math.sin(a)*r,zc+math.cos(a)*r)],-.03*s,'plastic')
         # aynalar
         b.rod((s*1.2,2.75,zf-.1),(s*1.46,2.72,zf+.08),.018,'black',6); b.rod((s*1.2,2.1,zf-.1),(s*1.46,2.14,zf+.08),.018,'black',6)
-        b.box((s*1.47,2.44,zf+.08),(.2,.56,.1),'black',.03); b.box((s*1.47,2.44,zf+.025),(.16,.48,.01),'chrome',0)
+        b.box((s*1.47,2.44,zf+.08),(.2,.56,.1),'black',.03); b.box((s*1.47,2.44,zf+.025),(.16,.48,.01),'winglass',0)
         b.box((s*1.0,yt+.2,zt-.16),(.16,.06,.08),'beacon',.02)
     # güneşlik + korna boruları
     b.prism([(zt+.0,yt+.12),(zt+.02,yt+.14),(zt+.3,yt-.06),(zt+.28,yt-.09)],-1.12,1.12,'black',.006,12)
@@ -98,12 +109,12 @@ def cab(pre,z0,fairing,body):
         for k in range(2): b.box((s*1.12,.55+k*.32,z0-.62 if 0 else z0+.92),(.26,.04,.34),'steel',.01)
     for i,x in enumerate((.75,-.1)):
         wp=part(pre+'_wiper%d'%i,(x,yw+.0,zf+.03),body.name); wp.rod((0,0,0),(-.62,.12,-.02),.01,'black',5); wp.box((-.5,.2,-.03),(.62,.025,.015),'black',0,rot=(0,0,-.19))
-def chassis(b,z1,z2,axles):
+def chassis(b,z1,z2,axles,r=.52):
     for s in(-1,1):
         b.box((s*.42,.92,(z1+z2)/2),(.09,.26,z1-z2),'frame',.015)
     for z in[z2+.1]+[z2+.9+i*1.1 for i in range(int((z1-z2-1)/1.1))]: b.box((0,.92,z),(.8,.14,.1),'frame',.01)
     for z in axles:
-        b.rod((-.85,.52,z),(.85,.52,z),.075,'frame',10); b.lathe([(-.2,.02),(-.16,.15),(0,.22),(.16,.15),(.2,.02)],'frame',14,c=(0,.52,z))
+        b.rod((-.85,r,z),(.85,r,z),.075,'frame',10); b.lathe([(-.2,.02),(-.16,.15),(0,.22),(.16,.15),(.2,.02)],'frame',14,c=(0,r,z))
         for s in(-1,1):
             b.box((s*.62,.68,z),(.08,.05,1.0),'steel',.01); b.box((s*.62,.63,z),(.08,.04,.7),'steel',.01); b.rod((s*.6,.6,z+.2),(s*.45,1.0,z+.28),.045,'yellow',8)
     b.rod((0,.62,z1-1),(0,.55,axles[-1]),.05,'steel',8)
@@ -113,19 +124,23 @@ def tail(b,z,y,w=1.0):
         b.box((s*w,y-.42,z-.02),(.55,.5,.02),'rubber',0)
     b.box((0,y,z),(.52,.12,.02),'white',.004)
 # --- TIR çekici
-t=part('tir_body'); cab('tir',1.75,True,t); chassis(t,2.6,-3.1,[1.75,-1.1,-2.35])
-for s in(-1,1):
-    t.lathe([(-.55,.01),(-.55,.26),(-.52,.29),(.52,.29),(.55,.26),(.55,.01)],'chrome',20,'z',(s*.92,.82,.0))
-    for z in(-.35,.35): t.lathe([(z-.03,.3),(z+.03,.3)],'black',20,'z',(s*.92,.82,.0))
-    t.box((s*.92,1.13,0),(.5,.03,1.1),'steel',.005)
-    for z in(-1.1,-2.35):
-        for k in range(5):
-            a=math.radians(15+k*30);a2=a+math.radians(30);r=.62
-            t.slab([(s*1.25,.52+math.sin(a)*r,z+math.cos(a)*r),(s*1.25,.52+math.sin(a2)*r,z+math.cos(a2)*r),(s*.62,.52+math.sin(a2)*r,z+math.cos(a2)*r),(s*.62,.52+math.sin(a)*r,z+math.cos(a)*r)],-.025*s,'plastic')
-    t.rod((s*1.0,1.0,.62),(s*1.0,3.55,.62),.075,'chrome',14); t.rod((s*1.0,3.5,.62),(s*1.0,3.75,.5),.08,'chrome',14,.07); t.rod((s*1.0,1.5,.62),(s*1.0,2.6,.62),.12,'steel',14)
-t.lathe([(0,.001),(0,.42),(-.05,.45),(-.12,.45)],'steel',26,'y',(0,1.24,-1.72)); t.box((0,1.12,-1.72),(.95,.12,.7),'frame',.02); t.box((0,1.235,-2.12),(.18,.02,.4),'dark',0)
-for i,m in enumerate(('red','yellow','black')): t.rod((-.2+i*.12,1.9,.66),(-.2+i*.12,1.3,.1),.02,m,6)
-tail(t,-3.12,.95,.8)
+t=part('tir_body'); cab('tir',1.75,False,t)          # yalnız kabin içi kamerada görünür
+import json
+OLCU=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'foto','olcu.json')))
+def sasi(ad):          # fotoğraf kaplamalı gövdenin altına giden gerçek şasi
+    o=OLCU[ad]; zf,z1,z2=[w[2] for w in o['w']]; r=o['w'][0][1]; t=part('sasi_'+ad); chassis(t,zf+.62,-3.1,[zf,z1,z2],r)
+    if r<.55:
+        for s in(-1,1):
+            for z in(z1,z2):
+                for k in range(5):
+                    a=math.radians(15+k*30);a2=a+math.radians(30);q=.62
+                    t.slab([(s*1.25,.52+math.sin(a)*q,z+math.cos(a)*q),(s*1.25,.52+math.sin(a2)*q,z+math.cos(a2)*q),(s*.62,.52+math.sin(a2)*q,z+math.cos(a2)*q),(s*.62,.52+math.sin(a)*q,z+math.cos(a)*q)],-.025*s,'plastic')
+    t.lathe([(0,.001),(0,.42),(-.05,.45),(-.12,.45)],'steel',26,'y',(0,1.24,-1.72)); t.box((0,1.12,-1.72),(.95,.12,.7),'frame',.02); t.box((0,1.235,-2.12),(.18,.02,.4),'dark',0)
+    zb=o['arka']; t.box((0,1.075,(zb-.55)/2-.1),(1.0,.03,zb+.5),'steel',.006)              # kabin arkası yürüme sacı
+    t.box((0,.75,zf-.6),(.72,.6,1.1),'dark',.05)                                            # motor altı
+    for i,m in enumerate(('red','yellow','black')): t.rod((-.2+i*.12,1.75,zb-.03),(-.2+i*.12,1.28,zb-.5),.02,m,6); t.rod((-.2+i*.12,1.28,zb-.5),(-.1+i*.06,1.2,-.7),.02,m,6)
+    tail(t,-3.12,.95,.8)
+for ad in OLCU: sasi(ad)
 # --- DORSE (açık sal)
 d=part('dorse_body'); top=1.36
 d.box((0,top-.04,0),(2.5,.08,11),'wood2',.01,sub=2)
@@ -146,27 +161,35 @@ d.box((0,top+.6,5.46),(2.5,1.2,.06),'paint',.02)
 for i in range(6): d.box((-1.1+i*.44,top+.6,5.41),(.06,1.16,.05),'steel',.01)
 d.box((-.95,1.0,1.2),(.5,.42,.8),'plastic',.03); d.rod((.9,.8,1.0),(.9,.8,1.9),.17,'black',14); tail(d,-5.53,1.12,.95)
 # --- DAMPERLİ KAMYON
-k=part('kamyon_body'); cab('kamyon',2.35,False,k); chassis(k,3.2,-3.6,[2.35,-1.5,-2.8]); tail(k,-3.62,.95,.8)
-for s in(-1,1): k.box((s*.92,.82,.7),(.5,.55,.9),'steel',.04); k.box((s*.45,1.12,-1.3),(.1,.12,4.6),'frame',.01)
-k.rod((-1.05,1.0,1.2),(-1.05,3.3,1.2),.08,'chrome',14); k.rod((-1.05,1.5,1.2),(-1.05,2.6,1.2),.125,'steel',14); k.lathe([(-.2,.01),(-.2,.2),(.3,.2),(.3,.01)],'black',18,'y',(1.0,2.0,1.18))
-bd=part('kamyon_bed',(0,1.22,-3.55),'kamyon_body'); L=4.55; H=1.15
+k=part('kamyon_body'); cab('kamyon',2.35,False,k); k=part('kamyon_sasi'); chassis(k,3.2,-3.6,[2.35,-1.5,-2.8]); tail(k,-3.62,.95,.8)
+for s in(-1,1): k.box((s*.45,1.12,-1.3),(.1,.12,4.6),'frame',.01)
+k.box((0,.75,1.7),(.72,.6,1.1),'dark',.05)
+bd=part('kamyon_bed',(0,1.22,-3.55),'kamyon_sasi'); L=4.55; H=1.15
 bd.box((0,.06,L/2),(2.44,.1,L),'paint',.02); bd.box((0,.115,L/2),(2.3,.02,L-.1),'steel',0)
 for s in(-1,1):
     bd.box((s*1.21,H/2+.06,L/2),(.07,H,L),'paint',.02); bd.box((s*1.22,H+.08,L/2),(.13,.09,L+.04),'paint',.02); bd.box((s*1.17,H/2+.08,L/2),(.015,H-.08,L-.1),'steel',0)
     for i in range(6): bd.box((s*1.26,H/2+.05,.35+i*.78),(.08,H-.04,.1),'paint',.015)
     bd.box((s*.45,-.02,L/2),(.12,.12,L),'frame',.01)
-bd.box((0,H/2+.16,L),(2.48,H+.24,.07),'paint',.02); bd.box((0,H+.3,L+.38),(2.44,.07,.85),'paint',.02)
+bd.box((0,H/2+.16,L),(2.48,H+.24,.07),'paint',.02); bd.box((0,H+.3,L+.3),(2.44,.07,.7),'paint',.02)
 tg=part('kamyon_gate',(0,H+.08,.0),'kamyon_bed'); tg.box((0,-H/2,-.02),(2.36,H,.06),'paint',.015)
 for x in(-.8,0,.8): tg.box((x,-H/2,-.07),(.1,H-.05,.06),'paint',.01)
 # --- FORKLIFT
 f=part('fork_body')
-f.prism([(.95,.22),(1.0,.4),(.95,.62),(.45,.64),(.38,.45),(-.35,.45),(-.42,.9),(-1.1,.92),(-1.34,.72),(-1.36,.3),(-1.2,.2)],-.56,.56,'paint',.04)
-f.prism([(-.95,.3),(-.95,.88),(-1.2,.9),(-1.42,.7),(-1.42,.28)],-.57,.57,'black',.05); f.box((0,.64,-.62),(.9,.04,.6),'plastic',.02)
+yay=lambda z,y,r,a,b,n=7:[(z+math.cos(math.radians(a+(b-a)*i/n))*r,y+math.sin(math.radians(a+(b-a)*i/n))*r) for i in range(n+1)]
+# yan gövde: teker yuvaları açık; tekerler tam görünür
+f.prism([(.34,.2),(.34,.47),(-.36,.47)]+[(-.44,.88),(-1.1,.92),(-1.34,.74),(-1.38,.34)]+[(-1.24,.24)]+yay(-.85,.28,.37,172,8)+[(-.44,.2)],-.56,.56,'paint',.018)
+f.prism([(-.98,.70),(-.98,.905),(-1.2,.915),(-1.43,.72),(-1.43,.26),(-1.26,.24),(-1.235,.36),(-1.19,.46),(-1.1,.58)],-.575,.575,'black',.02)
+f.box((0,.42,-.85),(.62,.44,.9),'frame',.02); f.box((0,.42,.72),(.66,.36,.78),'frame',.02)       # dar iç şasi: tekerlerin arası
+f.rod((-.44,.28,-.85),(.44,.28,-.85),.06,'frame',10); f.rod((-.46,.36,.75),(.46,.36,.75),.08,'frame',10)
+for s in(-1,1):
+    q=yay(.75,.36,.44,12,168,6)
+    for (z1,y1),(z2,y2) in zip(q,q[1:]): f.slab([(s*.65,y1,z1),(s*.65,y2,z2),(s*.33,y2,z2),(s*.33,y1,z1)],-.022*s,'paint')     # ön çamurluk
+f.prism([(.3,.45),(.3,.62),(1.0,.62),(1.0,.45)],-.33,.33,'paint',.02); f.box((0,.64,-.62),(.9,.04,.6),'plastic',.02)
 f.box((0,.98,-.52),(.5,.13,.5),'seat',.05); f.box((0,1.28,-.78),(.48,.55,.12),'seat',.05,rot=(-.15,0,0)); f.box((0,.42,.1),(1.0,.05,.7),'plastic',.01)
 f.prism([(.55,.6),(.62,1.1),(.72,1.12),(.85,.6)],-.45,.45,'plastic',.02); f.quad([(.2,1.0,.605),(-.2,1.0,.605),(-.2,1.09,.622),(.2,1.09,.622)],'dash')
 for s in(-1,1):
     f.rod((s*.5,.62,.82),(s*.48,2.08,.42),.032,'black',8); f.rod((s*.5,.9,-1.0),(s*.48,2.08,-.82),.032,'black',8); f.rod((s*.48,2.08,.45),(s*.48,2.08,-.85),.032,'black',8)
-    f.box((s*.52,.72,.9),(.13,.13,.07),'head',.02); f.box((s*.48,.62,-1.43),(.13,.09,.02),'brake',.01); f.box((s*.5,.35,.3),(.18,.04,.3),'steel',.01)
+    f.box((s*.52,.9,.86),(.13,.13,.07),'head',.02); f.box((s*.48,.62,-1.43),(.13,.09,.02),'brake',.01); f.box((s*.5,.35,.3),(.18,.04,.3),'steel',.01)
     f.rod((s*.46,1.95,.5),(s*.46,1.95,.58),.06,'head',10); f.rod((.2+s*.06,1.1,.5),(.2+s*.06,1.28,.44),.01,'black',5)
 for i in range(7): f.rod((-.48,2.09,.38-i*.19),(.48,2.09,.38-i*.19),.016,'black',6)
 f.rod((0,2.11,-.7),(0,2.24,-.7),.05,'beacon',10); f.rod((-.3,.9,-1.2),(.3,.9,-1.2),.12,'steel',14); f.rod((-.3,1.0,-1.25),(-.3,1.0,-.9),.03,'frame',6)

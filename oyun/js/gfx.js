@@ -42,36 +42,46 @@ async function loadLayers(sz){const n=TEX.a.length,c=document.createElement('can
 async function loadImg(src){const i=new Image();i.src=src;await i.decode();const t=new THREE.Texture(i);t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;t.needsUpdate=true;return t}
 // --- "uber" PBR malzeme: köşe rengi (Blender'da pişmiş AO dahil) + doku katmanı + ışık bayrakları + çamur
 function uberMat(o={}){
-  const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1,side:o.side??THREE.FrontSide});
-  m.defines={...m.defines,USE_UV1:''};
-  m.u={uPaint:{value:new THREE.Color(o.paint||'#c9402a')},uL:{value:new Float32Array(10)},uMud:{value:o.mud||0},uGY:{value:0},uStat:{value:o.stat?1:0}};
+  const m=new THREE.MeshStandardMaterial({vertexColors:!o.foto,roughness:1,metalness:1,side:o.side??THREE.FrontSide});
+  m.defines={...m.defines,USE_UV1:''};if(o.foto)m.defines.FOTO='';
+  m.u={uPaint:{value:new THREE.Color(o.paint||'#c9402a')},uL:{value:new Float32Array(10)},uMud:{value:o.mud||0},uGY:{value:0},uStat:{value:o.stat?1:0}};if(o.foto)Object.assign(m.u,{tF:{value:o.foto[0]},tO:{value:o.foto[1]},uPK:{value:0},uRef:{value:.15},uKz:{value:1}});
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,m.u,pick('uWet','tAlb','tNrm','uNight'));
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvRM=uv;vLF=floor(uv1*16.+.5);vOP=position;vON=normal;vec4 wq=vec4(position,1.);\n#ifdef USE_SKINNING\nwq=vec4(0.);\n#endif\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWP=(modelMatrix*wq).xyz;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-      varying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;uniform vec3 uPaint;uniform float uL[10];uniform float uMud,uGY,uStat,uWet,uNight;uniform highp sampler2DArray tAlb,tNrm;float gM,gRo,gGr;vec3 gN;
+      varying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;uniform vec3 uPaint;uniform float uL[10];uniform float uMud,uGY,uStat,uWet,uNight;uniform highp sampler2DArray tAlb,tNrm;float gM,gRo,gGr;vec3 gN;vec2 gRM;
+      #ifdef FOTO
+      uniform sampler2D tF,tO;uniform float uPK,uRef,uKz;
+      #endif
       float hs(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
       float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
      .replace('#include <color_fragment>',`#include <color_fragment>
-      int fl=int(vLF.y+.5);int ly=int(vLF.x+.5)-1;if(fl==1)diffuseColor.rgb*=uPaint;gN=vec3(0.);gRo=1.;gGr=0.;
+      int fl=int(vLF.y+.5);int ly=int(vLF.x+.5)-1;if(fl==1)diffuseColor.rgb*=uPaint;gN=vec3(0.);gRo=1.;gGr=0.;gRM=vRM;
+      #ifdef FOTO
+      {vec3 f=min(texture2D(tF,vRM).rgb*uKz,vec3(.95)),q=texture2D(tO,vRM).rgb;float l=dot(f,vec3(.2126,.7152,.0722))/(uRef*uKz);f=mix(f,min(uPaint*l,vec3(1.))+max(l-1.6,0.)*.12,q.b*uPK);diffuseColor.rgb=f*.92;gRM=q.rg;}
+      #else
       if(ly>=0){vec3 a=abs(vON);vec2 q;vec3 T,B;float sc=ly==6?2.4:ly==7?1.4:ly==8?4.:ly==9?2.6:ly==10?4.:ly==11?1.3:ly==2?3.6:1.8;
         if(a.y>a.x&&a.y>a.z||(ly==9&&a.y>.3)){if(ly==9){q=vec2(vOP.z,abs(vOP.x));T=vec3(0,0,1);B=vec3(sign(vOP.x),0,0);}else{q=vOP.xz;T=vec3(1,0,0);B=vec3(0,0,1);}}
         else if(a.x>a.z){q=vec2(vOP.z,-vOP.y);T=vec3(0,0,1);B=vec3(0,-1,0);}else{q=vec2(vOP.x,-vOP.y);T=vec3(1,0,0);B=vec3(0,-1,0);}
         vec4 a4=texture(tAlb,vec3(q/sc,float(ly)));vec3 al=a4.rgb;gRo=.55+a4.a*.55;vec3 nn=texture(tNrm,vec3(q/sc,float(ly))).rgb;diffuseColor.rgb*=ly==2||ly==3?al*3.4:al*1.12;gN=T*(nn.r*2.-1.)+B*(nn.g*2.-1.);}
       else if(fl<2||fl==8){vec3 a=abs(vON);vec2 q=a.y>a.x&&a.y>a.z?vOP.xz:a.x>a.z?vOP.zy:vOP.xy;vec3 g1=texture(tAlb,vec3(q/1.7,12.)).rgb,g2=texture(tAlb,vec3(q.yx/.53+.37,12.)).rgb;float ru=smoothstep(.2,.42,g1.r-g1.b)*smoothstep(.1,.4,g2.r-g2.b),sm=(g1.g+g2.g)*.5;gGr=sm;gRo=.72+sm*.95;diffuseColor.rgb*=.86+sm*.36;float ed=smoothstep(.55,.95,ru)*(fl==1?.45:.75*smoothstep(.25,.6,vRM.y))*(uStat>.5?.4:1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.075,.035),ed);gRo=mix(gRo,1.6,ed);}
+      #endif
       float hy=uStat>.5?vOP.y:vWP.y-uGY;float nz=n3(vOP*3.1)*.6+n3(vOP*11.)*.3+n3(vOP*31.)*.1;
       gM=clamp((uMud*1.55-hy*.34-.12+(nz-.5)*1.5*smoothstep(0.,.25,uMud))*2.4,0.,1.)*step(.001,uMud);if(fl==2||fl==7)gM*=.35;
       float du=clamp(uMud*.55*(.35+.65*nz),0.,.5)*(1.-uWet*.6);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.165,.105),du*(1.-gM));
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.105,.066,.036),vec3(.2,.135,.08),nz),gM);`)
-     .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(vRM.x*gRo,.05,1.),mix(.92,.45,uWet),max(gM,uMud*.3*(1.-uWet)));roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.32),uWet*.7*(1.-gM));roughnessFactor=max(roughnessFactor,.06);')
-     .replace('#include <metalnessmap_fragment>','float metalnessFactor=vRM.y*(1.-gM);diffuseColor.rgb*=1.-uWet*.28;')
+     .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(gRM.x*gRo,.05,1.),mix(.92,.45,uWet),max(gM,uMud*.3*(1.-uWet)));roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.32),uWet*.7*(1.-gM));roughnessFactor=max(roughnessFactor,.06);')
+     .replace('#include <metalnessmap_fragment>','float metalnessFactor=gRM.y*(1.-gM);diffuseColor.rgb*=1.-uWet*.28;')
      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       {vec3 dx=dFdx(vOP),dy=dFdy(vOP),px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
        if(gN!=vec3(0.)){ // nesne uzayı -> görüş uzayı
          vec3 on=normalize(cross(dx,dy)),vn=normalize(cross(px,py));mat3 O=mat3(normalize(dx),normalize(cross(on,dx)),on),Vv=mat3(normalize(px),normalize(cross(vn,px)),vn);normal=normalize(normal+Vv*(transpose(O)*gN)*.9);}
        if(gM>.02){float e=nz+gM*.8;vec3 g=cross(py,normal)*dFdx(e)+cross(normal,px)*dFdy(e);float D=dot(px,cross(py,normal));normal=normalize(normal-clamp(sign(D)*g/max(abs(D),1e-6)*.018,-.8,.8));}}`)
-     .replace('#include <emissivemap_fragment>',`if(fl>1){vec3 bc=vColor.rgb;float k=uL[fl];if(fl==9)k=uL[9]*step(.45,hs(floor(vWP*.31)));totalEmissiveRadiance+=(fl==9?vec3(1.,.62,.26):fl==7?vec3(.12,.9,.62):bc+.02)*k*(1.-gM*.7);}`)};
-  m.customProgramCacheKey=()=>'uber';return m}
+     .replace('#include <emissivemap_fragment>',`
+      #ifndef FOTO
+      if(fl>1){vec3 bc=vColor.rgb;float k=uL[fl];if(fl==9)k=uL[9]*step(.45,hs(floor(vWP*.31)));totalEmissiveRadiance+=(fl==9?vec3(1.,.62,.26):fl==7?vec3(.12,.9,.62):bc+.02)*k*(1.-gM*.7);}
+      #endif`)};
+  m.customProgramCacheKey=()=>o.foto?'uberF':'uber';return m}
 // --- Arazi: CDLOD dörtlü ağaç + köşe gölgelendiricide displacement
 const Terrain={leaf:4,K:7,G:16,cap:1400,
   init(scene,lowq){this.leaf=lowq?8:4;const G=this.G,g=new THREE.InstancedBufferGeometry(),p=[],ix=[];for(let j=0;j<=G;j++)for(let i=0;i<=G;i++)p.push(i,0,j);

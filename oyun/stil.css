@@ -72,3 +72,13 @@ input[type=range]{width:100%;height:36px;accent-color:var(--mv);touch-action:non
 #hata{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--kr);padding:16px 22px;border-radius:9px;z-index:9;max-width:80%;font-size:19px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .emek{font-size:14px;line-height:1.45;margin:10px 0}.emek summary{cursor:pointer;font-weight:600;padding:6px 0}
+
+/* tır galerisi */
+.kart .gal{background:var(--mv);color:#fff;border:2px solid #fff;border-radius:7px;min-height:42px;padding:4px 14px;font-weight:700;font-size:17px;white-space:nowrap}
+.kart header strong{font-size:21px;white-space:nowrap}
+.gl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(236px,31%);gap:12px;overflow-x:auto;padding:10px 18px 12px;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.gl article{display:flex;flex-direction:column;margin:0;padding:0 12px 12px;overflow:hidden}.gl article.sec{box-shadow:inset 0 0 0 3px var(--ys)}
+.gl img{display:block;width:calc(100% + 24px);height:auto;margin:0 -12px 8px;aspect-ratio:480/212;object-fit:cover;object-position:50% 62%}.gl article p{min-height:2.3em;line-height:1.15;margin:2px 0 4px;font-size:16px}
+.olc{display:grid;grid-template-columns:56px 1fr 58px;gap:8px;align-items:center;font-size:15px;line-height:1.25}.olc u{height:7px;border-radius:4px;background:#dedbd1;overflow:hidden}.olc i{display:block;height:100%;background:var(--mv)}.olc b{text-align:right;font-weight:700}
+.gl .alt{margin-top:auto;padding-top:6px;justify-content:space-between}.gl .alt strong{font-size:19px;white-space:nowrap}.gl .alt button{font-size:16px;padding:6px 12px}
+.boya .oj{background:#fff;font-size:15px;font-weight:700}

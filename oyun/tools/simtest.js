@@ -1,16 +1,16 @@
 // Başsız fizik testi: node tools/simtest.js <senaryo>
 const fs=require('fs'),vm=require('vm'),path=require('path');global.THREE=require(process.env.THREE_CJS||'three');
-const src=['core','world','sky','gfx','vehicles'].map(f=>fs.readFileSync(path.join(__dirname,'../js',f+'.js'),'utf8').replace("'use strict';",'')).join('\n');
+const src=['core','world','sky','gfx','vehicles','tirlar'].map(f=>fs.readFileSync(path.join(__dirname,'../js',f+'.js'),'utf8').replace("'use strict';",'')).join('\n');
 const sc=process.argv[2]||'yol',arg=process.argv.slice(3);
 vm.runInThisContext(src+`
 var G={msg(){},cargoShock(v,s){G.sh=(G.sh||0)+s}},Snd={shift(){}};Particles.emit=()=>{};
 var stub=n=>{const o=new THREE.Object3D();o.name=n;return o};
 var mk=(t,kids)=>{const o=stub(VDEF[t].node);for(const k of kids){let p=o;for(const x of k.split('/')){let c=p.children.find(q=>q.name==x);if(!c){c=stub(x);p.add(c)}p=c}}return o};
-var PP={tir_body:mk('tir',['tir_steer']),dorse_body:mk('dorse',[]),kamyon_body:mk('kamyon',['kamyon_bed/kamyon_gate']),fork_body:mk('fork',[]),loader_body:mk('loder',['loader_front']),exc_body:mk('exc',[])};
+var PP={tir_body:mk('tir',['tir_steer']),dorse_body:mk('dorse',[]),kamyon_sasi:mk('kamyon',['kamyon_bed/kamyon_gate']),kamyon_body:stub('kamyon_body'),fork_body:mk('fork',[]),loader_body:mk('loder',['loader_front']),exc_body:mk('exc',[])};
 var WP=new Proxy({},{get:()=>new THREE.Object3D()});MATS.glass=null;
 `);
 vm.runInThisContext(`(function(sc,arg){
- const t0=Date.now();buildWorld();const bt=Date.now()-t0;const scene=new THREE.Scene();const mk2=t=>new Vehicle(t,t,PP,WP,scene);
+ const t0=Date.now();buildWorld();const bt=Date.now()-t0;const scene=new THREE.Scene();VDEF.tir=tirDef(process.env.TIR||'emektar');const mk2=t=>{const v=new Vehicle(t,t,PP,WP,scene);v.tyre=v.d.grip||0;return v};
  const st=v=>'v='+v.v.length().toFixed(2)+' w='+v.w.length().toFixed(3)+' y='+(v.pos.y-macroH(v.pos.x,v.pos.z)).toFixed(2);
  if(sc=='dunya'){console.log('kurulum ms',bt);W.roads.forEach((r,i)=>{let mx=0,side=0;for(let k=1;k<r.h.length;k++)mx=Math.max(mx,Math.abs(r.h[k]-r.h[k-1])/2);let er=0;r.P.forEach((p,k)=>{if(!(r.kopru&&W.rivDist(...p)<24))er=Math.max(er,Math.abs(macroH(...p)-r.h[k]))});console.log('yol',i,'uzunluk',r.P.length*2,'maks egim %',(mx*100).toFixed(1),'yukseklik sapma',er.toFixed(2))});let mn=1e9,mxh=-1e9;for(const h of W.H){mn=Math.min(mn,h);mxh=Math.max(mxh,h)}console.log('min/max',mn,mxh);for(const k in SITES)console.log(k,macroH(SITES[k].x,SITES[k].z).toFixed(2),SITES[k].h);console.log(route('depo','koy').len,route('hizar','santiye').len);return}
  if(sc=='dur'){for(const t of['tir','kamyon','fork','loder','exc']){Vehs.length=0;const v=mk2(t);let tr=null;v.place(0,640,.3);if(t=='tir'){tr=mk2('dorse');v.trailer=tr;const p=v.toW(V3(0,0,-6.17),V3());tr.place(p.x,p.z,.3)}Deform.recenter(0,640);let o='';for(let i=0;i<240;i++){v.sleep=0;physics(1/60);if(i%60==59)o+=' | '+st(v)}console.log(t,o,'comp',v.wh.map(w=>w.comp.toFixed(3)).join(),tr?'dorse '+st(tr)+' '+tr.wh.map(w=>w.comp.toFixed(3)).join():'')}return}

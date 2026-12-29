@@ -29,4 +29,4 @@ ESC-50 veri kümesi üzerinden alındı (Karol J. Piczak). Kayıtlar kesildi, s�
 | 155577 | ducksingel | CC BY | kuşlar |
 | 54086 | guitarguy1985 | CC0 | korna |
 
-Araçlar, binalar, köprü ve arazi bu proje için üretildi.
+Araçlar, binalar, köprü ve arazi bu proje için üretildi. Beş tırın kaplaması, Higgsfield ile üretilmiş görsellerden alındı (`tools/foto/kaynak`).

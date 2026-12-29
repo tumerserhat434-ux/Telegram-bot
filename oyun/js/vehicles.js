@@ -2,15 +2,15 @@
 // ---- Araç fiziği: katı gövde + ışınlı süspansiyon + tekerlek kayması + çamura batma ----
 const VDEF={
   tir:{ad:'Tır Çekici',node:'tir_body',mass:8600,com:[0,1.05,.35],I:[17000,19000,4200],box:[[0,-.05,1.25,3.1,.5,3.0]],
-    w:[[1.02,1.75,.52,'s','wheel_truck'],[.93,-1.1,.52,'d','wheel_dual'],[.93,-2.35,.52,'d','wheel_dual']],k:235e3,c:19e3,tq:2300,gears:[13.2,8.6,5.9,4.2,3.0,2.15,1.55,1.15],rev:[12.5,7],fin:4.3,idle:620,max:2150,kind:'truck',
+    w:[],k:235e3,c:19e3,tq:2300,gears:[13.2,8.6,5.9,4.2,3.0,2.15,1.55,1.15],rev:[12.5,7],fin:4.3,idle:620,max:2150,kind:'truck',
     seat:[.58,.7,1.52],eye:[.58,2.5,1.62],door:[1.9,2.25],exh:[[1.0,3.75,.5],[-1.0,3.75,.5]],paint:'#b3261e',tank:420,hitch:[0,1.24,-1.72],steer:.6,cam:[14,4.4],engZ:2},
   dorse:{ad:'Dorse',node:'dorse_body',mass:5200,com:[0,1.0,-.9],I:[52000,54000,5200],box:[[0,0,1.25,5.5,.95,1.45]],
     w:[[1.0,-2.4,.52,'','wheel_truck'],[1.0,-3.7,.52,'','wheel_truck'],[1.0,-5.0,.52,'','wheel_truck']],k:235e3,c:19e3,kind:'trailer',paint:'#24456b',pin:[0,1.24,4.45],deck:{y:1.375,hw:1.25,z0:-5.45,z1:5.35}},
-  kamyon:{ad:'Damperli Kamyon',node:'kamyon_body',mass:9800,com:[0,1.1,.1],I:[23000,25000,5200],box:[[0,-.15,1.25,3.75,.5,2.9]],
-    w:[[1.02,2.35,.52,'s','wheel_truck'],[.93,-1.5,.52,'d','wheel_dual'],[.93,-2.8,.52,'d','wheel_dual']],k:270e3,c:22e3,tq:2100,gears:[13.2,8.6,5.9,4.2,3.0,2.15,1.55,1.15],rev:[12.5,7],fin:4.4,idle:640,max:2200,kind:'truck',
-    seat:[.58,.7,2.12],eye:[.58,2.5,2.22],door:[1.9,2.85],exh:[[-1.05,3.35,1.2]],paint:'#d9a013',tank:360,steer:.6,cam:[13,4.2],bed:1,engZ:2.6},
+  kamyon:{ad:'Damperli Kamyon',node:'kamyon_sasi',mass:9800,com:[0,1.1,.1],I:[23000,25000,5200],box:[[0,-.15,1.25,3.75,.5,2.9]],
+    w:[[1.02,2.35,.52,'s',null],[.93,-1.5,.52,'d',null],[.93,-2.8,.52,'d',null]],k:270e3,c:22e3,tq:2100,gears:[13.2,8.6,5.9,4.2,3.0,2.15,1.55,1.15],rev:[12.5,7],fin:4.4,idle:640,max:2200,kind:'truck',
+    seat:[.58,.7,2.12],eye:[.58,2.5,2.22],door:[1.9,2.85],exh:[[.95,.6,-.3]],paint:'#d9a013',tank:360,steer:.6,cam:[13,4.2],bed:1,engZ:2.6},
   fork:{ad:'Forklift',node:'fork_body',mass:3900,com:[0,.52,-.25],I:[2600,2900,1300],box:[[0,-.1,.58,1.25,.3,2.1]],
-    w:[[.5,.75,.36,'d','wheel_forkF'],[.46,-.85,.28,'r','wheel_forkR']],k:150e3,c:11e3,kind:'hydro',vmax:4.6,F:16000,idle:750,max:2300,seat:[0,.15,-.55],eye:[0,1.85,-.45],door:[1.05,-.1],exh:[[.3,1.0,-1.4]],paint:'#e08a12',tank:40,steer:1.15,cam:[5.6,2.5],engZ:-.8},
+    w:[[.5,.75,.36,'d','wheel_forkF'],[.48,-.85,.28,'r','wheel_forkR']],k:150e3,c:11e3,kind:'hydro',vmax:4.6,F:16000,idle:750,max:2300,seat:[0,.15,-.55],eye:[0,1.85,-.45],door:[1.05,-.1],exh:[[.3,1.0,-1.4]],paint:'#e08a12',tank:40,steer:1.15,cam:[5.6,2.5],engZ:-.8},
   loder:{ad:'Lastikli Kepçe',node:'loader_body',mass:14500,com:[0,1.05,-.45],I:[30000,33000,11000],box:[[0,-1.4,1.05,1.9,.7,3.2],[0,1.1,1.0,1.0,.7,1.8]],
     w:[[1.0,1.35,.78,'ds','wheel_loader'],[1.0,-1.75,.78,'dr','wheel_loader']],k:420e3,c:42e3,kind:'hydro',vmax:7,F:98000,idle:700,max:2200,seat:[0,1.02,-.74],eye:[0,2.75,-.6],door:[1.7,-.55],exh:[[-.4,2.75,-2.2]],paint:'#e5a50a',tank:200,steer:.34,cam:[10,4.2],engZ:-2},
   exc:{ad:'Ekskavatör',node:'exc_body',mass:21500,com:[0,1.0,-.2],I:[52000,56000,30000],box:[[0,0,1.42,1.9,.3,2.9]],
@@ -23,14 +23,16 @@ class Vehicle{
     this.pos=V3();this.q=new THREE.Quaternion();this.v=V3();this.w=V3();this.R=new THREE.Matrix3();this.mass0=d.mass;this.mass=d.mass;this.com=V3(...d.com);this.I=V3(...d.I);this.F=V3();this.T=V3();
     this.mat=uberMat({paint:d.paint});this.mat.u.uMud.value=.12;this.wmat=uberMat({paint:d.paint});this.wmat.u=this.wmat.u;this.root=new THREE.Group();scene.add(this.root);this.n={};
     const m=P[d.node].clone(true);m.position.set(0,0,0);this.root.add(m);m.traverse(o=>{this.n[o.name]=o;if(o.isMesh){if(o.name.endsWith('_glass')){o.material=MATS.glass;o.castShadow=false;o.renderOrder=3}else{o.material=this.mat;o.castShadow=o.receiveShadow=true}}});
+    if(type=='kamyon'){const c=this.icn=P.kamyon_body.clone(true);this.root.add(c);c.traverse(o=>{this.n[o.name]=o;if(o.isMesh)o.name.endsWith('_glass')?(o.material=MATS.glass,o.renderOrder=3):o.material=this.mat})}
     this.rest={};for(const k in this.n)this.rest[k]={p:this.n[k].position.clone(),q:this.n[k].quaternion.clone()};
-    this.wh=[];const nW=d.w.length*2;for(const[x,z,r,f,nm]of d.w)for(const s of[1,-1]){const w={x:x*s,z,r,f,s:s,om:0,ang:0,st:0,comp:0,N:0,slip:0,skid:0,sink:0,mud:0,surf:0,water:0,mesh:null,roll:Math.random()*6,contact:false,drv:f.includes('d'),stF:f.includes('s')?1:f.includes('r')?-1:0};
-      if(nm){const g=new THREE.Group(),mm=wheelsP[nm].clone();mm.position.set(0,0,0);mm.material=this.wmat;mm.castShadow=mm.receiveShadow=true;if(s<0)mm.rotation.y=PI;g.add(mm);w.mesh=g;w.sp=mm;w.par=type=='loder'&&z>0?this.n.loader_front:this.root;w.par.add(g)}this.wh.push(w)}
-    this.nW=nW;this.Iw=d.kind=='track'?60:d.w[0][2]*d.w[0][2]*(type=='loder'?300:type=='fork'?60:170);
+    this.tekerKur(wheelsP);
     // girdiler
     this.thr=0;this.brk=0;this.steer=0;this.steerT=0;this.gear=0;this.sel='N';this.park=true;this.on=false;this.crank=0;this.rpm=0;this.load=0;this.fuel=d.tank||0;this.dmg=0;this.mud=.12;this.diff=false;this.awd=false;this.lights=0;this.haz=false;this.sigT=0;this.sleep=0;this.occupied=false;this.trailer=null;this.cargoM=0;this.boost=1;this.tyre=0;this.shiftT=0;this.air=8;this.doorA=0;this.impact=0;this.bump=0;this.spin=0;this.water=0;this.tilt=0;
     if(type=='fork')this.f={lift:.0,tilt:0,vl:0,vt:0,pal:null};if(type=='loder')this.b={arm:.12,buck:0,va:0,vb:0,fill:0,cap:3};if(type=='exc')this.b={slew:0,boom:-.35,stick:.95,buck:.5,vs:0,v1:0,v2:0,v3:0,fill:0,cap:1.3,walk:true};if(type=='kamyon')this.bed={a:0,v:0,fill:0,cap:14};
     this.wp=wheelsP;Vehs.push(this)}
+  tekerKur(wheelsP){const d=this.d,type=this.type;this.wh=[];const nW=d.w.length*2;for(const[x,z,r,f,nm]of d.w)for(const s of[1,-1]){const w={x:x*s,z,r,f,s:s,om:0,ang:0,st:0,comp:0,N:0,slip:0,skid:0,sink:0,mud:0,surf:0,water:0,mesh:null,roll:Math.random()*6,contact:false,drv:f.includes('d'),stF:f.includes('s')?1:f.includes('r')?-1:0};
+      if(nm){const g=new THREE.Group(),mm=wheelsP[nm].clone();mm.position.set(0,0,0);mm.material=this.wmat;mm.castShadow=mm.receiveShadow=true;if(s<0)mm.rotation.y=PI;g.add(mm);w.mesh=g;w.sp=mm;w.par=type=='loder'&&z>0?this.n.loader_front:this.root;w.par.add(g)}this.wh.push(w)}
+    this.nW=nW;this.Iw=d.kind=='track'?60:(d.w[0]?.[2]||.52)**2*(type=='loder'?300:type=='fork'?60:170);}
   place(x,z,a){this.q.setFromAxisAngle(_v1.set(0,1,0),a);this.R.setFromMatrix4(_m1.makeRotationFromQuaternion(this.q));const h=groundH(x,z);this.pos.copy(this.com).applyMatrix3(this.R).add(_v1.set(x,h+.05,z));this.v.set(0,0,0);this.w.set(0,0,0);for(const w of this.wh)w.om=0;this.sleep=0}
   toW(l,o){return o.copy(l).sub(this.com).applyMatrix3(this.R).add(this.pos)}
   toL(p,o){const e=this.R.elements,x=p.x-this.pos.x,y=p.y-this.pos.y,z=p.z-this.pos.z;return o.set(e[0]*x+e[1]*y+e[2]*z,e[3]*x+e[4]*y+e[5]*z,e[6]*x+e[7]*y+e[8]*z).add(this.com)}
@@ -149,6 +151,7 @@ const rnd=k=>(Math.random()-.5)*2*k;
 // görsel güncelleme
 function syncVehicle(v,dt,t){const c=_v1.copy(v.com).applyMatrix3(v.R);v.root.position.copy(v.pos).sub(c);v.root.quaternion.copy(v.q);const d=v.d;const u=v.mat.u,uw=v.wmat.u;u.uMud.value=v.mud;uw.uMud.value=Math.min(1.3,v.mud*1.5+.25);u.uGY.value=uw.uGY.value=v.root.position.y;uw.uPaint.value=u.uPaint.value;
   const L=u.uL.value,bl=(t*1.5%1)<.5?1:0;const el=v.on||v.lights;L[2]=v.lights?(v.lights>1?34:20):0;L[3]=(v.brk>.05&&v.occupied?9:0)+(v.lights?1.6:0);L[4]=bl&&(v.haz||v.steerT>.5&&v.occupied&&v.sig)?9:0;L[5]=bl&&(v.haz||v.steerT<-.5&&v.occupied&&v.sig)?9:0;L[6]=v.sel=='R'&&v.on?6:0;L[7]=v.on||v.crank>0?1.1:0;L[8]=(v.d.kind!='truck'&&v.on?(Math.sin(t*9)>.2?7:.3):v.lights?1.5:0);
+  if(v.fm){const f=v.fm.u,g=v.fw.u,ic=v.occupied&&G.cam=='ic';f.uMud.value=v.mud;g.uMud.value=Math.min(1.1,v.mud*1.25+.1);f.uGY.value=g.uGY.value=v.root.position.y;v.icn.visible=ic;for(const q of v.kab)q.visible=!ic;for(const q of v.isik)q.visible=v.lights>0&&!ic}
   if(v.trailer){const M=v.trailer.mat.u.uL.value;for(const i of[3,4,5,6,8])M[i]=L[i]}
   for(const w of v.wh){w.ang=(w.ang+w.om*dt)%TAU;if(!w.mesh)continue;w.mesh.position.set(w.x,w.r+w.comp-(w.contact?.022:0),w.z);w.mesh.rotation.y=v.type=='loder'?0:w.st;w.sp.rotation.set(0,w.s<0?PI:0,0);w.sp.rotateX(w.s<0?-w.ang:w.ang)}
   const n=v.n,rs=v.rest;for(const p of['tir','kamyon']){if(n[p+'_steer']){n[p+'_steer'].quaternion.copy(rs[p+'_steer'].q).multiply(_q1.setFromAxisAngle(_v2.set(1,0,0),-.5)).multiply(_q2.setFromAxisAngle(_v2.set(0,1,0),v.steer*7));n[p+'_doorL'].rotation.y=v.doorA*1.15;const wp=W.rain>.05&&v.on&&v.occupied?(.5-.5*Math.cos(t*4.6))*1.45:0;n[p+'_wiper0'].rotation.z=-wp;n[p+'_wiper1'].rotation.z=-wp}}
