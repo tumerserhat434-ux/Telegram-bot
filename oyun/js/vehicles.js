@@ -113,13 +113,13 @@ function sat(a,b,out){const ax=[[a.c,-a.s],[a.s,a.c],[b.c,-b.s],[b.s,b.c]],dx=b.
   let px=0,pz=0,n=0;const inn=(q,x,z)=>{const u=x-q.x,w=z-q.z;return Math.abs(u*q.c-w*q.s)<=q.hw+.05&&Math.abs(u*q.s+w*q.c)<=q.hl+.05};for(const[q,o]of[[a,b],[b,a]])for(let i=0;i<4;i++){const u=(i&1?1:-1)*q.hw,w=(i&2?1:-1)*q.hl,x=q.x+u*q.c+w*q.s,z=q.z-u*q.s+w*q.c;if(inn(o,x,z)){px+=x;pz+=z;n++}}
   out.x=n?px/n:(a.x+b.x)/2;out.z=n?pz/n:(a.z+b.z)/2;return true}
 const _ba={},_bb={},_o={},_nr=[];
-function resolve(v,o,u){const rx=o.x-v.pos.x,rz=o.z-v.pos.z,ry=-.2;const a=v.velAt(rx,ry,rz,_c1);let vx=a.x,vz=a.z,im=v.invMassAt(o.nx,0,o.nz,rx,ry,rz),r2x,r2z;if(u){r2x=o.x-u.pos.x;r2z=o.z-u.pos.z;const b=u.velAt(r2x,ry,r2z,_c2);vx-=b.x;vz-=b.z;im+=u.invMassAt(o.nx,0,o.nz,r2x,ry,r2z)}
-  const vn=vx*o.nx+vz*o.nz;let j=0;if(vn<0){j=-1.05*vn/im;const tx=-o.nz,tz=o.nx,vt=vx*tx+vz*tz,jt=clamp(-vt/im,-.3*j,.3*j);const ix=o.nx*j+tx*jt,iz=o.nz*j+tz*jt;v.impulse(ix,0,iz,rx,ry,rz);if(u)u.impulse(-ix,0,-iz,r2x,ry,r2z);if(-vn>.5){v.hit(-vn);if(u)u.hit(-vn*.6)}}
-  const k=Math.min(.25,Math.max(0,o.p-.02)*.4);if(u){const t=v.mass+u.mass;v.pos.x+=o.nx*k*u.mass/t;v.pos.z+=o.nz*k*u.mass/t;u.pos.x-=o.nx*k*v.mass/t;u.pos.z-=o.nz*k*v.mass/t}else{v.pos.x+=o.nx*k;v.pos.z+=o.nz*k}}
-function collide(){for(const v of Vehs){if(v.asleep)continue;for(const b of v.d.box){const A=boxOf(v,b,_ba),R=Math.hypot(b[2],b[3]);Col.near(A.x,A.z,R,_nr);for(const c of _nr){if(c.y1!=null&&A.y-1>c.y1)continue;
+function resolve(v,o,u){const U=u&&u.uzak?null:u;const rx=o.x-v.pos.x,rz=o.z-v.pos.z,ry=-.2;const a=v.velAt(rx,ry,rz,_c1);let vx=a.x,vz=a.z,im=v.invMassAt(o.nx,0,o.nz,rx,ry,rz),r2x,r2z;if(u){r2x=o.x-u.pos.x;r2z=o.z-u.pos.z;const b=u.velAt(r2x,ry,r2z,_c2);vx-=b.x;vz-=b.z;im+=u.invMassAt(o.nx,0,o.nz,r2x,ry,r2z)}
+  const vn=vx*o.nx+vz*o.nz;let j=0;if(vn<0){j=-1.05*vn/im;const tx=-o.nz,tz=o.nx,vt=vx*tx+vz*tz,jt=clamp(-vt/im,-.3*j,.3*j);const ix=o.nx*j+tx*jt,iz=o.nz*j+tz*jt;v.impulse(ix,0,iz,rx,ry,rz);if(U)u.impulse(-ix,0,-iz,r2x,ry,r2z);if(-vn>.5){v.hit(-vn);if(U)u.hit(-vn*.6)}}
+  const k=Math.min(.25,Math.max(0,o.p-.02)*.4);if(u){const t=v.mass+u.mass;v.pos.x+=o.nx*k*u.mass/t;v.pos.z+=o.nz*k*u.mass/t;if(U){u.pos.x-=o.nx*k*v.mass/t;u.pos.z-=o.nz*k*v.mass/t}}else{v.pos.x+=o.nx*k;v.pos.z+=o.nz*k}}
+function collide(){for(const v of Vehs){if(v.uzak||v.asleep&&!(G.ag&&Vehs.some(u=>u.uzak&&!u.asleep&&u.pos.distanceToSquared(v.pos)<260)))continue;for(const b of v.d.box){const A=boxOf(v,b,_ba),R=Math.hypot(b[2],b[3]);Col.near(A.x,A.z,R,_nr);for(const c of _nr){if(c.y1!=null&&A.y-1>c.y1)continue;
         if(c.r){const dx=c.x-A.x,dz=c.z-A.z,u=dx*A.c-dz*A.s,w=dx*A.s+dz*A.c,cu=clamp(u,-A.hw,A.hw),cw=clamp(w,-A.hl,A.hl);let ex=cu-u,ez=cw-w,d=Math.hypot(ex,ez);if(d>=c.r)continue;if(d<1e-3){const pu=A.hw-Math.abs(u),pw=A.hl-Math.abs(w);if(pu<pw){ex=-Math.sign(u);ez=0;d=-pu}else{ex=0;ez=-Math.sign(w);d=-pw}}else{ex/=d;ez/=d}_o.nx=ex*A.c+ez*A.s;_o.nz=-ex*A.s+ez*A.c;_o.p=c.r-d;_o.x=A.x+cu*A.c+cw*A.s;_o.z=A.z-cu*A.s+cw*A.c;resolve(v,_o)}
         else if(sat(A,c,_o))resolve(v,_o)}
-      for(const u of Vehs){if(u==v||u.trailer==v||v.trailer==u||(u.asleep==v.asleep&&Vehs.indexOf(u)<Vehs.indexOf(v)))continue;const D=u.pos.x-v.pos.x,E=u.pos.z-v.pos.z;if(D*D+E*E>260)continue;for(const b2 of u.d.box){const B=boxOf(u,b2,_bb);if(Math.abs(B.y-A.y)<2.2&&sat(A,B,_o))resolve(v,_o,u)}}}}}
+      for(const u of Vehs){if(u==v||u.trailer==v||v.trailer==u||(!u.uzak&&(v.asleep||u.asleep==v.asleep&&Vehs.indexOf(u)<Vehs.indexOf(v))))continue;const D=u.pos.x-v.pos.x,E=u.pos.z-v.pos.z;if(D*D+E*E>260)continue;for(const b2 of u.d.box){const B=boxOf(u,b2,_bb);if(Math.abs(B.y-A.y)<2.2&&sat(A,B,_o))resolve(v,_o,u)}}}}}
 // beşinci teker (çekici-dorse) bağlantısı
 const _M=new THREE.Matrix3(),_r1=V3(),_r2=V3();
 function hitch(a,b,dt){a.toW(_h1.set(...a.d.hitch),_h1);b.toW(_h2.set(...b.d.pin),_h2);const e=_c2.subVectors(_h2,_h1);const r1=_r1.subVectors(_h1,a.pos),r2=_r2.subVectors(_h2,b.pos);
@@ -133,11 +133,11 @@ function hitch(a,b,dt){a.toW(_h1.set(...a.d.hitch),_h1);b.toW(_h2.set(...b.d.pin
   if(cy<.12){const k=(.12-cy)*4e5*Math.sign(yaw)*dt;tq(a,0,-k,0);tq(b,0,k,0)}
   const wy=(b.w.y-a.w.y),ky=-wy*9000*dt;tq(b,0,ky,0);tq(a,0,-ky,0)}
 let physT=0;const HZ=120;
-function physics(dt){physT=Math.min(physT+dt,.1);const h=1/HZ;for(const v of Vehs)v.drive(dt);let n=0;
-  while(physT>=h&&n<10){physT-=h;n++;for(const v of Vehs){if(v.trailer){const a=v,b=v.trailer;b.brk=a.brk;b.park=a.park;if(a.asleep!=b.asleep||(a.occupied&&a.thr>.02))a.sleep=b.sleep=0}if(v.asleep){if(v.occupied&&(v.thr>.02&&!v.park||v.d.kind=='track'&&Math.abs(v.steer)>.05))v.sleep=0;else continue}v.forces(h);v.integV(h)}
-    if(G.winch)G.winchForce(h);
-    for(const v of Vehs)if(v.trailer&&!v.asleep)hitch(v,v.trailer,h);
-    collide();for(const v of Vehs)if(!v.asleep)v.integP(h)}
+function physics(dt){physT=Math.min(physT+dt,.1);const h=1/HZ;for(const v of Vehs)if(!v.uzak)v.drive(dt);let n=0;
+  while(physT>=h&&n<10){physT-=h;n++;for(const v of Vehs){if(v.uzak)continue;if(v.trailer){const a=v,b=v.trailer;b.brk=a.brk;b.park=a.park;if(a.asleep!=b.asleep||(a.occupied&&a.thr>.02))a.sleep=b.sleep=0}if(v.asleep){if(v.occupied&&(v.thr>.02&&!v.park||v.d.kind=='track'&&Math.abs(v.steer)>.05))v.sleep=0;else continue}v.forces(h);v.integV(h)}
+    if(G.winch)G.winchForce(h);if(G.ag)G.ag.cekme(h);
+    for(const v of Vehs)if(v.trailer&&!v.asleep&&!v.uzak)hitch(v,v.trailer,h);
+    collide();for(const v of Vehs)if(!v.asleep&&!v.uzak)v.integP(h)}
   // çamur izleri + görsel efektler
   for(const v of Vehs)if(!v.asleep)wheelFx(v,dt)}
 const MUDC=[.15,.095,.055],WATC=[.55,.58,.56],DUST=[.5,.42,.32];
@@ -151,7 +151,7 @@ const rnd=k=>(Math.random()-.5)*2*k;
 // görsel güncelleme
 function syncVehicle(v,dt,t){const c=_v1.copy(v.com).applyMatrix3(v.R);v.root.position.copy(v.pos).sub(c);v.root.quaternion.copy(v.q);const d=v.d;const u=v.mat.u,uw=v.wmat.u;u.uMud.value=v.mud;uw.uMud.value=Math.min(1.3,v.mud*1.5+.25);u.uGY.value=uw.uGY.value=v.root.position.y;uw.uPaint.value=u.uPaint.value;
   const L=u.uL.value,bl=(t*1.5%1)<.5?1:0;const el=v.on||v.lights;L[2]=v.lights?(v.lights>1?34:20):0;L[3]=(v.brk>.05&&v.occupied?9:0)+(v.lights?1.6:0);L[4]=bl&&(v.haz||v.steerT>.5&&v.occupied&&v.sig)?9:0;L[5]=bl&&(v.haz||v.steerT<-.5&&v.occupied&&v.sig)?9:0;L[6]=v.sel=='R'&&v.on?6:0;L[7]=v.on||v.crank>0?1.1:0;L[8]=(v.d.kind!='truck'&&v.on?(Math.sin(t*9)>.2?7:.3):v.lights?1.5:0);
-  if(v.fm){const f=v.fm.u,g=v.fw.u,ic=v.occupied&&G.cam=='ic';f.uMud.value=v.mud;g.uMud.value=Math.min(1.1,v.mud*1.25+.1);f.uGY.value=g.uGY.value=v.root.position.y;v.icn.visible=ic;for(const q of v.kab)q.visible=!ic;for(const q of v.isik)q.visible=v.lights>0&&!ic}
+  if(v.fm){const f=v.fm.u,g=v.fw.u,ic=(v==G.veh||v==G.yolcu)&&G.cam=='ic';f.uMud.value=v.mud;g.uMud.value=Math.min(1.1,v.mud*1.25+.1);f.uGY.value=g.uGY.value=v.root.position.y;v.icn.visible=ic;for(const q of v.kab)q.visible=!ic;for(const q of v.isik)q.visible=v.lights>0&&!ic}
   if(v.trailer){const M=v.trailer.mat.u.uL.value;for(const i of[3,4,5,6,8])M[i]=L[i]}
   for(const w of v.wh){w.ang=(w.ang+w.om*dt)%TAU;if(!w.mesh)continue;w.mesh.position.set(w.x,w.r+w.comp-(w.contact?.022:0),w.z);w.mesh.rotation.y=v.type=='loder'?0:w.st;w.sp.rotation.set(0,w.s<0?PI:0,0);w.sp.rotateX(w.s<0?-w.ang:w.ang)}
   const n=v.n,rs=v.rest;for(const p of['tir','kamyon']){if(n[p+'_steer']){n[p+'_steer'].quaternion.copy(rs[p+'_steer'].q).multiply(_q1.setFromAxisAngle(_v2.set(1,0,0),-.5)).multiply(_q2.setFromAxisAngle(_v2.set(0,1,0),v.steer*7));n[p+'_doorL'].rotation.y=v.doorA*1.15;const wp=W.rain>.05&&v.on&&v.occupied?(.5-.5*Math.cos(t*4.6))*1.45:0;n[p+'_wiper0'].rotation.z=-wp;n[p+'_wiper1'].rotation.z=-wp}}

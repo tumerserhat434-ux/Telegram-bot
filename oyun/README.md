@@ -10,6 +10,12 @@
 4. Çamurda diferansiyel kilidini ve 4x4'ü aç. Yine kalırsan vinci ağaca bağla ve çek.
 5. Varınca kayışları çöz, paletleri yeşil alana indir ya da damperi kaldır.
 
+## Birlikte oynama
+
+"Arkadaşlarla oyna" ya da haritanın yanındaki ekip düğmesi. Oda kur, arkadaşın açık odalardan katılsın (en çok 6 kişi). Herkesin tırı ve siparişi kendine; forkliftler, kepçe, ekskavatör ve damperli kamyon ortak. Arkadaşının yükünü taşıyana sipariş bitince pay gelir; vinç arkadaşın tırına bağlanabilir, tırına yolcu binilebilir.
+
+Bağlantı claude.ai sayfasının `room` yeteneğiyle kurulur: yalnız sayfayı claude.ai hesabıyla açan davetliler birbirini görür. Dosyadan açınca oyun tek kişiliktir. Kod: `js/ag.js` (başındaki not kuralları anlatır); `tools/oda_taklit.js` bağlantıyı yerelde taklit eder.
+
 ## Klavye
 
 | Tuş | İş |
@@ -21,6 +27,7 @@
 | X / Z | Diferansiyel kilidi / 4x4 |
 | V | Vinç |
 | L / C | Far / kamera |
+| M / B | Siparişler / ekip |
 | R F, T G | Çatal, kepçe ve damper kolları |
 
 ## Geliştirme

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Çamur Yolu</title>
-<meta name="claude:search" content="Türkçe, yatay oynanan 3D kamyon simülasyonu. Çamurlu dağ yollarında tır ve damperli kamyonla sipariş taşırsın; forklift, lastikli kepçe ve ekskavatörü kendin kullanıp yüklersin. Kontak, el freni, diferansiyel kilidi, 4x4, vinç, gerçekçi motor ve çamur sesleri var. Off-road kamyon oyunu, truck simulator, mud runner benzeri.">
+<meta name="claude:search" content="Türkçe, yatay oynanan 3D kamyon simülasyonu. Çamurlu dağ yollarında tır ve damperli kamyonla sipariş taşırsın; forklift, lastikli kepçe ve ekskavatörü kendin kullanıp yüklersin. Kontak, el freni, diferansiyel kilidi, 4x4, vinç, gerçekçi motor ve çamur sesleri var. Arkadaşlarınla aynı odada birlikte oynayabilirsin (multiplayer, co-op). Off-road kamyon oyunu, truck simulator, mud runner benzeri.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -28,7 +28,8 @@
       <button id="bCam" data-ic="cam"><i>Kamera</i></button>
       <button id="bIn" data-ic="in"><i>İn</i></button>
     </div>
-    <div id="sag"><div class="sat"><span id="para"></span><button id="bTel" data-ic="tel" aria-label="Siparişler"></button><button id="bAyar" data-ic="ayar" aria-label="Ayarlar"></button></div><div id="hrt"><canvas id="harita" width="240" height="240"></canvas><span id="mesafe"></span></div></div>
+    <div id="sag"><div class="sat"><span id="para"></span><button id="bTel" data-ic="tel" aria-label="Siparişler"></button><button id="bAyar" data-ic="ayar" aria-label="Ayarlar"></button></div><div id="hrt"><canvas id="harita" width="240" height="240"></canvas><span id="mesafe"></span><button id="bEkip" data-ic="ekip" aria-label="Ekip"><em id="ekn" hidden></em></button></div></div>
+    <div id="adlar"></div>
     <div id="toast"></div>
     <button id="bKorna" class="arac yuv" data-ic="korna" aria-label="Korna"></button>
     <div id="direk" class="arac"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="86" fill="none" stroke="#16181a" stroke-width="22"/><circle cx="100" cy="100" r="86" fill="none" stroke="#4b5054" stroke-width="3" transform="translate(0,-5)"/><path d="M22 92h156M100 112v72" stroke="#2a2d30" stroke-width="20"/><circle cx="100" cy="100" r="31" fill="#202326" stroke="#53595e" stroke-width="3"/><path d="M92 16h16" stroke="#fff" stroke-width="9"/></svg></div>
@@ -40,7 +41,7 @@
     <div id="orta"><span id="ipucu" hidden></span><button id="eylem" hidden></button><button id="bCek" hidden>Çek</button></div>
   </div>
   <div id="panel" hidden></div>
-  <div id="acilis"><h1>Çamur<br>Yolu</h1><p>Yükle, bağla, çamurdan çık, teslim et.</p><div id="yuk"><u><i></i></u><span id="yukt">Hazırlanıyor</span></div><button id="baslat" hidden>Başla</button></div>
+  <div id="acilis"><h1>Çamur<br>Yolu</h1><p>Yükle, bağla, çamurdan çık, teslim et.</p><div id="yuk"><u><i></i></u><span id="yukt">Hazırlanıyor</span></div><div class="bsl"><button id="baslat" hidden>Başla</button><button id="birlikte" hidden>Arkadaşlarla oyna</button></div></div>
   <div id="hata" hidden></div>
 </div>
 <script src="lib/three.r170.min.js"></script>
@@ -61,6 +62,7 @@
 <script src="js/tirlar.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/game.js"></script>
+<script src="js/ag.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>

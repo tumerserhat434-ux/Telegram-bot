@@ -12,7 +12,7 @@ const Snd={on:false,vol:.9,B:{},last:{},
     this.load()},
   async load(){const X=this.x,D=SES.d;await Promise.all(Object.keys(D).map(async k=>{const s=atob(D[k][0]),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);const L=D[k][1];D[k]=null;try{this.B[k]={b:await new Promise((ok,no)=>{const p=X.decodeAudioData(a.buffer,ok,no);p&&p.catch&&p.catch(no)}),L}}catch(e){console.warn('ses',k,e)}}));
     const L=(k,to=this.w,o={})=>this.loop(k,to,o);this.gravel=L('d_cakil');this.mud=L('d_camur');this.slide=L('d_kay');this.water=L('d_su');this.creek=L('d_su',this.w,{f:2600});this.wind=L('ruzgar',this.m,{f:1400});this.rain=L('yagmur');this.rainC=L('yagmur_kabin',this.m);this.birds=L('kuslar');this.birds2=L('kuslar2');this.hyd=L('hidrolik');this.pour=L('d_cakil',this.w,{f:5200});this.track=L('d_cakil',this.w,{f:1500,t:'bandpass'});
-    this.eng=new EngineVoice(this);this.on=true;this.beepT=0;this.tickT=0},
+    this.eng=new EngineVoice(this);this.eng2=new EngineVoice(this);this.on=true;this.beepT=0;this.tickT=0},
   loop(k,to,o={}){const X=this.x,q=this.B[k],s=X.createBufferSource(),g=X.createGain();g.gain.value=0;if(q){s.buffer=q.b;s.loop=true;s.loopStart=.05;s.loopEnd=.05+q.L;s.start(0,.05+Math.random()*q.L*.9)}let f=null;if(o.f){f=X.createBiquadFilter();f.type=o.t||'lowpass';f.frequency.value=o.f;f.Q.value=.5;s.connect(f);f.connect(g)}else s.connect(g);g.connect(to);return{s,g,f}},
   // tek atımlık kayıt; ad sonunda sayı varsa aynısı arka arkaya çalmaz
   play(k,v=1,r=1,o={}){if(!this.on)return;if(o.n){let i;do i=Math.random()*o.n|0;while(o.n>1&&i==this.last[k]);this.last[k]=i;k+=i+(k=='darbe'?1:0)}const q=this.B[k];if(!q)return;const X=this.x,s=X.createBufferSource(),g=X.createGain();s.buffer=q.b;s.playbackRate.value=r;g.gain.value=v;s.connect(g);let e=g;if(o.lp){e=X.createBiquadFilter();e.type='lowpass';e.frequency.value=o.lp;g.connect(e)}if(o.pan&&X.createStereoPanner){const p=X.createStereoPanner();p.pan.value=o.pan;e.connect(p);e=p}e.connect(o.to||this.w);if(o.rv)e.connect(this.rv);s.start(X.currentTime+(o.at||0));return s},
@@ -27,8 +27,10 @@ const Snd={on:false,vol:.9,B:{},last:{},
   shift(v){if(!this.on||v!=G.veh)return;this.noise(.13,'bandpass',3600,2300,.6,.07,{at:.05});this.play('el_freni',.55,1.25,{at:.1,lp:3500})},
   starter(sm){this.play('mars',1.15,sm?1.12:.92,{rv:1})},
   stopEng(){this.airHiss(.5,.12);this.play('darbe',.25,.4,{n:1,lp:260})},
-  horn(v){if(!this.on||this.hn)return;const h=this.hn=this.loop(v.d.kind=='truck'?'korna':'korna_kucuk',this.w),t=this.x.currentTime;h.g.connect(this.rv);h.g.gain.setTargetAtTime(v.d.kind=='truck'?.6:.5,t,.02);h.s.playbackRate.setValueAtTime(.94,t);h.s.playbackRate.linearRampToValueAtTime(1,t+.07)},
-  hornOff(){const h=this.hn;if(!h)return;this.hn=null;const t=this.x.currentTime;h.g.gain.setTargetAtTime(0,t,.035);h.s.stop(t+.5)},
+  horn(v){Ag.korna=1;if(!this.on||this.hn)return;const h=this.hn=this.loop(v.d.kind=='truck'?'korna':'korna_kucuk',this.w),t=this.x.currentTime;h.g.connect(this.rv);h.g.gain.setTargetAtTime(v.d.kind=='truck'?.6:.5,t,.02);h.s.playbackRate.setValueAtTime(.94,t);h.s.playbackRate.linearRampToValueAtTime(1,t+.07)},
+  // arkadaşın kornası: uzaklıkla kısılır
+  kornaU(pr,on,v,D){if(!this.on)return;if(on&&!pr.kh){const h=pr.kh=this.loop(v.d.kind=='truck'?'korna':'korna_kucuk',this.w);h.g.connect(this.rv)}const h=pr.kh;if(!h)return;if(on)this.set(h.g.gain,.6/(1+Math.max(0,D-10)*.045),.04);else{pr.kh=null;this.set(h.g.gain,0,.04);h.s.stop(this.x.currentTime+.5)}},
+  hornOff(){Ag.korna=0;const h=this.hn;if(!h)return;this.hn=null;const t=this.x.currentTime;h.g.gain.setTargetAtTime(0,t,.035);h.s.stop(t+.5)},
   // adım: zemin türüne göre gerçek kayıt (toprak, ot, çakıl, çamur, ahşap)
   step(m,run,z='toprak'){const v=(run?1.55:1.1)*(.88+Math.random()*.24),r=(run?1.06:1)*(.92+Math.random()*.16),N={toprak:6,ot:5,cakil:8,camur:8,ahsap:3};this.side=-(this.side||1);const p=this.side*.14;if(m>.32){this.play('camur',v*(.6+m*.6),r,{n:8,pan:p});this.play('toprak',v*.4,r*.9,{n:6,pan:p});}else this.play(z,v*(z=='cakil'?.72:1),r,{n:N[z],pan:p})},
   ratchet(){for(let i=0;i<9;i++)this.play('el_freni',.55,1.5+Math.random()*.1,{at:i*.085,to:this.m})},
@@ -36,6 +38,7 @@ const Snd={on:false,vol:.9,B:{},last:{},
   set(p,v,k=.06){p.setTargetAtTime(v,this.x.currentTime,k)},
   update(dt,v,cab,cam){if(!this.on)return;const S=this,out=cab?.6:1;S.set(S.m.gain,S.vol*(G.paused?0:1),.03);S.set(S.lp.frequency,cab?1500:16000,.08);
     const e=v&&(v.on||v.crank>0||v.rpm>60)?v:Vehs.filter(q=>q.on).sort((a,b)=>a.pos.distanceToSquared(cam.position)-b.pos.distanceToSquared(cam.position))[0];S.eng.update(e,cab&&e==v,e?1/(1+Math.max(0,e.pos.distanceTo(cam.position)-9)*.09):0);
+    {let u=null,d=140;for(const q of Vehs)if(q.uzak&&q.on&&q!=e){const D=q.pos.distanceTo(cam.position);if(D<d){d=D;u=q}}S.eng2.update(u,false,u?(cab?.55:1)*(1-d/140)/(1+Math.max(0,d-9)*.09):0)}
     let sp=0,mu=0,sk=0,wt=0,h=0,tk=0;if(v){const a=v.trailer;sp=v.v.length();mu=v.mudUnder||0;sk=v.skid||0;if(a)sk=Math.max(sk,(a.skid||0)*.7);wt=v.water;h=v.d.kind=='truck'?(v.bed?Math.abs(v.bed.v):0):v.f?Math.abs(v.f.vl)+Math.abs(v.f.vt)*.6:v.b?Math.min(1.2,Math.abs(v.b.va||0)+Math.abs(v.b.vb||0)+Math.abs(v.b.vs||0)+Math.abs(v.b.v1||0)+Math.abs(v.b.v2||0)+Math.abs(v.b.v3||0)):0;if(!v.on)h=0;tk=v.d.kind=='track'?Math.max(...v.wh.map(w=>Math.abs(w.om*w.r))):0;if(G.winchPull)h=Math.max(h,.8)}
     const r=clamp(sp/9),sl=clamp(((v&&v.spin||0)-.6)/5),D=Sky.day,R=W.rain;
     S.set(S.gravel.g.gain,Math.pow(r,.8)*(1-mu*.8)*1.25*out);S.set(S.gravel.s.playbackRate,.62+r*.6);
