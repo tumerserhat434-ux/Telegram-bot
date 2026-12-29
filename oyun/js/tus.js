@@ -17,8 +17,8 @@ const Tus={d:{},v:{},ok:{ileri:'ArrowUp',geri:'ArrowDown',sol:'ArrowLeft',sag:'A
       kullan:()=>{if(G.act){if(!G.act.hold)G.act.f()}else if(G.veh||G.yolcu)exitV()},in:exitV,cek:()=>this.vinc(),topla:()=>{if(G.winch)Yolda.sok();else UI.toast('Halat zaten tamburda')},harita:()=>UI.harAc(),siparis:()=>UI.phone(),canta:()=>UI.canta(),ekip:()=>UI.ekip(),hedef:()=>UI.hedefSec(),ipucu:()=>UI.tusListe()};
     addEventListener('keydown',e=>{const k=e.code;if(this.yakala){e.preventDefault();e.stopPropagation();const f=this.yakala;this.yakala=null;f(k=='Escape'?null:k);return}
       if(UI.yaz(e.target)){if(k=='Enter'||k=='Escape')e.target.blur();return}if(!Main.hazir)return;const b=this.bul(k);if(b.length&&!e.ctrlKey&&!e.metaKey||/^(Arrow|Space|Tab|Alt|F1$)/.test(k))e.preventDefault();if(e.repeat)return;
-      if(k=='Escape'){if(performance.now()-Fare.esc<350)return;UI.pc(1);if(!$('#harB').hidden)UI.harKapa();else if(!$('#panel').hidden){if($('#panel .kapat'))UI.close()}else if(Yika.s)Yika.bitir();else if(Bakim.s)Bakim.bitir();else Menu.ac?Menu.sur():Menu.goster();return}
-      if(Menu.ac){if(!$('#harB').hidden){if(b.includes('harita'))UI.harKapa()}else if(k=='Enter'&&$('#panel').hidden)Menu.sur();return}
+      if(k=='Escape'){if(performance.now()-Fare.esc<350)return;UI.pc(1);if(!$('#harB').hidden)UI.harKapa();else if(!$('#panel').hidden){if($('#panel .kapat'))UI.close()}else if(Yika.s)Yika.bitir();else if(Bakim.s)Bakim.bitir();else Galeri.ac?Galeri.kapa():Menu.ac?Menu.sur():Menu.goster();return}
+      if(Galeri.ac){UI.pc(1);if($('#panel').hidden)Galeri.tus(k);return}if(Menu.ac){if(!$('#harB').hidden){if(b.includes('harita'))UI.harKapa()}else if(k=='Enter'&&$('#panel').hidden)Menu.sur();return}
       UI.pc(1);if(e.ctrlKey||e.metaKey)return;K[k]=1;if(!$('#harB').hidden){if(b.includes('harita'))UI.harKapa();return}
       if(!$('#panel').hidden){if(UI.pk&&b.includes(UI.pk))UI.close();return}
       if(G.state!='oyun'||Yika.s||Bakim.s)return;Fare.iste(1);for(const i of b)if(this.gecer(i)&&this.F[i]){this.F[i]();C();break}});

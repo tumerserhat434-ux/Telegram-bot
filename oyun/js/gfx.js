@@ -44,14 +44,14 @@ async function loadImg(src){const i=new Image();i.src=src;await i.decode();const
 function uberMat(o={}){
   const m=new THREE.MeshStandardMaterial({vertexColors:!o.foto,roughness:1,metalness:1,side:o.side??THREE.FrontSide});
   m.defines={...m.defines,USE_UV1:''};if(o.foto)m.defines.FOTO='';if(o.foto?.[2])m.defines.FOTON='';
-  m.u={uPaint:{value:new THREE.Color(o.paint||'#c9402a')},uL:{value:new Float32Array(10)},uMud:{value:o.mud||0},uGY:{value:0},uStat:{value:o.stat?1:0}};if(o.foto)Object.assign(m.u,{tF:{value:o.foto[0]},tO:{value:o.foto[1]},uPK:{value:0},uRef:{value:.15},uKz:{value:1}});if(o.foto?.[2])m.u.tN={value:o.foto[2]};
+  m.u={uPaint:{value:new THREE.Color(o.paint||'#c9402a')},uL:{value:new Float32Array(10)},uMud:{value:o.mud||0},uGY:{value:0},uStat:{value:o.stat?1:0}};if(o.foto)Object.assign(m.u,{tF:{value:o.foto[0]},tO:{value:o.foto[1]},uPK:{value:0},uRef:{value:.15},uKz:{value:1},uIs:{value:0}});if(o.foto?.[2])m.u.tN={value:o.foto[2]};
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,m.u,pick('uWet','tAlb','tNrm','uNight','uYk','uYa'));
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvRM=uv;vLF=floor(uv1*16.+.5);vOP=position;vON=normal;vec4 wq=vec4(position,1.);\n#ifdef USE_SKINNING\nwq=vec4(0.);\n#endif\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWP=(modelMatrix*wq).xyz;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
       varying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;uniform vec3 uPaint;uniform float uL[10];uniform float uMud,uGY,uStat,uWet,uNight;uniform highp sampler2DArray tAlb,tNrm;uniform vec4 uYk;uniform float uYa;float gM,gRo,gGr,gMd,gKp;vec3 gN;vec2 gRM;
       #ifdef FOTO
-      uniform sampler2D tF,tO;uniform float uPK,uRef,uKz;
+      uniform sampler2D tF,tO;uniform float uPK,uRef,uKz,uIs;
       #endif
       #ifdef FOTON
       uniform sampler2D tN;
@@ -87,6 +87,8 @@ function uberMat(o={}){
      .replace('#include <emissivemap_fragment>',`
       #ifndef FOTO
       if(fl>1){vec3 bc=vColor.rgb;float k=uL[fl];if(fl==9)k=uL[9]*step(.45,hs(floor(vWP*.31)));totalEmissiveRadiance+=(fl==9?vec3(1.,.62,.26):fl==7?vec3(.12,.9,.62):bc+.02)*k*(1.-gM*.7);}
+      #else
+      totalEmissiveRadiance+=diffuseColor.rgb*uIs;
       #endif`)};
   m.customProgramCacheKey=()=>o.foto?o.foto[2]?'uberFN':'uberF':'uber';return m}
 // --- Arazi: CDLOD dörtlü ağaç + köşe gölgelendiricide displacement

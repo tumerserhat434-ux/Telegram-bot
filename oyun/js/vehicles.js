@@ -31,7 +31,7 @@ class Vehicle{
     if(type=='fork')this.f={lift:.0,tilt:0,vl:0,vt:0,pal:null};if(type=='loder')this.b={arm:.12,buck:0,va:0,vb:0,fill:0,cap:3};if(type=='exc')this.b={slew:0,boom:-.35,stick:.95,buck:.5,vs:0,v1:0,v2:0,v3:0,fill:0,cap:1.3,walk:true};if(type=='kamyon')this.bed={a:0,v:0,fill:0,cap:14};
     this.wp=wheelsP;Vehs.push(this)}
   tekerKur(wheelsP){const d=this.d,type=this.type;this.wh=[];const nW=d.w.length*2;for(const[x,z,r,f,nm]of d.w)for(const s of[1,-1]){const w={x:x*s,z,r,f,s:s,om:0,ang:0,st:0,comp:0,N:0,slip:0,skid:0,sink:0,mud:0,surf:0,water:0,mesh:null,roll:Math.random()*6,contact:false,drv:f.includes('d'),stF:f.includes('s')?1:f.includes('r')?-1:0};
-      if(nm){const g=new THREE.Group(),mm=wheelsP[nm].clone();mm.position.set(0,0,0);mm.material=this.wmat;mm.castShadow=mm.receiveShadow=true;if(s<0)mm.rotation.y=PI;g.add(mm);w.mesh=g;w.sp=mm;w.par=type=='loder'&&z>0?this.n.loader_front:this.root;w.par.add(g)}this.wh.push(w)}
+      if(nm){const g=new THREE.Group(),mm=wheelsP[nm].clone();mm.position.set(0,0,0);mm.material=this.wmat;mm.castShadow=mm.receiveShadow=true;g.add(mm);w.mesh=g;w.sp=mm;if(nm!='wheel_truck')Lastik.giydir(this,mm,nm,r);if(s<0)mm.rotation.y=PI;w.par=type=='loder'&&z>0?this.n.loader_front:this.root;w.par.add(g)}this.wh.push(w)}
     this.nW=nW;this.Iw=d.kind=='track'?60:(d.w[0]?.[2]||.52)**2*(type=='loder'?300:type=='fork'?60:170);}
   place(x,z,a){this.q.setFromAxisAngle(_v1.set(0,1,0),a);this.R.setFromMatrix4(_m1.makeRotationFromQuaternion(this.q));const h=groundH(x,z);this.pos.copy(this.com).applyMatrix3(this.R).add(_v1.set(x,h+.05,z));this.v.set(0,0,0);this.w.set(0,0,0);for(const w of this.wh)w.om=0;this.sleep=0}
   toW(l,o){return o.copy(l).sub(this.com).applyMatrix3(this.R).add(this.pos)}
@@ -50,7 +50,7 @@ class Vehicle{
     if(!this.on&&this.crank<=0)this.rpm=Math.max(0,this.rpm-dt*1100);
     const sr=(this.type=='fork'?2.4:1.35)/(1+Math.abs(this.speed)*.06);this.steer=toward(this.steer,this.steerT,sr*dt*(this.steerT==0?1.6:1));
     if(d.kind=='trailer')return;
-    if(this.on){const L=this.fuel;this.fuel=Math.max(0,this.fuel-dt*(d.kind=='truck'?.0035+.03*this.load*(this.rpm/2000):.004));if(L>0&&this.fuel<=0){this.on=false;G.msg('Yakıt bitti!')}}
+    if(this.on){const L=this.fuel;this.fuel=Math.max(0,this.fuel-dt*(d.kind=='truck'?.0035+.03*this.load*(this.rpm/2000):.004));if(L>0&&this.fuel<=0){this.on=false;G.msg(d.kind=='truck'?'Yakıt bitti! Menüdeki Servis bölümünden mobil yakıt iste':'Yakıt bitti!','kotu')}}
     const tr=this.on?this.thr:0;
     if(d.kind=='truck'){let om=0,n=0;for(const w of this.wh)if(w.drv||(this.awd&&w.stF)){om+=w.om;n++}om/=n;const dir=this.sel=='D'?1:this.sel=='R'?-1:0;this.shiftT-=dt;
       const G_=dir<0?d.rev:d.gears;this.gear=clamp(this.gear,0,G_.length-1);let ratio=G_[this.gear]*d.fin,wr=Math.max(0,om*dir)*ratio*9.549;

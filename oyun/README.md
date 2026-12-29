@@ -40,6 +40,14 @@ Bilgisayarda her şey klavyeden yapılır, fare yalnız kamerayı döndürür (t
 | C, Shift, F1 | Kamera, koş, tuş listesi |
 | Esc | Ana menü / geri |
 
+## Yakıt
+
+Haritada pompa simgesi olan on bir istasyondan birine yanaş, motoru kapatıp in. Adaya yürü, pompayı eline al, deponun ağzına tak: litre ve tutar akarken istediğin yerde durdur, sonra pompayı yerine as. Hortum 5,6 metre uzar. Yolda kalırsan ana menüdeki Servis bidonla 60 litreye kadar getirir, daha pahalıdır.
+
+## Tır galerisi
+
+Ana menüden, siparişlerden ya da depodan açılır. Tırlar garaj salonunda 3D durur: A / D ya da oklarla gez, sürükleyerek döndür, C ile kabine bin, Enter ile satın al, Esc ile çık. Telefonda aynı işler ekrandaki düğmelerle yapılır.
+
 ## Bakım
 
 Tır kullandıkça motor yağı, radyatör suyu, fren balatası ve lastikler eskir; çarpınca tamir yüzdesi hemen artar. Bakımsız tır güç kaybeder, hararet yapar, geç durur. Haritada anahtar simgesi olan on tamirciden birine gir ve E'ye bas.
@@ -51,11 +59,12 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 ## Geliştirme
 
 - `js/`: oyun kodu, düz script. `lib/`: three.js r170. `assets/`: modeller, dokular ve sesler (base64).
-- `assets/tir/`: satın alınabilir beş tır (Emektar, Bozkır, Boz Ayı 6x6, Kuzey V8, Yol Kralı). Her tırın dosyası yalnız kullanılınca iner; tanımları ve galeri `js/tirlar.js` içindedir.
+- `assets/tir/`: satın alınabilir beş tır (Emektar, Bozkır, Boz Ayı 6x6, Kuzey V8, Yol Kralı). Her tırın dosyası yalnız kullanılınca iner; tanımları `js/tirlar.js`, 3D galeri `js/galeri.js` içindedir.
 - `tools/foto/`: tırları fotoğraftan modelleme. `kamera.py` fotoğrafın kamerasını çözer, `tirlar.py` ölçülen kesitlerden gövdeyi kurar, `foto.py` fotoğrafı kaplama olarak giydirir. Yeniden üretmek için: `bash tools/foto/yap.sh tools/foto/kaynak <geçici klasör> <python>`.
 - `js/catal.js`: forklift yardımı (hizalama, otomatik alma/bırakma). `js/yolda.js`: saplanma, kazık, halat ve kumanda. `js/yika.js`: yıkama. `js/saha.js`: yeni sahaların binaları. `js/kabin.js`: tır kabini ve direksiyonu tutan eller.
 - `tools/kabin.py` kabini kurar ve ışığını pişirir, `kabin_paket.py` paketler. Her tırın kendi kabini vardır; malzeme ve donanım farkları `tools/kabin_stil.py` içindedir. Hepsini üretmek için: `bash tools/kabin_tum.sh <çıktı> <bpy'li python> <gltf-transform klasörü> [stil…]`. Oyun `assets/kabin/<ad>.js` dosyasını yalnız o tır kullanılınca indirir.
 - `tools/dorse.py` dorseyi modeller ve dokularını pişirir, `dorse_paket.py` `assets/dorse.js` dosyasını yazar. `pisir.py` ortak modelleme ve pişirme parçalarıdır. Dorse çekicinin boyasını alır.
+- `tools/lastik.py` dişleri gerçek geometri olan lastikleri üretir (`assets/lastik.js`, `js/lastik.js`). `tools/istasyon.py` akaryakıt istasyonunu modeller ve ışığını pişirir, `istasyon_paket.py` paketler (`assets/istasyon.js`); elle yakıt doldurma `js/pompa.js` içindedir. `tools/malz.py` pişirilen işlerin ortak malzemeleridir.
 - `tools/props2.py` yeni sahaların binalarını, yıkama köprüsünü ve kurtarma takımını üretir (`assets/ek.js`).
 - `tools/`: içerik üretimi. `vehicles.py` ve `props.py` Blender (`bpy`) ile araç ve binaları, `insan.py`, `agac.py`, `ot.py`, `tarama.py`, `doku.py`, `ses.py` hazır içerikleri oyun biçimine çevirir; `pack.sh` hepsini paketler. `simtest.js` fizik testidir.
 - `js/menu.js`: garaj salonu, ana menü, şirket kurma ve kariyer. `js/sirket.js`: seviye, tonaj, kazanç ve sipariş üretimi. `js/devrik.js`: yola devrilen ağaçlar, testere, taşıma. `js/saha2.js`: dokuz yeni yer.

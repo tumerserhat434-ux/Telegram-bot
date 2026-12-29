@@ -4,8 +4,9 @@ const _y1=V3(),_y2=V3(),_y3=V3(),_y4=V3(),_yq=new THREE.Quaternion(),_ym=new THR
 // kalın çelik halat: 24 parçalı boru, zemine oturur
 class Halat extends THREE.Mesh{constructor(){const N=24,K=6,g=new THREE.BufferGeometry(),ix=[];for(let i=0;i<N;i++)for(let k=0;k<K;k++){const a=i*K+k,b=i*K+(k+1)%K;ix.push(a,a+K,b,b,a+K,b+K)}g.setAttribute('position',new THREE.BufferAttribute(new Float32Array((N+1)*K*3),3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array((N+1)*K*3),3).setUsage(THREE.DynamicDrawUsage));g.setIndex(ix);
     super(g,Halat.m||(Halat.m=new THREE.MeshStandardMaterial({color:0x8b8f92,roughness:.42,metalness:.75,envMapIntensity:1.3})));this.frustumCulled=false;this.castShadow=true;this.visible=false;this.P=Array.from({length:N+1},()=>V3())}
-  ciz(w,r=.014){const P=this.P,N=24,K=6,ax=w.px,ay=w.py,az=w.pz,D=Math.hypot(w.x-ax,w.y-ay,w.z-az),sl=Math.max(0,w.len-D),sag=Math.min(3,Math.sqrt(sl*Math.max(D,1))*.42)+(w.f>4000?0:.03*D*.3);for(let i=0;i<=N;i++){const k=i/N,p=P[i].set(lerp(ax,w.x,k),lerp(ay,w.y,k)-4*k*(1-k)*sag,lerp(az,w.z,k));if(i&&i<N){const g=macroH(p.x,p.z)+Deform.get(p.x,p.z)+.02;if(p.y<g)p.y=g}}
-    const A=this.geometry.attributes.position,B=this.geometry.attributes.normal,q=A.array,n=B.array;for(let i=0;i<=N;i++){_y1.subVectors(P[Math.min(N,i+1)],P[Math.max(0,i-1)]).normalize();_y2.set(0,1,0).cross(_y1);if(_y2.lengthSq()<1e-4)_y2.set(1,0,0);_y2.normalize();_y3.crossVectors(_y1,_y2);for(let k=0;k<K;k++){const a=k/K*TAU,c=Math.cos(a),s=Math.sin(a),j=(i*K+k)*3;for(const[o,e]of[[0,'x'],[1,'y'],[2,'z']]){n[j+o]=_y2[e]*c+_y3[e]*s;q[j+o]=P[i][e]+n[j+o]*r}}}A.needsUpdate=B.needsUpdate=true}}
+  ciz(w,r=.014){const P=this.P,N=24,K=6,ax=w.px,ay=w.py,az=w.pz,D=Math.hypot(w.x-ax,w.y-ay,w.z-az),sl=Math.max(0,w.len-D),sag=Math.min(3,Math.sqrt(sl*Math.max(D,1))*.42)+(w.f>4000?0:.03*D*.3);for(let i=0;i<=N;i++){const k=i/N,p=P[i].set(lerp(ax,w.x,k),lerp(ay,w.y,k)-4*k*(1-k)*sag,lerp(az,w.z,k));if(i&&i<N){const g=macroH(p.x,p.z)+Deform.get(p.x,p.z)+.02;if(p.y<g)p.y=g}}this.deri(r)}
+  // P noktalarının çevresine boru ör
+  deri(r){const P=this.P,N=24,K=6;const A=this.geometry.attributes.position,B=this.geometry.attributes.normal,q=A.array,n=B.array;for(let i=0;i<=N;i++){_y1.subVectors(P[Math.min(N,i+1)],P[Math.max(0,i-1)]).normalize();_y2.set(0,1,0).cross(_y1);if(_y2.lengthSq()<1e-4)_y2.set(1,0,0);_y2.normalize();_y3.crossVectors(_y1,_y2);for(let k=0;k<K;k++){const a=k/K*TAU,c=Math.cos(a),s=Math.sin(a),j=(i*K+k)*3;for(const[o,e]of[[0,'x'],[1,'y'],[2,'z']]){n[j+o]=_y2[e]*c+_y3[e]*s;q[j+o]=P[i][e]+n[j+o]*r}}}A.needsUpdate=B.needsUpdate=true}}
 const Yolda={kz:null,kum:false,is:null,uz:0,ipucu:'',
   R:()=>26+G.upg.vinc*14,
   mesh(n){const m=new THREE.Mesh(G.P[n].geometry,MATS.stat);m.castShadow=m.receiveShadow=true;return m},
@@ -62,7 +63,7 @@ canta(b){if(b.cnt)return;const k=b.o.getObjectByName('Bip01_Spine2')||b.o.getObj
   isle(dt){const s=this.is,k=this.kz;if(!k){this.is=null;return}s.t+=dt;if(s.k=='cak'){const u=s.t/.78,i=Math.floor(u+.2);if(i>s.n){s.n=i;k.hh=.75-i*.09;Snd.demir();for(let q=0;q<5;q++)Particles.emit(1.5,k.x+rnd(.1),k.y+.05,k.z+rnd(.1),rnd(1.2),1+Math.random(),rnd(1.2),.02+Math.random()*.02,.8,MUDC,1)}k.h=toward(k.h,k.hh??.75,dt*2.2);if(u>=5){this.is=null;k.is=0;k.h=.3;G.msg('Kazık sağlam','iyi');if(G.winch?.el)this.bagla({x:k.x,y:k.y+.5,z:k.z,kz:1})}}
     else{k.h=.3+.75*sstep(.35,1.3,s.t);if(s.t>1.45){this.is=null;this.kz=null;Snd.step(.6,false);G.msg('Kazık çantada')}}},
   // --- ellerin yaptığı iş (kendi avatarım ve arkadaşlar)
-  durum(){return Devrik.durum()||(this.is?this.is.k=='cak'?3:4:this.kum?2:G.winch?.el?1:0)},
+  durum(){return Pompa.durum()||Devrik.durum()||(this.is?this.is.k=='cak'?3:4:this.kum?2:G.winch?.el?1:0)},
   // beli öne eğ (rad): omurganın iki kemiğine paylaştır
   egil(b,r){const X=V3(1,0,0).transformDirection(b.o.matrixWorld),q=new THREE.Quaternion().setFromAxisAngle(X,r/2);for(const n of['Bip01_Spine1','Bip01_Spine2']){const k=b.o.getObjectByName(n);if(!k)continue;const w=k.getWorldQuaternion(new THREE.Quaternion()),p=k.parent.getWorldQuaternion(new THREE.Quaternion()).invert();k.quaternion.copy(p.multiply(q.clone().multiply(w)));k.updateMatrixWorld(true)}},
   poz(b,k,t,kz,B,M){const E=b.el||El.hazir(b),{L,R}=E.h,m=b.o.matrixWorld,P=(x,y,z)=>V3(x,y,z).applyMatrix4(m),Y=(x,y,z)=>V3(x,y,z).transformDirection(m);b.o.updateWorldMatrix(true,true);
@@ -72,7 +73,7 @@ canta(b){if(b.cnt)return;const k=b.o.getObjectByName('Bip01_Spine2')||b.o.getObj
       this.egil(b,lerp(.42,-.08,q));tut(R,lx.clone().addScaledVector(d,.09),d,.38);tut(L,lx.clone().addScaledVector(d,lerp(.27,.36,q)),d,.3);B.visible=true;M.visible=false;B.position.copy(lx).addScaledVector(d,.42);const x=Y(1,0,0),z=V3().crossVectors(x,d);B.quaternion.setFromRotationMatrix(_ym.makeBasis(x,d,z))}
     else B.visible=false;
     if(k==2){const u=Y(.05,.86,.5),c=P(-.13,1.2,.33);tut(R,c.clone().addScaledVector(u,-.02),u);M.visible=true;const z=V3().crossVectors(Y(1,0,0),u).normalize(),x=V3().crossVectors(u,z);M.position.copy(c);M.quaternion.setFromRotationMatrix(_ym.makeBasis(x,u,z))}else M.visible=false;
-    if(k==1){const a=Y(0,.1,1);tut(R,P(-.27,.98,.16),a)}},
+    if(k==1){const a=Y(0,.1,1);tut(R,P(-.27,.98,.16),a)}if(k==8){const a=Y(.05,.2,1);tut(R,P(-.2,1.06,.34),a)}if(k==9&&b.pmp){const q=b.pmp;tut(R,q.c,q.d)}},
   eller(dt){const y=!G.veh&&!G.yolcu,k=y?this.durum():0;if(k)this.poz(Me.b,k,this.is?this.is.t:0,this.kz,this.bal,this.kmm);else this.bal.visible=this.kmm.visible=false;
     for(const p of Ag.P.values()){const A=p.adam;if(!A)continue;const q=Ag.bul(p.b)?0:p.el|0;if(!p.bal){p.bal=this.mesh('t_balyoz');p.kmm=this.mesh('t_kumanda');G.scene.add(p.bal,p.kmm)}if(q){p.elT=(p.elk==q?p.elT||0:0)+dt;p.elk=q;this.poz(A,q,p.elT,p.kz,p.bal,p.kmm)}else{p.elk=0;p.bal.visible=p.kmm.visible=false}}}
 };
