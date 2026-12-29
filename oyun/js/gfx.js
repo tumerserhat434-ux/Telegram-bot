@@ -40,7 +40,7 @@ function noiseTex(){const N=256,r=rng(31),d=new Uint8Array(N*N*4),o=new Float32A
 // fotoğraf dokuları: albedo+pürüzlülük, normal+yükseklik (dizi dokusu)
 async function loadLayers(sz){const n=TEX.a.length,c=document.createElement('canvas');c.width=c.height=sz;const g=c.getContext('2d',{willReadFrequently:true}),A=new Uint8Array(sz*sz*4*n),N=new Uint8Array(sz*sz*4*n);const px=async s=>{const i=new Image();i.src=s;await i.decode();g.drawImage(i,0,0,sz,sz);return g.getImageData(0,0,sz,sz).data};
   for(let k=0;k<n;k++){const o=k*sz*sz*4;A.set(await px(TEX.a[k]),o);N.set(await px(TEX.n[k]),o);const r=await px(TEX.r[k]);for(let i=0;i<r.length;i+=4)A[o+i+3]=r[i];TEX.a[k]=TEX.n[k]=TEX.r[k]=null}c.width=c.height=1;
-  return[A,N].map((d,i)=>{const t=new THREE.DataArrayTexture(d,sz,sz,n);t.format=THREE.RGBAFormat;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=sz>700?4:2;if(!i)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t})}
+  return[A,N].map((d,i)=>{const t=new THREE.DataArrayTexture(d,sz,sz,n);t.format=THREE.RGBAFormat;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=sz>900?(i?2:4):i?1:sz>700?4:2;if(!i)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t})}
 async function loadImg(src){const i=new Image();i.src=src;await i.decode();const t=new THREE.Texture(i);t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;t.needsUpdate=true;return t}
 // --- "uber" PBR malzeme: köşe rengi (Blender'da pişmiş AO dahil) + doku katmanı + ışık bayrakları + çamur
 function uberMat(o={}){
@@ -124,14 +124,20 @@ const Terrain={leaf:4,K:7,G:16,cap:4200,uK:{value:7},
          void add(inout vec3 C,inout vec3 N,inout float H,inout float WW,float w,float l,vec2 q,vec2 a,vec2 b){w-=ESIK;if(w<=0.)return;w/=1.-ESIK;vec3 n=vec3(.5,.5,.5);if(gNk>.01)n=mix(n,sN(l,q,a,b),gNk);float k=w*w*(.15+n.b*w*2.);mat2 r=mat2(.8,.6,-.6,.8)*.29;vec4 c;
           if(gFa<.02)c=textureGrad(tAlb,vec3(q,l),a,b);else if(gFa>.98)c=textureGrad(tAlb,vec3(r*q+.37,l),r*a*(1.+8.*uHr),r*b*(1.+8.*uHr));else c=mix(textureGrad(tAlb,vec3(q,l),a,b),textureGrad(tAlb,vec3(r*q+.37,l),r*a*(1.+8.*uHr),r*b*(1.+8.*uHr)),gFa);C+=c.rgb*k;gRg+=c.a*k;N+=n*k;WW+=k;}`)
        .replace('#include <map_fragment>',`vec2 P=vWP.xz;float cd=distance(vWP,uCamP);vec4 D=dat(P);vec4 mn=texture2D(tMN,((P+${WS/2}.)/${NC}.+.5)/${NN}.);vec2 nxz=mn.rg*2.-1.;
-         vec3 N0=normalize(vec3(nxz.x,sqrt(max(.05,1.-dot(nxz,nxz))),nxz.y));float nf=1.-smoothstep(55.,120.,cd);float det=0.,dfm=0.;
+         vec3 N0=normalize(vec3(nxz.x,sqrt(max(.05,1.-dot(nxz,nxz))),nxz.y));
+         #ifdef SHADOWMAP_TYPE_PCF
+         float nf=1.-smoothstep(55.,120.,cd);
+         #else
+         float nf=1.-smoothstep(34.,70.,cd);
+         #endif
+         float det=0.,dfm=0.;
          if(nf>0.){float e=.16;det=detH(P,D);float hx=detH(P+vec2(e,0.),dat(P+vec2(e,0.))),hz=detH(P+vec2(0.,e),dat(P+vec2(0.,e)));dfm=defH(P);float fx=defH(P+vec2(e,0.)),fz=defH(P+vec2(0.,e));
            N0=normalize(N0-vec3(hx-det+fx-dfm,0.,hz-det+fz-dfm)/e*nf);}
          vec4 no=texture(tNoi,P*.0043),no2=texture(tNoi,P*.021+.3);gRg=0.;
          #ifdef SHADOWMAP_TYPE_PCF
          gFa=smoothstep(10.,60.,cd);gNk=1.-smoothstep(90.,150.,cd);
          #else
-         gFa=smoothstep(22.,46.,cd);gNk=1.-smoothstep(45.,80.,cd);
+         gFa=smoothstep(26.,38.,cd);gNk=1.-smoothstep(32.,55.,cd);
          #endif
          float mac=.05+(no.r*.6+no2.r*.4-.5)*.3,mac2=.78+(no2.g-.5)*.55;vec4 no3=texture(tNoi,P*(.083-.0717*uHr)+.6*uHr);float ln=no.a*.4+no2.a*.4+no3.a*.2;
          float on=1.-smoothstep(2.7,4.9,abs(D.x)+(mac-.25)*5.),sit=smoothstep(.25,.75,D.w+(mac-.25)*1.3);
@@ -141,9 +147,14 @@ const Terrain={leaf:4,K:7,G:16,cap:4200,uK:{value:7},
          float tr=smoothstep(.02,.1,-dfm)+smoothstep(.03,.12,dfm);wM=max(wM,clamp(tr,0.,1.)*(1.-sit*.55));
          float sm=sit*smoothstep(.5,.62,ln);wM=max(wM,sm*.85);float nat=(1.-on)*(1.-sit)*(1.-clamp(tr,0.,1.));float wR=rk*(1.-on)*(1.-sit),wF=nat*mn.b*(1.-rk),wG=nat*(1.-mn.b)*(1.-rk);
          float wS=max(sit*(1.-.7*clamp(tr,0.,1.)),bed);wG*=1.-bed;wF*=1.-bed;wM*=1.-bed*.7;float bp=nat*(1.-rk)*(1.-bed)*smoothstep(.55,.66,no2.r*.5+no3.r*.3+no.g*.2);bp*=1.-.75*mn.b;wG*=1.-bp;wF*=1.-bp;wD+=bp*.8;
-         vec2 a=dFdx(P)*.7,b=dFdy(P)*.7;vec3 C=vec3(0.),NN=vec3(0.);float HH=0.,WW=1e-4;
+         vec2 a=dFdx(P)*.8,b=dFdy(P)*.8;vec3 C=vec3(0.),NN=vec3(0.);float HH=0.,WW=1e-4;
+         #ifndef SHADOWMAP_TYPE_PCF
+         // üçüncü güçlü katmanın ağırlığı hepsinden düşülür: her noktada en çok iki katman okunur, geçişler sürekli kalır
+         {float A=0.,B=0.,T=0.,w[6];w[0]=wM;w[1]=wG;w[2]=wR;w[3]=wS;w[4]=wF;w[5]=wD;for(int i=0;i<6;i++){float x=w[i];if(x>A){T=B;B=A;A=x;}else if(x>B){T=B;B=x;}else T=max(T,x);}
+          wM=max(wM-T,0.);wG=max(wG-T,0.);wR=max(wR-T,0.);wS=max(wS-T,0.);wF=max(wF-T,0.);wD=max(wD-T,0.);}
+         #endif
          add(C,NN,HH,WW,wM,0.,P/2.7,a/2.7,b/2.7);add(C,NN,HH,WW,wG,1.,P/2.3,a/2.3,b/2.3);
-         if(wR>.02){vec2 q=abs(nxz.x)>abs(nxz.y)?vec2(P.y,-vWP.y):vec2(P.x,-vWP.y);if(slope<.3)q=P;vec2 qa=dFdx(q)*.7,qb=dFdy(q)*.7;if(max(length(qa),length(qb))>4.*max(length(a),length(b))+.5){qa=a;qb=b;}add(C,NN,HH,WW,wR,2.,q/6.5,qa/6.5,qb/6.5);}
+         if(wR>.02){vec2 q=abs(nxz.x)>abs(nxz.y)?vec2(P.y,-vWP.y):vec2(P.x,-vWP.y);if(slope<.3)q=P;vec2 qa=dFdx(q)*.8,qb=dFdy(q)*.8;if(max(length(qa),length(qb))>4.*max(length(a),length(b))+.5){qa=a;qb=b;}add(C,NN,HH,WW,wR,2.,q/6.5,qa/6.5,qb/6.5);}
          add(C,NN,HH,WW,wS,3.,P/1.9,a/1.9,b/1.9);add(C,NN,HH,WW,wF,4.,P/2.5,a/2.5,b/2.5);add(C,NN,HH,WW,wD,5.,P/2.9,a/2.9,b/2.9);
          C/=WW;NN/=WW;gRg/=WW;{float f=wF*(1.-bp);C*=mix(vec3(1.),mix(vec3(1.5,1.52,1.2),vec3(1.12,1.55,.84),smoothstep(.38,.62,no2.a*.5+no3.g*.3+no.b*.2)),clamp(f,0.,1.));C*=mix(1.,clamp(.3+.7*dot(C,vec3(.333))/.046,.45,2.1),clamp(f,0.,1.));C*=1.+(no3.a-.5)*.5*smoothstep(16.,50.,cd);}C*=.72+mac2*.42;{float fv=smoothstep(15.,90.,cd);float n4=texture(tNoi,mat2(.8,.6,-.6,.8)*P*.0317+.17).g;C*=mix(1.,.5+no3.g*.24+n4*.48+no2.r*.35,fv*.8+.2);C*=mix(vec3(1.),vec3(1.3,1.12,.92),clamp(wM,0.,1.)*(1.-uWet*.5));}C*=mix(1.,.8,clamp(wR/max(wR+wG+wF+wM+wS+wD,.01),0.,1.));C*=mix(vec3(1.),mix(vec3(.72,.86,.6),vec3(1.28,1.08,.74),smoothstep(.25,.75,no.b*.65+no2.b*.35)),clamp(wG+wF*.6,0.,1.));C*=mix(1.,mn.a,.75);
          C*=1.-clamp(-dfm*1.6,0.,.45);

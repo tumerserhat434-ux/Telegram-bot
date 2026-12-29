@@ -77,7 +77,7 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 - `tools/garaj.py` salonu kurup ışığını pişirir, `garaj_paket.py` paketler (`assets/garaj.js`). `tools/devrik.py` devrik ağacı, `tools/props3.py` yeni yerlerin yapılarını ve testereyi üretir.
 - `js/tus.js`: tuş atamaları ve fare. `js/nav.js`: 3D navigasyon ve büyük harita. `js/ogret.js`: ilk işin öğreticisi. `js/bakim.js`: servis noktaları, aşınma ve tamirciler.
 - Harita: uzakta `assets/uydu.js` (oyunun kendi dünyasından çekilmiş uydu görüntüsü), yakında oyun dünyasının kendisi çizilir. Arazi, yol ya da saha değişirse yeniden üret: `node tools/uydu.js <klasör> 0 16`, sonra `python tools/uydu_paket.py <klasör> assets/uydu.js`.
-- Kalite: `js/main.js` içindeki `KAD` her kalitenin çözünürlük kademeleridir; oyun 60 kareyi tutturacak kademeyi kendisi seçer. Ölçek inmek hız kazandırmıyorsa (sorun ekran kartında değilse) netliğe geri döner. `js/post.js` içindeki `taa` her kareyi piksel altı kaydırıp öncekilerle tam ekran boyunda biriktirir; kenarlar düşük ölçekte de pürüzsüz kalır. Kendi hareket eden cisimler (`Post.kut`) kutularıyla izlenir.
+- Kalite: `js/main.js` içindeki `KAD` her kalitenin çözünürlük kademeleridir; oyun 60 kareyi tutturacak kademeyi kendisi seçer. Ölçek inmek hız kazandırmıyorsa (sorun ekran kartında değilse) netliğe geri döner. Düşük ölçekte çizilen kare `js/post.js` içindeki EASU geçişiyle keskin büyütülür. Kare biriktirme (TAA) bilerek kullanılmaz: çimen ve çakıl ayrıntısını siliyordu.
 - `tools/gok.py` gökyüzü panoramalarını paketler (`assets/gok.js`).
 - `tools/muzik.py` ana menü müziğini notalardan çalar (`assets/muzik.js`), `tools/props4.py` tamirci binasını üretir (`assets/tamirci.js`).
 - Hazır içeriklerin kaynakları ve lisansları: [LISANS.md](LISANS.md).
