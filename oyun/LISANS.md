@@ -3,8 +3,9 @@
 | İçerik | Kaynak | Lisans |
 | --- | --- | --- |
 | İşçi karakterleri ve hareketleri | Microsoft Rocketbox | MIT, © Microsoft |
-| Zemin, kaya, metal ve ahşap dokuları, gökyüzü (HDRI), ağaç, ot, kaya, varil, bariyer, lastik, kütük, çimento torbası, koli taramaları | Poly Haven | CC0 |
+| Zemin, kaya, metal ve ahşap dokuları, gökyüzü (HDRI), ağaç, ot, kaya, varil, bariyer, lastik, kütük, çimento torbası, koli taramaları; garajdaki takım dolabı, kompresör, kaynak arabası, raf, merdiven, vinç, jeneratör ve öteki eşyalar | Poly Haven | CC0 |
 | Çamur, kum, yaprak ve ahşap adım sesleri, araç kapısı, marş, el freni, flaşör, yağmur (cam), su, kuş, hidrolik | OpenGameArt, CC0 koleksiyonları | CC0 |
+| Kırılan dal sesi | OpenGameArt, Fantasy Sound Effects (TinySized SFX) | CC0 |
 | Darbe sesleri | Godot demo projects, `truck_town` | MIT, © Godot Engine contributors |
 | three.js r170 | threejs.org | MIT |
 
@@ -34,5 +35,6 @@ ESC-50 veri kümesi üzerinden alındı (Karol J. Piczak). Kayıtlar kesildi, s�
 | 39441, 103050, 125070 | csengeri | CC BY | gök gürültüsü |
 | 155577 | ducksingel | CC BY | kuşlar |
 | 54086 | guitarguy1985 | CC0 | korna |
+| 149294 | Vocalphobic | CC0 | motorlu testere |
 
 Araçlar, binalar, köprü ve arazi bu proje için üretildi. Beş tırın kaplaması, Higgsfield ile üretilmiş görsellerden alındı (`tools/foto/kaynak`).

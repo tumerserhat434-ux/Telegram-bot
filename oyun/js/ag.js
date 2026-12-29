@@ -4,7 +4,7 @@
 // bu yüzden her pakette durumun tamamı bulunur. Sayaçlar toplam değer, olaylar sıra numaralıdır: kayıp ve tekrar zarar vermez.
 // Yetki: her aracı ve paleti tek oyuncu hesaplar. Devralan "ep" sayısını artırır; büyük ep kazanır, eşitse küçük kimlik.
 // Kişisel: tır + dorse + sipariş. Ortak: damperli kamyon, forkliftler, kepçe, ekskavatör.
-const MAK=['kamyon','fork1','fork2','fork3','fork4','loder','exc','fork5','fork6','fork7','fork8','fork9','fork10'],PTUR=Object.keys(YUK).filter(k=>YUK[k][1]),ANIM=['idle','walk','run'];
+const MAK=['kamyon','fork1','fork2','fork3','fork4','loder','exc','fork5','fork6','fork7','fork8','fork9','fork10','fork11','fork12','fork13','fork14','fork15','fork16','fork17','fork18','fork19'],PTUR=Object.keys(YUK).filter(k=>YUK[k][1]),ANIM=['idle','walk','run'];
 const SOZ=['Yardım lazım','Geliyorum','Yükler misin?','Bekle','Saplandım!','Hadi gidelim','Teşekkürler','Tamamdır'];
 const ADLAR=['Dursun Kaptan','Çamur Ali','Rampa Veli','Kara Murat','Dizel Cemal','Koca Yusuf','Tozlu Hasan','Uzun Yol','Vites Rıza','Dağ Keçisi','Kayış Kemal','Mazot Nuri'];
 const RENK=['#ffb020','#38c6f4','#ff6b5e','#9be15d','#d58bff','#ffffff'];
@@ -48,7 +48,7 @@ const Ag={ns:null,durum:'kapali',ben:'',ad:'',oda:null,kat:0,P:new Map(),lobi:[]
   soz(i){this.olay('soz',0,i);G.msg('Sen: '+SOZ[i])},
   olayGel(pr,[,t,k,a,b]){if(t=='soz'){const s=SOZ[a|0];if(!s)return;pr.soz=s;pr.sozT=5;G.msg(pr.ad+': '+s);Snd.tone(740,990,.16,'sine',.1)}
     else if(k!==this.ben)return;else if(t=='odul'){const n=Math.round(sayi(a,0,9000));if(!n)return;G.money+=n;Snd.cash();G.msg(`Yardım payın geldi: ${UI.para(n)} (${pr.ad})`,'iyi');Save.now()}
-    else if(t=='kayis'){const o=!!a;if(o==G.strapped)return;const d=Vehs.find(v=>v.type=='dorse');if(o&&!(d.cargoM>0))return;G.strapped=o;Snd.ratchet();G.msg(pr.ad+(o?' yükünü bağladı':' kayışları çözdü'),o?'iyi':'')}},
+    else if(t=='kes'||t=='dal')Devrik.olay(pr,t,a,b);else if(t=='kayis'){const o=!!a;if(o==G.strapped)return;const d=Vehs.find(v=>v.type=='dorse');if(o&&!(d.cargoM>0))return;G.strapped=o;Snd.ratchet();G.msg(pr.ad+(o?' yükünü bağladı':' kayışları çözdü'),o?'iyi':'')}},
   // sipariş bitince yardım edenlere pay
   odul(pay){const L=[...this.yrd].filter(k=>this.P.has(k));this.yrd.clear();if(!this.oda||!L.length)return;const n=Math.round(pay*(L.length>1?.3:.4)/10)*10;for(const k of L)this.olay('odul',k,n);G.msg('Yardım edenlere pay gitti: '+L.map(k=>this.P.get(k).ad).join(', '),'iyi')},
   // --- mıcır: ortak kasaya dökülen ve yığın değişimleri
@@ -63,7 +63,7 @@ const Ag={ns:null,durum:'kapali',ben:'',ad:'',oda:null,kat:0,P:new Map(),lobi:[]
   paket(){const tir=Vehs[0],d=Vehs[1],s=[this.kod(tir,'t'),this.kod(d,'d')],uyur=[];for(const id of MAK){const v=Vehs.find(q=>q.id==id);if(v.tt==this.ben)(v==G.veh||!v.asleep?s:uyur).push(this.kod(v,id))}for(let i=0;i<3&&i<uyur.length&&s.length<9;i++)s.push(uyur[((performance.now()/700|0)*3+i)%uyur.length])
     const now=performance.now();if(this.ya&&now-this.ya.t>220)this.yiginAt();this.E=this.E.filter(e=>now-e.t<15000).slice(-8);
     const p=[],o=[];for(const q of G.pallets){if(!q.kisi){if(!q.id||!q.id.startsWith(this.ben+'/'))this.kimlik(q);o.push(+q.id.split('/')[1])}if(q.tt==this.ben&&p.length<18){const r=q.st=='deck'||q.st=='catal';p.push([q.id,PTUR.indexOf(q.t),q.ep,q.st=='deck'?1:q.st=='catal'?2:q.st=='hava'?3:0,r?this.nid(q.v):0,...(r?[q.lx,q.ly,q.lz,q.la]:[q.pos.x,q.pos.y,q.pos.z,q.a]).map(r3),r2(q.dmg)])}}
-    const b=G.veh||G.yolcu,j=G.job,w=G.winch,D={m:[r2(Me.pos.x),r2(Me.pos.y),r2(Me.pos.z),r2(Me.a),Math.max(0,ANIM.indexOf(Me.b.cur)),Yolda.durum()],b:b?this.nid(b):0,y:G.yolcu?1:0,tr:[tir.kod,G.paint?.['tir_'+tir.kod]||0,G.strapped?1:0],s,p,o,e:this.E.map(e=>e.a),k:r3(this.k),dk:Object.fromEntries(Object.entries(this.dk).map(([k,v])=>[k,r3(v)])),g:this.Y,is:j?[j.t,j.to,j.kg?j.on|0:r2(j.del),j.n]:0};
+    const b=G.veh||G.yolcu,j=G.job,w=G.winch,D={m:[r2(Me.pos.x),r2(Me.pos.y),r2(Me.pos.z),r2(Me.a),Math.max(0,ANIM.indexOf(Me.b.cur)),Yolda.durum()],b:b?this.nid(b):0,y:G.yolcu?1:0,tr:[tir.kod,G.paint?.['tir_'+tir.kod]||0,G.strapped?1:0],s,p,o,e:this.E.map(e=>e.a),k:r3(this.k),dk:Object.fromEntries(Object.entries(this.dk).map(([k,v])=>[k,r3(v)])),g:this.Y,dv:Devrik.paket(),is:j?[j.t,j.to,j.kg?j.on|0:r2(j.del),j.n]:0};
     if(w)D.w=w.av?[this.nid(w.v),this.nid(w.av),...w.al.toArray().map(r2),r2(w.len),Math.round(w.f||0)]:[this.nid(w.v),0,r2(w.x),r2(w.y),r2(w.z),r2(w.len),w.el?1:0,Math.round(w.f||0)];const kz=Yolda.kz;if(kz)D.kz=[r2(kz.x),r2(kz.y),r2(kz.z),r2(kz.a),r2(kz.h)];if(Yolda.kum&&G.tus&&!G.winch){const h=Yolda.hedefK();if(h&&h.n)D.km=[h.n,G.tus]}
     if(this.kurucu()==this.ben)D.hv=[r2(Sky.hour),r2(Sky.cloud),r2(W.rain),r3(W.wet)];return D},
   gonder(z){if(!this.oda||!this.ns)return;const D=this.paket();let j=JSON.stringify(D);if(!z&&j==this.son&&this.sT<1)return;this.son=j;this.sT=0;if(j.length>3700){D.g=D.g.slice(-4);D.e=D.e.slice(-4);while(D.p.length&&JSON.stringify(D).length>3700)D.p.pop()}D.t=Date.now();this.yay({ad:this.ad,oda:this.oda,kat:this.kat,d:D})},
@@ -77,7 +77,7 @@ const Ag={ns:null,durum:'kapali',ben:'',ad:'',oda:null,kat:0,P:new Map(),lobi:[]
     pr.buf.push({t,s});if(pr.buf.length>24)pr.buf.shift();
     pr.m=Array.isArray(D.m)&&D.m.every(Number.isFinite)?D.m:pr.m;const b=typeof D.b=='string'?D.b:0;if(b!=pr.b){pr.b=b;const v=this.bul(b);if(v){v.doorA=1;if(v.pos.distanceTo(Me.pos)<30)Snd.door(1)}}pr.y=!!D.y;
     if(Array.isArray(D.tr)){const k=var_(TIRLAR,D.tr[0])?D.tr[0]:'emektar',c=/^#[0-9a-f]{6}$/i.test(D.tr[1])?D.tr[1]:0;pr.dorse.bag=!!D.tr[2];if(pr.kod!=k)this.tirGiy(pr,k,c);else if(pr.boya!==c){pr.boya=c;if(pr.tir.fm)Tir.renk(pr.tir,c)}}
-    pr.is=Array.isArray(D.is)&&var_(YUK,D.is[0])&&var_(SITES,D.is[1])?D.is:0;pr.w=Array.isArray(D.w)&&D.w.slice(2).every(Number.isFinite)?D.w:0;pr.wel=pr.w&&!pr.w[1]?pr.w[6]|0:0;pr.gf=pr.w?(pr.w[1]?pr.w[6]:pr.w[7])||0:0;pr.el=pr.m?pr.m[5]|0:0;pr.kz=Array.isArray(D.kz)&&D.kz.length==5&&D.kz.every(Number.isFinite)?{x:D.kz[0],y:D.kz[1],z:D.kz[2],a:D.kz[3],h:clamp(D.kz[4],0,1.2)}:0;pr.km=Array.isArray(D.km)&&typeof D.km[0]=='string'?[D.km[0],Math.sign(sayi(D.km[1]))]:0;pr.hv=Array.isArray(D.hv)&&D.hv.length==4&&D.hv.every(Number.isFinite)?D.hv:0;
+    Devrik.gel(pr,D.dv);pr.is=Array.isArray(D.is)&&var_(YUK,D.is[0])&&var_(SITES,D.is[1])?D.is:0;pr.w=Array.isArray(D.w)&&D.w.slice(2).every(Number.isFinite)?D.w:0;pr.wel=pr.w&&!pr.w[1]?pr.w[6]|0:0;pr.gf=pr.w?(pr.w[1]?pr.w[6]:pr.w[7])||0:0;pr.el=pr.m?pr.m[5]|0:0;pr.kz=Array.isArray(D.kz)&&D.kz.length==5&&D.kz.every(Number.isFinite)?{x:D.kz[0],y:D.kz[1],z:D.kz[2],a:D.kz[3],h:clamp(D.kz[4],0,1.2)}:0;pr.km=Array.isArray(D.km)&&typeof D.km[0]=='string'?[D.km[0],Math.sign(sayi(D.km[1]))]:0;pr.hv=Array.isArray(D.hv)&&D.hv.length==4&&D.hv.every(Number.isFinite)?D.hv:0;
     this.paletGel(pr,D);
     for(const e of Array.isArray(D.e)?D.e:[])if(Array.isArray(e)&&e[0]>pr.es){pr.es=e[0];this.olayGel(pr,e)}
     for(const g of Array.isArray(D.g)?D.g:[])if(Array.isArray(g)&&g.length==5&&g.every(Number.isFinite)&&g[0]>pr.ys){pr.ys=g[0];this.yiginGel(g[1],g[2],clamp(g[3],.3,2),clamp(g[4],-4,4))}

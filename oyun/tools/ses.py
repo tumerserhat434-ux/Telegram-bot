@@ -101,6 +101,10 @@ put('korna',lv(eq(chord((.5,.63)),(150,500,4)),.2),True); put('korna_kucuk',lv(h
 put('kapi_ac',one(rs(ld('Car_Door_Open.ogg'),.85),.12,.3)); put('kapi_kapat',one(rs(ld('Car_Door_Close.ogg'),.8),.2,.3)); put('el_freni',one(ld('Car_Parking_Brake.ogg'),.1,.2)); put('flasor',one(trim(ld('blink1.wav'))[:int(.2*SR)],.06,.3))
 for i in range(1,5): put(f'darbe{i}',one(ld(f'gd_impact_{i}.wav'),.18,.4))
 m=ld('mech_loop.flac'); put('hidrolik',lv(eq(loop(m[int(.25*SR):int(1.55*SR)]),(300,1500,10)),.13),True)
+# --- motorlu testere (aynı kaydın rölanti ve kesme bölümleri), kırılan dal
+c=ld('esc_4-149294-B.wav'); put('testere_kes',lv(loop(hp(c[int(.3*SR):int(4.7*SR)],70),.5,False),.16),True)
+c=ld('esc_4-149294-A.wav'); put('testere_ral',lv(loop(hp(c[int(3.05*SR):int(4.2*SR)],70),.2,False),.09),True)
+c=trim(ld('dal_kir.wav')); put('dal_kir',one(c[:int(1.4*SR)],.16,.35))
 D={}; tot=0
 for k,(x,L,q) in Z.items():
     P=int(.12*SR); y=np.concatenate([x[-P:],x,x[:P]]) if L else x; p=subprocess.run(['ffmpeg','-v','error','-f','f32le','-ar',str(SR),'-ac','1','-i','-','-c:a','libmp3lame','-b:a',f'{q}k','-ar','44100','-f','mp3','-'],input=y.astype('f4').tobytes(),capture_output=True,check=True).stdout; tot+=len(p); D[k]=[base64.b64encode(p).decode(),round(len(x)/SR,5) if L else 0]

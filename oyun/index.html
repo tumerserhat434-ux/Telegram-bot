@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Çamur Yolu</title>
-<meta name="claude:search" content="Türkçe, yatay oynanan 3D kamyon simülasyonu. Çamurlu dağ yollarında tır ve damperli kamyonla sipariş taşırsın; forklift, lastikli kepçe ve ekskavatörü kendin kullanıp yüklersin. Kontak, el freni, diferansiyel kilidi, 4x4, vinç, gerçekçi motor ve çamur sesleri var. Arkadaşlarınla aynı odada birlikte oynayabilirsin (multiplayer, co-op). Off-road kamyon oyunu, truck simulator, mud runner benzeri.">
+<meta name="claude:search" content="Türkçe, yatay oynanan 3D kamyon simülasyonu. Çamurlu dağ yollarında tır ve damperli kamyonla sipariş taşırsın; forklift, lastikli kepçe ve ekskavatörü kendin kullanıp yüklersin. Kontak, el freni, diferansiyel kilidi, 4x4, vinç, gerçekçi motor ve çamur sesleri var. Kendi nakliye şirketini kurar, seviye atlar, yola devrilen ağaçları testereyle kaldırırsın. Arkadaşlarınla aynı odada birlikte oynayabilirsin (multiplayer, co-op). Off-road kamyon oyunu, truck simulator, mud runner benzeri.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,35 +18,36 @@
     <div id="jr" class="jzon" data-k="joyR"><div class="joy"><i></i></div></div>
     <div id="is"><b id="isb"></b><span id="iss"></span></div>
     <div id="ust" class="arac">
-      <button id="bKontak" data-ic="kontak"><i>Kontak</i></button>
-      <button id="bEl" data-ic="el"><i>El freni</i></button>
-      <button id="bFar" data-ic="far"><i>Far</i></button>
+      <button id="bKontak" data-tus="I" data-ic="kontak"><i>Kontak</i></button>
+      <button id="bEl" data-tus="Boşluk" data-ic="el"><i>El freni</i></button>
+      <button id="bFar" data-tus="L" data-ic="far"><i>Far</i></button>
       <button id="bDort" data-ic="dort" class="kmy"><i>Dörtlü</i></button>
-      <button id="bDiff" data-ic="diff" class="kmy"><i>Kilit</i></button>
-      <button id="bAwd" data-ic="awd" class="kmy"><i>Çekiş</i></button>
-      <button id="bVinc" data-ic="vinc" class="kmy"><i>Vinç</i></button>
-      <button id="bCam" data-ic="cam"><i>Kamera</i></button>
-      <button id="bIn" data-ic="in"><i>İn</i></button>
+      <button id="bDiff" data-tus="X" data-ic="diff" class="kmy"><i>Kilit</i></button>
+      <button id="bAwd" data-tus="Z" data-ic="awd" class="kmy"><i>Çekiş</i></button>
+      <button id="bVinc" data-tus="V" data-ic="vinc" class="kmy"><i>Vinç</i></button>
+      <button id="bCam" data-tus="C" data-ic="cam"><i>Kamera</i></button>
+      <button id="bIn" data-tus="E" data-ic="in"><i>İn</i></button>
     </div>
-    <div id="sag"><div class="sat"><span id="para"></span><button id="bTel" data-ic="tel" aria-label="Siparişler"></button><button id="bAyar" data-ic="ayar" aria-label="Ayarlar"></button></div><div id="hrt"><canvas id="harita" width="240" height="240"></canvas><span id="mesafe"></span><button id="bEkip" data-ic="ekip" aria-label="Ekip"><em id="ekn" hidden></em></button></div></div>
+    <div id="sag"><div class="sat"><span id="para"></span><button id="bTel" data-tus="M" data-ic="tel" aria-label="Siparişler"></button><button id="bAyar" data-tus="Esc" data-ic="menu" aria-label="Ana menü"></button></div><div id="hrt"><canvas id="harita" width="240" height="240"></canvas><span id="mesafe"></span><button id="bEkip" data-tus="B" data-ic="ekip" aria-label="Ekip"><em id="ekn" hidden></em></button></div></div>
     <div id="adlar"></div>
     <div id="toast"></div>
-    <button id="bKorna" class="arac yuv" data-ic="korna" aria-label="Korna"></button>
+    <button id="bKorna" data-tus="H" class="arac yuv" data-ic="korna" aria-label="Korna"></button>
     <div id="direk" class="arac"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="86" fill="none" stroke="#16181a" stroke-width="22"/><circle cx="100" cy="100" r="86" fill="none" stroke="#4b5054" stroke-width="3" transform="translate(0,-5)"/><path d="M22 92h156M100 112v72" stroke="#2a2d30" stroke-width="20"/><circle cx="100" cy="100" r="31" fill="#202326" stroke="#53595e" stroke-width="3"/><path d="M92 16h16" stroke="#fff" stroke-width="9"/></svg></div>
     <div id="pedal" class="arac"><div id="fren"><span>Fren</span></div><div id="gaz"><span>Gaz</span></div></div>
-    <div id="vites" class="arac"><button data-v="D">D</button><button data-v="N">N</button><button data-v="R">R</button></div>
-    <div id="kollar"><div class="kol" data-k="a"><i></i><span class="ka"></span></div><div class="kol k2" data-k="b"><i></i><span class="kb"></span></div></div>
-    <button id="bCanta" data-ic="canta" aria-label="Çanta"><i>Çanta</i></button>
+    <div id="vites" class="arac"><button data-v="D" data-tus="1">D</button><button data-v="N" data-tus="2">N</button><button data-v="R" data-tus="3">R</button></div>
+    <div id="kollar"><div class="kol" data-k="a" data-tus="R F"><i></i><span class="ka"></span></div><div class="kol k2" data-k="b" data-tus="T G"><i></i><span class="kb"></span></div></div>
+    <button id="bCanta" data-tus="Q" data-ic="canta" aria-label="Çanta"><i>Çanta</i></button>
     <div id="kumanda" hidden><div class="ek"><b id="kmT"></b><u><i id="kmG"></i></u></div><button id="kmC">ÇEK</button><button id="kmS">SAL</button><button id="kmK" aria-label="Kumandayı bırak">Çantaya koy</button></div>
     <button id="bYuru"><span></span>Kola geç</button>
     <canvas id="gosterge" class="arac" width="440" height="150"></canvas>
     <div id="hiza" hidden aria-hidden="true"><svg viewBox="0 0 150 62"><rect x="15" y="8" width="120" height="34" rx="3"/><rect class="d" x="41" y="25" width="24" height="12"/><rect class="d" x="85" y="25" width="24" height="12"/><path class="z" d="M15 45h120"/><g><rect x="45" y="29" width="16" height="5"/><rect x="89" y="29" width="16" height="5"/></g></svg></div>
-    <div id="orta"><span id="ipucu" hidden></span><button id="eylem" hidden></button><button id="bCek" hidden>Çek</button></div>
+    <div id="orta"><span id="ipucu" hidden></span><button id="eylem" data-tus="E" hidden></button><button id="bCek" hidden>Çek</button></div>
   </div>
+  <div id="menu" hidden></div>
   <div id="yikB" hidden><span>Araç yıkanıyor</span><u><i></i></u><button id="yikG">Geç</button></div>
   <div id="harB" hidden><canvas></canvas><header><h2>Harita</h2><button id="harM">Bana git</button><button id="harA">Tümü</button><button class="kapat" aria-label="Kapat">✕</button></header><p id="harL"><span style="--c:#2f8bff">Gideceğin yol</span><span style="--c:#d3281f">Tır</span><span style="--c:#e2a713">İş makinesi</span><span style="--c:#1f9fd0">Yıkama</span><span style="--c:#17191b">Yakıt</span></p></div>
   <div id="panel" hidden></div>
-  <div id="acilis"><h1>Çamur<br>Yolu</h1><p>Yükle, bağla, çamurdan çık, teslim et.</p><div id="yuk"><u><i></i></u><span id="yukt">Hazırlanıyor</span></div><div class="bsl"><button id="baslat" hidden>Başla</button><button id="birlikte" hidden>Arkadaşlarla oyna</button></div></div>
+  <div id="acilis"><h1>Çamur<br>Yolu</h1><p>Yükle, bağla, çamurdan çık, teslim et.</p><div id="yuk"><u><i></i></u><span id="yukt">Hazırlanıyor</span></div></div>
   <div id="hata" hidden></div>
 </div>
 <script src="lib/three.r170.min.js"></script>
@@ -58,6 +59,9 @@
 <script src="assets/kabin.js"></script>
 <script src="assets/dorse.js"></script>
 <script src="assets/ek.js"></script>
+<script src="assets/ek2.js"></script>
+<script src="assets/devrik.js"></script>
+<script src="assets/garaj.js"></script>
 <script src="assets/ses.js"></script>
 <script src="assets/tir/emektar.js"></script>
 <script src="assets/tir/kucuk.js"></script>
@@ -72,12 +76,16 @@
 <script src="js/kabin.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/saha.js"></script>
+<script src="js/saha2.js"></script>
+<script src="js/sirket.js"></script>
 <script src="js/game.js"></script>
 <script src="js/catal.js"></script>
 <script src="js/yolda.js"></script>
+<script src="js/devrik.js"></script>
 <script src="js/yika.js"></script>
 <script src="js/ag.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/menu.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
