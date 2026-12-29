@@ -43,8 +43,8 @@ async function loadImg(src){const i=new Image();i.src=src;await i.decode();const
 // --- "uber" PBR malzeme: köşe rengi (Blender'da pişmiş AO dahil) + doku katmanı + ışık bayrakları + çamur
 function uberMat(o={}){
   const m=new THREE.MeshStandardMaterial({vertexColors:!o.foto,roughness:1,metalness:1,side:o.side??THREE.FrontSide});
-  m.defines={...m.defines,USE_UV1:''};if(o.foto)m.defines.FOTO='';
-  m.u={uPaint:{value:new THREE.Color(o.paint||'#c9402a')},uL:{value:new Float32Array(10)},uMud:{value:o.mud||0},uGY:{value:0},uStat:{value:o.stat?1:0}};if(o.foto)Object.assign(m.u,{tF:{value:o.foto[0]},tO:{value:o.foto[1]},uPK:{value:0},uRef:{value:.15},uKz:{value:1}});
+  m.defines={...m.defines,USE_UV1:''};if(o.foto)m.defines.FOTO='';if(o.foto?.[2])m.defines.FOTON='';
+  m.u={uPaint:{value:new THREE.Color(o.paint||'#c9402a')},uL:{value:new Float32Array(10)},uMud:{value:o.mud||0},uGY:{value:0},uStat:{value:o.stat?1:0}};if(o.foto)Object.assign(m.u,{tF:{value:o.foto[0]},tO:{value:o.foto[1]},uPK:{value:0},uRef:{value:.15},uKz:{value:1}});if(o.foto?.[2])m.u.tN={value:o.foto[2]};
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,m.u,pick('uWet','tAlb','tNrm','uNight','uYk','uYa'));
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvRM=uv;vLF=floor(uv1*16.+.5);vOP=position;vON=normal;vec4 wq=vec4(position,1.);\n#ifdef USE_SKINNING\nwq=vec4(0.);\n#endif\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWP=(modelMatrix*wq).xyz;');
@@ -52,6 +52,9 @@ function uberMat(o={}){
       varying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;uniform vec3 uPaint;uniform float uL[10];uniform float uMud,uGY,uStat,uWet,uNight;uniform highp sampler2DArray tAlb,tNrm;uniform vec4 uYk;uniform float uYa;float gM,gRo,gGr,gMd,gKp;vec3 gN;vec2 gRM;
       #ifdef FOTO
       uniform sampler2D tF,tO;uniform float uPK,uRef,uKz;
+      #endif
+      #ifdef FOTON
+      uniform sampler2D tN;
       #endif
       float hs(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
       float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
@@ -74,6 +77,9 @@ function uberMat(o={}){
      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(gRM.x*gRo,.05,1.),mix(.92,.45,uWet),max(gM,gMd*.3*(1.-uWet)));roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.32),uWet*.7*(1.-gM));roughnessFactor=max(roughnessFactor,.06);')
      .replace('#include <metalnessmap_fragment>','float metalnessFactor=gRM.y*(1.-gM);diffuseColor.rgb*=1.-uWet*.28;')
      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      #ifdef FOTON
+      {vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition),N=normal;vec2 s=dFdx(vRM),t=dFdy(vRM);vec3 bp=cross(b,N),ap=cross(N,a),T=bp*s.x+ap*t.x,B=bp*s.y+ap*t.y;float d=max(dot(T,T),dot(B,B));d=d==0.?0.:inversesqrt(d);vec3 m=texture2D(tN,vRM).xyz*2.-1.;m.xy*=vec2(1.,-1.)*(1.-gM);normal=normalize(T*(m.x*d)+B*(m.y*d)+N*max(m.z,.05));}
+      #endif
       {vec3 dx=dFdx(vOP),dy=dFdy(vOP),px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
        if(gN!=vec3(0.)){ // nesne uzayı -> görüş uzayı
          vec3 on=normalize(cross(dx,dy)),vn=normalize(cross(px,py));mat3 O=mat3(normalize(dx),normalize(cross(on,dx)),on),Vv=mat3(normalize(px),normalize(cross(vn,px)),vn);normal=normalize(normal+Vv*(transpose(O)*gN)*.9);}
@@ -82,7 +88,7 @@ function uberMat(o={}){
       #ifndef FOTO
       if(fl>1){vec3 bc=vColor.rgb;float k=uL[fl];if(fl==9)k=uL[9]*step(.45,hs(floor(vWP*.31)));totalEmissiveRadiance+=(fl==9?vec3(1.,.62,.26):fl==7?vec3(.12,.9,.62):bc+.02)*k*(1.-gM*.7);}
       #endif`)};
-  m.customProgramCacheKey=()=>o.foto?'uberF':'uber';return m}
+  m.customProgramCacheKey=()=>o.foto?o.foto[2]?'uberFN':'uberF':'uber';return m}
 // --- Arazi: CDLOD dörtlü ağaç + köşe gölgelendiricide displacement
 const Terrain={leaf:4,K:7,G:16,cap:2000,
   init(scene,lowq){this.leaf=lowq?8:4;const G=this.G,g=new THREE.InstancedBufferGeometry(),p=[],ix=[];for(let j=0;j<=G;j++)for(let i=0;i<=G;i++)p.push(i,0,j);

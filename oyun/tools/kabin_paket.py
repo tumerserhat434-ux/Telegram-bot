@@ -2,7 +2,7 @@
 import os,sys,base64,io,bpy,cv2
 import numpy as np
 from PIL import Image
-O,out=sys.argv[1:3]
+O,out=sys.argv[1:3]; AD=sys.argv[3] if len(sys.argv)>3 else ''      # AD: tırın kabini (assets/kabin/<ad>.js)
 rd=lambda n:cv2.imread(O+'/'+n,cv2.IMREAD_UNCHANGED)
 I=bpy.data.images.load(O+'/kabin_l.exr'); l=np.empty(len(I.pixels),'f4'); I.pixels.foreach_get(l); l=l.reshape(I.size[1],I.size[0],-1)[::-1].copy(); m=(l[...,:3].max(-1)>0).astype('f4'); g=l[...,:3].mean(-1)
 # maskeli gürültü süzme: log uzayda, ada sınırını aşmadan
@@ -33,4 +33,4 @@ def jpg(x,q,sz=None):
     b=io.BytesIO(); im.save(b,'WEBP',quality=q,method=6); print(len(b.getvalue())//1024,'KB'); return 'data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
 c,o_,n_=jpg(a,86),jpg(orm,88),jpg(n,82)
 gl=base64.b64encode(open(O+'/kabin.q.glb','rb').read()).decode()
-open(out,'w').write('window.KABIN={g:"%s",\nc:"%s",\nn:"%s",\no:"%s"};\n'%(gl,c,n_,o_)); print(os.path.getsize(out)//1024,'KB toplam')
+open(out,'w').write(('(window.KABINT=window.KABINT||{}).%s={'%AD if AD else 'window.KABIN={')+'g:"%s",\nc:"%s",\nn:"%s",\no:"%s"};\n'%(gl,c,n_,o_)); print(os.path.getsize(out)//1024,'KB toplam')
