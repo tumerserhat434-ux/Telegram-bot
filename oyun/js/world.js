@@ -176,11 +176,15 @@ function ground(x,z,o=GR){const D=dataAt(x,z),m=macroH(x,z),det=detailH(x,z,D);l
   o.h=h;o.water=o.surf==3?0:Math.max(0,suY(x,z)-h);return o}
 const groundH=(x,z)=>ground(x,z).h;
 // ---- Çamur deformasyon haritası (tekerlek izleri) ----
-const Deform={N:512,R:.18,A:new Uint8Array(512*512).fill(128),cx:0,cz:0,dirty:true,SC:.5,
-  recenter(x,z){const c=Math.round(x/this.R),d=Math.round(z/this.R),N=this.N,h=N/2,A=this.A;let dx=c-this.cx,dz=d-this.cz;if(!dx&&!dz)return;
-    if(Math.abs(dx)>=N||Math.abs(dz)>=N)A.fill(128);else{
-      for(let k=0;k<Math.abs(dx);k++){const col=((dx>0?this.cx+h+k:this.cx-h-1-k)%N+N)%N;for(let j=0;j<N;j++)A[j*N+col]=128}
-      for(let k=0;k<Math.abs(dz);k++){const row=((dz>0?this.cz+h+k:this.cz-h-1-k)%N+N)%N;A.fill(128,row*N,row*N+N)}}
+const Deform={N:512,R:.18,A:new Uint8Array(512*512).fill(128),cx:0,cz:0,dirty:true,SC:.7,
+  // haritadan çıkan izler kaybolmaz: 16x16'lık karolarda saklanır, geri dönünce aynen yerine konur
+  K:new Map(),kk:null,kt:null,
+  karo(i,j,y){const k=((i>>4)+4096)*8192+(j>>4)+4096;if(k!==this.kk){this.kk=k;this.kt=this.K.get(k)||null}if(!this.kt&&y){this.kt=new Uint8Array(256).fill(128);this.K.set(k,this.kt);if(this.K.size>16000)this.K.delete(this.K.keys().next().value)}return this.kt},
+  sakla(i,j,a){const t=this.karo(i,j,a!=128);if(t)t[(j&15)*16+(i&15)]=a},oku(i,j){const t=this.karo(i,j);return t?t[(j&15)*16+(i&15)]:128},
+  recenter(x,z){const c=Math.round(x/this.R),d=Math.round(z/this.R),N=this.N,h=N/2,A=this.A,M=N-1;let dx=c-this.cx,dz=d-this.cz;if(!dx&&!dz)return;const X=this.cx-h,Z=this.cz-h;
+    if(Math.abs(dx)>=N||Math.abs(dz)>=N){for(let j=0;j<N;j++)for(let i=0;i<N;i++){const q=((Z+j)&M)*N+((X+i)&M);if(A[q]!=128)this.sakla(X+i,Z+j,A[q])}for(let j=0;j<N;j++)for(let i=0;i<N;i++){const u=c-h+i,v=d-h+j;A[(v&M)*N+(u&M)]=this.oku(u,v)}}
+    else{for(let k=0;k<Math.abs(dx);k++){const y=dx>0?X+N+k:X-1-k,e=dx>0?y-N:y+N,s=y&M;for(let j=0;j<N;j++){const w=Z+j,q=(w&M)*N+s;this.sakla(e,w,A[q])}for(let j=0;j<N;j++){const w=Z+j;A[(w&M)*N+s]=this.oku(y,w)}}
+      const X2=c-h;for(let k=0;k<Math.abs(dz);k++){const y=dz>0?Z+N+k:Z-1-k,e=dz>0?y-N:y+N,s=(y&M)*N;for(let i=0;i<N;i++){const w=X2+i,q=s+(w&M);this.sakla(w,e,A[q])}for(let i=0;i<N;i++){const w=X2+i;A[s+(w&M)]=this.oku(w,y)}}}
     this.cx=c;this.cz=d;this.dirty=true},
   in(x,z){return Math.abs(x/this.R-this.cx)<this.N/2-3&&Math.abs(z/this.R-this.cz)<this.N/2-3},
   get(x,z){if(!this.in(x,z))return 0;const N=this.N,u=x/this.R-.5,v=z/this.R-.5,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,i0=(i%N+N)%N,j0=(j%N+N)%N,i1=(i0+1)%N,j1=(j0+1)%N,A=this.A;
