@@ -155,8 +155,10 @@ function buildWorld(){
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=at(i),z=at(j),d=Math.hypot(x-g.x,z-g.z)*(1+.22*pn(x*.07,z*.07)),q=j*HN+i,c=g.y-g.d+(g.d+.16)*sstep(g.r*.42,g.r+1.5,d);H[q]=lerp(d<g.r?c:Math.max(c,Math.min(H[q],c+(d-g.r)*.12)),H[q],sstep(g.r+2,g.r+16,d))}}
   W.golI=new Map();W.gol.forEach(g=>{for(let i=Math.floor((g.x-g.r-6)/32);i<=Math.floor((g.x+g.r+6)/32);i++)for(let j=Math.floor((g.z-g.r-6)/32);j<=Math.floor((g.z+g.r+6)/32);j++)W.golI.set(i*4096+j,g)});
   for(const k in SITES){const s=SITES[k],R=s.r+20,i0=((s.x-R+WS/2)/NC|0),i1=((s.x+R+WS/2)/NC|0)+1,j0=((s.z-R+WS/2)/NC|0),j1=((s.z+R+WS/2)/NC|0)+1;for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=-WS/2+i*NC,z=-WS/2+j*NC,d=Math.hypot(x-s.x,z-s.z)+fbm(x*.05,z*.05,2)*12,a=1-sstep(s.r-10,s.r,d),q=(j*NN+i)*4;if(a>0){X[q+2]=Math.max(X[q+2],a*255);X[q+1]*=1-a}}}
+  Koy.yer(at,X);
   // makro normal + orman + eğrilik AO (yarım ızgara)
   const N=W.N=new Uint8Array(NN*NN*4),g=(i,j)=>H[clamp(j,0,HN-1)*HN+clamp(i,0,HN-1)],fo=new Float32Array(CN*CN);for(let j=0;j<CN;j++)for(let i=0;i<CN;i++){const x=-WS/2+i*CS,z=-WS/2+j*CS;fo[j*CN+i]=fbm(x*.006+40,z*.006,3);/* yollar ormanın içinden geçer: orman yolu boyunca ağaç sıklaşır */const yk=1-sstep(34,110,cd[j*CN+i]);fo[j*CN+i]+=yk*(cc[j*CN+i]==1?.42:.16)}
+  Koy.cayir(fo,CN,CS);
   for(let J=0;J<NN;J++)for(let I=0;I<NN;I++){const i=I*2,j=J*2,ic=i>3&&j>3&&i<HN-4&&j<HN-4,k=j*HN+i,nx=(ic?H[k-1]-H[k+1]:g(i-1,j)-g(i+1,j))/(2*HC),nz=(ic?H[k-HN]-H[k+HN]:g(i,j-1)-g(i,j+1))/(2*HC),l=1/Math.sqrt(nx*nx+1+nz*nz),q=(J*NN+I)*4;
     const cur=(ic?H[k-3]+H[k+3]+H[k-3*HN]+H[k+3*HN]:g(i-3,j)+g(i+3,j)+g(i,j-3)+g(i,j+3))/4-H[k];
     N[q]=(nx*l*.5+.5)*255;N[q+1]=(nz*l*.5+.5)*255;N[q+2]=sstep(-.12,.3,cs(fo,at(i),at(j))+.12)*255;N[q+3]=clamp(1-cur*.08,.35,1)*255}

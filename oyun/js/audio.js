@@ -64,7 +64,7 @@ const Snd={on:false,vol:.9,muz:.7,B:{},last:{},
     S.set(S.water.g.gain,wt>.05?clamp(.15+r*1.1)*1.5*out:0);S.set(S.water.s.playbackRate,.75+r*.4);
     S.set(S.wind.g.gain,(.24+.12*Math.sin(G.t*.23)*Math.sin(G.t*.11)+r*.55*out+R*.25)*(cab?.5:1),.4);S.set(S.wind.f.frequency,900+r*1500+350*Math.sin(G.t*.31),.5);S.set(S.wind.s.playbackRate,.9+r*.25,.4);
     S.set(S.rain.g.gain,R*(cab?.22:.9),.4);S.set(S.rainC.g.gain,cab?R*1.05:0,.3);S.set(S.rain.s.playbackRate,.97+.04*Math.sin(G.t*.13),.8);S.set(S.fis.g.gain,(S.yk||0)*1.1,.35);if(R>.55&&!G.paused&&(S.gokT-=dt)<0){S.gokT=26+Math.random()*36;S.gok()}S.set(S.creek.g.gain,.8*clamp(1-W.rivDist(cam.position.x,cam.position.z)/65),.3);S.set(S.creek.s.playbackRate,.7);
-    const bz=sstep(.35,.7,D)*(1-R)*(1-kr*.8)*(cab?.25:1)*(v&&v.on?.45:1);S.set(S.birds.g.gain,bz*.9,.6);S.set(S.birds2.g.gain,bz*.45*(1+Math.sin(G.t*.07)),.6);
+    const bz=sstep(.35,.7,D)*(1-R)*(1-kr*.8)*(cab?.25:1)*(v&&v.on?.45:1);S.set(S.birds.g.gain,bz*.34,.6);S.set(S.birds2.g.gain,bz*.18*(1+Math.sin(G.t*.07)),.6);Doga.adim(dt,cab,cam);
     S.set(S.track.g.gain,clamp(tk)*2.2);S.set(S.track.s.playbackRate,.35+tk*.35);S.set(S.pour.g.gain,(G.pouring||0)*3.2,.05);S.set(S.pour.s.playbackRate,.75);
     S.set(S.hyd.g.gain,clamp(h)*.55);S.set(S.hyd.s.playbackRate,1.15+clamp(h)*.55,.08);
     if(v){if(v.bump>.12){S.thump(v.bump*(cab?1.2:.8));v.bump=0}if(v.impact>.6){S.crash(clamp(v.impact/6,.12,1));v.impact=0}if(v.trailer&&v.trailer.bump>.2){S.thump(v.trailer.bump*.7);v.trailer.bump=0}
