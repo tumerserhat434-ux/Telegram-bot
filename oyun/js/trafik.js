@@ -7,7 +7,8 @@ const TR={boy:[17.2,8.2],sag:3.3,dur:9};
 // geçen tırların boyaları ve yükleri; kod = tır + 8*renk + 128*yük + 1024*yazı (kamyonda +4096)
 const TRENK=['#2f6aa3','#b3ad9e','#2e6b45','#c98a1b','#6b7378','#7a2430','#e2ddd0','#1f2f4a','#c4511f','#3d8a8c','#a9202a','#4b3a6b'],BRANDA=['#e6e2d6','#2b5f94','#a83228','#3c6b45','#d8a42c','#5a6266'],KONT=['#a5402c','#2c5c86','#4a7a4c','#c8862a','#8a8f90'];
 const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
-  acik:()=>G.state=='oyun'&&Ogret.i<0,
+  // yol hep canlı: sipariş, yük ya da öğretici beklemez
+  acik:()=>G.state=='oyun',
   async yukle(){const D=window.YOLE;window.YOLE=null;const oku=async s=>{const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new THREE.GLTFLoader().parseAsync(a.buffer,'')},tx=async(s,c)=>{const t=await loadImg(s);t.flipY=false;t.colorSpace=c?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=4;t.needsUpdate=true;return t};
     const[g,a,c,n,ac,an]=await Promise.all([oku(D.g),oku(D.ag),tx(D.c,1),tx(D.n),tx(D.ac,1),tx(D.an)]);this.P={};for(const q of[...g.scene.children,...a.scene.children])this.P[q.name]=q.geometry;
     const isl=m=>{m.onBeforeCompile=s=>{Object.assign(s.uniforms,pick('uWet'));s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uWet;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=1.-uWet*.2;').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.4,uWet*.5);')};return m};
@@ -19,7 +20,7 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
   yolKur(ri,k,yon){const P=W.roads[ri].P,L=[];for(let i=k;i>=0&&i<P.length;i+=yon)L.push(P[i]);const a={P:[],S:[],ri,yon,J:[]};this.ekle(a,L,W.roads[ri].dar);return a},
   ekle(a,L,dar){for(const p of L){const n=a.P.length,q=a.P[n-1];if(q&&Math.hypot(p[0]-q[0],p[1]-q[1])<.4)continue;a.S.push(n?a.S[n-1]+Math.hypot(p[0]-q[0],p[1]-q[1]):0);a.P.push([p[0],p[1],dar?1:0])}},
   // yolun sonunda sıradaki yola bağlan: sahadan engelsiz bir yay çiz
-  uzat(a){const r=W.roads[a.ri],nd=a.yon>0?r.n[1]:r.n[0],E=a.P[a.P.length-1],F=a.P[a.P.length-4],C=[];W.roads.forEach((q,i)=>{if(i==a.ri)return;if(q.n[0]==nd)C.push([i,1]);if(q.n[1]==nd)C.push([i,-1])});C.sort(()=>Math.random()-.5);
+  uzat(a){const r=W.roads[a.ri],nd=a.yon>0?r.n[1]:r.n[0],E=a.P[a.P.length-1],F=a.P[a.P.length-4],C=[];W.roads.forEach((q,i)=>{if(i==a.ri)return;if(q.n[0]==nd)C.push([i,1]);if(q.n[1]==nd)C.push([i,-1])});C.sort((x,y)=>(y[0]==a.git)-(x[0]==a.git)||Math.random()-.5);a.git=null;
     for(const[i,y]of C){const Q=W.roads[i].P,B=y>0?Q[0]:Q[Q.length-1],D=y>0?Q[4]:Q[Q.length-5],d=Math.hypot(B[0]-E[0],B[1]-E[1])*.42+3,u=Math.hypot(E[0]-F[0],E[1]-F[1])||1,v=Math.hypot(D[0]-B[0],D[1]-B[1])||1,p1=[E[0]+(E[0]-F[0])/u*d,E[1]+(E[1]-F[1])/u*d],p2=[B[0]-(D[0]-B[0])/v*d,B[1]-(D[1]-B[1])/v*d],L=[];let ok=1,pa=null;
       for(let k=1;k<=30&&ok;k++){const t=k/30,s=1-t,x=s*s*s*E[0]+3*s*s*t*p1[0]+3*s*t*t*p2[0]+t*t*t*B[0],z=s*s*s*E[1]+3*s*s*t*p1[1]+3*s*t*t*p2[1]+t*t*t*B[1];L.push([x,z]);if(L.length>1){const o=L[L.length-2],an=Math.atan2(x-o[0],z-o[1]);if(pa!=null&&Math.abs(wrapA(an-pa))/Math.hypot(x-o[0],z-o[1])>.12)ok=0;pa=an}for(const c of Col.near(x,z,3,[]))if((c.r?Math.hypot(c.x-x,c.z-z)-c.r:Math.hypot(Math.max(0,Math.abs((c.x-x)*c.c-(c.z-z)*c.s)-c.hw),Math.max(0,Math.abs((c.x-x)*c.s+(c.z-z)*c.c)-c.hl)))<2.3)ok=0}
       if(!ok)continue;const M=[];for(let k=y>0?0:Q.length-1;k>=0&&k<Q.length;k+=y)M.push(Q[k]);this.ekle(a,L,0);this.ekle(a,M,W.roads[i].dar);a.ri=i;a.yon=y;return true}
@@ -29,7 +30,7 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
   // dünya noktasını yola izdüşür: [ds, sağa kayma, yol yönü]
   iz(a,x,z,g=30,l=75){let b=1e9,k=-1;const i0=a.i||0;for(let i=Math.max(0,i0-g/1.6|0);i<Math.min(a.P.length-1,i0+l);i++){const p=a.P[i],d=(p[0]-x)**2+(p[1]-z)**2;if(d<b){b=d;k=i}}if(k<0||b>900)return null;const p=a.P[Math.max(0,k-1)],q=a.P[k+1],y=Math.atan2(q[0]-p[0],q[1]-p[1]),s=Math.sin(y),c=Math.cos(y),dx=x-a.P[k][0],dz=z-a.P[k][1];return[a.S[k]+dx*s+dz*c-a.s,-dx*c+dz*s,y]},
   // ================= tır havuzu =================
-  sinir(){const t=!!UI.klv;return G.q=='dusuk'?2:G.q=='orta'?t?3:2:t?4:3},
+  sinir(){const t=!!UI.klv;return G.q=='dusuk'?2:G.q=='orta'?t?3:2:t?5:3},
   yuva(){const B=this.H.filter(h=>!h.a&&!h.is);const h=B.find(h=>!h.yeni);for(const q of B)if(q.yeni)this.giyin(q,this.yeniKod(q));if(h)return h;if(this.H.length>=this.sinir())return null;const n=this.H.length,k={n,tur:n==1?'kamyon':'tir',is:1};this.H.push(k);this.kurH(k).catch(e=>{console.warn('trafik',e);k.is=2});return null},
   async kurH(h){const mk=(id,t)=>{const v=new Vehicle(id,t,Tir.P,Tir.P,G.scene);v.uzak=true;v.kisi='~'+h.n;v.npc=h;v.root.visible=false;v.pos.set(0,-500,0);v.sleep=2;v.gordu=0;return v};
     if(h.tur=='kamyon'){const v=h.v=mk('nk'+h.n,'kamyon');h.D=[2.35,-2.15];await Tir.giydir(v,'emektar',-.395);v.bed.fill=9}else{h.v=mk('nt'+h.n,'tir');h.d=h.v.trailer=mk('nd'+h.n,'dorse')}
@@ -52,9 +53,13 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
     a.v=a.hiz*.8;h.a=a;this.L.push(a);return a},
   sil(a){this.L=this.L.filter(q=>q!=a);this.gizle(a.h);if(this.sah?.sahip==a)this.sah.sahip=null},
   oyuncular(){const L=[(G.veh||G.yolcu)?.pos||Me.pos];for(const p of Ag.P.values())if(p.pos)L.push(p.pos);return L},
-  // yeni tır: oyuncunun yolunda, görüş dışına yakın bir yerde; çoğu karşıdan gelir
-  cagir(){const O=this.oyuncular();for(const p of O){if(this.L.filter(a=>Math.hypot(a.x-p.x,a.z-p.z)<430).length>=Math.min(3,this.sinir()))continue;const h=this.yuva();if(!h){this.sT=Math.min(this.sT,2);return}const o=nearestRoad(p.x,p.z);if(o.d>40)continue;const ri=W.roads.indexOf(o.r),r=o.r,v=G.veh,f=v&&p==v.pos?v.fwd:null;let y=f?(Math.sin(o.a)*f.x+Math.cos(o.a)*f.z>0?1:-1):Math.random()<.5?1:-1;
-      for(const u of[y,-y]){const m=125+Math.random()*35|0,k=o.i+u*m;if(k<16||k>r.P.length-16)continue;const kars=u==y?Math.random()<.8:true,q=r.P[k];if(this.L.some(a=>Math.hypot(a.x-q[0],a.z-q[1])<75)||O.some(e=>Math.hypot(e.x-q[0],e.z-q[1])<190)||W.rivDist(q[0],q[1])<30||Vehs.some(e=>!e.npc&&Math.hypot(e.pos.x-q[0],e.pos.z-q[1])<30))continue;this.dogur(h,ri,k,kars?-u:u);return}}},
+  // yeni araç: oyuncunun yolunda ya da yol bitiyorsa kavşaktan sonraki yolda, görüş dışına yakın bir yerde; çoğu karşıdan gelir
+  cagir(){const O=this.oyuncular(),n=Math.min(4,this.sinir());for(const p of O){if(this.L.filter(a=>Math.hypot(a.x-p.x,a.z-p.z)<430).length>=n)continue;const h=this.yuva();if(!h){this.sT=Math.min(this.sT,2);return}const o=nearestRoad(p.x,p.z);if(o.d>70)continue;const ri=W.roads.indexOf(o.r),r=o.r,v=G.veh,f=v&&p==v.pos?v.fwd:null;let y=f?(Math.sin(o.a)*f.x+Math.cos(o.a)*f.z>0?1:-1):Math.random()<.5?1:-1;
+      for(const u of[y,y,y,-y,-y]){const m=100+Math.random()*60|0,k=o.i+u*m,kars=u!=y||Math.random()<.8,son=r.P.length-1;let A=[];if(k>=16&&k<=son-16)A=[[ri,k,kars?-u:u]];
+        else{const nd=u>0?r.n[1]:r.n[0],e=m-(u>0?son-o.i:o.i);W.roads.forEach((q,i)=>{if(i==ri)return;const b=q.n[0]==nd?1:q.n[1]==nd?-1:0,l=q.P.length-1,c=Math.max(24,e);if(b&&c<l-16)A.push([i,b>0?c:l-c,-b])});A.sort(()=>Math.random()-.5)}
+        for(const[i,c,yon]of A){const q=W.roads[i].P[c];if(this.L.some(a=>Math.hypot(a.x-q[0],a.z-q[1])<70)||O.some(e=>{const d=Math.hypot(e.x-q[0],e.z-q[1]);return d<185||e==p&&d>400})||W.rivDist(q[0],q[1])<30||Vehs.some(e=>!e.npc&&Math.hypot(e.pos.x-q[0],e.pos.z-q[1])<30))continue;const a=this.dogur(h,i,c,yon);if(a&&i!=ri)a.git=ri;return}}}},
+  // geçip giden araç arkada boşuna yer tutmasın: kamera ona bakmıyorsa sıradakine yer açar
+  gitti(a,d,O){const v=G.veh;if(d<230||!v||v.v.length()<3)return false;const p=v.pos,x=a.x-p.x,z=a.z-p.z,l=Math.hypot(x,z);if(l<230||x*v.fwd.x+z*v.fwd.z>-.5*l||x*Math.sin(a.y||0)+z*Math.cos(a.y||0)<0&&a.v>v.v.length()+1)return false;if(O.some((q,i)=>i&&Math.hypot(q.x-a.x,q.z-a.z)<370))return false;const c=Main.cam.getWorldDirection(_f1);return c.x*x+c.z*z<0},
   // ================= algı =================
   gor(a){const E=a.E=[],h=a.h,B=TR.boy[h.d?0:1],ek=(x,z,s,c,hw,hl,vx,vz,k)=>{const q=this.iz(a,x,z);if(!q)return;const dy=Math.atan2(s,c)-q[2],C=Math.abs(Math.cos(dy)),S=Math.abs(Math.sin(dy)),al=C*hl+S*hw,lh=S*hl+C*hw;if(q[0]+al<-B||Math.abs(q[1])>9)return;E.push({ds:q[0],g:q[0]-al-1.5,al,lat:q[1],hw:lh,vs:vx*Math.sin(q[2])+vz*Math.cos(q[2]),k})};
     for(const v of Vehs){if(v==h.v||v==h.d||v.npc&&!v.npc.a||v.kisi&&!v.gordu)continue;if((v.pos.x-a.x)**2+(v.pos.z-a.z)**2>14400)continue;for(const b of v.d.box){const o=boxOf(v,b,_ba);ek(o.x,o.z,o.s,o.c,o.hw,o.hl,v.v.x,v.v.z,v)}}
@@ -114,9 +119,9 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
   // ================= her kare =================
   adim(dt){if(!this.P||!(dt>0))return;this.mT-=dt;const ana=!Ag.oda||Ag.kurucu()==Ag.ben,O=this.oyuncular(),v=G.veh;
     {const t=v&&v.d.kind=='truck'?v:null,b=t&&t.on&&!t.park&&t.v.length()<.55&&(t.thr>.35||t.spin>1.2);this.sapT=b?(this.sapT||0)+dt:t&&t.v.length()>1.6?0:Math.max(0,(this.sapT||0)-dt*.05)}
-    if(ana){if(this.uz){this.uz=0;for(const a of[...this.L])this.sil(a)}if(this.acik()&&(this.sT-=dt)<0){this.sT=5+Math.random()*9;if(this.L.length<this.sinir())this.cagir()}
+    if(ana){if(this.uz){this.uz=0;for(const a of[...this.L])this.sil(a)}if(this.acik()&&(this.sT-=dt)<0){this.sT=3+Math.random()*6;if(this.L.length<this.sinir())this.cagir()}
       this.dT-=dt;const dz=this.dT<0;if(dz)this.dT=.12;
-      for(const a of[...this.L]){if(a.x==null)this.yuru(a,1e-4);const d=Math.min(...O.map(p=>Math.hypot(p.x-a.x,p.z-a.z)));if(d>520||a.son&&d>150&&a.v<.1||a.dur>45&&d>150){this.sil(a);this.sT=Math.min(this.sT,6);continue}if(dz)this.dusun(a,.12);this.yuru(a,dt);if(d<360){this.poz(a,dt);if(dz)this.carpis(a)}else if(a.h.v.root.visible){a.h.v.root.visible=false;if(a.h.d)a.h.d.root.visible=false}this.selam(a);Snd.kornaU(a.h,a.kn>0&&d<170,a.h.v,d)}}
+      for(const a of[...this.L]){if(a.x==null)this.yuru(a,1e-4);const d=Math.min(...O.map(p=>Math.hypot(p.x-a.x,p.z-a.z)));if(d>520||dz&&this.gitti(a,d,O)||a.son&&d>150&&a.v<.1||a.dur>45&&d>150){this.sil(a);this.sT=Math.min(this.sT,3);continue}if(dz)this.dusun(a,.12);this.yuru(a,dt);if(d<360){this.poz(a,dt);if(dz)this.carpis(a)}else if(a.h.v.root.visible){a.h.v.root.visible=false;if(a.h.d)a.h.d.root.visible=false}this.selam(a);Snd.kornaU(a.h,a.kn>0&&d<170,a.h.v,d)}}
     else this.uzakTir(dt);
     this.sahneler(dt)},
   // ================= birlikte oynama =================
@@ -138,7 +143,7 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
   bosMu(p){return!Devrik.U.some(t=>Math.hypot(t.x-p.x,t.z-p.z)<48)&&!(W.bat||[]).some(b=>Math.hypot(b.x-p.x,b.z-p.z)<34)&&!(G.job?.agac||[]).some(t=>Math.hypot(t.x-p.x,t.z-p.z)<48)&&!Vehs.some(v=>!v.npc&&Math.hypot(v.pos.x-p.x,v.pos.z-p.z)<34)},
   sahneler(dt){const p=(G.veh||G.yolcu)?.pos||Me.pos;this.yT=(this.yT||0)-dt;if(this.yT<0){this.yT=1.1;const dl=Date.now()/12e5|0,o=nearestRoad(p.x,p.z),ri=W.roads.indexOf(o.r);
       if(this.sah){const S=this.sah,D=Math.hypot(S.x-p.x,S.z-p.z),v=G.veh;if(D>300||D>140&&v&&(S.x-p.x)*v.fwd.x+(S.z-p.z)*v.fwd.z<-100)this.sahKaldir()}
-      if(!this.sah&&this.acik()&&G.done>0&&o.d<70){let b=null,bd=265;for(const q of this.yerler(ri,dl)){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<bd&&d>60&&q.id!=this.sonS&&this.bosMu(q)){bd=d;b=q}}if(b)this.sahKur(b)}
+      if(!this.sah&&this.acik()&&o.d<70){let b=null,bd=265;for(const q of this.yerler(ri,dl)){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<bd&&d>60&&q.id!=this.sonS&&this.bosMu(q)){bd=d;b=q}}if(b)this.sahKur(b)}
       if(this.yur&&Math.hypot(this.yur.x-p.x,this.yur.z-p.z)>210){G.scene.remove(this.yur.b.o,this.yur.ar);this.yur=null}
       if(!this.yur&&this.acik()&&o.d<60&&o.r.P.length>300)this.yurKur(ri,o,p,dl)}
     if(this.sah)this.sahKare(this.sah,dt);if(this.yur)this.yurKare(this.yur,dt);this.koniler(dt)},

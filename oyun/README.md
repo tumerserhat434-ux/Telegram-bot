@@ -4,7 +4,7 @@
 
 ## Windows sürümü
 
-`masaustu/` oyunu kendi penceresinde, tam ekran açan Windows uygulamasıdır (Electron). Çift ekran kartlı laptopta güçlü kartı seçer, internetsiz çalışır, tek kişiliktir. Kurulum dosyasını `masaustu/paketle.sh` üretir. F11 pencereye geçirir. Tarayıcıdaki kayıt "Kayıtlı Oyunlar" içindeki taşıma koduyla aktarılır.
+`masaustu/` oyunu kendi penceresinde, tam ekran açan Windows uygulamasıdır (Electron). Çift ekran kartlı laptopta güçlü kartı seçer, internetsiz çalışır, tek kişiliktir. Kurulum dosyasını `masaustu/paketle.sh` üretir. Yalnız kod değiştiyse `masaustu/guncelle.sh` yarım megabaytlık bir güncelleme dosyası üretir; kayıtlara dokunmaz. F11 pencereye geçirir. Tarayıcıdaki kayıt "Kayıtlı Oyunlar" içindeki taşıma koduyla aktarılır.
 
 Tarayıcıda çok yavaşsa ana menüdeki sarı kutuya ya da Ayarlar, Grafik bölümündeki ekran kartı satırına bak: dahili kart yazıyorsa Windows'un Grafik ayarlarından tarayıcı için "Yüksek performans" seç.
 
