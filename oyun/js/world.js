@@ -66,6 +66,19 @@ const ROADS=[
   {n:['lojistik','tugla'],g:[[854,3314],[-100,3560],[-1000,3230],[-1956,2914]],k:[56,150]},
   {n:['tugla','sehir'],g:[[-2036,2874],[-2720,2480],[-3080,1800],[-3334,1200]],k:[66,135],eng:.7,dar:1}
 ];
+// yol sınıfı: a = geniş toprak yol, b = orman yolu, c = dar ve ağır orman yolu
+const YSN={0:'a',8:'a',9:'a',10:'a',19:'a',29:'a',32:'a',35:'a'};
+// deneme yolu: 200 m içinde hafif, orta ve ağır çamur, dar viraj, yana eğim ve derin kanallar (Merkez Depo - Orman Hızarı arası)
+const DENEME={ri:4,k0:96,k1:196};
+// yolun k. örneğindeki kesit: w yarı genişlik (m), r kanal derinliği (0-1), m çamur, b yana eğim, cep: karşılaşma yeri mi
+function kesit(ri,k,n,o={}){const c=ROADS[ri].dar?'c':YSN[ri]||'b',q=pn(k*.031+ri*5.7,ri*2.3),u=pn(k*.0115+ri*3.9,ri*1.7+9),v=pn(k*.055+ri*8.1,ri+4.4);
+  // zorluk dalgası: yol boyunca hafif, orta ve ağır bölümler birbirini izler
+  const z=clamp((c=='a'?.16:c=='b'?.56:.66)+u*(c=='a'?.45:.66)+q*.42);
+  o.w=(c=='a'?2.75:c=='b'?2.08:1.86)+v*(c=='a'?.35:.32)-z*.12;o.r=(c=="a"?.16:.26)+z*(c=="a"?.45:.60);o.m=clamp(.14+z*.70+v*.14,.06,.88);o.b=u*.5+q*.6;o.b=clamp(o.b*(c=='a'?.05:c=='b'?.11:.15),-.10,.10);
+  // karşılaşma cepleri: dar yolda iki tır burada rahat geçer
+  const A=c=='c'?78:64,f=((k+ri*17)%A+A)%A,e=1-sstep(6,12,Math.abs(f-A/2));o.cep=0;if(c!='a'){o.w=lerp(o.w,3.15,e);o.r*=1-.6*e;o.b*=1-.8*e;o.cep=e}
+  if(ri==DENEME.ri){const t=(k-DENEME.k0)/(DENEME.k1-DENEME.k0);if(t>-.1&&t<1.1){const g=sstep(-.1,0,t)*(1-sstep(1,1.1,t)),D=[[0,2.2,.20,.20,0],[.22,2.1,.30,.34,.02],[.30,1.95,.58,.60,.03],[.50,1.9,.66,.66,.09],[.58,1.85,.70,.72,.10],[.66,1.85,1,1,.02],[.90,1.85,1,1,-.04],[1,2.1,.5,.5,0]];let i=0;while(i<D.length-2&&t>D[i+1][0])i++;const s=sstep(D[i][0],D[i+1][0],t),w=j=>lerp(D[i][j],D[i+1][j],s);o.w=lerp(o.w,w(1),g);o.r=lerp(o.r,w(2),g);o.m=lerp(o.m,w(3),g);o.b=lerp(o.b,w(4),g);o.cep*=1-g}}
+  const uc=sstep(3,16,Math.min(k,n-1-k));o.w=lerp(3.2,o.w,uc);o.r*=uc;o.b*=uc;return o}
 // kaba güzergâhı dönemeçli yola çevirir: sırayla sağa sola savrulan ara noktalar
 function kivrim(g,[am,ad],s){const P=spline(g,4),n=Math.max(3,Math.round(P.length*4/ad)),r=rng(s),o=[g[0]];
   for(let k=1;k<n;k++){const i=Math.round((k+(r()-.5)*.24)/n*(P.length-1)),a=P[Math.max(0,i-3)],b=P[Math.min(P.length-1,i+3)],l=Math.hypot(b[0]-a[0],b[1]-a[1]),q=am*(.55+.65*r())*Math.min(1,Math.min(k,n-k)/2)*(k&1?1:-1)*(Math.abs(P[i][1]-20)<190?.25:1);o.push([P[i][0]+(b[1]-a[1])/l*q,P[i][1]-(b[0]-a[0])/l*q])}
@@ -110,14 +123,15 @@ function buildWorld(){
       let c=1e9;for(const s in SITES)c=Math.min(c,Math.hypot(P[i][0]-SITES[s].x,P[i][1]-SITES[s].z)-SITES[s].r);if(c<60||W.gol.some(q=>Math.hypot(q.x-P[i][0],q.z-P[i][1])<150))continue;
       const y0=h[i];for(let k=-15;k<=15;k++)h[i+k]=lerp(y0,h[i+k],sstep(8,15,Math.abs(k)));for(let k=-9;k<=9;k++)pin[i+k]=1;W.gol.push({x:P[i][0],z:P[i][1],r:11+(i*7%5),y:y0-.02,d:.36+(i*13%7)*.035});son=i}
       if(son>0)for(let k=0;k<30;k++){for(let i=1;i<n;i++)if(!pin[i])h[i]=clamp(h[i],h[i-1]-mx*1.25,h[i-1]+mx*1.25);for(let i=n-2;i>=0;i--)if(!pin[i])h[i]=clamp(h[i],h[i+1]-mx*1.25,h[i+1]+mx*1.25)}}
-    W.roads.push({P,h,pin,n:r.n,dar:!!r.dar,kopru:!!r.kopru,dik:!!r.dik})}
+    const yw=new Float32Array(n),yr=new Float32Array(n),ym=new Float32Array(n),yb=new Float32Array(n),cep=[];{const o={};for(let i=0;i<n;i++){kesit(ri,i,n,o);const eg=Math.abs(h[Math.min(n-1,i+4)]-h[Math.max(0,i-4)])/16,nk=1-sstep(15,70,W.rivDist(...P[i]));yw[i]=o.w;/* yokuşta su ve çamur aşağı akar: kanal sığlaşır */const ku=1-.5*sstep(.06,.15,eg);yr[i]=o.r*ku;ym[i]=clamp(o.m*(1-.5*sstep(.05,.13,eg))+.3*nk,.06,1);yb[i]=pin[i]?0:o.b;if(o.cep>.98&&!(cep.length&&i-cep.at(-1)<20))cep.push(i+Math.min(5,n-1-i))}}
+    W.roads.push({P,h,pin,yw,yr,ym,yb,cep,sn:r.dar?'c':YSN[ri]||'b',n:r.n,dar:!!r.dar,kopru:!!r.kopru,dik:!!r.dik})}
   {const wS=new Float32Array(CN*CN),R=22;for(const r of W.roads)for(let q=0;q<r.P.length;q+=4){const[px,pz]=r.P[q],hq=r.h[q],ci=Math.round((px+WS/2)/CS),cj=Math.round((pz+WS/2)/CS);for(let j=Math.max(0,cj-R);j<=Math.min(CN-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(CN-1,ci+R);i++){const dx=px+WS/2-i*CS,dz=pz+WS/2-j*CS,d=dx*dx+dz*dz;if(d>30000)continue;const k=j*CN+i,w=1/(d*d+4000);wS[k]+=w;ch[k]+=w*hq;if(d<cd[k]*cd[k])cd[k]=Math.sqrt(d)}}for(let k=0;k<CN*CN;k++)if(wS[k])ch[k]/=wS[k]}
   // doğal arazi iki hücrede bir hesaplanır, tam ızgaraya yumuşak (B-spline) büyütülür
   {const M=HN/2+2,B=new Float32Array(M*M);for(let j=0;j<M;j++)for(let i=0;i<M;i++)B[j*M+i]=baseH(-WS/2+(i-.5)*NC,-WS/2+(j-.5)*NC);
   const w=[[.5,.5,0],[.125,.75,.125]];   // çift: iki örneğin tam ortası, tek: örneğin üstü (bikuadratik)
   for(let j=0;j<HN;j++){const J=j>>1,wj=w[j&1],z=at(j);for(let i=0;i<HN;i++){const I=i>>1,wi=w[i&1],k=J*M+I,x=at(i);let b=0;for(let v=0;v<3;v++)if(wj[v])b+=wj[v]*(wi[0]*B[k+v*M]+wi[1]*B[k+v*M+1]+(wi[2]?wi[2]*B[k+v*M+2]:0));
     const r=cs(rd,x,z);let h=nat(b,r);
-    const d=cs(cd,x,z);if(d<130){const k=1-sstep(14,125,d),c=cs(ch,x,z);h=lerp(h,c+(h-c)*.12,k*.93)}
+    const d=cs(cd,x,z);if(d<130){const k=1-sstep(9,92,d),c=cs(ch,x,z);h=lerp(h,c+clamp(h-c,-26,26)*.22,k*.93);/* yol çevresinde küçük tepe, sırt ve çukurlar */if(r>30)h+=sstep(5,15,d)*(1-sstep(95,130,d))*sstep(30,60,r)*(pn(x*.031+7,z*.031)*2.6+pn(x*.083,z*.083+3)*1.15)}
     if(r>14&&h<WL+1.2)h=lerp(h,WL+1.2,sstep(14,26,r));
     if(r<16){const b=WL-1.9+fbm(x*.05,z*.05,2)*.8;h=lerp(b,h,sstep(5,17,r))}
     H[j*HN+i]=h}}}
@@ -126,16 +140,16 @@ function buildWorld(){
   // ince yol oyma + veri dokuları. D: işaretli yanal uzaklık (tam ızgara); X (yarım ızgara): R=çamur, G=tekerlek izi gücü, B=saha. Yol hücreleri seyrek tutulur
   const D=W.D=new Uint16Array(HN*HN),X=W.X=new Uint8Array(NN*NN*4),slot=new Int32Array(HN*HN),RD=22;D.fill(th(16));let nS=0;
   const kutu=(ax,az)=>[Math.max(0,Math.ceil((ax-RD+WS/2)/HC)),Math.min(HN-1,(ax+RD+WS/2)/HC|0),Math.max(0,Math.ceil((az-RD+WS/2)/HC)),Math.min(HN-1,(az+RD+WS/2)/HC|0)];
-  const cap=Math.ceil(W.roads.reduce((a,r)=>a+r.P.length*(4*RD/HC/HC*1.12)+1600/HC,0)),best=new Float32Array(cap).fill(1e9),ww=new Float32Array(cap),hh=new Float32Array(cap),dd=new Float32Array(cap*3);
+  const cap=Math.ceil(W.roads.reduce((a,r)=>a+r.P.length*(4*RD/HC/HC*1.12)+1600/HC,0)),best=new Float32Array(cap).fill(1e9),ww=new Float32Array(cap),hh=new Float32Array(cap),dd=new Float32Array(cap*3),dw=new Float32Array(cap*2);
   W.roads.forEach((r,ri)=>{const n=r.P.length;for(let k=0;k<n-1;k++){const[ax,az]=r.P[k],[bx,bz]=r.P[k+1],dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz,sl=Math.sqrt(L);
       if(r.kopru&&W.rivDist(ax,az)<20.5)continue;const[i0,i1,j0,j1]=kutu(ax,az);
-      const egm=Math.abs(r.h[Math.min(n-1,k+4)]-r.h[Math.max(0,k-4)])/16,mud=(1-.62*sstep(.05,.115,egm))*clamp(.5+.75*pn(k*.021+ri*9.7,ri*3.3)+.35*pn(k*.07,ri)+.45*(1-sstep(15,70,W.rivDist(ax,az))),.06,1), fade=sstep(0,16,Math.min(k,n-1-k));
+      const mud=r.ym[k],yw=r.yw[k],yr=r.yr[k],yb=r.yb[k];
       for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=at(i),z=at(j),t=clamp(((x-ax)*dx+(z-az)*dz)/L),ex=ax+dx*t-x,ez=az+dz*t-z,d=Math.hypot(ex,ez);if(d>RD)continue;const c=j*HN+i;let q=slot[c];if(!q){if(nS>=cap-1)continue;q=slot[c]=++nS}const w=1/(d*d*d*d+.5);
-        ww[q]+=w;hh[q]+=w*lerp(r.h[k],r.h[k+1],t);
-        if(d<best[q]){best[q]=d;dd[q*3]=clamp(((x-ax)*dz-(z-az)*dx)/sl>0?d:-d,-16,16);dd[q*3+1]=mud;dd[q*3+2]=fade}}}});
+        ww[q]+=w;const sg=(x-ax)*dz-(z-az)*dx>0?1:-1;hh[q]+=w*(lerp(r.h[k],r.h[k+1],t)+yb*clamp(sg*d,-6,6));
+        if(d<best[q]){best[q]=d;dd[q*3]=clamp(sg*d,-16,16);dd[q*3+1]=mud;dd[q*3+2]=yr;dw[q*2]=yw}}}});
   if(nS>=cap-1)console.warn('yol hücresi taştı',nS,cap);
-  for(let c=0;c<HN*HN;c++){const q=slot[c];if(!q)continue;const d=best[q],h=hh[q]/ww[q],dh=Math.abs(H[c]-h);H[c]=lerp(h,H[c],sstep(4.4,clamp(5.4+dh*1.7,8,21.5),d));D[c]=th(dd[q*3]);
-    const i=c%HN,j=(c-i)/HN;if(!(i&1)&&!(j&1)){const k=((j>>1)*NN+(i>>1))*4;X[k]=dd[q*3+1]*(d>9?1-sstep(9,20,d):1)*255;X[k+1]=dd[q*3+2]*255}}
+  for(let c=0;c<HN*HN;c++){const q=slot[c];if(!q)continue;const d=best[q],h=hh[q]/ww[q],dh=Math.abs(H[c]-h);{const yw=dw[q*2];H[c]=lerp(h,H[c],sstep(yw+1.7,clamp(yw+3+dh*1.5,yw+4.2,21.5),d))}D[c]=th(dd[q*3]);
+    const i=c%HN,j=(c-i)/HN;if(!(i&1)&&!(j&1)){const k=((j>>1)*NN+(i>>1))*4;X[k]=dd[q*3+1]*(d>9?1-sstep(9,20,d):1)*255;X[k+1]=clamp(dd[q*3+2])*255;X[k+3]=clamp((dw[q*2]-1.5)/2.5)*255}}
   // su basan yerlerin çanağı: ortası çukur, kıyısı su üstünde
   for(const g of W.gol){const R=g.r+17,i0=Math.ceil((g.x-R+WS/2)/HC),i1=(g.x+R+WS/2)/HC|0,j0=Math.ceil((g.z-R+WS/2)/HC),j1=(g.z+R+WS/2)/HC|0;
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=at(i),z=at(j),d=Math.hypot(x-g.x,z-g.z)*(1+.22*pn(x*.07,z*.07)),q=j*HN+i,c=g.y-g.d+(g.d+.16)*sstep(g.r*.42,g.r+1.5,d);H[q]=lerp(d<g.r?c:Math.max(c,Math.min(H[q],c+(d-g.r)*.12)),H[q],sstep(g.r+2,g.r+16,d))}}
@@ -151,31 +165,37 @@ function buildWorld(){
     const p0=br.P[bi-6],p1=br.P[bi+6],an=Math.atan2(p1[0]-p0[0],p1[1]-p0[1]),x=br.P[bi][0],z=br.P[bi][1];
     const b={x,z,a:an,y:WL+3.4,ri,bi};W.bridges.push(b);W.plats.push({b,x,z,s:Math.sin(an),c:Math.cos(an),hw:3.4,hl:20.2,y:WL+3.47})
     // tabliyenin altında ot bitmesin: köprü başları yol sayılır (iz ve çamur yok)
-    const[i0,i1,j0,j1]=kutu(x,z),sn=Math.sin(an),cn=Math.cos(an);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const u=at(i)-x,v=at(j)-z,l=u*sn+v*cn,w=u*cn-v*sn;if(Math.abs(l)<22&&Math.abs(w)<8)D[j*HN+i]=th(w);if(Math.abs(l)<19&&Math.abs(w)<5)H[j*HN+i]=Math.min(H[j*HN+i],WL+(Math.abs(l)<16.5?2.3:3.2))}}
+    const[i0,i1,j0,j1]=kutu(x,z),sn=Math.sin(an),cn=Math.cos(an);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const u=at(i)-x,v=at(j)-z,l=u*sn+v*cn,w=u*cn-v*sn;if(Math.abs(l)<22&&Math.abs(w)<8)D[j*HN+i]=th(w);if(Math.abs(l)<26&&Math.abs(w)<14&&!(i&1)&&!(j&1)){const k=((j>>1)*NN+(i>>1))*4;X[k+3]=180;if(Math.abs(l)<21)X[k+1]=0}if(Math.abs(l)<19&&Math.abs(w)<5)H[j*HN+i]=Math.min(H[j*HN+i],WL+(Math.abs(l)<16.5?2.3:3.2))}}
 }
 // yumuşak (bikuadratik B-spline) yükseklik: GPU ile birebir aynı
 function macroH(x,z){let u=(x+WS/2)/HC,v=(z+WS/2)/HC;u=clamp(u,1.5,HN-2.5);v=clamp(v,1.5,HN-2.5);const i=Math.floor(u+.5),j=Math.floor(v+.5),a=u-i,b=v-j,H=W.H;
   const x0=.5*(.5-a)*(.5-a),x2=.5*(.5+a)*(.5+a),x1=1-x0-x2,y0=.5*(.5-b)*(.5-b),y2=.5*(.5+b)*(.5+b),y1=1-y0-y2,k=j*HN+i;
   return y0*(x0*H[k-HN-1]+x1*H[k-HN]+x2*H[k-HN+1])+y1*(x0*H[k-1]+x1*H[k]+x2*H[k+1])+y2*(x0*H[k+HN-1]+x1*H[k+HN]+x2*H[k+HN+1])}
-const _d=new Float32Array(4);
+const _d=new Float32Array(5);      // yanal uzaklık, çamur, kanal gücü, saha, yarı genişlik
 function dataAt(x,z,o=_d){let u=clamp((x+WS/2)/HC,0,HN-1.001),v=clamp((z+WS/2)/HC,0,HN-1.001);let i=u|0,j=v|0,k=j*HN+i;const D=W.D,X=W.X;u-=i;v-=j;o[0]=(HF[D[k]]*(1-u)+HF[D[k+1]]*u)*(1-v)+(HF[D[k+HN]]*(1-u)+HF[D[k+HN+1]]*u)*v;
   u=clamp((x+WS/2)/NC,0,NN-1.001);v=clamp((z+WS/2)/NC,0,NN-1.001);i=u|0;j=v|0;u-=i;v-=j;k=(j*NN+i)*4;const a=(1-u)*(1-v)/255,b=u*(1-v)/255,c=(1-u)*v/255,d=u*v/255,n=NN*4;
-  for(let q=0;q<3;q++)o[q+1]=X[k+q]*a+X[k+4+q]*b+X[k+n+q]*c+X[k+n+4+q]*d;for(const g of W.bat){const e=Math.hypot(x-g.x,z-g.z);if(e<g.r*1.2)o[1]=Math.max(o[1],1-sstep(g.r*.6,g.r*1.2,e))}return o}
-function detailH(x,z,D){const d=Math.abs(D[0]),on=1-sstep(2.9,4.6,d),m=clamp(D[1]+W.wet*.3)*(1-D[3]);
-  const w1=Math.sin(x*.9+Math.sin(z*.7)*1.3)*Math.sin(z*.83+Math.sin(x*.6)*1.1),w2=Math.sin(x*2.3+z*.7)*Math.sin(z*2.1-x*.9);
-  const r=(d-1.02)/.36,rut=Math.exp(-r*r)*D[2],w3=Math.sin(x*.41+Math.sin(z*.29)*1.7)*Math.sin(z*.37+Math.sin(x*.23)*1.9); // w3: yayvan su çukurları
-  return on*(1-D[3])*(-rut*(.15+.09*w1)*(.25+m)-Math.max(0,w1-.35)*.24*m-sstep(.38,.8,w3)*.1*D[2]+w2*.03)+(1-on)*(1-D[3])*(w1*.05+Math.sin(x*.31+Math.sin(z*.23)*2)*Math.sin(z*.27+Math.sin(x*.19)*2)*.14)+D[3]*w2*.012}
+  for(let q=0;q<3;q++)o[q+1]=X[k+q]*a+X[k+4+q]*b+X[k+n+q]*c+X[k+n+4+q]*d;o[4]=1.5+2.5*(X[k+3]*a+X[k+7]*b+X[k+n+3]*c+X[k+n+7]*d);for(const g of W.bat){const e=Math.hypot(x-g.x,z-g.z);if(e<g.r*1.2)o[1]=Math.max(o[1],1-sstep(g.r*.6,g.r*1.2,e))}return o}
+// yolun gerçek kesiti: iki derin tekerlek kanalı, kabarık orta, yüksek omuz, hendek. GLSL'deki detH ile birebir aynı
+const ss_=(a,b,x)=>{x=(x-a)/(b-a);x=x<0?0:x>1?1:x;return x*x*(3-2*x)},SN=Math.sin;
+function detailH(x,z,D){let d=Math.abs(D[0]);const s=D[0]<0?-1:1,w=D[4],R=D[2],f=1-D[3],on=1-ss_(w+.2,w+1.3,d),m=clamp(D[1]+W.wet*.3),a=x+s*1.9,b=z+s*1.3;
+  const w1=SN(a*.9+SN(b*.7)*1.3)*SN(b*.83+SN(a*.6)*1.1),w2=SN(x*2.3+z*.7)*SN(z*2.1-x*.9),w3=SN(x*.41+SN(z*.29)*1.7)*SN(z*.37+SN(x*.23)*1.9),w4=SN(a*.23+SN(b*.17)*2.1)*SN(b*.19+SN(a*.13)*1.7);   // w1: çukurlar (sağ ve sol iz ayrı), w3: yayvan çukur, w4: hendek ve tümsek
+  const w5=SN(x*.17+SN(z*.11)*1.5)*SN(z*.15+SN(x*.12)*1.5),w6=SN(x*4.1+SN(z*3.3))*SN(z*4.7+SN(x*2.9)),t=Math.abs(D[0]+w5*.30);d+=w3*.28;   // w5: izler yol içinde sağa sola gezinir, w6: keser keser çamur
+  if(d>w+5)return f*(w1*.07+w3*.26+w4*.42)+D[3]*w2*.012;
+  const kn=(1-ss_(.24,.64,Math.abs(t-1.02)+w2*.08+w6*.04))*R*(.38+.13*w1+.06*w3),or=R*(.06+w6*.03)*(1-ss_(.2,.55,t)),om=(.04+.24*R)*ss_(Math.max(w-.45,1.5),w+.2,d)*(1-ss_(w+.9,w+1.8,d)),e=(d-w-2.15)/.62,hn=Math.exp(-e*e)*(.16+.34*ss_(-.35,.35,w4))*ss_(.02,.14,R);
+  return f*(on*(or-kn-Math.max(0,w1-.35)*.2*m-ss_(.38,.8,w3)*.09+w2*.025*(1+R)+w6*.022*(.4+R))+om*(1+.35*w2)-hn+(1-on)*(w1*.07+ss_(w+1.6,w+5,d)*(w3*.26+w4*.42)))+D[3]*w2*.012}
+// birikinti: çukurda toplanan suyun yüzeyi, zeminin genel seviyesinden bu kadar aşağıdadır (yol dışında yok)
+function suL(x,z,D){return Math.abs(D[0])>D[4]+3||D[3]>.6?9:.45-.33*clamp(D[1]*.5+W.wet*.6)+.12*ss_(D[4]+.8,D[4]+1.6,Math.abs(D[0]))+.09*SN(x*.21+SN(z*.16)*2)*SN(z*.18+SN(x*.12)*1.6)}
 // su yüzeyinin yüksekliği: nehir ya da yolu basan su
 function suY(x,z){const g=W.golI&&W.golI.get(Math.floor(x/32)*4096+Math.floor(z/32));return g&&(x-g.x)**2+(z-g.z)**2<(g.r+5)**2?g.y:WL}
 // zemin sorgusu
-const GR={h:0,mud:0,surf:0,water:0,det:0};
-function ground(x,z,o=GR){const D=dataAt(x,z),m=macroH(x,z),det=detailH(x,z,D);let h=m+det;const on=1-sstep(3.4,5.2,Math.abs(D[0]));
+const GR={h:0,mud:0,surf:0,water:0,det:0,sb:0};
+function ground(x,z,o=GR){const D=dataAt(x,z),m=macroH(x,z),det=detailH(x,z,D);let h=m+det;const on=1-ss_(D[4]+1,D[4]+2.2,Math.abs(D[0])),sl=suL(x,z,D);
   o.det=det;o.mud=clamp(on*clamp(D[1]+W.wet*.3)*(1-D[3])+(1-on)*(1-D[3])*(.18+W.wet*.35)+D[3]*W.wet*.12);
   o.surf=D[3]>.5?1:on>.5?0:2;            // 0 yol, 1 saha (çakıl), 2 arazi
   o.base=h;h+=Deform.get(x,z);
   for(const p of W.plats){const dx=x-p.x,dz=z-p.z,l=dx*p.s+dz*p.c,w=dx*p.c-dz*p.s;if(Math.abs(l)<p.hl&&Math.abs(w)<p.hw&&p.y>h-1){const y=p.b.dy?Kopru.yuk(p.b,l):p.y;if(y>h-1){h=y;o.mud=0;o.surf=3}}}
   if(W.pileOn)for(const p of W.piles)if(Math.abs(x-p.x)<p.S/2&&Math.abs(z-p.z)<p.S/2)h=Math.max(h,o.base-.05+p.at(x,z));
-  o.h=h;o.water=o.surf==3?0:Math.max(0,suY(x,z)-h);return o}
+  o.sb=o.surf==3?0:clamp(m-sl-h,0,.8);o.h=h;o.water=o.surf==3?0:Math.max(0,suY(x,z)-h);return o}
 const groundH=(x,z)=>ground(x,z).h;
 // ---- Çamur deformasyon haritası (tekerlek izleri) ----
 const Deform={N:512,R:.18,A:new Uint8Array(512*512).fill(128),cx:0,cz:0,dirty:true,SC:.7,
