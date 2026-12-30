@@ -39,4 +39,4 @@ ESC-50 veri kümesi üzerinden alındı (Karol J. Piczak). Kayıtlar kesildi, s�
 | 54086 | guitarguy1985 | CC0 | korna |
 | 149294 | Vocalphobic | CC0 | motorlu testere |
 
-Araçlar, binalar, akaryakıt istasyonu, lastikler, köprü ve arazi bu proje için üretildi (istasyon ve lastik yüzeylerinde Poly Haven dokuları kullanıldı). İstasyondaki Karayel Petrol adı uydurmadır. Beş tırın kaplaması, Higgsfield ile üretilmiş görsellerden alındı (`tools/foto/kaynak`).
+Araçlar, binalar, akaryakıt istasyonu, lastikler, köprü ve arazi bu proje için üretildi (istasyon ve lastik yüzeylerinde Poly Haven dokuları kullanıldı). İstasyondaki Karayel Petrol adı uydurmadır. Emektar bu projede elle modellendi, yüzeylerinde Poly Haven dokuları kullanıldı. Diğer dört tırın kaplaması, Higgsfield ile üretilmiş görsellerden alındı (`tools/foto/kaynak`).

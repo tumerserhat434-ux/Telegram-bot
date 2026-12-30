@@ -54,7 +54,7 @@ const Bakim={d:{},bidon:2,s:null,
   // --- yerler
   yakin(tip,p){let b=null,bd=1e12;for(const q of SRV)if(!tip||q.tip==tip){const d=(q.x-p.x)**2+(q.z-p.z)**2;if(d<bd){bd=d;b=q}}return b&&{...b,d:Math.sqrt(bd),q:b}},
   act(v){if(this.s)return{t:'Bakım yapılıyor',f(){}};const t=this.yakin('tamir',v.pos);if(t&&t.d<11)return{t:`Tamirci: bakım %${this.yuzde(v)}`,f:()=>UI.garage(v,'tamirci')};
-    const y=this.yakin('yakit',v.pos);if(y&&y.d<8.5&&v.fuel<v.d.tank-5)return{t:'Yakıt için in, pompayı al',f(){if(v.on)ignition();exitV();G.msg('Pompanın yanına git, tabancayı eline al')}};return null},
+    const y=this.yakin('yakit',v.pos);if(y&&y.d<8.5&&v.fuel<v.d.tank-5)return{t:'Yakıt için in, pompayı al',f(){if(v.on)ignition();Kapi.in();G.msg('Pompanın yanına git, tabancayı eline al')}};return null},
   // çantadaki yağ ve su bidonu
   bidonDok(){const v=Vehs[0],o=this.of(v);if(this.bidon<1)return;if(v.pos.distanceTo(Me.pos)>6.5){G.msg('Tırının önüne git','kotu');return}this.bidon--;o.su=clamp(o.su+.45);o.yag=clamp(o.yag+.35);o.isi=Math.min(o.isi,.6);Snd.noise(1.3,'bandpass',700,500,2,.16);G.msg('Yağ ve su eklendi','iyi');Save.now()}
 };

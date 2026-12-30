@@ -202,7 +202,7 @@ kbd{display:inline-grid;place-items:center;min-width:1.55em;height:1.5em;padding
 #galeri .gy{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(15,18,20,.78);border-radius:9px;padding:9px 18px;font-size:calc(18px*var(--u));opacity:0;transition:opacity .2s .25s}#galeri.yuk .gy{opacity:1}
 .galeride #toast{top:calc(80px*var(--u))}
 
-#fps{position:absolute;left:50%;top:max(4px,var(--t));transform:translateX(-50%);z-index:9;font-size:15px;font-weight:600;color:#f4f1ea;background:rgba(15,18,20,.7);padding:1px 8px;border-radius:5px;pointer-events:none}
+#fps{position:absolute;left:50%;top:max(4px,var(--t));transform:translateX(-50%);z-index:9;font-size:14px;line-height:1.25;text-align:center;white-space:pre;font-weight:600;color:#f4f1ea;background:rgba(15,18,20,.7);padding:1px 8px;border-radius:5px;pointer-events:none}
 
 /* sesli konuşma */
 #konL{left:50%;transform:translateX(-50%);top:calc(56px*var(--u) + var(--t));display:grid;gap:4px;justify-items:center;pointer-events:none}#konL[hidden]{display:none}#konL div{display:flex;align-items:center;gap:6px;background:var(--cam);border-radius:99px;padding:3px 13px 3px 8px;font-size:calc(15px*var(--u));line-height:1.2}#konL b{font-weight:600}#konL svg,#bKonus svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}#konL svg{width:18px;height:18px;color:#9a9c98}#konL .ac svg{color:var(--c)}
