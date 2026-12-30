@@ -57,9 +57,17 @@ Ana menüden, siparişlerden ya da depodan açılır. Tırlar garaj salonunda 3D
 
 Tır kullandıkça motor yağı, radyatör suyu, fren balatası ve lastikler eskir; çarpınca tamir yüzdesi hemen artar. Bakımsız tır güç kaybeder, hararet yapar, geç durur. Haritada anahtar simgesi olan on tamirciden birine gir ve E'ye bas.
 
+## Hız ve tonaj
+
+Boş tır hızlıdır, yük bindikçe azami hız ve kalkış düşer. Her tırın bir üst sınırı vardır: Emektar 12, Bozkır 16, Boz Ayı 20, Kuzey V8 25, Yol Kralı 28 ton. Tablette yükün yanında bu tırla düz yolda ne kadar gideceğin yazar. Tırının çekemediği yükler kilitlidir ve hangi tırı alman gerektiğini söyler. Üstteki süzgeçler: Hepsi, Yakın, Uzun yol, Ağır yük. Uzun yol seferleri 4,6 km'den uzundur, fazla öder.
+
+## Lastik patlaması
+
+İlk işten sonra yolda ara sıra bir lastik patlar. Yavaşla, düz yerde dur, el frenini çek ve in. Sönük tekerin yanında E'yi (telefonda düğmeyi) basılı tutarak sırayla ilerle: krikoyu kur, bijonları gevşet, tırı kaldır, bijonları sök, tekeri çek. Sonra dorsenin sağ altındaki yedeği indir, yuvarla, tak, bijonları tak, krikoyu indir, sık. Patlak tekeri dorsenin altına as. Merkezlerdeki yirmi lastikçiden birine götür: usta tamir eder (350 ₺), parlayan tekeri alıp yerine asarsın. Yedeğin yoksa yeni lastik 1.500 ₺, ana menüdeki Servis'ten gezici lastikçi 2.500 ₺.
+
 ## Yol hayatı
 
-Yolda karşından ve arkandan tırlar gelir. Şeridinde gider, dönemeçte ve yokuşta yavaşlar, dar yerde sırasını bekler, arkasında kalırsan sağa çekilir, yolu kapatırsan korna çalıp geri çıkar. Çamura saplanırsan önünde durur: ön halatını onun tırına bağla, seni çekip çıkarsın. Yolda ayrıca yol çalışması (yol yarıya iner, levhalı görevli sırayı gösterir), iple araba çeken adamlar (yanlarına gidip E'yi basılı tut, yardım et) ve el arabalı köylüler vardır. Daralan yerden bir şey devirmeden geçersen para kazanırsın, koni ve bariyer devirirsen ceza yersin.
+Yolda karşından ve arkandan tırlar gelir. Modelleri, renkleri ve yükleri (konteyner, tenteli kasa, boru, tomruk, saman ve başkaları) her seferinde değişir. Şeridinde gider, dönemeçte ve yokuşta yavaşlar, dar yerde sırasını bekler, arkasında kalırsan sağa çekilir, yolu kapatırsan korna çalıp geri çıkar. Çamura saplanırsan önünde durur: ön halatını onun tırına bağla, seni çekip çıkarsın. Yolda ayrıca yol çalışması (yol yarıya iner, levhalı görevli sırayı gösterir), iple araba çeken adamlar (yanlarına gidip E'yi basılı tut, yardım et) yola dökülen variller (kenara yuvarla, her biri 45 ₺), lastiği patlayan arabalar (yardım et, 200 ₺) ve el arabalı köylüler vardır. Daralan yerden bir şey devirmeden geçersen para kazanırsın, koni ve bariyer devirirsen ceza yersin.
 
 ## Grafik
 
@@ -80,6 +88,7 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 - `tools/props2.py` yeni sahaların binalarını, yıkama köprüsünü ve kurtarma takımını üretir (`assets/ek.js`).
 - `tools/`: içerik üretimi. `vehicles.py` ve `props.py` Blender (`bpy`) ile araç ve binaları, `insan.py`, `agac.py`, `ot.py`, `tarama.py`, `doku.py`, `ses.py` hazır içerikleri oyun biçimine çevirir; `pack.sh` hepsini paketler. `simtest.js` fizik testidir.
 - `js/trafik.js`: yoldaki tırların yapay zekâsı ve yol sahneleri; odada tırları kurucu hesaplar, sahnelerin yeri saatten gelir. `tools/yol_esya.py` el arabası, bariyer, koni, levha ve küreği modeller, `yol_paket.py` paketler (`assets/yol.js`).
+- `js/teker.js`: lastik patlaması, kriko ve bijon aşamaları, yedek teker, lastikçiler. `tools/lastikci.py` dükkânı ve takımları (`assets/lastikci.js`), `tools/tir_yuk.py` yoldaki tırların yüklerini (`assets/yuk.js`) modeller; `pisir_son.py` ışığı pişirir, `pisir_paket.py` paketler.
 - `tools/forklift.py` forklifti modeller ve pişirir (`assets/forklift.js`, `js/forklift.js`). `tools/bitki.py` yol kenarı bitkilerini kart dokusuna çevirir (`assets/bitki.js`); dizilişi ve araç altında ezilmesi `js/gfx.js` içindedir.
 - `js/menu.js`: garaj salonu, ana menü, şirket kurma ve kariyer. `js/sirket.js`: seviye, tonaj, kazanç ve sipariş üretimi. `js/devrik.js`: yola devrilen ağaçlar, testere, taşıma. `js/saha2.js`: dokuz yeni yer.
 - `tools/garaj.py` salonu kurup ışığını pişirir, `garaj_paket.py` paketler (`assets/garaj.js`). `tools/devrik.py` devrik ağacı, `tools/props3.py` yeni yerlerin yapılarını ve testereyi üretir.

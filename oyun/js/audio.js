@@ -30,6 +30,8 @@ const Snd={on:false,vol:.9,muz:.7,B:{},last:{},
   // havalı fren gerçekte de saf hava tıslamasıdır
   airHiss(d=.7,v=.4){this.noise(d,'bandpass',4200,2300,.45,v*.55,{a:.012,rv:1});this.noise(d*.7,'highpass',2600,4600,.4,v*.22);if(d>.6)this.play('el_freni',.9,.8)},
   door(o){this.play(o?'kapi_ac':'kapi_kapat',o?1.1:1,.95+Math.random()*.08,{to:this.m,rv:!o})},
+  patla(){this.thump(1);this.noise(.18,'lowpass',5200,420,1,.95);this.noise(1.5,'bandpass',2800,900,1.2,.28)},
+  gicir(){this.noise(.34,'bandpass',820,1500,15,.12)},
   thump(k){this.play('darbe',Math.min(1,k*.75),.62+Math.random()*.16,{n:4,lp:700+k*1500})},
   crash(k){this.play('darbe',.35+k*.9,.75+Math.random()*.25,{n:4,rv:1})},
   shift(v){if(!this.on||v!=G.veh)return;this.noise(.13,'bandpass',3600,2300,.6,.07,{at:.05});this.play('el_freni',.55,1.25,{at:.1,lp:3500})},

@@ -1,15 +1,16 @@
 'use strict';
 // ---- Tır bakımı: yağ, su, fren, lastik, motor ve kaporta kullandıkça eskir, çarptıkça bozulur; tamirciler ve akaryakıt ----
 const BETON=[];   // ot bitmeyen beton zeminler: {x,z,a,t: 0 yıkama 1 tamirci}
-const SRV=[];   // hizmet noktaları: {tip:'tamir'|'yakit'|'yikama', s, x, z, a}
+const SRV=[];   // hizmet noktaları: {tip:'tamir'|'yakit'|'yikama'|'lastik', s, x, z, a}
 const BKM={yag:['Motor yağı','Azalınca motor ısınır, aşınır',900],su:['Radyatör suyu','Bitince motor hararet yapar',220],fren:['Fren balatası','İncelince geç durursun',1500],lastik:['Lastikler','Dişi bitince çamurda kayar',2600],motor:['Motor','Yıprandıkça güçten düşer',3800],kap:['Kaporta ve şasi','Çarptıkça ezilir',3000]};
-const TIPAD={tamir:'Tır tamircisi',yakit:'Akaryakıt',yikama:'Yıkama'};
+const TIPAD={tamir:'Tır tamircisi',yakit:'Akaryakıt',yikama:'Yıkama',lastik:'Lastikçi'};
 const TAMIRCI={depo:[49,16,3.927],kasaba:[33,-39,5.498],sanayi:[8,-55,5.89],maden:[-36,12,1.963],gumruk:[37,40,3.927],sehir:[56,-4,4.712],liman:[46,1,4.712],yayla:[-37,20,1.963],lojistik:[58,-17,5.105],petrol:[-38,37,2.749]},
   POMPA={gumruk:[55,-23,5.105],sehir:[-52,53,2.356],kasaba:[-69,6,1.571],maden:[-21,-54,.393],ciftlik:[-54,21,1.963],enerji:[-54,-21,1.178],liman:[43,-41,5.498],koy:[-45,-45,.785],depo:[28,-18,1.571],sanayi:[-25,20,1.571],lojistik:[-38,-34,1.571]};
 // binalar, pompalar ve hizmet noktaları; saha kenarı süslerinden önce çağrılır
 function servisler(st){const yer=(s,x,z,a,u,v)=>{const S=SITES[s],c=Math.cos(a),k=Math.sin(a);return[x+u*c+v*k,z-u*k+v*c,S]},ek=(tip,s,x,z,a)=>SRV.push({tip,s,x:SITES[s].x+x,z:SITES[s].z+z,a});
   for(const s in TAMIRCI){const[x,z,a]=TAMIRCI[s],L=(u,v)=>yer(s,x,z,a,u,v).slice(0,2);st('tamirci',s,x,z,a,{b:TAMIR_DUVAR});st('tamir_tabela',s,...L(-10.4,6.2),a,{r:.6});st('varil1',s,...L(9.6,3.2),1,{r:.32});st('varil1',s,...L(9.9,2.4),2,{r:.32});ek('tamir',s,...L(-2.4,9.6),a);const b=L(0,3);BETON.push({x:SITES[s].x+b[0],z:SITES[s].z+b[1],a,t:1})}
   for(const s in POMPA){const[x,z,a]=POMPA[s],L=(u,v)=>yer(s,x,z,a,u,v).slice(0,2);Pompa.koy(s,x,z,a);ek('yakit',s,...L(0,2.9),a)}
+  Teker.dukkanlar();
   for(const q of YIKA){SRV.push({tip:'yikama',s:q.s,x:q.x,z:q.z,a:q.a});BETON.push({x:q.x,z:q.z,a:q.a,t:0})}}
 const TAMIR_DUVAR=[[0,-4.9,8.6,.3],[-8.4,0,.3,5],[5.9,0,2.7,5],[-8.3,4.8,.3,.3],[-2.5,4.8,.3,.3],[-3.45,-2.4,.4,.5],[-7.35,-2.4,.4,.5],[-3.45,1.6,.4,.5],[-7.35,1.6,.4,.5]];
 const Bakim={d:{},bidon:2,s:null,

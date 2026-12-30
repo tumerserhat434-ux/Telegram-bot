@@ -16,6 +16,8 @@ const VDEF={
   exc:{ad:'Ekskavatör',node:'exc_body',mass:21500,com:[0,1.0,-.2],I:[52000,56000,30000],box:[[0,0,1.42,1.9,.3,2.9]],
     w:[[1.12,1.2,.42,'d',null],[1.12,0,.42,'d',null],[1.12,-1.2,.42,'d',null]],k:420e3,c:52e3,kind:'track',vmax:1.6,F:190000,idle:800,max:1900,seat:[.72,.12,-.14],eye:[.72,2.55,.05],door:[2.1,.3],exh:[[-.6,2.65,-1.5]],paint:'#d9820f',tank:300,cam:[12.5,5.4],engZ:-1.4}
 };
+// yük ağırlaştıkça tırın çıkabildiği hız düşer; güçlü tır daha az yavaşlar (km/s)
+const azamiHiz=(v,ton=(v.trailer?.cargoM||0)/1000)=>v.d.hiz?(v==Vehs[0]&&Teker.s?.w.pat?.5:1)*v.d.hiz*(1-.36*Math.min(1.25,ton/v.d.tas))*(1+.35*((v.boost||1)-1)):85;
 const LAYF={head:2,brake:3,sigL:4,sigR:5,rev:6,dash:7,beacon:8};
 const Vehs=[];const G9=9.81;
 class Vehicle{
@@ -57,7 +59,7 @@ class Vehicle{
       if(dir>0&&this.shiftT<=0){const up=1350+tr*420,dn=880+tr*120;const ust=G_[this.gear+1]*d.fin,M=(this.mass+(this.trailer?.mass||0))*G9,dik=this.R.elements[7]+.035;if(wr>up&&this.gear<G_.length-1&&this.avgSlip<.35&&(tr<.5||wr>d.max*1.02||d.tq*this.boost*(this.guc||1)*ust*.88/d.w[1][2]>M*dik)){this.gear++;this.shiftT=.55;Snd.shift(this)}else if(wr<dn&&this.gear>0){this.gear--;this.shiftT=.35;Snd.shift(this)}ratio=G_[this.gear]*d.fin}
       if(dir<0&&this.gear>0&&wr<800)this.gear=0;
       if(this.on){let tgt=dir?Math.max(d.idle+tr*620*(wr<1100?1-wr/1100:0),wr):d.idle+tr*(d.max-d.idle);if(this.shiftT>.2)tgt=Math.max(d.idle,tgt*.72);this.rpm=damp(this.rpm,Math.min(tgt,d.max*1.04),dir?7:5,dt)}
-      const r=this.rpm/d.max,cv=clamp(.55+1.5*r-1.15*r*r,.2,1),lim=this.rpm>d.max?0:1;let tq=dir*tr*cv*lim*d.tq*this.boost*(this.guc||1)*ratio*.88;if(this.shiftT>.15)tq*=.12;if(tr<.03&&this.on&&dir)tq-=Math.sign(om)*Math.min(Math.abs(om)*600,ratio*150);
+      const r=this.rpm/d.max,cv=clamp(.55+1.5*r-1.15*r*r,.2,1),lim=this.rpm>d.max?0:1;let tq=dir*tr*cv*lim*d.tq*this.boost*(this.guc||1)*ratio*.88;if(this.shiftT>.15)tq*=.12;{const h=azamiHiz(this)/3.6;tq*=clamp((h-Math.abs(this.speed))/(h*.1)+.04)}if(tr<.03&&this.on&&dir)tq-=Math.sign(om)*Math.min(Math.abs(om)*600,ratio*150);
       this.dT=tq;this.dN=n;this.load=damp(this.load,this.on?clamp(tr*(this.shiftT>.15?.2:1),0,1):0,9,dt)}
     else{const act=this.f?Math.abs(this.f.vl)+Math.abs(this.f.vt):this.b?Math.min(1,Math.abs(this.b.va||0)+Math.abs(this.b.vb||0)+Math.abs(this.b.vs||0)*.5+Math.abs(this.b.v1||0)+Math.abs(this.b.v2||0)+Math.abs(this.b.v3||0)):0;if(this.on)this.rpm=damp(this.rpm,d.idle+(d.max-d.idle)*Math.max(tr*.95,act*.6),4,dt);this.load=damp(this.load,this.on?Math.max(tr*.8,act*.7):0,6,dt)}
     if(occ&&this.brk>.3&&this.air>5)this.air-=dt*.15;if(this.on)this.air=Math.min(9.5,this.air+dt*.35)}
@@ -66,7 +68,7 @@ class Vehicle{
     const s0=this.mass0*G9/(nW*d.k),dir=this.sel=='D'?1:this.sel=='R'?-1:0;let sumO=0,nO=0,sl=0;const drvAll=this.awd;
     this.water=0;
     for(const w of this.wh){const lx=w.x-this.com.x,ly=w.r-this.com.y,lz=w.z-this.com.z;let rx=e[0]*lx+e[3]*ly+e[6]*lz,ry=e[1]*lx+e[4]*ly+e[7]*lz,rz=e[2]*lx+e[5]*ly+e[8]*lz;const X=this.pos.x+rx,Y=this.pos.y+ry,Z=this.pos.z+rz;
-      const g=ground(X,Z);let gh=g.h;w.mud=g.mud;w.surf=g.surf;w.water=g.water;w.bir=g.surf==0?clamp((-g.det*5.5-.5+.52*W.wet)*1.8):0;const base=g.base,df=g.h-g.base;const k=w.r*.42;const h1=macroH(X+Fx*k,Z+Fz*k)+detailH(X+Fx*k,Z+Fz*k,dataAt(X+Fx*k,Z+Fz*k)),h2=macroH(X-Fx*k,Z-Fz*k)+detailH(X-Fx*k,Z-Fz*k,dataAt(X-Fx*k,Z-Fz*k));if(g.surf!=3)gh=Math.max(gh,h1+df-.09*w.r,h2+df-.09*w.r);
+      const g=ground(X,Z);let gh=g.h;w.mud=g.mud;w.surf=g.surf;w.water=g.water;w.bir=g.surf==0?clamp((-g.det*5.5-.5+.52*W.wet)*1.8):0;const base=g.base,df=g.h-g.base;const k=w.r*.42;const h1=macroH(X+Fx*k,Z+Fz*k)+detailH(X+Fx*k,Z+Fz*k,dataAt(X+Fx*k,Z+Fz*k)),h2=macroH(X-Fx*k,Z-Fz*k)+detailH(X-Fx*k,Z-Fz*k,dataAt(X-Fx*k,Z-Fz*k));if(g.surf!=3)gh=Math.max(gh,h1+df-.09*w.r,h2+df-.09*w.r);if(w.dl)gh-=w.dl;
       const uy=Math.max(Uy,.35),s=(gh+w.r-Y)/uy;let c=s+s0;
       this.water=Math.max(this.water,w.water);
       const ang=w.stF*this.steer*d.steer*(1+.06*w.s*Math.sign(this.steer))||0;w.st=ang;
@@ -79,13 +81,13 @@ class Vehicle{
       const cs=Math.cos(ang),sn=Math.sin(ang);let ax=Fx*cs+e[0]*sn,ay=Fy*cs+e[1]*sn,az=Fz*cs+e[2]*sn;const dn=ax*Nx+ay*Ny+az*Nz;ax-=Nx*dn;ay-=Ny*dn;az-=Nz*dn;const al=1/Math.hypot(ax,ay,az);ax*=al;ay*=al;az*=al;const bx=Ny*az-Nz*ay,by=Nz*ax-Nx*az,bz=Nx*ay-Ny*ax;
       const vl=vc.x*ax+vc.y*ay+vc.z*az,vt=vc.x*bx+vc.y*by+vc.z*bz;
       const depth=clamp(-df,0,.45),m=w.mud;let mu=g.surf==3?.75:g.surf==1?.82:g.surf==0?lerp(.82,.58,m):lerp(.68,.52,m);mu-=.07*W.wet;if(w.water>.05)mu*=.9;mu+=this.tyre*(.05+.1*m)-(this.bkL||0)*(.1+.14*m);
-      if(this.cekT>0)mu*=3;if(this.bat)mu*=this.bat.h&&this.awd&&this.diff?.85:.42;const spinv=Math.abs(w.om*w.r-vl);mu*=1-.16*clamp(spinv/5)*(1-.4*this.tyre);
+      if(this.cekT>0)mu*=3;if(this.bat)mu*=this.bat.h&&this.awd&&this.diff?.85:.42;if(w.pat)mu*=.72;const spinv=Math.abs(w.om*w.r-vl);mu*=1-.16*clamp(spinv/5)*(1-.4*this.tyre);
       const mS=Math.max(80,N/G9),C=.32*mS/dt;const R=w.r;let Td=0,drives=w.drv||(drvAll&&w.stF);
       if(d.kind=='truck'){if(drives)Td=this.dT/this.dN}else if(d.kind=='hydro'&&this.on&&this.thr>.02&&dir){Td=clamp((dir*this.thr*d.vmax/R-w.om)*this.Iw*14,-1,1);Td=0;const n=this.wh.filter(q=>q.drv).length;Td=clamp((dir*this.thr*d.vmax-w.om*R)*d.F*1.2,-d.F,d.F)/n*R}
       else if(d.kind=='track'&&this.on){const tg=clamp(dir*this.thr-w.s*this.steer*.75,-1,1)*d.vmax*(this.b.walk?1:0);Td=clamp((tg-w.om*R)*d.F*2.2,-d.F,d.F)/6*R}
       let om=(w.om+dt/this.Iw*(Td+C*vl*R))/(1+dt*C*R*R/this.Iw);
       // fren + yuvarlanma + çamur direnci
-      const crr=.011+m*.03+depth*(d.kind=='truck'||d.kind=='trailer'?.17-.05*this.tyre:.25)+(g.surf==2?.02:0)+(w.water>.1?Math.min(.12,w.water*.12):0);
+      const crr=.011+m*.03+depth*(d.kind=='truck'||d.kind=='trailer'?.17-.05*this.tyre:.25)+(g.surf==2?.02:0)+(w.pat?.10:0)+(w.water>.1?Math.min(.12,w.water*.12):0);
       const Bt=(d.kind=='truck'||d.kind=='trailer'?.85*(this.bkF||1):.9)*N*R,br=(this.park&&!this.kum?1:0)*(d.kind=='truck'?.8:1)+(this.kum?0:this.brk)*(d.kind=='track'?0:1)+(d.kind!='truck'&&d.kind!='trailer'&&(this.thr<.02||!dir)?(d.kind=='track'?(Math.abs(this.steer)>.05?0:1):.35):0);
       om=toward(om,0,dt*(Math.min(1.2,br)*Bt+crr*N*R)/(this.Iw+C*R*R*dt));
       let fl=C*(om*R-vl),ft=-(d.kind=='track'?.1:m>.4?.2:.3)*mS/dt*vt;const mx=mu*N,tot=Math.hypot(fl,ft);w.skid=0;if(tot>mx){const q=mx/tot;fl*=q;ft*=q;w.skid=clamp((tot/mx-1)*.5+Math.abs(vt)*.25+spinv*.12);om=w.om+dt/this.Iw*(Td-fl*R);const o2=toward(om,0,dt*(Math.min(1.2,br)*Bt+crr*N*R*.5)/this.Iw);om=br>.1||Math.abs(om)<1?o2:om}

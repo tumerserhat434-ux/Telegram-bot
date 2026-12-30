@@ -135,7 +135,10 @@ input[type=range]{width:100%;height:36px;accent-color:var(--or);touch-action:non
 .svl{list-style:none;padding:0;margin:0}.svl li{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:7px;line-height:1.15}.svl b{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(244,241,234,.15);font-weight:700}.svl .simdi{background:var(--ik)}.svl .simdi b{background:var(--or);color:var(--kym)}.svl .ok{color:#8b897f}.svl .ok b{background:rgba(147,179,96,.28);color:var(--ys)}
 .sva{background:rgba(242,140,30,.2);box-shadow:inset 0 0 0 1.5px var(--or);border-radius:8px;padding:8px 12px;font-size:22px;font-weight:700;margin:8px auto 0;max-width:520px}.sva span{display:block;font-size:16px;font-weight:500}.svc{display:flex;align-items:center;gap:10px;max-width:330px;margin:0 auto 14px}.svc u{flex:1;margin:0}
 /* sipariş kartı: tonaj ve zorluk */
-.iso .ton{margin-left:auto;font-style:normal;font-weight:700;background:rgba(0,0,0,.35);border-radius:6px;padding:2px 9px 3px;white-space:nowrap}.iso .yon{align-items:center}.iso.kl{opacity:.72}
+.iso .ton{margin-left:auto;font-style:normal;font-weight:700;background:rgba(0,0,0,.35);border-radius:6px;padding:2px 9px 3px;white-space:nowrap}.iso .yon{align-items:center}.iso.kl{background:rgba(0,0,0,.16)}.iso.kl .yon b,.iso.kl>p:not(.kld),.iso.kl .alt strong{opacity:.62}
+.iso .uzy{font-style:normal;font-weight:700;color:#14181a;background:#d8b45a;border-radius:6px;padding:1px 8px 2px;white-space:nowrap;margin-right:5px;font-size:15px}.iso .kld{display:flex;gap:7px;align-items:center;color:#ffb35c}.iso .kld svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.iso .alt button.mavi{display:inline-block;width:auto;margin:0;min-height:40px}
+.iki .yap{position:sticky;top:0;align-self:start}
 .zr{position:relative;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}.zr::before{content:"";flex:none;width:92px;height:7px;border-radius:4px;background:rgba(244,241,234,.15)}.zr i{position:absolute;left:0;height:7px;border-radius:4px;max-width:92px;background:var(--ys)}.zr.orta i{background:var(--or)}.zr.kotu i{background:var(--kr)}.zr i{width:0}
 .acik{margin-top:8px;font-size:15.500px;line-height:1.2;color:var(--sol)}
 
@@ -217,3 +220,6 @@ kbd{display:inline-grid;place-items:center;min-width:1.55em;height:1.5em;padding
 .uye button[data-sus]{width:auto!important;flex:none;margin:0!important;padding:4px 12px}
 #oyun:not(.pc):not([data-m=yaya]) #bKonus{right:auto;left:calc(146px*var(--u) + var(--l));bottom:calc(76px*var(--u) + var(--b))}
 #oyun:not(.pc):not(.haritali):not(.menude) #konL{left:var(--l);transform:none;top:calc(56px*var(--u) + var(--t));justify-items:start}
+/* basılı tutulan iş: düğmenin içinde dolan çubuk; yakın görünümde harita ve kartlar çekilir */
+#eylem{background-image:linear-gradient(rgba(242,140,30,.5),rgba(242,140,30,.5));background-repeat:no-repeat;background-size:var(--dl,0%) 100%}
+#oyun.yakin :is(#nav,#is,#cuz,#tusL,#jl,#jr){opacity:0}

@@ -3,7 +3,7 @@ const fs=require('fs'),vm=require('vm'),path=require('path');global.THREE=requir
 const src=['core','world','sky','gfx','vehicles','tirlar'].map(f=>fs.readFileSync(path.join(__dirname,'../js',f+'.js'),'utf8').replace("'use strict';",'')).join('\n');
 const sc=process.argv[2]||'yol',arg=process.argv.slice(3);
 vm.runInThisContext(src+`
-var G={msg(){},cargoShock(v,s){G.sh=(G.sh||0)+s}},Snd={shift(){}};Particles.emit=()=>{};
+var G={msg(){},cargoShock(v,s){G.sh=(G.sh||0)+s}},Snd={shift(){}},Teker={s:null};Particles.emit=()=>{};
 var stub=n=>{const o=new THREE.Object3D();o.name=n;return o};
 var mk=(t,kids)=>{const o=stub(VDEF[t].node);for(const k of kids){let p=o;for(const x of k.split('/')){let c=p.children.find(q=>q.name==x);if(!c){c=stub(x);p.add(c)}p=c}}return o};
 var PP={tir_body:mk('tir',['tir_steer']),dorse_body:mk('dorse',[]),kamyon_sasi:mk('kamyon',['kamyon_bed/kamyon_gate']),kamyon_body:stub('kamyon_body'),fork_body:mk('fork',[]),loader_body:mk('loder',['loader_front']),exc_body:mk('exc',[])};
