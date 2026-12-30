@@ -56,8 +56,10 @@ const Devrik={P:null,U:[],tas:null,ks:0,ipucu:'',ot:0,
   uc(w,o){const{t,z}=w.dv,[x,Z]=this.nokta(t,z);return o.set(x,this.zem(x,Z)+.3,Z)},
   cek(w,f,h){const t=w.dv.t;if(f<8e3||!t._)return;const y=t.a+t.g,dx=(w.px-w.x),dz=(w.pz-w.z),l=Math.hypot(dx,dz)||1,n=(dx*Math.cos(y)-dz*Math.sin(y))/l,g=clamp(t.g+Math.sign(n)*Math.min(1,Math.abs(n)*1.6)*clamp((f-8e3)/3e4)*.17*h,-1.36,1.36);if(g==t.g)return;t.g=g;this.sr=(this.sr||0)+h;if(this.sr>.1){this.sr=0;this.yerles(t);const q=this.nokta(t,6+Math.random()*5);Particles.emit(1,q[0],macroH(...q)+.1,q[1],rnd(1.4),1+Math.random(),rnd(1.4),.03,.8,MUDC,1);if(Math.random()<.06)Snd.play('dal_kir',.25,.7+Math.random()*.4)}if(Math.abs(g)>1.18)this.bak(t)},
   // --- taşınan parça ve testere
-  tasi(){const o=this.tas;if(!o)return;if(G.veh||G.yolcu){this.birak();return}const m=o.t._.m[o.i],a=Me.a,s=Math.sin(a),c=Math.cos(a),p=Me.b.o.position;m.visible=true;if(o.i==2){const x=p.x-c*.36,z=p.z+s*.36,L=4.3,bx=x-s*(L-.6),bz=z-c*(L-.6),y0=p.y+.72,y1=this.zem(bx,bz)+.1;m.position.set(x-s*(L/2-.5),(y0+y1)/2,z-c*(L/2-.5));m.rotation.set(-Math.atan2(y1-y0,L-.6),a+PI,0)}
-    else{const w=Me.v>.2?Math.sin(G.t*8)*.015:0;m.position.set(p.x-c*.31+s*.1,p.y+1.5+DV.r[o.i]*.86+w,p.z+s*.31+c*.1);m.rotation.set(.05+w,a,0)}},
+  tasi(){const o=this.tas;if(!o)return;if(G.veh||G.yolcu){this.birak();return}this.tasK(o.t._.m[o.i],o.i,Me.b.o.position,Me.a,Me.v)},
+  // parçayı taşıyanın omzuna ya da eline koy (oyuncu ve trafik şoförü)
+  tasK(m,i,p,a,v){const s=Math.sin(a),c=Math.cos(a);m.visible=true;if(i==2){const x=p.x-c*.36,z=p.z+s*.36,L=4.3,bx=x-s*(L-.6),bz=z-c*(L-.6),y0=p.y+.72,y1=this.zem(bx,bz)+.1;m.position.set(x-s*(L/2-.5),(y0+y1)/2,z-c*(L/2-.5));m.rotation.set(-Math.atan2(y1-y0,L-.6),a+PI,0)}
+    else{const w=v>.2?Math.sin(G.t*8)*.015:0;m.position.set(p.x-c*.31+s*.1,p.y+1.5+DV.r[i]*.86+w,p.z+s*.31+c*.1);m.rotation.set(.05+w,a,0)}},
   durum(){return Kopru.el?6:this.tas?this.tas.i==2?7:6:this.ks>0?5:0},
   hiz(){return Kopru.el?.8:this.tas?this.tas.i==2?.5:.62:1},
   // el pozu (kendi avatarım ve arkadaşlar): 5 kesme, 6 omuzda, 7 sürükleme

@@ -1,8 +1,10 @@
 'use strict';
 // ---- Yol hayatı: karşıdan gelen tırlar, daralan yol (çalışma), iple araba çeken adamlar, el arabalı köylü ----
-// Tırlar yolu ve önündeki her şeyi görür: şeridinde gider, dar yerde bekler, yol verir, sıkışınca geri çıkar, saplanan tırı görünce durur.
+// Tırlar yolu ve önündeki her şeyi görür: şeridinde gider, dar yerde bekler, yol verir, saplanan tırı görünce durur.
+// Yol tıkanırsa kendileri çözer: omuzdan dolaşır, biri geri çıkıp yer açar, şoför inip devrik ağacı keser, hiç geçit yoksa geri dönüp başka yola gider.
 // Birlikte oynarken tırları oda kurucusu hesaplar ve yayar; sahnelerin yeri saatten ve yoldan hesaplanır, herkeste aynıdır.
 const _q8=new THREE.Quaternion(),_m8=new THREE.Matrix4(),_f1=V3(),_f2=V3(),_f3=V3();
+const _gn=[0,0,0],_gm=[0,0,0];
 const TR={boy:[17.2,8.2],sag:3.3,dur:9};
 // geçen tırların boyaları ve yükleri; kod = tır + 8*renk + 128*yük + 1024*yazı (kamyonda +4096)
 const TRENK=['#2f6aa3','#b3ad9e','#2e6b45','#c98a1b','#6b7378','#7a2430','#e2ddd0','#1f2f4a','#c4511f','#3d8a8c','#a9202a','#4b3a6b'],BRANDA=['#e6e2d6','#2b5f94','#a83228','#3c6b45','#d8a42c','#5a6266'],KONT=['#a5402c','#2c5c86','#4a7a4c','#c8862a','#8a8f90'];
@@ -22,10 +24,21 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
   yolKur(ri,k,yon){const P=W.roads[ri].P,L=[];for(let i=k;i>=0&&i<P.length;i+=yon)L.push(this.yp(ri,i));const a={P:[],S:[],ri,yon,J:[]};this.ekle(a,L);return a},
   ekle(a,L){for(const p of L){const n=a.P.length,q=a.P[n-1];if(q&&Math.hypot(p[0]-q[0],p[1]-q[1])<.4)continue;a.S.push(n?a.S[n-1]+Math.hypot(p[0]-q[0],p[1]-q[1]):0);a.P.push([p[0],p[1],p[2]??3.2,p[3]||0,p[4]||0])}},
   // yolun sonunda sıradaki yola bağlan: sahadan engelsiz bir yay çiz
-  uzat(a){const r=W.roads[a.ri],nd=a.yon>0?r.n[1]:r.n[0],E=a.P[a.P.length-1],F=a.P[a.P.length-4],C=[];W.roads.forEach((q,i)=>{if(i==a.ri||Kopru.kapali(i))return;if(q.n[0]==nd)C.push([i,1]);if(q.n[1]==nd)C.push([i,-1])});C.sort((x,y)=>(y[0]==a.git)-(x[0]==a.git)||Math.random()-.5);a.git=null;
+  uzat(a){return this.baglan(a,.12,2.3)||this.baglan(a,.2,1.7)||this.uDon(a)},
+  baglan(a,kv,pay){const git=a.git;const r=W.roads[a.ri],nd=a.yon>0?r.n[1]:r.n[0],E=a.P[a.P.length-1],F=a.P[a.P.length-4],C=[];W.roads.forEach((q,i)=>{if(i==a.ri||Kopru.kapali(i))return;if(q.n[0]==nd)C.push([i,1]);if(q.n[1]==nd)C.push([i,-1])});C.sort((x,y)=>(y[0]==git)-(x[0]==git)||Math.random()-.5);
     for(const[i,y]of C){const Q=W.roads[i].P,B=y>0?Q[0]:Q[Q.length-1],D=y>0?Q[4]:Q[Q.length-5],d=Math.hypot(B[0]-E[0],B[1]-E[1])*.42+3,u=Math.hypot(E[0]-F[0],E[1]-F[1])||1,v=Math.hypot(D[0]-B[0],D[1]-B[1])||1,p1=[E[0]+(E[0]-F[0])/u*d,E[1]+(E[1]-F[1])/u*d],p2=[B[0]-(D[0]-B[0])/v*d,B[1]-(D[1]-B[1])/v*d],L=[];let ok=1,pa=null;
-      for(let k=1;k<=30&&ok;k++){const t=k/30,s=1-t,x=s*s*s*E[0]+3*s*s*t*p1[0]+3*s*t*t*p2[0]+t*t*t*B[0],z=s*s*s*E[1]+3*s*s*t*p1[1]+3*s*t*t*p2[1]+t*t*t*B[1];L.push([x,z]);if(L.length>1){const o=L[L.length-2],an=Math.atan2(x-o[0],z-o[1]);if(pa!=null&&Math.abs(wrapA(an-pa))/Math.hypot(x-o[0],z-o[1])>.12)ok=0;pa=an}for(const c of Col.near(x,z,3,[]))if((c.r?Math.hypot(c.x-x,c.z-z)-c.r:Math.hypot(Math.max(0,Math.abs((c.x-x)*c.c-(c.z-z)*c.s)-c.hw),Math.max(0,Math.abs((c.x-x)*c.s+(c.z-z)*c.c)-c.hl)))<2.3)ok=0}
-      if(!ok)continue;const M=[];for(let k=y>0?0:Q.length-1;k>=0&&k<Q.length;k+=y)M.push(this.yp(i,k));this.ekle(a,L);this.ekle(a,M);a.ri=i;a.yon=y;return true}
+      for(let k=1;k<=30&&ok;k++){const t=k/30,s=1-t,x=s*s*s*E[0]+3*s*s*t*p1[0]+3*s*t*t*p2[0]+t*t*t*B[0],z=s*s*s*E[1]+3*s*s*t*p1[1]+3*s*t*t*p2[1]+t*t*t*B[1];L.push([x,z]);if(L.length>1){const o=L[L.length-2],an=Math.atan2(x-o[0],z-o[1]);if(pa!=null&&Math.abs(wrapA(an-pa))/Math.hypot(x-o[0],z-o[1])>kv)ok=0;pa=an}for(const c of Col.near(x,z,3,[]))if((c.r?Math.hypot(c.x-x,c.z-z)-c.r:Math.hypot(Math.max(0,Math.abs((c.x-x)*c.c-(c.z-z)*c.s)-c.hw),Math.max(0,Math.abs((c.x-x)*c.s+(c.z-z)*c.c)-c.hl)))<pay)ok=0}
+      if(!ok)continue;const M=[];for(let k=y>0?0:Q.length-1;k>=0&&k<Q.length;k+=y)M.push(this.yp(i,k));this.ekle(a,L);this.ekle(a,M);a.ri=i;a.yon=y;a.git=null;return true}
+    return false},
+  // nokta boş mu: ağaç, bina, dik yamaç, derin su yok
+  acikMi(x,z,pay,h0){if(h0!=null&&(Math.abs(macroH(x,z)-h0)>1.25||suY(x,z)-macroH(x,z)>.5))return false;for(const c of Col.near(x,z,3,[]))if(!c.dv&&(c.r?Math.hypot(c.x-x,c.z-z)-c.r:Math.hypot(Math.max(0,Math.abs((c.x-x)*c.c-(c.z-z)*c.s)-c.hw),Math.max(0,Math.abs((c.x-x)*c.s+(c.z-z)*c.c)-c.hl)))<pay)return false;return true},
+  // gidecek yol yoksa sahada geniş bir yay çizip geldiği yola geri döner
+  uDon(a){const r=W.roads[a.ri],n=r.P.length,E=a.P[a.P.length-1],F=a.P[a.P.length-4],y=Math.atan2(E[0]-F[0],E[1]-F[1]),h0=macroH(E[0],E[1]);if(n<60)return false;
+    for(const R of[13,10.5,8.5])for(const u of[1,-1])for(const on of[2,10,-14,-26]){const L=[],s=Math.sin(y),c=Math.cos(y),k=(a.yon>0?n-1:0)-a.yon*(16+Math.max(0,-on/2|0)),B=r.P[k],D=r.P[k-a.yon*4];if(!B||!D)continue;let x=E[0]+s*on,z=E[1]+c*on,ok=1;if(on>0)L.push([x,z]);for(let q=1;q<=20;q++){const t=q/20*PI*1.12;L.push([x+s*Math.sin(t)*R-c*u*R*(1-Math.cos(t)),z+c*Math.sin(t)*R+s*u*R*(1-Math.cos(t))])}
+      const e=L[L.length-1],g=y+u*-0-u*PI*1.12,d=Math.hypot(B[0]-e[0],B[1]-e[1])*.4,yb=Math.atan2(D[0]-B[0],D[1]-B[1]);const p1=[e[0]+(e[0]-L[L.length-2][0])*d/1.6,e[1]+(e[1]-L[L.length-2][1])*d/1.6],p2=[B[0]-Math.sin(yb)*d,B[1]-Math.cos(yb)*d];for(let q=1;q<=16;q++){const t=q/16,v=1-t;L.push([v*v*v*e[0]+3*v*v*t*p1[0]+3*v*t*t*p2[0]+t*t*t*B[0],v*v*v*e[1]+3*v*v*t*p1[1]+3*v*t*t*p2[1]+t*t*t*B[1]])}
+      for(const p of L)if(!this.acikMi(p[0],p[1],1.7,h0)){ok=0;break}if(!ok)continue;
+      if(on<0){const S=a.S[a.S.length-1]+on;if(S<a.s+4)continue;while(a.S.length>6&&a.S[a.S.length-1]>S){a.S.pop();a.P.pop()}}
+      const M=[];for(let q=k;q>=0&&q<n;q-=a.yon)M.push(this.yp(a.ri,q));this.ekle(a,L);this.ekle(a,M);a.yon=-a.yon;return true}
     return false},
   // yol üstünde s uzaklığı + sağa kayma -> dünya
   nok(a,s,lat,o=[0,0,0]){const S=a.S;let i=a.i||0;while(i<S.length-2&&S[i+1]<s)i++;while(i>0&&S[i]>s)i--;if(Math.abs(s-a.s)<3)a.i=i;const p=a.P[i],q=a.P[i+1]||p,t=clamp((s-S[i])/((S[i+1]-S[i])||1)),y=Math.atan2(q[0]-p[0],q[1]-p[1]),r=a.P[Math.max(0,i-1)],y0=Math.atan2(q[0]-r[0],q[1]-r[1]);o[0]=lerp(p[0],q[0],t)-Math.cos(y0)*lat;o[1]=lerp(p[1],q[1],t)+Math.sin(y0)*lat;o[2]=y;return o},
@@ -51,9 +64,10 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
   gizle(h){h.a=null;h.yeni=1;for(const v of[h.v,h.d])if(v){v.root.visible=false;v.pos.set(0,-500,0);v.gordu=0;v.on=false;v.v.set(0,0,0);v.sleep=2;v.pk=null;v.kor=false}Snd.kornaU(h,false)},
   dogur(h,ri,k,yon,x){const a=this.yolKur(ri,k,yon);if(a.P.length<20)return null;Object.assign(a,{id:++this.g0,h,s:0,i:0,v:0,hv:8,lat:a.P[0][2]>2.5?1.2:0,hl:0,hiz:(h.agir?7.2:9)+Math.random()*3.2,iz:[],f:null,dur:0,geri:0,fT:0,kT:0,kn:0,sl:0,yol:0,yT:0,yrd:0,ses:9});a.hl=a.lat;
     // arkasındaki iz: ilk karede dorse düz dursun
-    const P=W.roads[ri].P;for(let j=14;j>=0;j--){const p=P[k-yon*j]||P[k],q=P[k-yon*j+yon]||p,y=Math.atan2(q[0]-p[0],q[1]-p[1]);a.iz.push([p[0]-Math.cos(y)*a.lat,p[1]+Math.sin(y)*a.lat,-j*2,a.lat])}
+    this.izKur(a,ri,k,yon);
     a.v=a.hiz*.8;h.a=a;this.L.push(a);return a},
-  sil(a){this.L=this.L.filter(q=>q!=a);this.gizle(a.h);if(this.sah?.sahip==a)this.sah.sahip=null},
+  izKur(a,ri,k,yon){const P=W.roads[ri].P;a.iz=[];for(let j=14;j>=0;j--){const p=P[k-yon*j]||P[k],q=P[k-yon*j+yon]||p,y=Math.atan2(q[0]-p[0],q[1]-p[1]);a.iz.push([p[0]-Math.cos(y)*a.lat,p[1]+Math.sin(y)*a.lat,-j*2,a.lat])}},
+  sil(a){this.agacBit(a);this.L=this.L.filter(q=>q!=a);this.gizle(a.h);if(this.sah?.sahip==a)this.sah.sahip=null},
   oyuncular(){const L=[(G.veh||G.yolcu)?.pos||Me.pos];for(const p of Ag.P.values())if(p.pos)L.push(p.pos);return L},
   // yeni araç: oyuncunun yolunda ya da yol bitiyorsa kavşaktan sonraki yolda, görüş dışına yakın bir yerde; çoğu karşıdan gelir
   cagir(){const O=this.oyuncular(),n=Math.min(4,this.sinir());for(const p of O){if(this.L.filter(a=>Math.hypot(a.x-p.x,a.z-p.z)<430).length>=n)continue;const h=this.yuva();if(!h){this.sT=Math.min(this.sT,2);return}const o=nearestRoad(p.x,p.z);if(o.d>70)continue;const ri=W.roads.indexOf(o.r),r=o.r,v=G.veh,f=v&&p==v.pos?v.fwd:null;let y=f?(Math.sin(o.a)*f.x+Math.cos(o.a)*f.z>0?1:-1):Math.random()<.5?1:-1;
@@ -63,7 +77,7 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
   // geçip giden araç arkada boşuna yer tutmasın: kamera ona bakmıyorsa sıradakine yer açar
   gitti(a,d,O){const v=G.veh;if(d<230||!v||v.v.length()<3)return false;const p=v.pos,x=a.x-p.x,z=a.z-p.z,l=Math.hypot(x,z);if(l<230||x*v.fwd.x+z*v.fwd.z>-.5*l||x*Math.sin(a.y||0)+z*Math.cos(a.y||0)<0&&a.v>v.v.length()+1)return false;if(O.some((q,i)=>i&&Math.hypot(q.x-a.x,q.z-a.z)<370))return false;const c=Main.cam.getWorldDirection(_f1);return c.x*x+c.z*z<0},
   // ================= algı =================
-  gor(a){const E=a.E=[],h=a.h,B=TR.boy[h.d?0:1],ek=(x,z,s,c,hw,hl,vx,vz,k)=>{const q=this.iz(a,x,z);if(!q)return;const dy=Math.atan2(s,c)-q[2],C=Math.abs(Math.cos(dy)),S=Math.abs(Math.sin(dy)),al=C*hl+S*hw,lh=S*hl+C*hw;if(q[0]+al<-B||Math.abs(q[1])>9)return;E.push({ds:q[0],g:q[0]-al-1.5,al,lat:q[1],hw:lh,vs:vx*Math.sin(q[2])+vz*Math.cos(q[2]),k})};
+  gor(a){const E=a.E=[],h=a.h,B=TR.boy[h.d?0:1],ek=(x,z,s,c,hw,hl,vx,vz,k)=>{const q=this.iz(a,x,z);if(!q)return;const dy=Math.atan2(s,c)-q[2],C=Math.abs(Math.cos(dy)),S=Math.abs(Math.sin(dy)),al=C*hl+S*hw,lh=S*hl+C*hw;if(q[0]+al<-B||Math.abs(q[1])>9)return;if(a.gc&&k==a.gc[0]&&G.t<a.gc[1])return;E.push({ds:q[0],g:q[0]-al-1.5,al,lat:q[1],hw:lh,vs:vx*Math.sin(q[2])+vz*Math.cos(q[2]),k})};
     for(const v of Vehs){if(v==h.v||v==h.d||v.npc&&!v.npc.a||v.kisi&&!v.gordu)continue;if((v.pos.x-a.x)**2+(v.pos.z-a.z)**2>14400)continue;for(const b of v.d.box){const o=boxOf(v,b,_ba);ek(o.x,o.z,o.s,o.c,o.hw,o.hl,v.v.x,v.v.z,v)}}
     if(!G.veh&&!G.yolcu)ek(Me.pos.x,Me.pos.z,0,1,.5,.5,0,0,Me);for(const p of Ag.P.values())if(p.pos&&!Ag.bul(p.b))ek(p.pos.x,p.pos.z,0,1,.5,.5,0,0,p);
     for(const t of Devrik.U)if(Math.hypot(t.x-a.x,t.z-a.z)<110)for(const c of t._?.k||[])if(c)ek(c.x,c.z,c.s,c.c,c.hw,c.hl,0,0,t);
@@ -72,30 +86,73 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
     const s=this.sah;if(s)for(const b of s.kutu)ek(b.x,b.z,b.s,b.c,b.hw,b.hl,0,0,s);const y=this.yur;if(y)ek(y.x,y.z,0,1,.55,.9,0,0,y);return E},
   // ================= karar =================
   dusun(a,dt){const E=this.gor(a),B=TR.boy[a.h.d?0:1],yn=a.P[a.i],yw=Math.min(yn[2],a.P[Math.min(a.P.length-1,a.i+4)][2]),dar=yw<2.45,mx=clamp(yw-.25,1.4,3.05);/* boş yolda izlerden gider; karşıdan araç gelince sağa, omuza çıkar */const kr=E.filter(e=>e.vs<-.8&&e.g>-B&&e.ds<115&&e.hw>.8).sort((x,y)=>x.ds-y.ds)[0];let want=kr&&kr.ds<70||a.yol>0?mx:dar?0:1.2;if(a.yol>0)a.yol-=dt;
-    const La=13+a.v*3.4,W1=1.25+.28;let best=null;
-    for(let l=mx;l>=-mx-.01;l-=.33){let g=1e9,e0=null,yan=9;for(const e of E){const c=Math.abs(e.lat-l)-e.hw-W1;if(e.g<0&&e.ds+e.al>-B){if((e.k.d||e.ds+e.al>-6.5)&&c<.05&&Math.abs(l-a.lat)>.2&&Math.abs(e.lat-l)<Math.abs(e.lat-a.lat))g=Math.min(g,1.5);continue}const kars=e.vs<-.8,lim=kars?La+Math.min(70,-e.vs*4.5+18)+(l<.4?35:0):La+4;if(e.g>lim)continue;if(c<0){if(e.g<g){g=e.g;e0=e}}else yan=Math.min(yan,c)}
-      const sk=Math.min(g,La+20)*.8-Math.abs(l-want)*1.6-(l<0?1.5:0)-Math.abs(l-a.hl)*.7+Math.min(yan,.8)*1.5;if(!best||sk>best.sk)best={l,g,e:e0,sk,yan}}
-    a.hl=best.l;let hv=a.hiz*(1-.55*clamp(yn[3]))*(dar?.88:1);if(a.yol>0)hv=Math.min(hv,3.6);const g=best.g,e=best.e;
+    const La=13+a.v*3.4,H0=macroH(a.x,a.z),ara=(sg,sl,W1,gn)=>{let best=null;
+    for(let l=sg;l>=-sl-.01;l-=.33){let g=1e9,e0=null,yan=9;for(const e of E){const c=Math.abs(e.lat-l)-e.hw-W1;if(e.g<0&&e.ds+e.al>-B){if((e.k.d||e.ds+e.al>-6.5)&&c<.05&&Math.abs(l-a.lat)>.2&&Math.abs(e.lat-l)<Math.abs(e.lat-a.lat)&&g>1.5){g=1.5;e0=e}continue}const kars=e.vs<-.8,lim=kars?La+Math.min(70,-e.vs*4.5+18)+(l<.4?35:0):La+4;if(e.g>lim)continue;if(c<0){if(e.g<g){g=e.g;e0=e}}else yan=Math.min(yan,c)}
+      if(gn&&Math.abs(l)>mx+.1)for(let d=2;d<Math.min(g,30);d+=4){const p=this.nok(a,a.s+d,l,_gn);if(!this.acikMi(p[0],p[1],1.35,H0+(macroH(...this.nok(a,a.s+d,0,_gm))-H0))){g=d-2;e0=e0||{k:0,vs:0,g,ds:d,al:0,lat:l,hw:1};break}}
+      const sk=Math.min(g,La+20)*.8-Math.abs(l-want)*(gn?.7:1.6)-(l<0?1.5:0)-Math.abs(l-a.hl)*.7+Math.min(yan,.8)*1.5;if(!best||sk>best.sk)best={l,g,e:e0,sk,yan}}return best};
+    let best=ara(mx,mx,1.53,0);
+    // önü duran bir şeyle kapalı: omuzdan dolaşacak yer ara. İki trafik tırı burun burunaysa ikisi de kendi sağına çıkar; aynı yöne giden sırada bekler
+    a.gen=0;const eb=best.e;if(eb&&best.g<34&&Math.abs(eb.vs)<.8&&!a.ag){const n=eb.k.npc?.a,ay=n&&this.ayni(a,n);if(!ay||n.yrd>0||n.kaza>0){const sg=Math.min(yw+2.7,5),b=ara(sg,n&&!ay?-.3:sg,1.38,1);if(b.g>best.g+6){const f=Math.abs(b.l-a.lat)*3.3,o=E.filter(q=>q.g>-1&&Math.abs(q.lat-a.lat)-q.hw<1.3&&Math.abs(q.vs)<.8).reduce((m,q)=>Math.min(m,q.g),1e9);best=b;a.gen=1;if(o<f-1&&a.v<.4&&!(a.geri>0)){if(this.arkaBos(a)>4)a.geri=Math.min(18,f-o+2);else a.sk=G.t+4}}}}
+    a.hl=best.l;let hv=a.hiz*(1-.55*clamp(yn[3]))*(dar?.88:1);if(a.gen)hv=Math.min(hv,3);if(a.yol>0)hv=Math.min(hv,3.6);const g=best.g,e=best.e;
     // dönemeç, yokuş, su
     {const p=this.nok(a,a.s+3,0,[0,0,0]),y0=p[2],q=this.nok(a,a.s+18,0,[0,0,0]),K=Math.abs(wrapA(q[2]-y0))/15,eg=(macroH(q[0],q[1])-macroH(p[0],p[1]))/15;if(K>.004)hv=Math.min(hv,Math.sqrt(1.5/K));hv*=1-clamp(eg*3.2,-.05,.5);if(suY(q[0],q[1])-macroH(q[0],q[1])>.12)hv=Math.min(hv,2.6)}
     // dar yolda karşılaşma: yakında cep varsa orada durup bekler, yoksa omuza çıkıp ağır ağır geçer. İki trafik tırından numarası büyük olan bekler
     if(kr&&!a.yrd&&!(a.cepB>G.t)&&(!kr.k.npc||kr.k.npc.a?.id<a.id)){let j=-1;for(let i=a.i;i<a.P.length&&a.S[i]-a.s<Math.min(80,kr.ds*.62);i++)if(a.P[i][4]&&!a.P[i+1]?.[4]&&a.S[i]-a.s>-1){j=i;break}
-      if(j<0&&yn[4])j=a.i;if(j>=0){const u=a.S[j]-a.s-1.5;a.hl=mx;hv=Math.min(hv,Math.sqrt(Math.max(0,2*1.5*u)));if(u<3){a.haz=.5;a.cepT=(a.cepT||0)+dt;if(a.cepT>.6&&!a.cS&&!kr.k.npc&&kr.ds<90){a.cS=1;this.de('Karşıdaki tır cepte durdu, seni bekliyor')}if(a.cepT>16){a.cepT=0;a.cepB=G.t+25}}}}else if(!kr){a.cepT=0;a.cS=0}
+      if(j<0&&yn[4])j=a.i;if(j>=0){const u=a.S[j]-a.s-1.5;a.hl=mx;hv=Math.min(hv,Math.sqrt(Math.max(0,2*1.5*u)));if(u<3){a.haz=.5;a.cepT=(a.cepT||0)+dt;if(a.cepT>.6&&!a.cS&&!kr.k.npc&&kr.ds<90){a.cS=1;this.de('Karşıdaki tır cepte durdu, seni bekliyor')}if(a.cepT>7){a.cepT=0;a.cepB=G.t+25}}}}else if(!kr){a.cepT=0;a.cS=0}
     if(best.yan<.75&&E.some(o=>o.g<14&&o.ds+o.al>-B))hv=Math.min(hv,best.yan<.35?2.4:4);
     let blok=0;if(e){const pay=e.vs<-.5?TR.dur+5:e.k==Me||e.k?.adam?6:e.k==this.sah?5:4.5;if(e.vs>.8)hv=Math.min(hv,Math.max(0,e.vs+(g-9)*.35));else{hv=Math.min(hv,Math.sqrt(Math.max(0,2*1.9*(g-pay))));if(g<pay+7)blok=1}}
     // daralan yer: aynı anda tek araç. Önce giren geçer
-    const s=this.sah;a.bek=0;if(s&&s.zon){const q=this.iz(a,s.x,s.z);if(q&&Math.abs(q[1])<8){const gir=q[0]-s.hl-3,cik=q[0]+s.hl+B;if(cik<0){if(s.sahip==a)s.sahip=null}else if(s.sahip!=a){if(gir<55&&gir>-2){const rak=this.rakip(s,a,gir);if(rak)a.bek=1;else if(!s.sahip)s.sahip=a}if(a.bek||s.sahip&&gir>-2){a.bek=1;hv=Math.min(hv,Math.sqrt(Math.max(0,2*1.8*(gir-22))));a.hl=Math.min(mx,2.6);if(gir<30)blok=0}}}}
+    const s=this.sah;a.bek=0;if(s?.sahip==a){const q=this.iz(a,s.x,s.z);if(!q||q[0]>70||a.don||Math.abs(a.v)<.2&&(a.sahT=(a.sahT||0)+dt)>9){s.sahip=null;a.sahT=0}}if(s&&s.zon&&!(a.gc&&a.gc[0]==s&&G.t<a.gc[1])){const q=this.iz(a,s.x,s.z);if(q&&Math.abs(q[1])<8){const gir=q[0]-s.hl-3,cik=q[0]+s.hl+B;if(cik<0){if(s.sahip==a)s.sahip=null}else if(s.sahip!=a){if(gir<55&&gir>-2){const rak=this.rakip(s,a,gir);if(rak)a.bek=1;else if(!s.sahip)s.sahip=a}if(a.bek||s.sahip&&gir>-2){a.bek=1;hv=Math.min(hv,Math.sqrt(Math.max(0,2*1.8*(gir-22))));a.hl=Math.min(mx,2.6);if(gir<30)blok=0}}}}
     // arkadan gelen hızlı araca yol ver
     if(!a.yol){const r=E.find(o=>o.k.d&&!o.k.npc&&o.ds<-B+3&&o.ds>-B-26&&o.vs>.5&&o.vs>a.v-1.2)||this.arka(a,B);a.yT=r?a.yT+dt:0;if(a.yT>3&&!dar){a.yT=0;a.yol=9;a.haz=5;if(!a.yS){a.yS=1;this.de('Öndeki tır sağa çekildi, sollayabilirsin')}}}
     // saplanmış oyuncu: yanında dur, halat ver
     {const v=G.veh||Vehs[0],w=G.winch,bag=w?.av&&(w.av==a.h.v||w.av==a.h.d);if(bag){const d=Math.hypot(v.pos.x-(this.yx??v.pos.x),v.pos.z-(this.yz??v.pos.z));if(!a.ced){a.ced=1;a.cT=2.2;this.yx=v.pos.x;this.yz=v.pos.z;this.de('Şoför: Halat tamam, asılıyorum. Sen de gaz ver!')}a.cT-=dt;if(a.cT>0)hv=0;else if(a.kars){hv=0;a.geri=a.iz.length>10&&a.s>5?1:0;if(!a.geri&&a.ced==1&&a.cT<-6){a.ced=2;this.de('Şoför: Benden bu kadar, biraz da sen zorla!')}}else hv=Math.min(a.hiz,1.7);if(d>22){hv=0;a.geri=0;if(a.ced==1){a.ced=2;this.de('Şoför: Çıktın kardeşim! Halatı sök, yolun açık olsun','iyi')}}a.yrd=5}
       else{if(a.ced){a.ced=0;a.yrd=0;a.yrdB=1}const sp=this.sapT>5,o=sp&&!a.yrdB&&!a.yrd?this.iz(a,v.pos.x,v.pos.z,45):null;
         // karşıdan geliyorsa burun buruna durup geri geri çeker, arkadan geliyorsa öne geçip çeker
-        if(o&&Math.abs(o[1])<6){const kr=v.fwd.x*Math.sin(o[2])+v.fwd.z*Math.cos(o[2])<0,m=kr?o[0]-11.5:o[0]+B+10;if(m>-3.5&&m<60||!kr&&m>-12&&m<=-3.5){hv=Math.min(hv,Math.sqrt(Math.max(0,3.6*m)));if(m<1.2){hv=0;a.yrd=80;a.kars=kr;a.geri=0;this.de('Şoför: Saplandın mı kardeş? Ön halatını benim tıra bağla, çekeyim')}}}if(a.yrd>0){a.yrd-=dt;hv=0;a.haz=1;if(a.yrd<=0||!sp&&a.yrd<70&&v.v.length()>1.5){a.yrd=0;a.yrdB=1}}}}
+        if(o&&Math.abs(o[1])<6){const kr=v.fwd.x*Math.sin(o[2])+v.fwd.z*Math.cos(o[2])<0,m=kr?o[0]-11.5:o[0]+B+10;if(m>-3.5&&m<60||!kr&&m>-12&&m<=-3.5){hv=Math.min(hv,Math.sqrt(Math.max(0,3.6*m)));if(m<1.2){hv=0;a.yrd=40;a.kars=kr;a.geri=0;this.de('Şoför: Saplandın mı kardeş? Ön halatını benim tıra bağla, çekeyim')}}}if(a.yrd>0){a.yrd-=dt;hv=0;a.haz=1;if(a.yrd<=0||!sp&&a.yrd<37&&v.v.length()>1.5){a.yrd=0;a.yrdB=1}}}}
     if(a.kaza>0){a.kaza-=dt;hv=0;a.haz=1}
-    // sıkıştı: dörtlü, korna, sonra geri çık
-    if(blok&&a.v<.25&&!a.yrd&&!a.kaza){a.dur+=dt;if(a.dur>2.5)a.haz=1;if(a.dur>3.2&&a.kT<=0){a.kT=7+Math.random()*6;a.kn=.55;a.fT=.5;if(!a.sB&&e.k&&(e.k==G.veh||e.k==Me||e.k.occupied)){a.sB=1;this.de('Şoför: Usta biraz kenara al da geçeyim')}}if(a.dur>8&&!a.gB&&e.k?.d&&!e.k.npc&&a.s>24&&!E.some(o=>o.ds<-B+2)){a.gB=1;a.geri=15;this.de('Karşıdaki tır sana yol vermek için geri çıkıyor')}}else if(a.v>1)a.dur=0;
-    if(a.geri>0)hv=-1.7;a.hv=hv},
+    // ---- sıkışma: hiçbir şoför durup kalmaz ----
+    if(a.ag){hv=0;a.haz=1;a.hl=a.lat;a.dur=0}
+    else if(!a.yrd&&!a.don){const n=e?.k?.npc?.a,ay=n&&this.ayni(a,n);if(Math.abs(a.v)<.3&&!(a.geri>0)&&(hv<.5||blok)){a.dur+=dt;a.tk=ay?Math.min(2,(a.tk||0)+dt):(a.tk||0)+dt}else if(a.v>1){a.dur=0;a.tk=Math.max(0,(a.tk||0)-dt)}
+      if(a.dur>2.5)a.haz=1;if(blok&&a.dur>3.2&&a.kT<=0&&!ay){a.kT=7+Math.random()*6;a.kn=.55;a.fT=.5;if(!a.sB&&e.k&&(e.k==G.veh||e.k==Me||e.k.occupied)){a.sB=1;this.de('Şoför: Usta biraz kenara al da geçeyim')}}
+      const k=e?.k,T=a.tk||0,bos=()=>this.arkaBos(a);
+      // öndeki geri dönüyorsa arkadaki de açılır
+      const ge=E.find(o=>o.k.npc?.a?.don&&this.ayni(a,o.k.npc.a)&&o.ds>0&&o.g<26);if(ge&&!a.don)this.geriDon(a);
+      else if(!(a.geri>0)&&E.some(o=>o.k.npc?.a?.geri>0&&this.ayni(a,o.k.npc.a)&&o.ds>0&&o.g<9)&&bos()>5)a.geri=8;
+      else if(a.kaza>0);
+      else if(n&&!ay){/* burun buruna iki trafik tırı: numarası büyük olan geri çıkıp sağa yaslanır, olmazsa birbirinin yanından sıyrılırlar */if(T>2.5&&a.id>n.id&&!a.gN&&bos()>8){a.gN=1;a.geri=24}else if(T>7){a.gc=n.gc=null;a.gc=[k,G.t+14];n.gc=[a.h.v,G.t+14];n.gc2=a;a.tk=n.tk=0;a.gN=0}}
+      else if(k&&k._?.k&&!k.d){if(T>1.5){if(!k._.o&&this.yakin(a)<170&&!this.L.some(q=>q!=a&&q.ag?.t==k))this.agacBas(a,k);else if(!this.L.some(q=>q.ag?.t==k)||T>45)this.geriDon(a)}}
+      else if(k&&k.d==2&&k.T){if(T>1)this.geriDon(a)}
+      else if(k&&k==this.sah||a.bek){if(T>(a.bek?18:7)){a.gc=[this.sah,G.t+16];a.tk=0}}
+      else if(T>5&&!a.gB&&bos()>10){a.gB=1;a.geri=16;a.tk=0;if(k&&k==G.veh)this.de('Karşıdaki tır sana yol vermek için geri çıkıyor')}
+      else if(T>9)this.geriDon(a)}
+    if(a.don){hv=0;a.haz=1;const O=this.yakin(a),u=this.arkaBos(a);if(O>140||O>85&&!this.gorunur(a)){this.cevir(a);return}if(u>3){a.geri=Math.max(a.geri,3);hv=-Math.min(3.4,.6+u*.35);a.dT=0}else{a.geri=0;a.dT=(a.dT||0)+dt}if(a.s<5||a.iz.length<12||a.dT>6){a.geri=0;if(O>60)this.cevir(a);else{a.don=0;a.tk=0;a.gB=0}return}}
+    else if(a.geri>0){hv=this.arkaBos(a)>2.5?-1.9:0;if(!hv)a.geri=0}
+    a.hv=hv},
+  ayni:(a,b)=>Math.cos((a.y||0)-(b.y||0))>0,
+  yakin(a){return Math.min(...this.oyuncular().map(p=>Math.hypot(p.x-a.x,p.z-a.z)))},
+  gorunur(a){const c=Main.cam.getWorldDirection(_f1),p=Main.cam.position,x=a.x-p.x,z=a.z-p.z,l=Math.hypot(x,z)||1;return(c.x*x+c.z*z)/l>.35},
+  // arkada kaç metre boş yer var (en çok 16)
+  arkaBos(a){const B=TR.boy[a.h.d?0:1],p=[0,0];for(let d=1;d<=16;d+=2.5){this.geri(a,B+d,p);const ek=(x,z,r)=>(x-p[0])**2+(z-p[1])**2<r*r;for(const v of Vehs){if(v==a.h.v||v==a.h.d||v.npc&&!v.npc.a||v.kisi&&!v.gordu||Math.hypot(v.pos.x-p[0],v.pos.z-p[1])>14||a.gc&&v==a.gc[0]&&G.t<a.gc[1])continue;for(const b of v.d.box){const o=boxOf(v,b,_ba),dx=p[0]-o.x,dz=p[1]-o.z;if(Math.abs(dx*o.c-dz*o.s)<o.hw+1.4&&Math.abs(dx*o.s+dz*o.c)<o.hl+1.4)return d-1}}
+      if(!G.veh&&!G.yolcu&&ek(Me.pos.x,Me.pos.z,2))return d-1;for(const q of Ag.P.values())if(q.pos&&!Ag.bul(q.b)&&ek(q.pos.x,q.pos.z,2))return d-1;if(this.yur&&ek(this.yur.x,this.yur.z,2.2))return d-1}return 16},
+  geriDon(a){a.don=1;a.dT=0;a.tk=0;a.geri=3;if(this.yakin(a)<90)this.de('Yol kapalı: tır geri dönüp başka yoldan gidiyor')},
+  // görüş dışında yön değiştir: aynı yerde, geldiği yöne doğru yeniden yola koyul
+  cevir(a){const B=TR.boy[a.h.d?0:1],p=this.geri(a,B,[0,0]),o=nearestRoad(p[0],p[1]),r=o.r,ri=W.roads.indexOf(r),y=a.y||0,yon=Math.sin(o.a)*Math.sin(y)+Math.cos(o.a)*Math.cos(y)>0?-1:1,b=o.d<25?this.yolKur(ri,o.i,yon):null;
+    if(!b||b.P.length<8||this.L.some(q=>q!=a&&Math.hypot(q.x-p[0],q.z-p[1])<12)){this.sil(a);this.sT=Math.min(this.sT,2);return}
+    Object.assign(a,b,{id:++this.g0,s:0,i:0,v:0,hv:0,lat:Math.min(1.2,W.roads[ri].yw[o.i]*.5),don:0,geri:0,dur:0,tk:0,gB:0,gN:0,gc:null,son:0,cepT:0,yrd:0,yrdB:0,ced:0,kaza:0,git:null,o:null,E:[]});a.hl=a.lat;this.izKur(a,ri,o.i,yon);for(const v of[a.h.v,a.h.d])if(v){v.oY=null;v.pk=null}this.yuru(a,1e-4)},
+  // ================= şoför inip devrik ağacı keser, parçaları yol kenarına taşır =================
+  agacBas(a,t){const b=Me.mk('isci'+(a.id%2?7:8)),ts=new THREE.Mesh(Devrik.ts.geometry,MATS.stat);ts.visible=false;ts.castShadow=true;G.scene.add(b.o,ts);const d=a.h.v.d.door,p=a.h.v.toW(_f1.set(d[0]+.35,.2,d[1]),_f1);a.ag={t,b,ts,x:p.x,z:p.z,y:a.y,p:0,kp:[0,0],is:null,ev:[p.x,p.z]};b.play('idle',0);a.haz=1;if(this.yakin(a)<130)this.de('Şoför testeresini alıp indi, ağacı kesip yolu açıyor','iyi')},
+  agacBit(a){const g=a.ag;if(!g)return;G.scene.remove(g.b.o,g.ts);if(g.tas!=null&&g.t._&&g.t.p[g.tas]==1){g.t.p[g.tas]=0;Devrik.yerles(g.t)}if(g.ses)Snd.testere?.(0);a.ag=null;a.tk=0},
+  agacKare(a,dt){const g=a.ag,t=g.t,b=g.b,yok=!t._||!Devrik.U.includes(t);g.sure=(g.sure||0)+dt;const git=(x,z,v)=>{const dx=x-g.x,dz=z-g.z,l=Math.hypot(dx,dz);if(l<.12)return 1;const k=Math.min(1,v*dt/l);g.x+=dx*k;g.z+=dz*k;g.y+=wrapA(Math.atan2(dx,dz)-g.y)*(1-Math.exp(-9*dt));g.v=v;return 0};g.v=0;let poz=0,h=.45;
+    if(yok||g.sure>90||t.d&&g.tas==null){if(git(...g.ev,2)){this.agacBit(a);return}}
+    else{const Y=a.P[a.i],Z=a.P[Math.min(a.P.length-1,a.i+1)],ya=Math.atan2(Z[0]-Y[0],Z[1]-Y[1]),i=[0,1].find(q=>!(t.c>>q&1)&&!(Devrik.kt?.t==t&&Devrik.kt.i==q));
+      if(i!=null){const[x,z]=Devrik.nokta(t,DV.k[i]),y=t.a+t.g,c=Math.cos(y),s=Math.sin(y),u=(a.x-x)*c-(a.z-z)*s>0?.93:-.93;if(git(x+c*u,z-s*u,1.7)){g.y+=wrapA(Math.atan2(-c*u,s*u)-g.y)*(1-Math.exp(-9*dt));poz=5;h=Devrik.zem(x,z)+DV.r[i]*2.1*(1-g.kp[i])-b.o.position.y+.05;if(!g.ses&&Devrik.ks<=0){g.ses=1;Snd.testere?.(1)}Snd.testereYuk?.(clamp(1-this.kamUz(g)/60));const H=Devrik.zem(x,z)+DV.r[i]*2*(1-g.kp[i]*.8);if(this.kamUz(g)<90)for(let q=0;q<2;q++)Particles.emit(1,x+rnd(.12),H,z+rnd(.12),c*u*(1.2+Math.random())+rnd(.7),.4+Math.random()*1.6,-s*u*(1.2+Math.random())+rnd(.7),.006+Math.random()*.011,.7,[.62,.46,.25],1);
+          g.kp[i]+=dt/(i?3.2:4.2);if(g.kp[i]>=1){t.c|=1<<i;Devrik.yerles(t);Ag.gT=0;if(this.kamUz(g)<90){Snd.play('dal_kir',.5,1.15);Snd.thump(.3)}}}}
+      else if(t.c==3){if(g.ses){g.ses=0;Snd.testere?.(0)}if(g.tas==null){const q=[1,2,0].find(k=>t.p[k]!==1&&t.p[k]!=2&&!Devrik.disi(t.p[k])&&(k||!Devrik.disi(t.p[2])));if(q==null||Devrik.disi(t.p[1])&&(Devrik.disi(t.p[0])||Devrik.disi(t.p[2]))){t.d=1;Ag.gT=0;Save.now();if(this.yakin(a)<130)this.de('Şoför yolu açtı, geçebilirsin','iyi');return}
+          const k=t._.k[q];if(!k||git(k.x,k.z,1.6)||Math.hypot(k.x-g.x,k.z-g.z)<.7){if(k){Col.sil(k);t._.k[q]=null}g.tas=q;t.p[q]=1;const o=this.iz(a,g.x,g.z,60)||[0,0,ya],u=Math.abs(o[1])>.4?Math.sign(o[1]):q==2?1:-1,n=6.1-Math.abs(o[1])+(q==2?1.5:0);g.he=[g.x-Math.cos(o[2])*u*n+Math.sin(o[2])*(q-1)*.8,g.z+Math.sin(o[2])*u*n+Math.cos(o[2])*(q-1)*.8]}}
+        else{const q=g.tas;poz=q==2?7:6;const var2=git(g.he[0],g.he[1],q==2?1.05:1.35);g.sT=(g.sT||0)+dt;if(var2||g.sT>14){g.sT=0;g.tas=null;t.p[q]=[r2_(g.x),r2_(g.z),+(ya+(q==2?PI:0)).toFixed(3)];if(!Devrik.disi(t.p[q]))t.p[q][0]=r2_(g.he[0]),t.p[q][1]=r2_(g.he[1]);Devrik.yerles(t);Ag.gT=0;if(this.kamUz(g)<90){Snd.thump(.4);Snd.play('darbe',.35,.8,{n:4})}}}}}
+    b.o.position.set(g.x,damp(b.o.position.y||groundH(g.x,g.z),groundH(g.x,g.z),14,dt),g.z);b.o.rotation.y=g.y;b.play(g.v>.1?'walk':'idle');if(g.v>.1)b.A.walk.timeScale=g.v/1.42;b.o.visible=this.kamUz(g)<200;b.mx.update(dt);g.ts.visible=false;if(g.tas!=null&&t._)Devrik.tasK(t._.m[g.tas],g.tas,b.o.position,g.y,g.v);if(poz&&b.o.visible&&this.kamUz(g)<90)Devrik.poz(b,poz,G.t,g.ts,h)},
+  kamUz:g=>Math.hypot(Main.cam.position.x-g.x,Main.cam.position.z-g.z),
   // oyuncunun arkadan yaklaştığını gör
   arka(a,B){const v=G.veh;if(!v||v.v.length()<1.5)return null;const p=a.iz[0],dx=v.pos.x-a.x,dz=v.pos.z-a.z,f=[Math.sin(a.y||0),Math.cos(a.y||0)],l=dx*f[0]+dz*f[1];return l<-B&&l>-B-30&&Math.abs(-dx*f[1]+dz*f[0])<6&&v.v.x*f[0]+v.v.z*f[1]>1.5?v:null},
   // daralan yerde ya da ona benden yakın karşı araç var mı
@@ -104,9 +161,9 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
   de(t,c){if(this.mT>0&&!c)return;this.mT=4;G.msg(t,c)},
   // ================= hareket ve duruş =================
   yuru(a,dt){const h=a.h;a.v=a.hv<a.v?Math.max(a.hv,a.v-(a.hv<=0?4.2:2.6)*dt):Math.min(a.hv,a.v+(.55+.9*(a.v<3))*dt);if(Math.abs(a.v)<.02&&a.hv==0)a.v=0;const d=a.v*dt;a.haz=Math.max(0,(a.haz||0)-dt);a.fT-=dt;a.kT-=dt;a.kn-=dt;
-    if(d>=0){a.lat+=clamp(a.hl-a.lat,-d*.2,d*.2);a.s+=d;const p=this.nok(a,a.s,a.lat,a.o||(a.o=[0,0,0]));a.x=p[0];a.z=p[1];a.y=p[2];const q=a.iz[a.iz.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>.4){a.iz.push([p[0],p[1],a.s,a.lat]);if(a.iz.length>80)a.iz.shift()}}
+    if(d>=0){{const k=a.sk>G.t?.62:a.gen||Math.abs(a.lat)>3.1?.3:.2;a.lat+=clamp(a.hl-a.lat,-d*k,d*k)}a.s+=d;const p=this.nok(a,a.s,a.lat,a.o||(a.o=[0,0,0]));a.x=p[0];a.z=p[1];a.y=p[2];const q=a.iz[a.iz.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>.4){a.iz.push([p[0],p[1],a.s,a.lat]);if(a.iz.length>620)a.iz.shift()}}
     else{a.s+=d;a.geri+=d;while(a.iz.length>8&&a.iz[a.iz.length-1][2]>a.s)a.iz.pop();const q=a.iz[a.iz.length-1];a.lat+=clamp(q[3]-a.lat,d*.3,-d*.3);const p=this.nok(a,a.s,a.lat,a.o);a.x=p[0];a.z=p[1];a.y=p[2];if(a.geri<=0||a.iz.length<=9||a.s<4)a.geri=0}
-    if(a.s>a.S[a.S.length-1]-34&&!a.son&&!this.uzat(a))a.son=1;if(a.son&&a.s>a.S[a.S.length-1]-2){a.v=Math.min(a.v,0);a.hv=0}},
+    if(a.s>a.S[a.S.length-1]-34&&!a.son&&!this.uzat(a))a.son=1;if(a.son&&!a.don&&a.s>a.S[a.S.length-1]-9){this.geriDon(a);a.son=0}},
   geri(a,d,o){let x=a.x,z=a.z;for(let i=a.iz.length-1;i>=0;i--){const q=a.iz[i],l=Math.hypot(q[0]-x,q[1]-z);if(l>=d||!i){const t=l>1e-4?d/l:0;o[0]=lerp(x,q[0],Math.min(t,1));o[1]=lerp(z,q[1],Math.min(t,1));return o}d-=l;x=q[0];z=q[1]}return o},
   // gövdeyi iki dingilin altındaki zemine oturt
   oturt(v,ox,oz,sx,cx,zf,zr,yf,dt){const g=(x,z)=>ground(ox+cx*x+sx*z,oz-sx*x+cx*z).h,k=v.oY?1-Math.exp(-9*dt):1,Y=v.oY||(v.oY=[0,0,0,0]);const n=[yf??(g(1,zf)+g(-1,zf))/2,(g(1,zr)+g(-1,zr))/2,g(1,zf)-g(-1,zf),g(1,zr)-g(-1,zr)];for(let i=0;i<4;i++)Y[i]=yf!=null&&i==0?yf:lerp(Y[i],clamp(n[i],i>1?-.55:-1e4,i>1?.55:1e4),k);
@@ -119,7 +176,7 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
     const p=this.oturt(v,ox,oz,s,c,z0,z1,null,dt);this.ver(v,p,dt,a.st,fl,rpm,a.ld,h.d?0:h.yf);
     if(h.d){const H=v.toW(_f1.set(...v.d.hitch),_f1),hx=H.x,hy=H.y,hz=H.z,Q=this.geri(a,z0-z1+8.15,[0,0]);dx=hx-Q[0];dz=hz-Q[1];l=Math.hypot(dx,dz)||1;s=dx/l;c=dz/l;const p2=this.oturt(h.d,hx-s*4.45,hz-c*4.45,s,c,4.45,-3.7,hy-1.24,dt);this.ver(h.d,p2,dt,0,fl,0,0)}},
   // çarpma: oyuncunun kutusu tıra değiyorsa şoför durur
-  carpis(a){for(const v of[a.h.v,a.h.d]){if(!v)continue;for(const b of v.d.box){const A={...boxOf(v,b,_ba)};A.hw+=.06;A.hl+=.06;for(const u of Vehs){if(u.npc||u.uzak||u.asleep||Math.hypot(u.pos.x-A.x,u.pos.z-A.z)>16)continue;for(const q of u.d.box)if(sat(A,boxOf(u,q,_bb),_o)){if(a.v<.05&&a.v>-.05&&u.v.length()<.3)return;if(!(a.kaza>0)){a.v*=.2;a.kn=1.1;const s=u.v.length();if(s>1.2)this.de('Şoför: Ne yapıyorsun be kardeşim, tırın önüne bak!','kotu')}a.kaza=3;return}}}}},
+  carpis(a){if(a.v<-.05||a.geri>0)return;for(const v of[a.h.v,a.h.d]){if(!v)continue;for(const b of v.d.box){const A={...boxOf(v,b,_ba)};A.hw+=.06;A.hl+=.06;for(const u of Vehs){if(u.npc||u.uzak||u.asleep||Math.hypot(u.pos.x-A.x,u.pos.z-A.z)>16)continue;for(const q of u.d.box)if(sat(A,boxOf(u,q,_bb),_o)){if(a.v<.05&&a.v>-.05&&u.v.length()<.3)return;if(!(a.kaza>0)){a.v*=.2;a.kn=1.1;const s=u.v.length();if(s>1.2)this.de('Şoför: Ne yapıyorsun be kardeşim, tırın önüne bak!','kotu')}if((a.kzT||0)>G.t-9&&a.kaza<=0&&this.arkaBos(a)>5){a.kaza=0;a.geri=9;a.kzT=0;return}if(!(a.kaza>0))a.kzT=G.t;a.kaza=2.2;return}}}}},
   // selam: karşılaşınca far ve korna
   selam(a){const v=G.veh;if(!v)return;const d=Math.hypot(v.pos.x-a.x,v.pos.z-a.z);if(!a.sl&&d<34&&(v.v.x*Math.sin(a.y)+v.v.z*Math.cos(a.y))<-.5&&a.v>1){a.sl=1;a.fT=.8;if(Math.random()<.6){a.kn=.22;setTimeout(()=>{if(a.h.a==a)a.kn=.3},420)}if(Math.random()<.45)this.de('Karşıdan gelen şoför selam verdi')}if(Ag.korna&&d<60&&!(a.kcT>G.t)){a.kcT=G.t+5;setTimeout(()=>{if(a.h.a==a){a.kn=.4;a.fT=.6}},500)}},
   // ================= her kare =================
@@ -127,7 +184,7 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
     {const t=v&&v.d.kind=='truck'?v:null,b=t&&t.on&&!t.park&&t.v.length()<.55&&(t.thr>.35||t.spin>1.2);this.sapT=b?(this.sapT||0)+dt:t&&t.v.length()>1.6?0:Math.max(0,(this.sapT||0)-dt*.05)}
     if(ana){if(this.uz){this.uz=0;for(const a of[...this.L])this.sil(a)}if(this.acik()&&(this.sT-=dt)<0){this.sT=3+Math.random()*6;if(this.L.length<this.sinir())this.cagir()}
       this.dT-=dt;const dz=this.dT<0;if(dz)this.dT=.12;
-      for(const a of[...this.L]){if(a.x==null)this.yuru(a,1e-4);const d=Math.min(...O.map(p=>Math.hypot(p.x-a.x,p.z-a.z)));if(d>520||dz&&this.gitti(a,d,O)||a.son&&d>150&&a.v<.1||a.dur>45&&d>150){this.sil(a);this.sT=Math.min(this.sT,3);continue}if(dz)this.dusun(a,.12);this.yuru(a,dt);if(d<360){this.poz(a,dt);if(dz)this.carpis(a)}else if(a.h.v.root.visible){a.h.v.root.visible=false;if(a.h.d)a.h.d.root.visible=false}this.selam(a);Snd.kornaU(a.h,a.kn>0&&d<170,a.h.v,d)}}
+      for(const a of[...this.L]){if(a.x==null)this.yuru(a,1e-4);const d=Math.min(...O.map(p=>Math.hypot(p.x-a.x,p.z-a.z)));if(d>520||dz&&!a.ag&&this.gitti(a,d,O)||a.son&&d>150&&a.v<.1||a.dur>45&&d>150){this.sil(a);this.sT=Math.min(this.sT,3);continue}if(dz){this.dusun(a,.12);if(!this.L.includes(a))continue}if(a.ag)this.agacKare(a,dt);this.yuru(a,dt);if(d<360){this.poz(a,dt);if(dz)this.carpis(a)}else if(a.h.v.root.visible){a.h.v.root.visible=false;if(a.h.d)a.h.d.root.visible=false}this.selam(a);Snd.kornaU(a.h,a.kn>0&&d<170,a.h.v,d)}}
     else this.uzakTir(dt);
     this.sahneler(dt)},
   // ================= birlikte oynama =================

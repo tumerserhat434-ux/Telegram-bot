@@ -59,7 +59,10 @@ const Sasi={
     for(let i=0;i<9;i++)for(const t of[-.55,0,.55]){const y=y0+.34+i*(h*.50-.36)/8;Y.kutu(x+Math.cos(t)*R,y,z+Math.sin(t)*R,.006,.055,.018,SMZ.last,.002,[0,-t,0])}
     const L=[];for(let i=0;i<=8;i++){const t=i/8;L.push([x,y1-.30+t*.30,z-(t*t)*.13])}Y.boru([[x,y0+.18+h*.5,z],[x,y1-.32,z],...L],.052,m,18,0);Y.boru([...L].reverse(),.044,SMZ.isi,14,1);
     for(const y of[y0+.32,y0+h*.44]){Y.torna([[.094,-.016],[.100,-.012],[.100,.012],[.094,.016]],SMZ.galv,x,y,z,'y',20);Y.kutu(x-.07,y,(z+zk)/2,.05,.04,Math.abs(zk-z)+.02,SMZ.sac,.006)}},
-  ek_ayi(Y){const B=SMZ.boya;
+  // yan ayna: boru askı, yuvarlak köşeli gövde, büyük düz cam ve altında geniş açılı küçük cam. [x0,z0]: kabin direği, [x,z]: ayna ortası, y0..y1: askı
+  ayna(Y,x0,z0,x,z,y0,y1,w,m,k=SMZ.sac){const h=y1-y0,a=h*.60,b=h*.24,cam={c:[.50,.55,.60],r:.05,m:1},r=.012;Y.boru([[x0-.03,y1-.02,z0],[x0+.05,y1+.01,z0+.02],[x-.05,y1+.015,z+.03],[x,y1-.005,z+.045],[x,y1-.05,z+.05],[x,y0+.05,z+.05],[x,y0+.005,z+.045],[x-.05,y0-.015,z+.03],[x0+.05,y0-.01,z0+.02],[x0-.03,y0+.02,z0]],r,k,9);
+    for(const[c,q]of[[y1-.05-a/2,a],[y0+.04+b/2,b]]){Y.kutu(x,c,z,w,q,.085,m,.030);Y.kutu(x,c,z-.040,w-.012,q-.012,.012,SMZ.last,.004);Y.kutu(x,c,z-.045,w-.036,q-.036,.008,cam,.002);Y.kutu(x,c+q*.28,z+.045,.05,.03,.03,k,.006);Y.kutu(x,c-q*.28,z+.045,.05,.03,.03,k,.006)}for(const y of[y1-.02,y0+.02])Y.kutu(x0-.005,y,z0,.035,.06,.07,k,.01)},
+  ek_ayi(Y){const B=SMZ.boya;this.ayna(Y,1.04,3.40,1.32,3.42,1.98,2.84,.20,SMZ.kpl);
     // kabin tabanı ve yalpalı bağlantı ayakları (şasi üstü 1,05 - kabin altı 1,46)
     Y.kutu(0,1.42,2.81,1.98,.12,1.34,SMZ.sac,.02);Y.kutu(.42,1.30,2.80,.12,.14,1.30,SMZ.sac,.015);for(const z of[2.30,3.28]){Y.kutu(.42,1.10,z,.16,.10,.18,SMZ.sac,.012);Y.torna([[.03,0],[.075,.01],[.055,.035],[.080,.06],[.055,.085],[.075,.11],[.03,.12]],SMZ.last,.42,1.135,z,'y',18)}
     // kabin eteği: kapı altından şasiye
@@ -76,7 +79,10 @@ const Sasi={
     Y.ayna();for(const s of[1,-1]){const Q=new Yapi();Q.golge=Y.golge;this.egzoz(Q,1.0,1.98,1.40,3.32,2.16,SMZ.sac);if(s<0){Q.ayna();const n=Q.p.length/2;for(const a of[Q.p,Q.n,Q.c,Q.u,Q.v])a.splice(0,a.length/2)}for(const a of['p','n','c','u','v'])for(const q of Q[a])Y[a].push(q)}
     // iki susturucuyu bağlayan taşıyıcı ve motor borusu
     Y.kutu(0,1.24,2.02,1.60,.08,.07,SMZ.sac,.01);for(const s of[1,-1])Y.kutu(s*.42,1.14,2.02,.09,.22,.09,SMZ.sac,.01)},
-  ek_kral(Y){
+  ek_kral(Y){this.ayna(Y,.95,3.52,1.26,3.60,1.86,2.52,.18,SMZ.boya,SMZ.galv);
+    // hava filtresi: delikli emiş başlığı, kelepçeler, kaportaya giren boru
+    {const x=1.08,z=3.935,m={...SMZ.alu,r:.2};Y.torna([[0,1.15],[.10,1.152],[.132,1.175],[.140,1.20],[.140,1.70]],m,x,0,z,'y',30);Y.torna([[.136,1.70],[.136,1.835]],{...SMZ.isi,r:.6},x,0,z,'y',30);for(let i=0;i<36;i++)for(let j=0;j<4;j++){const a=(i+(j%2)*.5)/36*TAU;if(Math.cos(a)>-.6)Y.kutu(x+Math.cos(a)*.1365,1.72+j*.032,z+Math.sin(a)*.1365,.004,.017,.012,SMZ.galv,.001,[0,-a,0])}
+      Y.torna([[.143,1.835],[.148,1.845],[.148,1.875],[.135,1.90],[.06,1.915],[0,1.918]],m,x,0,z,'y',30);for(const y of[1.24,1.42,1.695])Y.torna([[.140,y-.014],[.147,y-.010],[.147,y+.010],[.140,y+.014]],SMZ.galv,x,y*0,z,'y',30);Y.boru([[x-.10,1.50,z],[x-.22,1.50,z],[x-.34,1.52,z]],.055,SMZ.last,14);for(const y of[1.30,1.62])Y.kutu(x-.19,y,z,.14,.035,.05,SMZ.galv,.006)}
     // kabin ve yatak altı: kapalı taban, ayaklar, krom etek
     Y.kutu(0,1.05,3.24,1.84,.10,1.12,SMZ.sac,.02);Y.kutu(0,1.075,1.82,2.14,.09,1.74,SMZ.sac,.02);for(const z of[1.10,2.50,3.55]){Y.kutu(.44,1.03,z,.20,.09,.18,SMZ.sac,.012)}
     Y.kutu(1.035,1.045,3.22,.04,.11,.74,SMZ.krom,.012);Y.kutu(1.125,1.055,1.74,.035,.085,1.60,SMZ.krom,.012);
@@ -89,8 +95,8 @@ const Sasi={
     // krom deponun kayışları ve basamağı
     for(const z of[1.22,1.74,2.26]){Y.kutu(.50,.74,z,.10,.42,.09,SMZ.sac,.012);Y.torna([[.336,-.03],[.340,-.03],[.340,.03],[.336,.03]],SMZ.galv,.86,.69,z,'z',36)}this.basamak(Y,1.02,1.02,2.0,.20,.44);
     Y.ayna();for(const s of[1,-1]){const Q=new Yapi();Q.golge=Y.golge;this.egzoz(Q,1.10,2.52,1.14,3.78,2.62);if(s<0){Q.ayna();for(const a of[Q.p,Q.n,Q.c,Q.u,Q.v])a.splice(0,a.length/2)}for(const a of['p','n','c','u','v'])for(const q of Q[a])Y[a].push(q)}},
-  ek_kuzey(Y){Y.ayna();for(const s of[1,-1]){const Q=new Yapi();Q.golge=Y.golge;this.egzoz(Q,1.0,1.40,1.18,3.96,1.52);if(s<0){Q.ayna();for(const a of[Q.p,Q.n,Q.c,Q.u,Q.v])a.splice(0,a.length/2)}for(const a of['p','n','c','u','v'])for(const q of Q[a])Y[a].push(q)}for(const s of[1,-1])Y.kutu(s*.72,1.10,1.40,.62,.08,.08,SMZ.sac,.01)},
-  ek_bozkir(Y){Y.kutu(0,1.07,2.25,1.70,.10,1.0,SMZ.sac,.02);for(const z of[1.42,1.74])Y.kutu(.48,.82,z,.10,.30,.07,SMZ.sac,.01);for(const z of[2.05,2.62])Y.kutu(.80,.60,z,.62,.04,.06,SMZ.sac,.01);
+  ek_kuzey(Y){this.ayna(Y,1.12,3.78,1.33,3.84,1.98,2.78,.21,SMZ.kpl);Y.ayna();for(const s of[1,-1]){const Q=new Yapi();Q.golge=Y.golge;this.egzoz(Q,1.0,1.40,1.18,3.96,1.52);if(s<0){Q.ayna();for(const a of[Q.p,Q.n,Q.c,Q.u,Q.v])a.splice(0,a.length/2)}for(const a of['p','n','c','u','v'])for(const q of Q[a])Y[a].push(q)}for(const s of[1,-1])Y.kutu(s*.72,1.10,1.40,.62,.08,.08,SMZ.sac,.01)},
+  ek_bozkir(Y){this.ayna(Y,1.0,2.84,1.29,2.90,1.80,2.30,.17,SMZ.kpl,SMZ.galv);Y.kutu(0,1.07,2.25,1.70,.10,1.0,SMZ.sac,.02);for(const z of[1.42,1.74])Y.kutu(.48,.82,z,.10,.30,.07,SMZ.sac,.01);for(const z of[2.05,2.62])Y.kutu(.80,.60,z,.62,.04,.06,SMZ.sac,.01);
     // çamurluk kuyruğu bağlantısı
     Y.boru([[.45,.96,2.98],[.80,.90,2.86],[1.02,.86,2.82]],.016,SMZ.galv,8);Y.kutu(.76,.80,2.80,.52,.46,.012,SMZ.last,.003);Y.ayna()}
 };
