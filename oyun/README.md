@@ -45,10 +45,12 @@ Bilgisayarda her şey klavyeden yapılır, fare yalnız kamerayı döndürür (t
 | I, Boşluk | Kontak, el freni |
 | 1 2 3 | D, N, R vites |
 | L K H | Far, dörtlü, korna |
-| X / Z | Diferansiyel kilidi / 4x4 |
-| R F, T G, Y | Çatal, damper ve ekskavatör kolları |
+| X / Z / 4 | Diferansiyel kilidi / 4x4 / düşük vites |
+| R F, T G | Çatal, damper ve ekskavatör kolları |
+| Y | Ekskavatör: kol ile sürüş arasında geç |
 | V / B / N | Vinç: çek / sal / halatı topla |
 | M, J | Harita, en yakın servise yol tarifi |
+| Page Up, Page Down | Mini haritayı yakınlaştır, uzaklaştır |
 | O | Arkadaşlarla konuş (basılı tut) |
 | Tab, Q, P | Siparişler, çanta (yaya), ekip |
 | C, Shift, F1 | Kamera, koş, tuş listesi |
@@ -82,6 +84,18 @@ Boş tır hızlıdır, yük bindikçe azami hız ve kalkış düşer. Her tırı
 
 Yolda karşından ve arkandan tırlar gelir. Modelleri, renkleri ve yükleri (konteyner, tenteli kasa, boru, tomruk, saman ve başkaları) her seferinde değişir. Şeridinde gider, dönemeçte ve yokuşta yavaşlar, dar yerde sırasını bekler, arkasında kalırsan sağa çekilir, yolu kapatırsan korna çalıp geri çıkar. Çamura saplanırsan önünde durur: ön halatını onun tırına bağla, seni çekip çıkarsın. Yolda ayrıca yol çalışması (yol yarıya iner, levhalı görevli sırayı gösterir), iple araba çeken adamlar (yanlarına gidip E'yi basılı tut, yardım et) yola dökülen variller (kenara yuvarla, her biri 45 ₺), lastiği patlayan arabalar (yardım et, 200 ₺) ve el arabalı köylüler vardır. Daralan yerden bir şey devirmeden geçersen para kazanırsın, koni ve bariyer devirirsen ceza yersin.
 
+## Harita ve navigasyon
+
+Sol alttaki yuvarlak harita araçla döner: kabartmalı arazi, orman, nehir ve yollar oyunun gerçek arazisinden bir kez hazırlanıp saklanır. Mavi çizgi yolun, kırmızı parçalar bilinen tehlikelerdir. Yoldan çıkınca rota yeniden hesaplanır. Yerdeki yarı saydam oklar büyük haritadaki "Yolda yön okları" kutusundan kapanır.
+
+M büyük haritayı açar: tekerlek yakınlaştırır, fare sürükler. Bir yere tıklayıp yol tarifi al ya da ara nokta koy (sağ tık doğrudan koyar). İki yol varsa "Güvenli yol" ve "Kısa yol" arasından seçersin. Gitmediğin yerler karanlıktır; derin çamur, su geçidi, dik yokuş, bozuk köprü ve devrilmiş ağaç sen görünce işaretlenir, köprü onarılınca ya da ağaç kalkınca silinir. Keşfettiklerin kayda yazılır.
+
+## Çamur, hava ve köprüler
+
+Tekerlek izleri çamuru gerçekten kazar ve kalıcıdır; aynı izden geçtikçe derinleşir. Yumuşak zeminde yük arttıkça tekerler batar, 4x4 ve diferansiyel kilidi fark eder, düşük vites (en çok 16 km/s) çekişi artırır. Sağ alttaki şema hangi dingilin çektiğini gösterir. Hava açık, kapalı, çiseleyen, yağmurlu, sisli ya da karlı olabilir.
+
+Köprüler ahşap, kütük, demir ya da betondur ve sağlam, hasarlı ya da yıkıktır. Hasarlı köprünün levhasındaki tonajı aşarsan çatırdar, sonra çöker. Yıkık köprüde onarım işini al, malzemeleri getir, tomrukları tırın vinciyle çek, tahtaları döşe: yol herkese açılır ve kayda geçer.
+
 ## Grafik
 
 Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gölge, daha uzak ve sık orman, sık ot, tam çözünürlük ortam gölgesi. Oyun yavaşlarsa çözünürlük kendiliğinden düşer.
@@ -107,10 +121,11 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 - `tools/forklift.py` forklifti modeller ve pişirir (`assets/forklift.js`, `js/forklift.js`). `tools/bitki.py` yol kenarı bitkilerini kart dokusuna çevirir (`assets/bitki.js`); dizilişi ve araç altında ezilmesi `js/gfx.js` içindedir.
 - `js/menu.js`: ana menü, kayıt yuvaları, şirket kurma ve profil. `js/galeri.js`: tır galerisi. `js/sahne.js`: ikisinin arka planı; gerçek 3D tır, perspektifi eşlenmiş fotoğraf plakasının önünde durur, ıslak zeminde yansır, ateş ve fener canlı yanar. `js/sirket.js`: seviye, tonaj, kazanç ve sipariş üretimi. `js/devrik.js`: yola devrilen ağaçlar, testere, taşıma. `js/saha2.js`: dokuz yeni yer.
 - `tools/sahne_paket.py` plakaları ve menü kartlarını paketler (`assets/sahne.js`). `tools/firca.py` fırça darbelerini ve logoyu çizer (`assets/arayuz.css`). `tools/devrik.py` devrik ağacı, `tools/props3.py` yeni yerlerin yapılarını ve testereyi üretir.
-- `js/tus.js`: tuş atamaları ve fare. `js/nav.js`: 3D navigasyon ve büyük harita. `js/ogret.js`: ilk işin öğreticisi. `js/bakim.js`: servis noktaları, aşınma ve tamirciler.
+- `js/tus.js`: tuş atamaları ve fare. `js/nav.js`: mini harita, büyük harita, keşif (`Kesif`), tehlikeler (`Teh`), yol okları (`Oklar`), rota ve ara noktalar. `js/ogret.js`: ilk işin öğreticisi. `js/bakim.js`: servis noktaları, aşınma ve tamirciler.
 - Harita: uzakta `assets/uydu.js` (oyunun kendi dünyasından çekilmiş uydu görüntüsü), yakında oyun dünyasının kendisi çizilir. Arazi, yol ya da saha değişirse yeniden üret: `node tools/uydu.js <klasör> 0 16`, sonra `python tools/uydu_paket.py <klasör> assets/uydu.js`.
 - Kalite: `js/main.js` içindeki `KAD` her kalitenin çözünürlük kademeleridir; oyun 60 kareyi tutturacak kademeyi kendisi seçer. Ölçek inmek hız kazandırmıyorsa (sorun ekran kartında değilse) netliğe geri döner. Düşük ölçekte çizilen kare `js/post.js` içindeki EASU geçişiyle keskin büyütülür. Kare biriktirme (TAA) bilerek kullanılmaz: çimen ve çakıl ayrıntısını siliyordu.
 - Elle ölçek seçilince (%100, %75, %50) çözünürlüğe dokunulmaz; orta kalitede yalnız yan etkiler `ELLE` kademeleriyle kısılır. Orta ve düşükte arazi gölgelendirmesi ucuz yolu kullanır (`js/gfx.js`: `OKU`/`sev`, az katkılı katmanlar okunmaz). FPS göstergesi ekran kartının adını, kart ve işlemci süresini ayrı yazar.
 - `tools/gok.py` gökyüzü panoramalarını paketler (`assets/gok.js`).
 - `tools/muzik.py` ana menü müziğini notalardan çalar (`assets/muzik.js`), `tools/props4.py` tamirci binasını üretir (`assets/tamirci.js`).
 - Hazır içeriklerin kaynakları ve lisansları: [LISANS.md](LISANS.md).
+- `js/kum.js`: taneli dökme malzeme ve kovadaki yük. `js/agir.js`: ağırlık merkezi, düşük vites, kabin yaylanması. `js/kopru.js`: parçalı köprüler, tonaj, çökme ve onarım. `js/hava.js`: hava durumu, sis, rüzgâr, kar. `js/kamera.js`: ağırlık hissi veren kamera ve süspansiyon, kabin, çevre sesleri. `js/sasi.js`: araçların eksik şasi parçaları.
