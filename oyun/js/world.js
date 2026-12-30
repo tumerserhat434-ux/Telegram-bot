@@ -102,7 +102,7 @@ function buildWorld(){
   const H=W.H=new Float32Array(HN*HN),riv=spline(RIVER,14);W.riv=riv;
   const at=i=>-WS/2+i*HC,th=THREE.DataUtils.toHalfFloat;
   // kaba ızgara: nehir uzaklığı ve yol koridoru (8 m)
-  const CS=8,CN=WS/CS,rd=new Float32Array(CN*CN),cd=new Float32Array(CN*CN).fill(400),ch=new Float32Array(CN*CN);
+  const CS=8,CN=WS/CS,rd=new Float32Array(CN*CN),cd=new Float32Array(CN*CN).fill(400),ch=new Float32Array(CN*CN),cc=new Uint8Array(CN*CN);
   for(let i=0;i<CN;i++){const x=-WS/2+i*CS;let k0=0;while(k0<riv.length-2&&riv[k0+1][0]<x)k0++;for(let j=0;j<CN;j++){const z=-WS/2+j*CS;let b=1e18;
       for(const s of[1,-1])for(let k=s>0?k0:k0-1;k>=0&&k<riv.length-1;k+=s){const ax=riv[k][0],az=riv[k][1],dx=riv[k+1][0]-ax,dz=riv[k+1][1]-az,g=s>0?ax-x:x-riv[k+1][0];if(g>0&&g*g>Math.min(b,90000))break;const t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)),u=ax+dx*t-x,v=az+dz*t-z,d=u*u+v*v;if(d<b)b=d}rd[j*CN+i]=Math.sqrt(b)}}
   const cs=(A,x,z)=>{let u=clamp((x+WS/2)/CS,0,CN-1.001),v=clamp((z+WS/2)/CS,0,CN-1.001),i=u|0,j=v|0;u-=i;v-=j;const k=j*CN+i;return(A[k]*(1-u)+A[k+1]*u)*(1-v)+(A[k+CN]*(1-u)+A[k+CN+1]*u)*v};
@@ -125,7 +125,7 @@ function buildWorld(){
       if(son>0)for(let k=0;k<30;k++){for(let i=1;i<n;i++)if(!pin[i])h[i]=clamp(h[i],h[i-1]-mx*1.25,h[i-1]+mx*1.25);for(let i=n-2;i>=0;i--)if(!pin[i])h[i]=clamp(h[i],h[i+1]-mx*1.25,h[i+1]+mx*1.25)}}
     const yw=new Float32Array(n),yr=new Float32Array(n),ym=new Float32Array(n),yb=new Float32Array(n),cep=[];{const o={};for(let i=0;i<n;i++){kesit(ri,i,n,o);const eg=Math.abs(h[Math.min(n-1,i+4)]-h[Math.max(0,i-4)])/16,nk=1-sstep(15,70,W.rivDist(...P[i]));yw[i]=o.w;/* yokuşta su ve çamur aşağı akar: kanal sığlaşır */const ku=1-.5*sstep(.06,.15,eg);yr[i]=o.r*ku;ym[i]=clamp(o.m*(1-.5*sstep(.05,.13,eg))+.3*nk,.06,1);yb[i]=pin[i]?0:o.b;if(o.cep>.98&&!(cep.length&&i-cep.at(-1)<20))cep.push(i+Math.min(5,n-1-i))}}
     W.roads.push({P,h,pin,yw,yr,ym,yb,cep,sn:r.dar?'c':YSN[ri]||'b',n:r.n,dar:!!r.dar,kopru:!!r.kopru,dik:!!r.dik})}
-  {const wS=new Float32Array(CN*CN),R=22;for(const r of W.roads)for(let q=0;q<r.P.length;q+=4){const[px,pz]=r.P[q],hq=r.h[q],ci=Math.round((px+WS/2)/CS),cj=Math.round((pz+WS/2)/CS);for(let j=Math.max(0,cj-R);j<=Math.min(CN-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(CN-1,ci+R);i++){const dx=px+WS/2-i*CS,dz=pz+WS/2-j*CS,d=dx*dx+dz*dz;if(d>30000)continue;const k=j*CN+i,w=1/(d*d+4000);wS[k]+=w;ch[k]+=w*hq;if(d<cd[k]*cd[k])cd[k]=Math.sqrt(d)}}for(let k=0;k<CN*CN;k++)if(wS[k])ch[k]/=wS[k]}
+  {const wS=new Float32Array(CN*CN),R=22;for(const r of W.roads)for(let q=0;q<r.P.length;q+=4){const[px,pz]=r.P[q],hq=r.h[q],ci=Math.round((px+WS/2)/CS),cj=Math.round((pz+WS/2)/CS);for(let j=Math.max(0,cj-R);j<=Math.min(CN-1,cj+R);j++)for(let i=Math.max(0,ci-R);i<=Math.min(CN-1,ci+R);i++){const dx=px+WS/2-i*CS,dz=pz+WS/2-j*CS,d=dx*dx+dz*dz;if(d>30000)continue;const k=j*CN+i,w=1/(d*d+4000);wS[k]+=w;ch[k]+=w*hq;if(d<cd[k]*cd[k]){cd[k]=Math.sqrt(d);cc[k]=r.sn=='a'?2:1}}}for(let k=0;k<CN*CN;k++)if(wS[k])ch[k]/=wS[k]}
   // doğal arazi iki hücrede bir hesaplanır, tam ızgaraya yumuşak (B-spline) büyütülür
   {const M=HN/2+2,B=new Float32Array(M*M);for(let j=0;j<M;j++)for(let i=0;i<M;i++)B[j*M+i]=baseH(-WS/2+(i-.5)*NC,-WS/2+(j-.5)*NC);
   const w=[[.5,.5,0],[.125,.75,.125]];   // çift: iki örneğin tam ortası, tek: örneğin üstü (bikuadratik)
@@ -156,7 +156,7 @@ function buildWorld(){
   W.golI=new Map();W.gol.forEach(g=>{for(let i=Math.floor((g.x-g.r-6)/32);i<=Math.floor((g.x+g.r+6)/32);i++)for(let j=Math.floor((g.z-g.r-6)/32);j<=Math.floor((g.z+g.r+6)/32);j++)W.golI.set(i*4096+j,g)});
   for(const k in SITES){const s=SITES[k],R=s.r+20,i0=((s.x-R+WS/2)/NC|0),i1=((s.x+R+WS/2)/NC|0)+1,j0=((s.z-R+WS/2)/NC|0),j1=((s.z+R+WS/2)/NC|0)+1;for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=-WS/2+i*NC,z=-WS/2+j*NC,d=Math.hypot(x-s.x,z-s.z)+fbm(x*.05,z*.05,2)*12,a=1-sstep(s.r-10,s.r,d),q=(j*NN+i)*4;if(a>0){X[q+2]=Math.max(X[q+2],a*255);X[q+1]*=1-a}}}
   // makro normal + orman + eğrilik AO (yarım ızgara)
-  const N=W.N=new Uint8Array(NN*NN*4),g=(i,j)=>H[clamp(j,0,HN-1)*HN+clamp(i,0,HN-1)],fo=new Float32Array(CN*CN);for(let j=0;j<CN;j++)for(let i=0;i<CN;i++){const x=-WS/2+i*CS,z=-WS/2+j*CS;fo[j*CN+i]=fbm(x*.006+40,z*.006,3)}
+  const N=W.N=new Uint8Array(NN*NN*4),g=(i,j)=>H[clamp(j,0,HN-1)*HN+clamp(i,0,HN-1)],fo=new Float32Array(CN*CN);for(let j=0;j<CN;j++)for(let i=0;i<CN;i++){const x=-WS/2+i*CS,z=-WS/2+j*CS;fo[j*CN+i]=fbm(x*.006+40,z*.006,3);/* yollar ormanın içinden geçer: orman yolu boyunca ağaç sıklaşır */const yk=1-sstep(34,110,cd[j*CN+i]);fo[j*CN+i]+=yk*(cc[j*CN+i]==1?.42:.16)}
   for(let J=0;J<NN;J++)for(let I=0;I<NN;I++){const i=I*2,j=J*2,ic=i>3&&j>3&&i<HN-4&&j<HN-4,k=j*HN+i,nx=(ic?H[k-1]-H[k+1]:g(i-1,j)-g(i+1,j))/(2*HC),nz=(ic?H[k-HN]-H[k+HN]:g(i,j-1)-g(i,j+1))/(2*HC),l=1/Math.sqrt(nx*nx+1+nz*nz),q=(J*NN+I)*4;
     const cur=(ic?H[k-3]+H[k+3]+H[k-3*HN]+H[k+3*HN]:g(i-3,j)+g(i+3,j)+g(i,j-3)+g(i,j+3))/4-H[k];
     N[q]=(nx*l*.5+.5)*255;N[q+1]=(nz*l*.5+.5)*255;N[q+2]=sstep(-.12,.3,cs(fo,at(i),at(j))+.12)*255;N[q+3]=clamp(1-cur*.08,.35,1)*255}
@@ -184,7 +184,7 @@ function detailH(x,z,D){let d=Math.abs(D[0]);const s=D[0]<0?-1:1,w=D[4],R=D[2],f
   const kn=(1-ss_(.24,.64,Math.abs(t-1.02)+w2*.08+w6*.04))*R*(.38+.13*w1+.06*w3),or=R*(.06+w6*.03)*(1-ss_(.2,.55,t)),om=(.04+.24*R)*ss_(Math.max(w-.45,1.5),w+.2,d)*(1-ss_(w+.9,w+1.8,d)),e=(d-w-2.15)/.62,hn=Math.exp(-e*e)*(.16+.34*ss_(-.35,.35,w4))*ss_(.02,.14,R);
   return f*(on*(or-kn-Math.max(0,w1-.35)*.2*m-ss_(.38,.8,w3)*.09+w2*.025*(1+R)+w6*.022*(.4+R))+om*(1+.35*w2)-hn+(1-on)*(w1*.07+ss_(w+1.6,w+5,d)*(w3*.26+w4*.42)))+D[3]*w2*.012}
 // birikinti: çukurda toplanan suyun yüzeyi, zeminin genel seviyesinden bu kadar aşağıdadır (yol dışında yok)
-function suL(x,z,D){return Math.abs(D[0])>D[4]+3||D[3]>.6?9:.45-.33*clamp(D[1]*.5+W.wet*.6)+.12*ss_(D[4]+.8,D[4]+1.6,Math.abs(D[0]))+.09*SN(x*.21+SN(z*.16)*2)*SN(z*.18+SN(x*.12)*1.6)}
+function suL(x,z,D){return Math.abs(D[0])>D[4]+3||D[3]>.6?9:.45-.33*clamp(D[1]*.5+W.wet*.6)+.19*ss_(D[4]+.8,D[4]+1.6,Math.abs(D[0]))+.09*SN(x*.21+SN(z*.16)*2)*SN(z*.18+SN(x*.12)*1.6)}
 // su yüzeyinin yüksekliği: nehir ya da yolu basan su
 function suY(x,z){const g=W.golI&&W.golI.get(Math.floor(x/32)*4096+Math.floor(z/32));return g&&(x-g.x)**2+(z-g.z)**2<(g.r+5)**2?g.y:WL}
 // zemin sorgusu

@@ -1,0 +1,35 @@
+'use strict';
+// ---- Yoğun orman: yol boyunca sıklaşan ağaçlar, fidanlar ve orman tabanı (yosunlu devrik gövde, kök, kırık dal, kütük, kaya) ----
+const YOS=`float yosun(vec3 p,float ny,float k){float a=texture2D(tNoi,p.xz*.11+p.y*.07).b,b=texture2D(tNoi,p.xz*.9+p.y*.31).r;return clamp(smoothstep(.05,.62,ny*.75+(a-.5)*1.1+(b-.5)*.9)*k,0.,1.);}`;
+// malzemeye yosun ekler: yukarı bakan yüzlerde, gürültüyle parçalı; dünya konumuna göre her parçada farklı
+function yosunla(s,k){Object.assign(s.uniforms,pick('uWet','uKar','tNoi'));
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vYp;varying float vYn;').replace('#include <begin_vertex>','#include <begin_vertex>\n{mat4 im=modelMatrix;\n#ifdef USE_INSTANCING\nim=modelMatrix*instanceMatrix;\n#endif\nvYp=(im*vec4(position,1.)).xyz;vYn=normalize(mat3(im)*normal).y;}');
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vYp;varying float vYn;uniform float uWet,uKar;uniform sampler2D tNoi;\n'+YOS).replace('#include <map_fragment>',`#include <map_fragment>
+    float ysn=yosun(vYp,vYn,${k});{float l=dot(diffuseColor.rgb,vec3(.33)),n=texture2D(tNoi,vYp.xz*2.7+vYp.y).r;diffuseColor.rgb*=1.-uWet*.35;diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.030,.050,.012),vec3(.115,.145,.030),n)*(.55+l*2.2),ysn);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.76,.82),uKar*.7*smoothstep(.2,.7,vYn));}`)
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.42,uWet*.6),.92,ysn);')}
+const Taban={M:[],CAP:[200,160,240,300],R:[92,78,64,60],
+  // eğri, incelen boru: kabuk dokusunun bulunduğu bölgeye sarılır
+  boru(P,r0,r1,n=6){const c=new THREE.CatmullRomCurve3(P.map(p=>V3(...p))),S=Math.max(4,P.length*2),g=new THREE.TubeGeometry(c,S,1,n,false),p=g.attributes.position,u=g.attributes.uv,a=V3();for(let i=0;i<=S;i++){c.getPointAt(i/S,a);const r=lerp(r0,r1,i/S)*(1+.14*Math.sin(i*2.7+P[0][0]*9));for(let j=0;j<=n;j++){const k=i*(n+1)+j;p.setXYZ(k,a.x+(p.getX(k)-a.x)*r,a.y+(p.getY(k)-a.y)*r,a.z+(p.getZ(k)-a.z)*r);u.setXY(k,.03+.56*(i/S),.66+.3*(j/n))}}g.computeVertexNormals();return g},
+  // ağaç dibinden yola uzanan kökler
+  kok(t){const r=rng(t*91+7),G_=[];for(let i=0;i<7;i++){const a=(i+r()*.6)/7*TAU,L=.9+r()*1.5,P=[];for(let k=0;k<=5;k++){const f=k/5,b=a+Math.sin(f*4+i*2.1)*.32,d=.1+L*f;P.push([Math.cos(b)*d,.20*(1-f)**2+.045*Math.sin(f*8+i)-.05*f-.02,Math.sin(b)*d])}G_.push(this.boru(P,.085+r()*.04,.018))}return THREE.mergeGeometries(G_)},
+  // yere dökülmüş kırık dallar
+  dal(t){const r=rng(t*57+3),G_=[];for(let i=0;i<9;i++){const a=r()*TAU,L=.6+r()*1.7,x=(r()-.5)*1.5,z=(r()-.5)*1.5,y=.03+r()*.16,e=(r()-.4)*.25,P=[];for(let k=0;k<4;k++){const f=k/3-.5;P.push([x+Math.cos(a)*L*f+Math.sin(k*2+i)*.06,y+e*f+.02*Math.sin(k*3),z+Math.sin(a)*L*f+Math.cos(k*3+i)*.06])}G_.push(this.boru(P,.017+r()*.024,.007,5));if(r()<.6){const c=P[2],b=a+.7*(r()<.5?-1:1),l=.25+r()*.4;G_.push(this.boru([c,[c[0]+Math.cos(b)*l*.5,c[1]+.06,c[2]+Math.sin(b)*l*.5],[c[0]+Math.cos(b)*l,c[1]+.08,c[2]+Math.sin(b)*l]],.012,.005,5))}}return THREE.mergeGeometries(G_)},
+  kur(scene){const D=Devrik.mat,kb=new THREE.MeshStandardMaterial({map:D.map,normalMap:D.normalMap,normalScale:new THREE.Vector2(1.6,1.6),roughness:.9,side:THREE.DoubleSide,alphaTest:.3});kb.onBeforeCompile=s=>yosunla(s,'1.');kb.customProgramCacheKey=()=>'ysk';
+    const dl=kb.clone();dl.onBeforeCompile=s=>yosunla(s,'.45');dl.customProgramCacheKey=()=>'ysd';const ku=G.T.kutuk.material.clone();ku.onBeforeCompile=s=>yosunla(s,'.85');ku.customProgramCacheKey=()=>'ysu';
+    const gv=Devrik.P.dv_a.clone();[[gv,kb],[G.T.kutuk.geometry,ku],[this.kok(1),kb],[this.dal(1),dl]].forEach(([g,m],i)=>{const q=new THREE.InstancedMesh(g,m,this.CAP[i]);q.castShadow=i<2;q.receiveShadow=true;q.frustumCulled=false;q.count=0;scene.add(q);this.M.push(q)});Forest.lx=1e9},
+  // bölgenin orman tabanı ve yol boyu sık ağaçları (sabit tohum: çok oyunculuda herkeste aynı)
+  bolge(b,S){b.d=[];if(W.yolDist(b.x,b.z)>150)return;const r=rng((b.I+512)*4099+(b.J+512)*13+5),x0=b.I*128,z0=b.J*128,N=W.N,E=WS/2-48,SC=Forest.SC,dolu=new Set(),ka=(x,z)=>(x/2.4|0)*8192+(z/2.4|0)+4096;for(const o of b.a)dolu.add(ka(o.x,o.z));
+    const uy=(X,Z)=>Math.abs(X)<E&&Math.abs(Z)<E&&!S.some(s=>Math.hypot(X-s.x,Z-s.z)<s.r+4)&&!YIKA.some(y=>Math.hypot(X-y.x,Z-y.z)<15)&&!W.bridges.some(k=>Math.hypot(X-k.x,Z-k.z)<34);
+    for(let j=0;j<27;j++)for(let i=0;i<27;i++){const X=x0+(i+r()*1.1)*4.74,Z=z0+(j+r()*1.1)*4.74,a=r(),v=r(),c=r(),e=r(),yd=W.yolDist(X,Z);if(yd>62)continue;const D=dataAt(X,Z),ad=Math.abs(D[0]);if(D[3]>.02||ad<D[4]+2.7||dolu.has(ka(X,Z)))continue;
+      const q=(((Z+WS/2)/NC|0)*NN+((X+WS/2)/NC|0))*4,f=N[q+2]/255,nx=N[q]/127.5-1,nz=N[q+1]/127.5-1,kc=sstep(-.42,.12,pn(X*.019+7.3,Z*.019)),kum=.5+.75*sstep(-.3,.35,pn(X*.085,Z*.085+3));if(nx*nx+nz*nz>.6||a>f*.92*kc*kum*(1-.35*sstep(34,62,yd)))continue;const h=macroH(X,Z);if(h<WL+1.4||h>268||!uy(X,Z))continue;dolu.add(ka(X,Z));
+      const fid=e<.30,ty=fid?(v<.75?0:4):v<.56?0:v<.80?4:v<.92?1:3,s=(fid?.16+c*.26:ty==3?.6+c*.6:.62+c*.85)*SC[ty];if(!fid&&ty!=3&&ad<D[4]+3.3)continue;b.a.push({x:X,z:Z,y:h+detailH(X,Z,D)-.15,t:ty,s,r:v*37%TAU});
+      if(!fid&&ty!=3&&ad<D[4]+8&&c<.75)this.koy(b,2,X,Z,v*TAU,.75+c*.7)}
+    if(W.yolDist(b.x,b.z)<130)for(let i=0;i<250;i++){const X=x0+r()*128,Z=z0+r()*128,v=r(),c=r(),a=r()*TAU,D=dataAt(X,Z),ad=Math.abs(D[0]),f=N[(((Z+WS/2)/NC|0)*NN+((X+WS/2)/NC|0))*4+2]/255;if(W.yolDist(X,Z)>30||D[3]>.02||ad<D[4]+1.9||f<.35||macroH(X,Z)<WL+1||!uy(X,Z))continue;
+      if(v<.20){if(ad>D[4]+3.2){const s=.75+c*.65,u=Math.sin(a)*2*s,w=Math.cos(a)*2*s;if([1,-1].every(k=>{const d=dataAt(X+u*k,Z+w*k);return Math.abs(d[0])>d[4]+1.7&&d[3]<.02}))this.koy(b,0,X,Z,a,s)}}
+      else if(v<.33){if(ad>D[4]+2.6)this.koy(b,1,X,Z,a,.6+c*.7)}
+      else if(v<.62){const s=.22+c*c*1.15;if(ad>D[4]+1.5+s*1.3)b.k.push({x:X,z:Z,y:macroH(X,Z)+detailH(X,Z,D)-.16*s,t:i%3,s,r:a})}
+      else this.koy(b,3,X,Z,a,.7+c*.8)}},
+  koy(b,t,x,z,a,s){const h=(u,w)=>{const X=x+u,Z=z+w;return macroH(X,Z)+detailH(X,Z,dataAt(X,Z))},L=t?.7*s:1.75*s,S=Math.sin(a),C=Math.cos(a),p=-Math.atan2(h(S*L,C*L)-h(-S*L,-C*L),L*2),e=Math.atan2(h(C*.5,-S*.5)-h(-C*.5,S*.5),1),y=(h(S*L,C*L)+h(-S*L,-C*L))/2+(t?0:.18*s)-(t==1?.05:0);
+    const o={x,z,y,t,s,r:a,m:new Float32Array(16)};_m1.compose(_v1.set(x,y,z),_q1.setFromEuler(new THREE.Euler(p,a,t?e:x*7%TAU,'YXZ')),_v3.setScalar(s)).toArray(o.m);b.d.push(o)},
+  carp(b){for(const o of b.d||[])if(o.t==0)Col.add({x:o.x,z:o.z,s:Math.sin(o.r),c:Math.cos(o.r),hw:.27*o.s,hl:1.95*o.s});else if(o.t==1)Col.add({x:o.x,z:o.z,r:.42*o.s})},
+  ciz(Y,X,Z,see){if(!this.M.length)return;const n=[0,0,0,0],k=G.q=='dusuk'?.55:G.q=='orta'?.8:1.15;for(const b of Y)if(b.d)for(const o of b.d){const d=(o.x-X)**2+(o.z-Z)**2;if(d<(this.R[o.t]*k)**2&&n[o.t]<this.CAP[o.t]&&see(o,d))this.M[o.t].instanceMatrix.array.set(o.m,n[o.t]++*16)}this.M.forEach((m,i)=>{m.count=n[i];m.instanceMatrix.needsUpdate=true})}};
