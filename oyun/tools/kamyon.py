@@ -15,7 +15,7 @@ KM_={'emektar':dict(ax=[(2.745,'s'),(-1.105,'d'),(-2.405,'d')],hz=-3.155,L=4.45,
  'sarp':dict(ax=[(2.745,'s'),(1.02,'s'),(-1.95,'d'),(-3.32,'d')],hz=-4.10,L=5.45,H=1.42,tip='kaya',boya='e2780c',yazi='SARP 8x4',on=3.75),
  'elmas':dict(ax=[(2.745,'s'),(-1.205,'d'),(-2.565,'d')],hz=-3.36,L=4.72,H=1.44,tip='lux',boya='7d8086',yazi='KARA ELMAS',on=3.75),
  'ayi':dict(ax=[(3.988,'s'),(-.91,'d'),(-2.54,'d')],hz=-3.42,L=5.05,H=1.40,tip='kaya',boya='55604a',yazi='BOZ AYI',on=2.0,r=.62),
- 'kral':dict(ax=[(4.996,'s'),(-1.0,'d'),(-2.44,'d')],hz=-3.30,L=5.30,H=1.36,tip='lux',boya='6d1622',yazi='YOL KRALI',on=2.4)}
+ 'kral':dict(ax=[(4.996,'s'),(-1.42,'d'),(-2.88,'d')],hz=-3.80,L=4.52,H=1.46,tip='lux',boya='6d1622',yazi='YOL KRALI',on=2.4)}
 C_=KM_[AD]; AX=C_['ax']; HZ=C_['hz']; L_B=C_['L']; H_B=C_['H']; TIP=C_['tip']; TR=C_.get('r',.52); HY=1.22+(.10 if TR>.55 else 0)
 mat('boya',C_['boya'],.24,.0,pas=.03 if AD!='emektar' else .16,boya=1,kir_=.30); mat('bakir','b8703a',.22,1.,pas=0,kir_=.25); mat('led','e8eef2',.12,.1,pas=0,kir_=.1); mat('mercek','20262b',.04,.2,pas=0,kir_=.08); mat('hardox','4d5256',.42,.55,pas=.30,kir_=.9); mat('ic_sac','7b7f82',.34,.8,'metal_plate',1.4,.35,pas=.10,ton=1.5,kir_=1.0); mat('parlak','c6cacd',.20,.95,pas=0,kir_=.35); mat('kpl','17191b',.46,0,pas=0,kir_=.35)
 VUR='bakir' if AD=='elmas' else 'krom'
@@ -277,7 +277,7 @@ def damper():
     for s in(1,-1): yaz(C_['yazi'],boyh,'bakir' if AD=='elmas' else 'krom' if AD=='kral' else 'beyaz',fr((s*xm,ymy,zm),(0,s*PI/2,0)),.004,1.06,asim=True,w=1.6)
     # ön duvar + kabin üstü saçak
     on_t=H+.06; SY={'kaya':1.95,'yarim':1.62,'lux':1.80,'kasa':H+.06}[TIP]
-    if AD in('ayi','kral'): SY=min(SY,1.62)
+    if AD in('ayi','kral'): SY=on_t
     def duv(P,z0_,z1_,m1,m2): pass
     # ön duvar: iki yüzlü eğimsiz levha
     pr=[(0,.10),(ic[1][0],.10)]+[p for p in dis[2:]]+[(dis[-1][0],on_t),(dis[-1][0]-.10 if SY>on_t+.05 else dis[-1][0],max(on_t+.001,SY)),(0,max(on_t+.001,SY))]

@@ -35,20 +35,23 @@ const MNO=Object.keys(MALZ),yogun=t=>(MALZ[t]||MALZ.cakil)[1],mrenk=t=>(MALZ[t]|
 // kovanın ya da kasanın içindeki malzemenin rengi
 function boyaMalz(g,t){if(g.mt==t)return;g.mt=t;const c=g.attributes.color,r=mrenk(t),k=g.nz;for(let i=0;i<c.count;i++){const q=1+(k?k[i]:0);c.setXYZ(i,r[0]*q,r[1]*q,r[2]*q)}c.needsUpdate=true}
 function malzAg(g){const n=g.attributes.position.count,u=new Float32Array(n*2),u1=new Float32Array(n*2),r=rng(n+7);g.nz=new Float32Array(n);for(let i=0;i<n;i++){u[i*2]=.95;u1[i*2]=4/16;g.nz[i]=(r()-.5)*.3}g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('uv',new THREE.BufferAttribute(u,2));g.setAttribute('uv1',new THREE.BufferAttribute(u1,2));return g}
-function kepceYuk(v,b,n){if(!v.heap){const g=malzAg(new THREE.PlaneGeometry(1.08,1.10,10,10));v.heap=new THREE.Mesh(g,MATS.stat);v.heap.castShadow=v.heap.receiveShadow=true;v.heap.p0=g.attributes.position.array.slice();n.add(v.heap);v.hk=-1}
-  const f=b.fill/b.cap,h=v.heap;h.visible=f>.03;v.mass=v.mass0+b.fill*yogun(b.t)*1000;if(!h.visible)return;boyaMalz(h.geometry,b.t||'cakil');if(Math.abs(f-v.hk)<.01)return;v.hk=f;const p=h.geometry.attributes.position,a=h.p0;
-  // kova ağzı -z'ye bakar: doldukça yüzey ağza yaklaşır, ortası tümseklenir, dişe doğru iner
-  for(let i=0;i<p.count;i++){const x=a[i*3],t=a[i*3+1]/1.10+.5;/* 0 diş, 1 üst dudak */const y=lerp(-1.26,-.20,t),e=(1-(x/.56)**2*.7)*Math.sin(PI*clamp(t*.86+.08));p.setXYZ(i,x*(.93+.05*f),y,lerp(.34,-.16,f**.8)+(t-.5)*-.10-e*.30*f+h.geometry.nz[i]*.13*f)}p.needsUpdate=true;h.geometry.computeVertexNormals()}
+// kovadaki yük: ağza bakan tümsek yüzey + üstünde gerçek taneler; doldukça dişlere doğru yükselir
+function kepceYuk(v,b,n){if(!v.heap){const g=malzAg(new THREE.PlaneGeometry(1.08,1.10,20,20)),ix=g.index.array;for(let i=0;i<ix.length;i+=3){const t=ix[i+1];ix[i+1]=ix[i+2];ix[i+2]=t}/* yüz ağza (-z) baksın */v.heap=new THREE.Mesh(g,Tane.mat('cakil'));v.heap.castShadow=v.heap.receiveShadow=true;v.heap.frustumCulled=false;v.heap.p0=g.attributes.position.array.slice();n.add(v.heap);v.htn=Tane.sac(260,'cakil');v.heap.add(v.htn);v.hk=-1}
+  const f=b.fill/b.cap,h=v.heap,t0=b.t||'cakil';h.visible=f>.03;v.mass=v.mass0+b.fill*yogun(b.t)*1000;if(!h.visible){v.hk=-1;return}if(h.geometry.mt!=t0){boyaMalz(h.geometry,t0);h.material=Tane.mat(t0);v.hk=-1}if(Math.abs(f-v.hk)<.012)return;v.hk=f;const p=h.geometry.attributes.position,a=h.p0;
+  const yz=(x,t)=>{const e=(1-(x/.56)**2*.42)*Math.sin(PI*clamp(t*.84+.10));return lerp(.32,-.20,f**.75)+(t-.5)*-.12-e*.40*f**.8+fbm(x*7+3,t*9+f*2,2)*.12*f};
+  for(let i=0;i<p.count;i++){const x=a[i*3],t=a[i*3+1]/1.10+.5;/* 0 diş, 1 üst dudak */p.setXYZ(i,x*(1.0+.045*f),lerp(-1.30,-.16,t),yz(x,t)+h.geometry.nz[i]*.05)}p.needsUpdate=true;h.geometry.computeVertexNormals();
+  Tane.yerles(v.htn,t0,(u,w,o)=>{const x=(u-.5)*1.0;o.set(x,lerp(-1.24,-.24,w),yz(x,w)-.004);return .55+.45*f})}
 const _t1=V3(),_t2=V3(),_t3=V3();
 function kepceUygula(v){const b=v.b;v.n.exc_boom.rotation.x=b.boom;v.n.exc_stick.rotation.x=b.stick;v.n.exc_bucket.rotation.x=b.buck;v.n.exc_house.rotation.y=b.slew}
 function diggers(v,dt){const b=v.b,n=v.n.exc_bucket;if(v.uzak){kepceYuk(v,b,n);return}const me=v==G.veh;if(!me&&v.asleep&&!b.fill&&Math.abs(b.vs)+Math.abs(b.v1)+Math.abs(b.v2)+Math.abs(b.v3)<.002)return;
-  if(me)Kazi.adim(v,dt);const hz=Kazi.o?.v==v?1.5:1;b.slew+=lerpV(b,'vs',b.walk?0:b.is,dt,v.on)*.6*hz;const o=[b.boom,b.stick,b.buck];b.boom=clamp(b.boom+lerpV(b,'v1',b.walk?0:b.i1,dt,v.on)*.42*hz,-.95,.5);b.stick=clamp(b.stick+lerpV(b,'v2',b.walk?0:b.i2,dt,v.on)*.6*hz,.55,2.35);b.buck=clamp(b.buck+lerpV(b,'v3',b.walk?0:b.i3,dt,v.on)*.95*hz,-1.35,1.15);
+  if(me)Kazi.adim(v,dt);const kl=b.walk&&!UI.klv;const hz=Kazi.o?.v==v?1.5:1;b.slew+=lerpV(b,'vs',kl?0:b.is,dt,v.on)*.6*hz;const o=[b.boom,b.stick,b.buck];b.boom=clamp(b.boom+lerpV(b,'v1',kl?0:b.i1,dt,v.on)*.42*hz,-.95,.5);b.stick=clamp(b.stick+lerpV(b,'v2',kl?0:b.i2,dt,v.on)*.6*hz,.55,2.35);b.buck=clamp(b.buck+lerpV(b,'v3',kl?0:b.i3,dt,v.on)*.95*hz,-1.35,1.15);
   if(Math.abs(b.slew)>PI)b.slew=wrapA(b.slew);kepceUygula(v);n.updateWorldMatrix(true,false);const tip=n.localToWorld(_t1.set(0,-DIS,-.05)),mo=_t2.set(0,-.05,-1).transformDirection(n.matrixWorld).y;
   // kova sert zemine giremez
   {const g=macroH(tip.x,tip.z),B=n.localToWorld(_t3.set(0,-.55,.42)),g2=macroH(B.x,B.z);if(tip.y<g-.35||B.y<g2-.12){b.boom=o[0]-.004;b.stick=o[1];b.buck=o[2];b.v1=Math.min(b.v1,0);b.yer=.2}else b.yer=Math.max(0,(b.yer||0)-dt)}
   const mv=Math.abs(b.v1)+Math.abs(b.v2)+Math.abs(b.v3)+Math.abs(b.vs)*.3;
   if(mo>-.55&&mv>.06&&b.fill<b.cap)for(const p of W.piles){if(Math.abs(tip.x-p.x)>p.S/2||Math.abs(tip.z-p.z)>p.S/2)continue;const d=p.gy+p.at(tip.x,tip.z)-tip.y;if(d>.06){const q=Math.min(b.cap-b.fill,Math.min(1,d*1.6)*Math.min(1.4,mv)*dt*6*hz);const s=-p.mod(tip.x,tip.z,.8,-q);if(s>0&&(b.fill<.05||!b.t))b.t=p.t;b.fill+=s;Ag.yigin(tip.x,tip.z,.8,-s,p.t);G.pourT=.12;break}}
   if(mo<.3&&b.fill>0){const kz=W.piles.some(p=>Math.abs(tip.x-p.x)<p.S/2&&Math.abs(tip.z-p.z)<p.S/2&&p.gy+p.at(tip.x,tip.z)>tip.y+.1);if(!kz||mo<-.1){const q=Math.min(b.fill,dt*(.6+(.3-mo)*1.9));b.fill-=q;pourAt(tip.x,tip.y+.1,tip.z,q,v,b.t)}}
+  if(b.fill>b.cap*.55&&mv>.35&&Math.random()<dt*9){const q=n.localToWorld(_t3.set(rnd(.5),-1.2+Math.random()*.5,-.25)),r=mrenk(b.t);Particles.emit(3,q.x,q.y,q.z,rnd(.25),-.2,rnd(.25),.008+Math.random()*.02,1.6,r,1)}
   kepceYuk(v,b,n)}
 // ---- Kazı yardımı: tek düğmeyle bir kova: yığından alır, kamyonun kasasına boşaltır. Kollara dokununca kumanda sürücüye geçer ----
 const Kazi={o:null,h:null,t:0,sn:0,
@@ -68,11 +71,11 @@ const Kazi={o:null,h:null,t:0,sn:0,
     if(u&&G.job&&!G.job.kg&&u.bed.t==G.job.t&&u.bed.fill>=Math.min(G.job.n,u.bed.cap)-.35)return{t:'Yük tamam: in ve kamyona geç',f:()=>exitV()};
     if(!h.y)return null;return u&&u.bed.fill<u.bed.cap-.05?{t:'Kamyona bir kova yükle'+dol,f:()=>this.basla(v,'don')}:{t:'Kovayı doldur',f:()=>this.basla(v,'don')}},
   ipucu(v){const h=this.h;if(!h||this.o||!v.on)return'';if(!h.y&&v.b.fill<.2)return'Yığına yaklaş: kol 8 metre uzanır';if(!h.k&&G.job&&!G.job.kg)return'Kamyonu kepçenin yanına çek: kasa kolun altına gelsin';return''},
-  basla(v,f){this.o={v,f,t:0,s:0,y:this.h?.y,k:this.h?.k};v.park=true;if(v.b.walk){v.b.walk=false;UI.mode()}UI.sync();Snd.click()},
+  basla(v,f){this.o={v,f,t:0,s:0,y:this.h?.y,k:this.h?.k};v.park=true;if(v.b.walk&&!UI.klv){v.b.walk=false;UI.mode()}UI.sync();Snd.click()},
   birak(m){const o=this.o;if(!o)return;this.o=null;const b=o.v.b;b.is=b.i1=b.i2=b.i3=0;if(m)G.msg(m,m.startsWith('Olmadı')?'kotu':'')},
   // eklemleri hedefe sür; hepsi varınca true
   git(b,T,a,e=.07){const k=(h,c,s)=>clamp((h-c)*s,-1,1),T0=clamp(T[0],-.95,.5),T1=clamp(T[1],.55,2.35),T2=clamp(T[2],-1.35,1.15);b.i1=k(T0,b.boom,5);b.i2=k(T1,b.stick,5);b.i3=k(T2,b.buck,4);let ok=Math.abs(T0-b.boom)<e&&Math.abs(T1-b.stick)<e&&Math.abs(T2-b.buck)<e*1.6;if(a!=null){const d=wrapA(a-b.slew);b.is=clamp(d*3.2,-1,1);ok=ok&&Math.abs(d)<.05}else b.is=0;return ok},
-  adim(v,dt){const b=v.b,o=this.o;this.sn-=dt;if(this.sn<0&&!o){this.sn=.35;v.on&&v.v.length()<.5?this.bak(v):this.h=null}if(!o)return;if(o.v!=v||!v.on){this.birak();return}
+  adim(v,dt){const b=v.b,o=this.o;this.sn-=dt;if(o&&(v.surus>0)){this.birak('Sürüş sende');return}if(this.sn<0&&!o){this.sn=.35;v.on&&v.v.length()<.5?this.bak(v):this.h=null}if(!o)return;if(o.v!=v||!v.on){this.birak();return}
     if(Math.abs(b.is||0)+Math.abs(b.i1||0)+Math.abs(b.i2||0)+Math.abs(b.i3||0)>.1||In.gas>.05||In.brk>.05){this.birak('Kumanda sende');return}
     o.t+=dt;o.s+=dt;if(o.s>16){this.birak('Olmadı, makineyi biraz yaklaştırıp tekrar dene');return}const gec=f=>{o.f=f;o.s=0},y=o.y,k=o.k,tas=[-.72,1.55,.70]/* taşıma duruşu: kova yukarıda, ağzı üstte */;
     if(o.f=='don'){if(this.git(b,this.uc(y.r+.5,Math.max(y.y,1.2)+1.3,-.15),y.a,.16))gec('dal');else if(b.fill>b.cap*.5)gec('kaldir');return}

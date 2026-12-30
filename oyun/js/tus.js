@@ -13,7 +13,7 @@ const Tus={d:{},v:{},ok:{ileri:'ArrowUp',geri:'ArrowDown',sol:'ArrowLeft',sag:'A
   init(){for(const[i,,k,,y]of EYLEM){this.v[i]=this.d[i]=k;this.yer[i]=y}
     try{navigator.keyboard?.getLayoutMap?.().then(m=>{this.duzen=m}).catch(()=>{})}catch(e){}
     const K=In.key,tik=id=>()=>$(id).click(),C=()=>UI.sync();
-    this.F={kontak:ignition,el:tik('#bEl'),vd:()=>UI.gear('D'),vn:()=>UI.gear('N'),vr:()=>UI.gear('R'),far:tik('#bFar'),dort:tik('#bDort'),awd:()=>G.veh?.d.kind=='truck'&&$('#bAwd').click(),diff:()=>G.veh?.d.kind=='truck'&&$('#bDiff').click(),korna:()=>Snd.horn(G.veh),yuru:tik('#bYuru'),cam:tik('#bCam'),
+    this.F={kontak:ignition,el:tik('#bEl'),vd:()=>UI.gear('D'),vn:()=>UI.gear('N'),vr:()=>UI.gear('R'),far:tik('#bFar'),dort:tik('#bDort'),awd:()=>G.veh?.d.kind=='truck'&&$('#bAwd').click(),diff:()=>G.veh?.d.kind=='truck'&&$('#bDiff').click(),korna:()=>Snd.horn(G.veh),yuru:()=>{if(!UI.klv)$('#bYuru').click()},cam:tik('#bCam'),
       kullan:()=>{if(G.act){if(!G.act.hold)G.act.f()}else if(G.veh||G.yolcu)Kapi.in()},in:()=>Kapi.in(),cek:()=>this.vinc(),topla:()=>{if(G.winch)Yolda.sok();else UI.toast('Halat zaten tamburda')},harita:()=>UI.harAc(),siparis:()=>UI.phone(),canta:()=>UI.canta(),ekip:()=>UI.ekip(),hedef:()=>UI.hedefSec(),ipucu:()=>UI.tusListe()};
     addEventListener('keydown',e=>{const k=e.code;if(this.yakala){e.preventDefault();e.stopPropagation();const f=this.yakala;this.yakala=null;f(k=='Escape'?null:k);return}
       if(UI.yaz(e.target)){if(k=='Enter'||k=='Escape')e.target.blur();return}if(!Main.hazir)return;const b=this.bul(k);if(b.length&&!e.ctrlKey&&!e.metaKey||/^(Arrow|Space|Tab|Alt|F1$)/.test(k))e.preventDefault();if(e.repeat)return;

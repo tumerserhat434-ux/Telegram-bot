@@ -12,7 +12,7 @@ const VDEF={
   fork:{ad:'Forklift',node:'fork_body',mass:3900,com:[0,.52,-.25],I:[2600,2900,1300],box:[[0,-.1,.58,1.25,.3,2.1]],
     w:[[.5,.75,.36,'d','wheel_forkF'],[.48,-.85,.28,'r','wheel_forkR']],k:150e3,c:11e3,kind:'hydro',vmax:4.6,F:16000,idle:750,max:2300,seat:[0,.15,-.44],eye:[0,1.85,-.45],door:[1.05,-.1],exh:[[.3,1.0,-1.4]],paint:'#e08a12',tank:40,steer:1.15,cam:[5.6,2.5],engZ:-.8},
   exc:{ad:'Ekskavatör',node:'exc_body',mass:21500,com:[0,1.0,-.2],I:[52000,56000,30000],box:[[0,0,1.42,1.9,.3,2.9]],
-    w:[[1.12,1.2,.42,'d',null],[1.12,0,.42,'d',null],[1.12,-1.2,.42,'d',null]],k:420e3,c:52e3,kind:'track',vmax:1.6,F:190000,idle:800,max:1900,seat:[.87,.12,-.14],eye:[.87,2.55,.05],door:[2.1,.3],exh:[[-.6,2.65,-1.5]],paint:'#d9820f',tank:300,cam:[12.5,5.4],engZ:-1.4}
+    w:[[1.12,1.2,.42,'d',null],[1.12,0,.42,'d',null],[1.12,-1.2,.42,'d',null]],k:420e3,c:52e3,kind:'track',vmax:2.9,F:215000,idle:800,max:1900,seat:[.87,.12,-.14],eye:[.87,2.55,.05],door:[2.1,.3],exh:[[-.6,2.65,-1.5]],paint:'#d9820f',tank:300,cam:[12.5,5.4],engZ:-1.4}
 };
 // yük ağırlaştıkça tırın çıkabildiği hız düşer; güçlü tır daha az yavaşlar (km/s)
 const azamiHiz=(v,ton=(v.bed?v.mass-v.mass0:v.trailer?.cargoM||0)/1000)=>v.d.hiz?(v==Vehs[0]&&Teker.s?.w.pat?.5:1)*v.d.hiz*(1-.36*Math.min(1.25,ton/v.d.tas))*(1+.35*((v.boost||1)-1)):85;
@@ -82,7 +82,7 @@ class Vehicle{
       if(this.cekT>0)mu*=3;if(this.bat)mu*=this.bat.h&&this.awd&&this.diff?.85:.42;if(w.pat)mu*=.72;const spinv=Math.abs(w.om*w.r-vl);mu*=1-.16*clamp(spinv/5)*(1-.4*this.tyre);
       const mS=Math.max(80,N/G9),C=.32*mS/dt;const R=w.r;let Td=0,drives=w.drv||(drvAll&&w.stF);
       if(d.kind=='truck'){if(drives)Td=this.dT/this.dN}else if(d.kind=='hydro'&&this.on&&this.thr>.02&&dir){Td=clamp((dir*this.thr*d.vmax/R-w.om)*this.Iw*14,-1,1);Td=0;const n=this.wh.filter(q=>q.drv).length;Td=clamp((dir*this.thr*d.vmax-w.om*R)*d.F*1.2,-d.F,d.F)/n*R}
-      else if(d.kind=='track'&&this.on){const tg=clamp(dir*this.thr-w.s*this.steer*.75,-1,1)*d.vmax*(this.b.walk?1:0);Td=clamp((tg-w.om*R)*d.F*2.2,-d.F,d.F)/6*R}
+      else if(d.kind=='track'&&this.on){const tg=clamp(dir*this.thr-w.s*this.steer*.75,-1,1)*d.vmax*(this.b.walk||UI.klv?1:0);Td=clamp((tg-w.om*R)*d.F*2.2,-d.F,d.F)/6*R}
       let om=(w.om+dt/this.Iw*(Td+C*vl*R))/(1+dt*C*R*R/this.Iw);
       // fren + yuvarlanma + çamur direnci
       const crr=.011+m*.03+depth*(d.kind=='truck'||d.kind=='trailer'?.17-.05*this.tyre:.25)+(g.surf==2?.02:0)+(w.pat?.10:0)+(w.water>.1?Math.min(.12,w.water*.12):0);
