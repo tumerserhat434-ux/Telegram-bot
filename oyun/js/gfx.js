@@ -171,9 +171,11 @@ const Terrain={leaf:4,K:7,G:16,cap:4200,uK:{value:7},
          vec2 a=dFdx(P)*.8,b=dFdy(P)*.8;vec3 C=vec3(0.),NN=vec3(0.);float HH=0.,WW=1e-4;
          #ifndef SHADOWMAP_TYPE_PCF
          // üçüncü güçlü katmanın ağırlığı hepsinden düşülür: her noktada en çok iki katman okunur, geçişler sürekli kalır
-         {float A=0.,B=0.,T=0.,w[6];w[0]=wM;w[1]=wG;w[2]=wR;w[3]=wS;w[4]=wF;w[5]=wD;for(int i=0;i<6;i++){float x=w[i];if(x>A){T=B;B=A;A=x;}else if(x>B){T=B;B=x;}else T=max(T,x);}
+         {float A=0.,B=0.,T=0.,w[6];w[0]=wM;w[1]=wG;w[2]=wR;w[3]=wS;w[4]=wF;w[5]=wD;for(int i=0;i<6;i++){float x=w[i];if(x>A){T=B;B=A;A=x;}else if(x>B){T=B;B=x;}else T=max(T,x);}T=min(T,A*.62);
           wM=max(wM-T,0.);wG=max(wG-T,0.);wR=max(wR-T,0.);wS=max(wS-T,0.);wF=max(wF-T,0.);wD=max(wD-T,0.);}
          #endif
+         // ağırlıkların toplamı hep 1: hiçbir nokta dokusuz kalmaz
+         {float t=wM+wG+wR+wS+wF+wD;t=1./max(t,.02);wM*=t;wG*=t;wR*=t;wS*=t;wF*=t;wD*=t;}
          add(C,NN,HH,WW,wM,0.,P/2.7,a/2.7,b/2.7);add(C,NN,HH,WW,wG,1.,P/2.3,a/2.3,b/2.3);
          if(wR>.02){vec2 q=abs(nxz.x)>abs(nxz.y)?vec2(P.y,-vWP.y):vec2(P.x,-vWP.y);if(slope<.3)q=P;vec2 qa=dFdx(q)*.8,qb=dFdy(q)*.8;if(max(length(qa),length(qb))>4.*max(length(a),length(b))+.5){qa=a;qb=b;}add(C,NN,HH,WW,wR,2.,q/6.5,qa/6.5,qb/6.5);}
          add(C,NN,HH,WW,wS,3.,P/1.9,a/1.9,b/1.9);add(C,NN,HH,WW,wF,4.,P/2.5,a/2.5,b/2.5);add(C,NN,HH,WW,wD,5.,P/2.9,a/2.9,b/2.9);

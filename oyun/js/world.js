@@ -200,7 +200,7 @@ const Deform={N:512,R:.18,A:new Uint8Array(512*512).fill(128),cx:0,cz:0,dirty:tr
 };
 function nearestRoad(x,z){let b=1e9,o=null;for(const r of W.roads)for(let i=0;i<r.P.length;i++){const d=(r.P[i][0]-x)**2+(r.P[i][1]-z)**2;if(d<b){b=d;o={r,i,x:r.P[i][0],z:r.P[i][1]}}}const n=Math.min(o.r.P.length-1,o.i+1),p=Math.max(0,o.i-1);o.a=Math.atan2(o.r.P[n][0]-o.r.P[p][0],o.r.P[n][1]-o.r.P[p][1]);o.d=Math.sqrt(b);return o}
 // yol ağında rota (Dijkstra, düğüm: sahalar + kavşak)
-function route(from,to){const D={[from]:0},prev={},Q=new Set(W.roads.flatMap(r=>r.n));while(Q.size){let u=null;for(const n of Q)if(D[n]!=null&&(u==null||D[n]<D[u]))u=n;if(u==null)break;Q.delete(u);W.roads.forEach(({n:[a,b],P},i)=>{const v=a==u?b:b==u?a:null;if(!v)return;const c=D[u]+P.length*2+Kopru.ceza(i);if(D[v]==null||c<D[v]){D[v]=c;prev[v]=[u,i]}})}
+function route(from,to){const D={[from]:0},prev={},Q=new Set(W.roads.flatMap(r=>r.n));while(Q.size){let u=null;for(const n of Q)if(D[n]!=null&&(u==null||D[n]<D[u]))u=n;if(u==null)break;Q.delete(u);W.roads.forEach(({n:[a,b],P},i)=>{const v=a==u?b:b==u?a:null;if(!v)return;const c=D[u]+P.length*2+Kopru.ceza(i)+(Nav.cz?Teh.ceza(i):0);if(D[v]==null||c<D[v]){D[v]=c;prev[v]=[u,i]}})}
   if(D[to]==null)return{pts:[],len:0};const out=[];let n=to;while(prev[n]){const[u,i]=prev[n],P=W.roads[i].P;out.unshift(W.roads[i].n[0]==u?P:P.slice().reverse());n=u}const F=out.flat();return{pts:F,len:F.length*2,ceza:D[to]-F.length*2}}
 // bulunduğun yerden bir sahaya: en yakın yola çık, kısa ucundan devam et
 function rotaBul(x,z,to){const S=SITES[to];if(Math.hypot(x-S.x,z-S.z)<S.r)return{pts:[],len:0};for(const k in SITES){const s=SITES[k];if(Math.hypot(x-s.x,z-s.z)<s.r)return route(k,to)}

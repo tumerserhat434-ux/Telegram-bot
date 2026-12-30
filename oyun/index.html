@@ -17,7 +17,7 @@
   <div id="hud">
     <div id="jl" class="jzon" data-k="joyL"><div class="joy"><i></i></div></div>
     <div id="jr" class="jzon" data-k="joyR"><div class="joy"><i></i></div></div>
-    <div id="is"><b id="isb"></b><span id="iss"></span></div>
+    <div id="is"><b id="isb"></b><span id="iss"></span><ul id="isl" hidden></ul></div>
     <div id="ust" class="arac">
       <button id="bKontak" data-ic="kontak"><i>Kontak</i></button>
       <button id="bEl" data-ic="el"><i>El freni</i></button>
@@ -30,8 +30,9 @@
       <button id="bCam" data-ic="cam"><i>Kamera</i></button>
       <button id="bIn" data-ic="in"><i>İn</i></button>
     </div>
-    <div id="sag"><div class="sat"><div id="cuz"><span id="para"></span><small id="sva"></small></div><button id="bEkip" data-ic="ekip" aria-label="Ekip"><em id="ekn" hidden></em></button><button id="bTel" data-ic="tel" aria-label="Siparişler"></button><button id="bAyar" data-ic="menu" aria-label="Ana menü"></button></div></div>
-    <div id="nav" role="button" aria-label="Haritayı aç"><canvas id="navI"></canvas><div id="navU" hidden><i id="navT"></i><b id="navD"></b><span id="navY"></span></div><div id="navA"><b id="navV"></b><span id="navK"></span></div></div>
+    <div id="sag"><div class="sat"><div id="hvk"><i></i><span></span><b id="hvS"></b></div><div id="cuz"><span id="para"></span><small id="sva"></small></div><button id="bEkip" data-ic="ekip" aria-label="Ekip"><em id="ekn" hidden></em></button><button id="bTel" data-ic="tel" aria-label="Siparişler"></button><button id="bAyar" data-ic="menu" aria-label="Ana menü"></button></div></div>
+    <div id="nav" role="button" aria-label="Haritayı aç"><canvas id="navI"></canvas><div id="navU" hidden><i id="navT"></i><b id="navD"></b><span id="navY"></span></div><button id="nvA" aria-label="Yakınlaştır">+</button><button id="nvE" aria-label="Uzaklaştır">−</button><div id="navA"><b id="navV"></b><span id="navK"></span></div></div>
+    <canvas id="pus" hidden></canvas><div id="hdf" hidden><i></i><span></span></div>
     <div id="tusL" hidden></div>
     <div id="ogr" hidden></div>
     <div id="adlar"></div>
@@ -45,14 +46,14 @@
     <button id="bCanta" data-ic="canta" aria-label="Çanta"><i>Çanta</i></button>
     <div id="kumanda" hidden><div class="ek"><b id="kmT"></b><u><i id="kmG"></i></u></div><button id="kmC"><span>ÇEK</span></button><button id="kmS"><span>SAL</span></button><button id="kmK" aria-label="Kumandayı bırak">Çantaya koy</button></div>
     <button id="bYuru"><span></span>Kola geç</button>
-    <canvas id="gosterge" class="arac"></canvas>
+    <canvas id="gosterge" class="arac"></canvas><canvas id="akt" class="arac" hidden></canvas>
     <div id="hiza" hidden aria-hidden="true"><svg viewBox="0 0 150 62"><rect x="15" y="8" width="120" height="34" rx="3"/><rect class="d" x="41" y="25" width="24" height="12"/><rect class="d" x="85" y="25" width="24" height="12"/><path class="z" d="M15 45h120"/><g><rect x="45" y="29" width="16" height="5"/><rect x="89" y="29" width="16" height="5"/></g></svg></div>
     <div id="pmpG" hidden><b></b><span></span><u><i></i></u><em></em></div><div id="orta"><span id="ipucu" hidden></span><button id="eylem" hidden></button><button id="bCek" hidden>Çek</button></div>
   </div>
   <div id="menu" hidden></div>
   <div id="galeri" hidden><header><h1></h1><strong class="gp"></strong><button class="gk" aria-label="Kapat">✕</button></header><button class="gl0" aria-label="Önceki tır"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button class="gl1" aria-label="Sonraki tır"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button><div class="gn"></div><div class="gb"></div><footer></footer><span class="gy">Yükleniyor</span></div>
   <div id="yikB" hidden><span>Araç yıkanıyor</span><u><i></i></u><button id="yikG">Geç</button></div>
-  <div id="harB" hidden><canvas></canvas><header><h2>Harita</h2><button id="harM">Bana git</button><button id="harA">Tümü</button><button class="kapat" aria-label="Kapat">✕</button></header><aside id="harY"><h3>En yakın</h3><button data-yk="tamir"></button><button data-yk="lastik"></button><button data-yk="yakit"></button><button data-yk="yikama"></button></aside><div id="harK" hidden></div><p id="harL"></p></div>
+  <div id="harB" hidden><canvas></canvas><header><h2>Harita</h2><button id="harM">Bana git</button><button id="harA">Tümü</button><button class="kapat" aria-label="Kapat">✕</button></header><aside id="harY"><h3>En yakın</h3><button data-yk="tamir"></button><button data-yk="lastik"></button><button data-yk="yakit"></button><button data-yk="yikama"></button></aside><aside id="harR"></aside><div id="harK" hidden></div><p id="harL"></p></div>
   <div id="panel" hidden></div>
   <div id="acilis"><h1>Çamur Yolu</h1><p>Yükle, bağla, çamurdan çık, teslim et.</p><div id="yuk"><u><i></i></u><span id="yukt">Hazırlanıyor</span></div></div>
   <div id="hata" hidden></div>
