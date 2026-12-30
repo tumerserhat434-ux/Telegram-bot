@@ -3,7 +3,7 @@
 | İçerik | Kaynak | Lisans |
 | --- | --- | --- |
 | İşçi karakterleri ve hareketleri | Microsoft Rocketbox | MIT, © Microsoft |
-| Zemin, kaya, metal ve ahşap dokuları, gökyüzü (HDRI), ağaç, ot, kaya, varil, bariyer, lastik, kütük, çimento torbası, koli taramaları; yol kenarı çiçek, çalı ve otları, örtülü araba; garajdaki takım dolabı, kompresör, kaynak arabası, raf, merdiven, vinç, jeneratör ve öteki eşyalar | Poly Haven | CC0 |
+| Zemin, kaya, metal ve ahşap dokuları, gökyüzü (HDRI), ağaç, ot, kaya, varil, bariyer, lastik, kütük, çimento torbası, koli taramaları; yol kenarı çiçek, çalı ve otları, örtülü araba | Poly Haven | CC0 |
 | Çamur, kum, yaprak ve ahşap adım sesleri, araç kapısı, marş, el freni, flaşör, yağmur (cam), su, kuş, hidrolik | OpenGameArt, CC0 koleksiyonları | CC0 |
 | Kırılan dal sesi | OpenGameArt, Fantasy Sound Effects (TinySized SFX) | CC0 |
 | Darbe sesleri | Godot demo projects, `truck_town` | MIT, © Godot Engine contributors |
@@ -40,3 +40,5 @@ ESC-50 veri kümesi üzerinden alındı (Karol J. Piczak). Kayıtlar kesildi, s�
 | 149294 | Vocalphobic | CC0 | motorlu testere |
 
 Araçlar, forklift, yol çalışması eşyaları, tır yükleri, lastikçi dükkânı ve takımları, binalar, akaryakıt istasyonu, lastikler, köprü ve arazi bu proje için üretildi (istasyon ve lastik yüzeylerinde Poly Haven dokuları kullanıldı). İstasyondaki Karayel Petrol adı uydurmadır. Emektar bu projede elle modellendi, yüzeylerinde Poly Haven dokuları kullanıldı. Diğer dört tırın kaplaması, Higgsfield ile üretilmiş görsellerden alındı (`tools/foto/kaynak`).
+
+Ana menü ve galerinin arka plan görselleri (akşam sahası, garaj) bu oyun için Higgsfield ile üretildi. Menü kartlarındaki resimler oyunun içinden çekildi. Fırça darbeleri ve logo `tools/firca.py` ile çizildi; logodaki harfler Anton, arayüz yazısı Barlow Condensed yazı tipidir (ikisi de SIL Open Font License 1.1).

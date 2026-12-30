@@ -26,6 +26,7 @@ const Snd={on:false,vol:.9,muz:.7,B:{},last:{},
   testereYuk(k){if(this.ts){this.set(this.ts[1].g.gain,k*1.1,k?.09:.16);this.set(this.ts[0].g.gain,k?.25:.8,.12);this.ts[1].s.playbackRate.setTargetAtTime(k?.93+.05*Math.sin(G.t*5):1.1,this.x.currentTime,.1)}},
   // ana menüde dünya susar
   sus(k){if(!this.on)return;this.sk=k;this.set(this.w.gain,k?0:1,.12);if(k){for(const q of[this.wind,this.rainC])q&&this.set(q.g.gain,0,.12);for(const e of[this.eng,this.eng2])this.set(e.g.gain,0,.12)}},
+  tik(){this.play('flasor',.55,1.25,{to:this.m})},
   click(){this.play('flasor',1.6,.8+Math.random()*.1,{to:this.m})},
   // havalı fren gerçekte de saf hava tıslamasıdır
   airHiss(d=.7,v=.4){this.noise(d,'bandpass',4200,2300,.45,v*.55,{a:.012,rv:1});this.noise(d*.7,'highpass',2600,4600,.4,v*.22);if(d>.6)this.play('el_freni',.9,.8)},

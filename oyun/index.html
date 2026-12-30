@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="assets/arayuz.css">
 <link rel="stylesheet" href="stil.css">
 </head>
 <body>
@@ -48,13 +49,15 @@
     <div id="pmpG" hidden><b></b><span></span><u><i></i></u><em></em></div><div id="orta"><span id="ipucu" hidden></span><button id="eylem" hidden></button><button id="bCek" hidden>Çek</button></div>
   </div>
   <div id="menu" hidden></div>
-  <div id="galeri" hidden><header><h1>Tır galerisi</h1><strong class="gp"></strong><button class="gk" aria-label="Kapat">✕</button></header><button class="gl0" aria-label="Önceki tır"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button class="gl1" aria-label="Sonraki tır"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button><div class="gn"></div><div class="gb"></div><span class="gy">Yükleniyor</span></div>
+  <div id="galeri" hidden><header><h1></h1><strong class="gp"></strong><button class="gk" aria-label="Kapat">✕</button></header><button class="gl0" aria-label="Önceki tır"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button class="gl1" aria-label="Sonraki tır"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button><div class="gn"></div><div class="gb"></div><footer></footer><span class="gy">Yükleniyor</span></div>
   <div id="yikB" hidden><span>Araç yıkanıyor</span><u><i></i></u><button id="yikG">Geç</button></div>
   <div id="harB" hidden><canvas></canvas><header><h2>Harita</h2><button id="harM">Bana git</button><button id="harA">Tümü</button><button class="kapat" aria-label="Kapat">✕</button></header><aside id="harY"><h3>En yakın</h3><button data-yk="tamir"></button><button data-yk="lastik"></button><button data-yk="yakit"></button><button data-yk="yikama"></button></aside><div id="harK" hidden></div><p id="harL"></p></div>
   <div id="panel" hidden></div>
-  <div id="acilis"><h1>Çamur<br>Yolu</h1><p>Yükle, bağla, çamurdan çık, teslim et.</p><div id="yuk"><u><i></i></u><span id="yukt">Hazırlanıyor</span></div></div>
+  <div id="acilis"><h1>Çamur Yolu</h1><p>Yükle, bağla, çamurdan çık, teslim et.</p><div id="yuk"><u><i></i></u><span id="yukt">Hazırlanıyor</span></div></div>
   <div id="hata" hidden></div>
 </div>
+<script src="assets/sahne.js"></script>
+<script>document.getElementById("acilis").style.backgroundImage="url("+SAHNE.saha+")"</script>
 <script src="lib/three.r170.min.js"></script>
 <script src="assets/doku.js"></script>
 <script src="assets/gok.js"></script>
@@ -67,7 +70,6 @@
 <script src="assets/ek2.js"></script>
 <script src="assets/tamirci.js"></script>
 <script src="assets/devrik.js"></script>
-<script src="assets/garaj.js"></script>
 <script src="assets/ses.js"></script>
 <script src="assets/muzik.js"></script>
 <script src="assets/tir/emektar.js"></script>
@@ -96,6 +98,7 @@
 <script src="js/nav.js"></script>
 <script src="js/ogret.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/sahne.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/galeri.js"></script>
 <script src="js/main.js"></script>

@@ -6,6 +6,8 @@ const GRADES={
   altin:{ad:'Altın Saat',lift:[.008,.0,-.004],gam:[1.06,1,.93],gain:[1.13,1.01,.84],sat:1.12,con:1.06,vig:.14,tint:[1.06,1,.9]},
   soguk:{ad:'Soğuk Dağ',lift:[-.004,.002,.012],gam:[.96,1,1.05],gain:[.94,1,1.1],sat:.84,con:1.1,vig:.16,tint:[.95,1,1.07]}
 };
+// menü sahnesi: plaka ekrana değişmeden çıksın
+Object.defineProperty(GRADES,'menu',{value:{lift:[0,0,0],gam:[1,1,1],gain:[1,1,1],sat:1,con:1,vig:0,tint:[1,1,1]}});
 const Post={grade:'sinema',scale:1,ao:true,bloom:true,exp:1,
   init(r,cam){this.r=r;this.cam=cam;const V2=()=>({value:new THREE.Vector2()}),n={value:null},P={value:cam.projectionMatrixInverse};
     const com=`varying vec2 vUv;uniform sampler2D tDepth;uniform mat4 uPI;uniform vec2 uNF;
@@ -104,7 +106,7 @@ const Post={grade:'sinema',scale:1,ao:true,bloom:true,exp:1,
     this.son(B,this.exp,t)},
   // ana menü: sis, hacim ve arazi etkisi olmadan salon
   salon(sc,c,t){const r=this.r;this.mG=this.mG||SM(`varying vec2 vUv;uniform sampler2D tC,tAO,tDepth;uniform vec2 uNF,uPx;void main(){vec4 c=texture2D(tC,vUv);float z=texture2D(tDepth,vUv).r*2.-1.,dz=2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x)),a=0.,w=1e-4;for(int i=0;i<25;i++){vec2 q=texture2D(tAO,vUv+(vec2(mod(float(i),5.),float(i/5))-2.)*uPx*2.).rg;float k=max(1e-3,1.-abs(q.g-dz)/(.1+dz*.02));a+=q.r*k;w+=k;}gl_FragColor=vec4(c.rgb*mix(1.,a/w,.8),1.);}`,{tC:{value:null},tAO:{value:null},tDepth:this.tD,uNF:{value:this.nf},uPx:{value:new THREE.Vector2()}});this.nf.set(c.near,c.far);this.P.value=c.projectionMatrixInverse;r.setRenderTarget(this.a);r.setClearColor(0,0);r.clear();r.render(sc,c);let B=this.a;if(this.ao){this.mAO.uniforms.uPx.value.set(2/this.w,2/this.h);this.mAO.uniforms.uPr.value=.5*c.projectionMatrix.elements[5];pass(r,this.mAO,this.o);this.mG.uniforms.uPx.value.set(1/this.w,1/this.h);this.mG.uniforms.tC.value=this.a.texture;this.mG.uniforms.tAO.value=this.o.texture;pass(r,this.mG,this.b);B=this.b}
-    const g=this.grade;this.setGrade('dogal');const k=this.cam;this.cam=c;this.son(B,.9,t,1);this.cam=k;this.setGrade(g);this.P.value=k.projectionMatrixInverse},
+    const g=this.grade;this.setGrade('menu');const k=this.cam;this.cam=c;this.son(B,.9,t,1);this.cam=k;this.setGrade(g);this.P.value=k.projectionMatrixInverse},
   son(B,E,t,ic){const r=this.r,c=this.cam,f=this.mF.uniforms;
     if(this.bloom){this.mBr.uniforms.tC.value=B.texture;this.mBr.uniforms.uPx.value.set(2/this.w,2/this.h);this.mBr.uniforms.uE.value=E;pass(r,this.mBr,this.q);
       const s=_v1.copy(Sky.sun).multiplyScalar(1000).add(c.position).project(c),ok=s.z<1&&Math.abs(s.x)<1.4&&Math.abs(s.y)<1.4?1-sstep(.8,1.4,Math.max(Math.abs(s.x),Math.abs(s.y))):0;

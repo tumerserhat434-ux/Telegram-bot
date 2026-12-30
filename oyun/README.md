@@ -4,9 +4,11 @@
 
 ## Nasıl oynanır
 
-Oyun garajda, ana menüde açılır. İlk girişte nakliye şirketini kurarsın (ad, renk, logo); sonra "Sür" ile yola çıkarsın. Oyundayken Esc ya da sağ üstteki menü düğmesi garaja döndürür.
+Oyun ana menüde, akşam sahasında açılır. İlk girişte nakliye şirketini kurarsın (ad, renk, logo; tabelaya da yazılır), sonra "Oyuna Devam Et" ile yola çıkarsın. Oyundayken Esc ya da sağ üstteki menü düğmesi ana menüye döndürür.
 
-1. Menüdeki İşler'den ya da sağ üstteki tabletten sipariş al. Kartta tonaj ve tırının o yükle rampada ne kadar zorlanacağı yazar. Ağır yük çok kazandırır; daha ağır işler seviye atladıkça açılır, güçlü tır rampada zorlanmaz.
+Üst sekmeler: Ana Menü, Garaj (tır galerisi), Görevler, Harita, Şirket, Profil. Bilgisayarda ok tuşlarıyla gezilir, Enter seçer, Esc geri gider; M harita, P profil, F1 yardım. Üç ayrı oyun kaydı tutulur: "Yeni Oyun" boş kayıtta başlar, "Kayıtlı Oyunlar" aralarında geçiş yapar.
+
+1. Menüdeki Görevler'den ya da sağ üstteki tabletten sipariş al. Kartta tonaj ve tırının o yükle rampada ne kadar zorlanacağı yazar. Ağır yük çok kazandırır; daha ağır işler seviye atladıkça açılır, güçlü tır rampada zorlanmaz.
 2. Paletli işlerde forklifte bin, paletleri dorseye yükle, inip kayışla bağla. Palete yaklaşınca yerde giriş yolu çıkar (yeşil = hizada); "Paleti al", "Dorseye yükle" ve "Paleti buraya indir" düğmeleri işi kendi yapar, elle de sürülebilir. Mıcır işlerinde kepçe veya ekskavatörle damperli kamyonu doldur.
 3. Kontağı çevir, el frenini indir, D'ye al ve yola çık.
 4. Çamurda diferansiyel kilidini ve 4x4'ü aç.
@@ -17,7 +19,7 @@ Oyun garajda, ana menüde açılır. İlk girişte nakliye şirketini kurarsın 
 
 ## Birlikte oynama
 
-Ana menüdeki Ekip ya da haritanın yanındaki ekip düğmesi. Oda kur, arkadaşın açık odalardan katılsın (en çok 6 kişi). Herkesin tırı ve siparişi kendine; forkliftler, kepçe, ekskavatör ve damperli kamyon ortak. Arkadaşının yükünü taşıyana sipariş bitince pay gelir; halat arkadaşın tırına bağlanabilir, onun vincini de kumandayla sen çekebilirsin, tırına yolcu binilebilir.
+Ana menüdeki Çok Oyunculu ya da haritanın yanındaki ekip düğmesi. Oda kur, arkadaşın açık odalardan katılsın (en çok 6 kişi). Herkesin tırı ve siparişi kendine; forkliftler, kepçe, ekskavatör ve damperli kamyon ortak. Arkadaşının yükünü taşıyana sipariş bitince pay gelir; halat arkadaşın tırına bağlanabilir, onun vincini de kumandayla sen çekebilirsin, tırına yolcu binilebilir.
 
 Bağlantı claude.ai sayfasının `room` yeteneğiyle kurulur: yalnız sayfayı claude.ai hesabıyla açan davetliler birbirini görür. Dosyadan açınca oyun tek kişiliktir. Kod: `js/ag.js` (başındaki not kuralları anlatır); `tools/oda_taklit.js` bağlantıyı yerelde taklit eder.
 
@@ -47,7 +49,7 @@ Bilgisayarda her şey klavyeden yapılır, fare yalnız kamerayı döndürür (t
 
 ## Yakıt
 
-Haritada pompa simgesi olan on bir istasyondan birine yanaş, motoru kapatıp in. Adaya yürü, pompayı eline al, deponun ağzına tak: litre ve tutar akarken istediğin yerde durdur, sonra pompayı yerine as. Hortum 5,6 metre uzar. Yolda kalırsan ana menüdeki Servis bidonla 60 litreye kadar getirir, daha pahalıdır.
+Haritada pompa simgesi olan on bir istasyondan birine yanaş, motoru kapatıp in. Adaya yürü, pompayı eline al, deponun ağzına tak: litre ve tutar akarken istediğin yerde durdur, sonra pompayı yerine as. Hortum 5,6 metre uzar. Yolda kalırsan ana menüdeki Tır Servisi bidonla 60 litreye kadar getirir, daha pahalıdır.
 
 ## Tır galerisi
 
@@ -90,8 +92,8 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 - `js/trafik.js`: yoldaki tırların yapay zekâsı ve yol sahneleri; odada tırları kurucu hesaplar, sahnelerin yeri saatten gelir. `tools/yol_esya.py` el arabası, bariyer, koni, levha ve küreği modeller, `yol_paket.py` paketler (`assets/yol.js`).
 - `js/teker.js`: lastik patlaması, kriko ve bijon aşamaları, yedek teker, lastikçiler. `tools/lastikci.py` dükkânı ve takımları (`assets/lastikci.js`), `tools/tir_yuk.py` yoldaki tırların yüklerini (`assets/yuk.js`) modeller; `pisir_son.py` ışığı pişirir, `pisir_paket.py` paketler.
 - `tools/forklift.py` forklifti modeller ve pişirir (`assets/forklift.js`, `js/forklift.js`). `tools/bitki.py` yol kenarı bitkilerini kart dokusuna çevirir (`assets/bitki.js`); dizilişi ve araç altında ezilmesi `js/gfx.js` içindedir.
-- `js/menu.js`: garaj salonu, ana menü, şirket kurma ve kariyer. `js/sirket.js`: seviye, tonaj, kazanç ve sipariş üretimi. `js/devrik.js`: yola devrilen ağaçlar, testere, taşıma. `js/saha2.js`: dokuz yeni yer.
-- `tools/garaj.py` salonu kurup ışığını pişirir, `garaj_paket.py` paketler (`assets/garaj.js`). `tools/devrik.py` devrik ağacı, `tools/props3.py` yeni yerlerin yapılarını ve testereyi üretir.
+- `js/menu.js`: ana menü, kayıt yuvaları, şirket kurma ve profil. `js/galeri.js`: tır galerisi. `js/sahne.js`: ikisinin arka planı; gerçek 3D tır, perspektifi eşlenmiş fotoğraf plakasının önünde durur, ıslak zeminde yansır, ateş ve fener canlı yanar. `js/sirket.js`: seviye, tonaj, kazanç ve sipariş üretimi. `js/devrik.js`: yola devrilen ağaçlar, testere, taşıma. `js/saha2.js`: dokuz yeni yer.
+- `tools/sahne_paket.py` plakaları ve menü kartlarını paketler (`assets/sahne.js`). `tools/firca.py` fırça darbelerini ve logoyu çizer (`assets/arayuz.css`). `tools/devrik.py` devrik ağacı, `tools/props3.py` yeni yerlerin yapılarını ve testereyi üretir.
 - `js/tus.js`: tuş atamaları ve fare. `js/nav.js`: 3D navigasyon ve büyük harita. `js/ogret.js`: ilk işin öğreticisi. `js/bakim.js`: servis noktaları, aşınma ve tamirciler.
 - Harita: uzakta `assets/uydu.js` (oyunun kendi dünyasından çekilmiş uydu görüntüsü), yakında oyun dünyasının kendisi çizilir. Arazi, yol ya da saha değişirse yeniden üret: `node tools/uydu.js <klasör> 0 16`, sonra `python tools/uydu_paket.py <klasör> assets/uydu.js`.
 - Kalite: `js/main.js` içindeki `KAD` her kalitenin çözünürlük kademeleridir; oyun 60 kareyi tutturacak kademeyi kendisi seçer. Ölçek inmek hız kazandırmıyorsa (sorun ekran kartında değilse) netliğe geri döner. Düşük ölçekte çizilen kare `js/post.js` içindeki EASU geçişiyle keskin büyütülür. Kare biriktirme (TAA) bilerek kullanılmaz: çimen ve çakıl ayrıntısını siliyordu.
