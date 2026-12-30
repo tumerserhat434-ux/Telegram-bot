@@ -94,6 +94,8 @@ M büyük haritayı açar: tekerlek yakınlaştırır, fare sürükler. Bir yere
 
 Yollar aynı genişlikte değildir: ana toprak yollar 5-6 m, orman yolları 3,5-4,5 m olur. Orman yolunda iki derin tekerlek kanalı, yüksek bir orta sırt, kabarık kenarlar ve hendek vardır; hafif, orta ve ağır çamur birbirini izler. İki tır omuzlara çıkarak zor geçer, her 130-160 metrede bir geniş karşılaşma cebi bulunur: karşıdan gelen tır orada durup seni bekler.
 
+Yağmur başlayınca yol ıslanıp parlar, çukurlardaki su yükselir; dinince yavaş yavaş kurur. Tekerler suda dalga ve iz bırakır, boşa dönen teker çamurlu suyu arkaya savurur. Çamurda sürdükçe tekerler, çamurluklar ve kasanın altı kirlenir; yıkama istasyonunda temizlenir.
+
 Tekerlek izleri çamuru gerçekten kazar ve kalıcıdır; aynı izden geçtikçe derinleşir. Her teker ayrı batar, boşa döndükçe altını oyar. Su kanalların dibinde toplanır. Ağır yerde yüklü kamyon kilitsiz kalabilir: önce 4x4 ve kilit, sonra düşük vites, olmazsa vinç. Yumuşak zeminde yük arttıkça tekerler batar, 4x4 ve diferansiyel kilidi fark eder, düşük vites (en çok 16 km/s) çekişi artırır. Sağ alttaki şema hangi dingilin çektiğini gösterir. Hava açık, kapalı, çiseleyen, yağmurlu, sisli ya da karlı olabilir.
 
 Köprüler ahşap, kütük, demir ya da betondur ve sağlam, hasarlı ya da yıkıktır. Hasarlı köprünün levhasındaki tonajı aşarsan çatırdar, sonra çöker. Yıkık köprüde onarım işini al, malzemeleri getir, tomrukları tırın vinciyle çek, tahtaları döşe: yol herkese açılır ve kayda geçer.
@@ -127,6 +129,8 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 - Harita: uzakta `assets/uydu.js` (oyunun kendi dünyasından çekilmiş uydu görüntüsü), yakında oyun dünyasının kendisi çizilir. Arazi, yol ya da saha değişirse yeniden üret: `node tools/uydu.js <klasör> 0 16`, sonra `python tools/uydu_paket.py <klasör> assets/uydu.js`.
 - Kalite: `js/main.js` içindeki `KAD` her kalitenin çözünürlük kademeleridir; oyun 60 kareyi tutturacak kademeyi kendisi seçer. Ölçek inmek hız kazandırmıyorsa (sorun ekran kartında değilse) netliğe geri döner. Düşük ölçekte çizilen kare `js/post.js` içindeki EASU geçişiyle keskin büyütülür. Kare biriktirme (TAA) bilerek kullanılmaz: çimen ve çakıl ayrıntısını siliyordu.
 - Elle ölçek seçilince (%100, %75, %50) çözünürlüğe dokunulmaz; orta kalitede yalnız yan etkiler `ELLE` kademeleriyle kısılır. Orta ve düşükte arazi gölgelendirmesi ucuz yolu kullanır (`js/gfx.js`: `OKU`/`sev`, az katkılı katmanlar okunmaz). FPS göstergesi ekran kartının adını, kart ve işlemci süresini ayrı yazar.
+- Su ve ıslaklık: `js/dalga.js` tekerlerin ve ayakların etrafında 25,6 m'lik alanda gerçek dalga denklemini ekran kartında çözer (orta 192, yüksek 384, ultra 512 göz; düşükte kapalı). `SUG` içindeki `suEg` su yüzeyinin eğimidir; arazi, nehir ve yansıma aynı işlevi kullanır, biri değişirse hepsi değişir. Yansıma `js/post.js` içindedir: ekranda görünen önce ekran uzayından alınır, görünmeyen yerde gök ve ağaç sırası (`cev`) tamamlar.
+- `GU.uIsl` yüzeyin ıslaklığıdır (yağmurda ~40 saniyede ıslanır, dakikalarca kurur), `W.wet` çukurlardaki su seviyesidir ve daha yavaş değişir. Araç kiri `uberMat` içinde bölgelidir: teker, çamurluk, etek ve kasa altı (`kirli` dingil yerlerini verir).
 - `tools/gok.py` gökyüzü panoramalarını paketler (`assets/gok.js`).
 - `tools/muzik.py` ana menü müziğini notalardan çalar (`assets/muzik.js`), `tools/props4.py` tamirci binasını üretir (`assets/tamirci.js`).
 - Hazır içeriklerin kaynakları ve lisansları: [LISANS.md](LISANS.md).

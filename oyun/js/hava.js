@@ -9,7 +9,7 @@ const Hava={d:'kapali',sis:.3,yag:0,ruz:.5,sy:null,
   adim(dt){const uz=Ag.hava();if(!uz){{const o=Sky.hour;Sky.hour=(o+dt/75)%24;if(Sky.hour<o)G.gun=(G.gun||1)+1}if(G.weather=='oto'){G.wT-=dt;if(!(G.wT>0)){this.d=this.sira();G.wT={kapali:110+Math.random()*110,kar:240+Math.random()*120}[this.d]||100+Math.random()*90;G.msg(HVM[this.d])}}else this.d=HV[G.weather]?G.weather:'kapali';
       const H=HV[this.d];Sky.cloud=damp(Sky.cloud,H[0],.12,dt);W.rain=damp(W.rain,Sky.cloud>.65?H[1]:0,.25,dt);this.sis=damp(this.sis,H[2],.07,dt);this.yag=damp(this.yag,H[3],.2,dt);
       GU.uKar.value=this.yag>.3?Math.min(1,GU.uKar.value+dt/85*this.yag):Math.max(0,GU.uKar.value-dt/(W.rain>.3?60:150)*(this.d=='acik'?2:1));
-      W.wet=W.rain>.2?Math.min(1,W.wet+dt/80*W.rain):toward(W.wet,this.d=='acik'?.3:.64,dt/220)}
+      W.wet=W.rain>.2?Math.min(1,W.wet+dt/80*W.rain):toward(W.wet,this.d=='acik'?.3:.64,dt/(this.d=='acik'?240:420))}
     G.wR=W.rain>.2?W.rain:0;this.ruz=damp(this.ruz,HV[this.d]?.[4]??.5,.15,dt);GU.uRuz.value=this.ruz;GU.uRain.value=W.rain;GU.uWet.value=W.wet;
     // sisin oturduğu taban: çevredeki alçak yerlerin yüksekliği
     if((this.t=(this.t||0)-dt)<0){this.t=.5;const c=GU.uCamP.value,L=[];for(let i=0;i<14;i++){const a=i*2.4,r=40+i*22;L.push(macroH(c.x+Math.cos(a)*r,c.z+Math.sin(a)*r))}L.sort((a,b)=>a-b);this.syH=Math.max(WL,L[3])}this.sy=this.sy==null||Math.abs(this.sy-this.syH)>60?this.syH:damp(this.sy,this.syH,.6,dt);GU.uSisY.value=this.sy;

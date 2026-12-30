@@ -49,12 +49,12 @@ async function loadImg(src){const i=new Image();i.src=src;await i.decode();const
 function uberMat(o={}){
   const m=new THREE.MeshStandardMaterial({vertexColors:!o.foto,roughness:1,metalness:1,side:o.side??THREE.FrontSide});
   m.defines={...m.defines,USE_UV1:''};if(o.foto)m.defines.FOTO='';if(o.foto?.[2])m.defines.FOTON='';
-  m.u={uPaint:{value:new THREE.Color(o.paint||'#c9402a')},uL:{value:new Float32Array(10)},uMud:{value:o.mud||0},uGY:{value:0},uStat:{value:o.stat?1:0}};if(o.foto)Object.assign(m.u,{tF:{value:o.foto[0]},tO:{value:o.foto[1]},uPK:{value:0},uRef:{value:.15},uKz:{value:1},uIs:{value:0}});if(o.foto?.[2])m.u.tN={value:o.foto[2]};
-  m.onBeforeCompile=s=>{Object.assign(s.uniforms,m.u,pick('uWet','tAlb','tNrm','tNoi','uNight','uYk','uYa','uKar'));
+  m.u={uPaint:{value:new THREE.Color(o.paint||'#c9402a')},uL:{value:new Float32Array(10)},uMud:{value:o.mud||0},uGY:{value:0},uTm:{value:new THREE.Matrix4()},uTz:{value:[0,1,2,3].map(()=>new THREE.Vector2())},uSu:{value:0},uStat:{value:o.stat?1:0}};if(o.foto)Object.assign(m.u,{tF:{value:o.foto[0]},tO:{value:o.foto[1]},uPK:{value:0},uRef:{value:.15},uKz:{value:1},uIs:{value:0}});if(o.foto?.[2])m.u.tN={value:o.foto[2]};
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,m.u,pick('uWet','uIsl','tAlb','tNrm','tNoi','uNight','uYk','uYa','uKar'));
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvRM=uv;vLF=floor(uv1*16.+.5);vOP=position;vON=normal;vec4 wq=vec4(position,1.);\n#ifdef USE_SKINNING\nwq=vec4(0.);\n#endif\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWP=(modelMatrix*wq).xyz;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-      varying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;uniform vec3 uPaint;uniform float uL[10];uniform float uMud,uGY,uStat,uWet,uNight;uniform highp sampler2DArray tAlb,tNrm;uniform sampler2D tNoi;uniform vec4 uYk;uniform float uYa;${KARG}float gM,gRo,gGr,gMd,gKp;vec3 gN;vec2 gRM;
+      varying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;uniform vec3 uPaint;uniform float uL[10];uniform float uMud,uGY,uStat,uWet,uNight,uIsl,uSu;uniform mat4 uTm;uniform vec2 uTz[4];uniform highp sampler2DArray tAlb,tNrm;uniform sampler2D tNoi;uniform vec4 uYk;uniform float uYa;${KARG}float gM,gRo,gGr,gMd,gKp,gIs;vec3 gN;vec2 gRM;
       #ifdef FOTO
       uniform sampler2D tF,tO;uniform float uPK,uRef,uKz,uIs;
       #endif
@@ -88,11 +88,26 @@ function uberMat(o={}){
       #endif
       
       gMd=uMud;gKp=0.;if(uYa>.5&&uStat<.5){float ys=dot(vWP.xz,uYk.xy)+(nz-.5)*.5,yf=1.-smoothstep(uYk.z-.12,uYk.z+.12,ys),yc=smoothstep(uYk.w-.12,uYk.w+.12,ys);yf=uYk.z>9e4?1.:yf;yc=uYk.w>9e4?0.:yc;gKp=yf*(1.-yc);gMd*=mix(1.,.05,yc)*mix(1.,.6,gKp);}
-      gM=clamp((gMd*1.55-hy*.34-.12+(nz-.5)*1.5*smoothstep(0.,.25,gMd))*2.4,0.,1.)*step(.001,gMd);if(fl==2||fl==7)gM*=.35;
-      float du=clamp(gMd*.55*(.35+.65*nz),0.,.5)*(1.-uWet*.6);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.165,.105),du*(1.-gM));
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.105,.066,.036),vec3(.2,.135,.08),nz),gM);if(gKp>.01){float kk=smoothstep(.3,.62,nz*.7+n3(vWP*4.+vec3(0.,uYk.z*.0,0.))*.4)*gKp;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.92,.94),kk*.9);gM*=1.-kk*.8;}if(uStat>.5&&uKar>.02)diffuseColor.rgb=karla(diffuseColor.rgb,vON.y,nz);`)
-     .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(gRM.x*gRo,.05,1.),mix(.92,.45,uWet),max(gM,gMd*.3*(1.-uWet)));roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.32),uWet*.7*(1.-gM));roughnessFactor=max(roughnessFactor,.06);')
-     .replace('#include <metalnessmap_fragment>','float metalnessFactor=gRM.y*(1.-gM);diffuseColor.rgb*=1.-uWet*.28;')
+      gIs=uStat>.5?uWet:uIsl;float du;
+      if(uTz[0].y>.1&&gMd>.001){ // araç kiri: tekerlerin savurduğu yere yapışır. Çamurluk ve etek kalın, kasanın altı sıçramalı, üstü tozlu
+        vec3 lp=(uTm*vec4(vWP,1.)).xyz;float kem=0.;for(int i=0;i<4;i++){vec2 t=uTz[i];if(t.y<.1)continue;float dz=lp.z-t.x,a=max(abs(dz+.18)-t.y*.95,0.),y=(lp.y-t.y*1.1)/(t.y*1.5);kem=max(kem,exp(-a*a*3.2)*(1.-smoothstep(.15,1.15,y)));/* arkasına savrulan */kem=max(kem,.8*smoothstep(-2.3,-.4,dz)*step(dz,0.)*(1.-smoothstep(.75,1.7,lp.y+dz*.12)));}
+        float et=1.-smoothstep(.55,1.75+(nz-.5)*.7,lp.y),ar=smoothstep(-.55,-.95,vON.z)*(1.-smoothstep(1.2,2.7,lp.y)),B=max(max(kem,et*.92),ar*.55),k=clamp(gMd,0.,1.4);
+        #ifdef SHADOWMAP_TYPE_PCF
+        float ib=n3(vOP*vec3(27.,19.,27.)),ic=n3(vOP*vec3(61.,47.,61.)+3.);
+        #else
+        vec3 av=abs(vON);vec2 yz=av.y>av.x&&av.y>av.z?vOP.xz:av.x>av.z?vOP.zy:vOP.xy;float ib=texture2D(tNoi,yz*vec2(7.1,5.3)).r,ic=texture2D(tNoi,yz.yx*13.7+.4).g;
+        #endif
+        // kalın tabaka önce diplerde lekelenir, sonra birleşir
+        float q=B*(.28+1.05*k)+(nz-.5)*.75+(ib-.5)*.22;gM=smoothstep(.62,.86,q)*smoothstep(.03,.16,k);
+        // sıçrama benekleri: yukarı çıktıkça seyrek
+        float se=clamp(B*.75+.30*(1.-smoothstep(1.2,3.1,lp.y)),0.,1.)*smoothstep(.08,.65,k)*(1.-smoothstep(1.15,1.5,lp.y)*smoothstep(.5,.8,vON.y));gM=max(gM,smoothstep(.76-.34*se,.92-.34*se,ib*.42+ic*.58)*step(.02,se)*.88);
+        // ince çamur zarı ve yağmurun açtığı süzülme yolları
+        float iz=texture2D(tNoi,vec2(vOP.x*1.7+vOP.z*2.3,vOP.y*.11)).b;du=clamp(k*(.24+.85*B)*(.45+.75*nz),0.,.80)*(1.-.55*gIs*smoothstep(.35,.7,iz)*(1.-B*.6));if(fl==2||fl==3||fl==7){gM*=.30;du*=.5;}
+      }else{gM=clamp((gMd*1.55-hy*.34-.12+(nz-.5)*1.5*smoothstep(0.,.25,gMd))*2.4,0.,1.)*step(.001,gMd);if(fl==2||fl==7)gM*=.35;du=clamp(gMd*.55*(.35+.65*nz),0.,.5)*(1.-gIs*.6);}
+      float cy=clamp(max(gIs*.85,uSu*(1.-smoothstep(.5,1.6,hy))),0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.215,.158,.104),vec3(.105,.072,.044),cy),du*(1.-gM));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.205,.145,.092),vec3(.078,.051,.031),cy)*(.62+.76*nz),gM);gIs=max(gIs,cy*(1.-smoothstep(.5,1.6,hy)));if(gKp>.01){float kk=smoothstep(.3,.62,nz*.7+n3(vWP*4.+vec3(0.,uYk.z*.0,0.))*.4)*gKp;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.92,.94),kk*.9);gM*=1.-kk*.8;}if(uStat>.5&&uKar>.02)diffuseColor.rgb=karla(diffuseColor.rgb,vON.y,nz);`)
+     .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(gRM.x*gRo,.05,1.),mix(.94,.36,gIs),max(gM,gMd*.3*(1.-gIs)));roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.26),gIs*.75*(1.-gM));roughnessFactor=max(roughnessFactor,.06);')
+     .replace('#include <metalnessmap_fragment>','float metalnessFactor=gRM.y*(1.-gM);diffuseColor.rgb*=1.-gIs*.24*(1.-gM);')
      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       #ifdef FOTON
       {vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition),N=normal;vec2 s=dFdx(vRM),t=dFdy(vRM);vec3 bp=cross(b,N),ap=cross(N,a),T=bp*s.x+ap*t.x,B=bp*s.y+ap*t.y;float d=max(dot(T,T),dot(B,B));d=d==0.?0.:inversesqrt(d);vec3 m=texture2D(tN,vRM).xyz*2.-1.;m.xy*=vec2(1.,-1.)*(1.-gM);normal=normalize(T*(m.x*d)+B*(m.y*d)+N*max(m.z,.05));}
@@ -103,7 +118,7 @@ function uberMat(o={}){
        if(gM>.02){float e=nz+gM*.8;vec3 g=cross(py,normal)*dFdx(e)+cross(normal,px)*dFdy(e);float D=dot(px,cross(py,normal));normal=normalize(normal-clamp(sign(D)*g/max(abs(D),1e-6)*.018,-.8,.8));}}`)
      .replace('#include <emissivemap_fragment>',`
       #ifndef FOTO
-      if(fl>1){vec3 bc=vColor.rgb;float k=uL[fl];if(fl==9)k=uL[9]*step(.45,hs(floor(vWP*.31)));totalEmissiveRadiance+=(fl==9?vec3(1.,.62,.26):fl==7?vec3(.12,.9,.62):bc+.02)*k*(1.-gM*.7);}
+      if(fl>1){vec3 bc=vColor.rgb;float k=uL[fl];if(fl==9)k=uL[9]*step(.45,hs(floor(vWP*.31)));totalEmissiveRadiance+=(fl==9?vec3(1.,.62,.26):fl==7?vec3(.12,.9,.62):bc+(fl==3?0.:.02))*k*(1.-gM*.6);}
       #else
       totalEmissiveRadiance+=diffuseColor.rgb*uIs;
       #endif`)};
@@ -116,12 +131,12 @@ const Terrain={leaf:2,K:7,G:16,cap:4200,R:{2:24,4:52,8:90,16:140},rad(s){return 
     g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(p.map((_,i)=>i%3==1?1:0),3));g.setIndex(ix);
     this.inst=new THREE.InstancedBufferAttribute(new Float32Array(this.cap*4),4);this.inst.setUsage(THREE.DynamicDrawUsage);g.setAttribute('inst',this.inst);
     const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0});this.uL={value:this.leaf};
-    m.onBeforeCompile=s=>{Object.assign(s.uniforms,pick('uHr','uGol','uEz','tH','tDat','tDt2','uBat','tMN','tNoi','tDef','uDefC','uWet','tAlb','tNrm','uCamP','uTime','uRain','uKar'),{uCH:Terrain.uCH});
+    m.onBeforeCompile=s=>{Object.assign(s.uniforms,Dalga.U(),pick('uIsl','uStp','uStd','uHr','uGol','uEz','tH','tDat','tDt2','uBat','tMN','tNoi','tDef','uDefC','uWet','tAlb','tNrm','uCamP','uTime','uRain','uKar'),{uCH:Terrain.uCH});
       s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\n${WGL}attribute vec4 inst;uniform vec3 uCamP;uniform float uCH;varying vec3 vWP;`)
        .replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);')
        .replace('#include <begin_vertex>',`float cell=inst.z/${G}.;vec2 wp=inst.xy+position.xz*cell;float dd=length(vec3(wp-uCamP.xz,uCH));float RR=inst.w;float mo=smoothstep(.7*RR,.98*RR,dd);
          wp-=fract(position.xz*.5)*2.*cell*mo;float hh=mH(wp);float df=1.-smoothstep(70.,150.,dd);float ma=hh;if(df>0.){vec4 D=dat(wp);hh+=detH(wp,D)*df+defH(wp);if(df>.35)hh=max(hh,ma-suL(wp,D));}vec3 transformed=vec3(wp.x,hh,wp.y);vWP=transformed;`);
-      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\ngl_FragColor.a=1.-gRef;').replace('#include <common>',`#include <common>\n${WGL}uniform highp sampler2DArray tAlb,tNrm;uniform sampler2D tMN;uniform vec3 uCamP;uniform float uTime,uRain,uKar;uniform vec4 uGol[4],uEz[8];uniform sampler2D tNoi;varying vec3 vWP;float gR,gRef,gRg,gFa,gNk;vec3 gN;
+      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\ngl_FragColor.a=1.-gRef;').replace('#include <common>',`#include <common>\n${WGL}uniform highp sampler2DArray tAlb,tNrm;uniform sampler2D tMN;uniform vec3 uCamP;uniform float uTime,uRain,uKar;uniform vec4 uGol[4],uEz[8],uStd;uniform vec3 uStp[2];uniform float uIsl;uniform sampler2D tNoi;varying vec3 vWP;float gR,gRef,gRg,gFa,gNk,gPud,gFl;vec3 gN;${SUG}
          
          #ifdef SHADOWMAP_TYPE_PCF
          #define OKU(T,q,l,a,b) textureGrad(T,vec3(q,l),a,b)
@@ -180,27 +195,53 @@ const Terrain={leaf:2,K:7,G:16,cap:4200,R:{2:24,4:52,8:90,16:140},rad(s){return 
          #endif
          // ağırlıkların toplamı hep 1: hiçbir nokta dokusuz kalmaz
          {float t=wM+wG+wR+wS+wF+wD;t=1./max(t,.02);wM*=t;wG*=t;wR*=t;wS*=t;wF*=t;wD*=t;}
-         add(C,NN,HH,WW,wM,0.,P/2.7,a/2.7,b/2.7);add(C,NN,HH,WW,wG,1.,P/2.3,a/2.3,b/2.3);
+         // çamur: dik yüzde yandan izdüşüm (doku uzamaz), yakında kabartma ve ikinci ölçek
+         vec3 Vd=normalize(uCamP-vWP);vec2 Pm=P,ma=a,mb=b;vec4 mk=vec4(.5);float yk1=(1.-smoothstep(9.,17.,cd))*smoothstep(.12,.4,wM);
+         {float dik=1.-N0.y+(no3.g-.5)*.10;/* yatay eksen dört yönden yamaca en yakın olanı: çapraz yamaçta da doku uzamaz */vec2 av=abs(N0.xz);float cap=min(av.x,av.y)/max(max(av.x,av.y),1e-4);vec2 yt=cap>.414?vec2(.7071,N0.x*N0.z>0.?-.7071:.7071):av.x>av.y?vec2(0.,1.):vec2(1.,0.);vec2 q=vec2(dot(P,yt)+(cap>.414?.83:0.),vWP.y*1.22),qa=vec2(dot(dFdx(P),yt),dFdx(vWP.y)*1.22)*.8,qb=vec2(dot(dFdy(P),yt),dFdy(vWP.y)*1.22)*.8;
+          if(dik>.22&&max(length(qa),length(qb))<5.*max(length(a),length(b))+.02){Pm=q;ma=qa;mb=qb;}
+          else if(yk1>.01){
+          #ifdef SHADOWMAP_TYPE_PCF
+          // kabartmalı izdüşüm: göz ışını yükseklik haritasında yürütülür, kesekler birbirini örter
+          vec2 ad=Vd.xz*N0.y/max(dot(Vd,N0),.30)*.042*yk1/6.;float y=1.,hs=0.,ho=0.,yo=1.;vec2 q0=P+ad*3.,o0=q0;for(int i=0;i<6;i++){hs=OKU(tNrm,q0/2.7,0.,a/2.7,b/2.7).b;if(hs>=y)break;ho=hs;yo=y;o0=q0;y-=1./6.;q0-=ad;}float f0=clamp((yo-ho)/max((yo-ho)+(hs-y),1e-3),0.,1.);Pm=mix(o0,q0,f0);
+          #else
+          Pm+=Vd.xz*N0.y/max(dot(Vd,N0),.38)*(OKU(tNrm,P/2.7,0.,a/2.7,b/2.7).b-.5)*.036*yk1;
+          #endif
+          }
+          if(yk1>.01){mat2 mr=mat2(.8,.6,-.6,.8);mk=OKU(tNrm,mr*Pm/1.13+.31,0.,mr*ma/1.13,mr*mb/1.13);}}
+         add(C,NN,HH,WW,wM,0.,Pm/2.7,ma/2.7,mb/2.7);add(C,NN,HH,WW,wG,1.,P/2.3,a/2.3,b/2.3);
          if(wR>.02){vec2 q=abs(nxz.x)>abs(nxz.y)?vec2(P.y,-vWP.y):vec2(P.x,-vWP.y);if(slope<.3)q=P;vec2 qa=dFdx(q)*.8,qb=dFdy(q)*.8;if(max(length(qa),length(qb))>4.*max(length(a),length(b))+.5){qa=a;qb=b;}add(C,NN,HH,WW,wR,2.,q/6.5,qa/6.5,qb/6.5);}
-         add(C,NN,HH,WW,wS,3.,P/1.9,a/1.9,b/1.9);add(C,NN,HH,WW,wF,4.,P/2.5,a/2.5,b/2.5);add(C,NN,HH,WW,wD,5.,P/2.9,a/2.9,b/2.9);
+         add(C,NN,HH,WW,wS,3.,P/1.9,a/1.9,b/1.9);add(C,NN,HH,WW,wF,4.,P/2.5,a/2.5,b/2.5);add(C,NN,HH,WW,wD,5.,Pm/2.9,ma/2.9,mb/2.9);
          C/=WW;NN/=WW;gRg/=WW;{float f=wF*(1.-bp);C*=mix(vec3(1.),mix(vec3(1.5,1.52,1.2),vec3(1.12,1.55,.84),smoothstep(.38,.62,no2.a*.5+no3.g*.3+no.b*.2)),clamp(f,0.,1.));C*=mix(1.,clamp(.3+.7*dot(C,vec3(.333))/.046,.45,2.1),clamp(f,0.,1.));C*=1.+(no3.a-.5)*.5*smoothstep(16.,50.,cd);}C*=.72+mac2*.42;{float fv=smoothstep(15.,90.,cd);
          #ifdef SHADOWMAP_TYPE_PCF
          float n4=texture(tNoi,mat2(.8,.6,-.6,.8)*P*.0317+.17).g;
          #else
          float n4=no3.b;
          #endif
-         C*=mix(1.,.5+no3.g*.24+n4*.48+no2.r*.35,fv*.8+.2);C*=mix(vec3(1.),vec3(1.28,1.0,.70),clamp(wM,0.,1.)*(1.-uWet*.2));}C*=mix(1.,.8,clamp(wR/max(wR+wG+wF+wM+wS+wD,.01),0.,1.));C*=mix(vec3(1.),mix(vec3(.72,.86,.6),vec3(1.28,1.08,.74),smoothstep(.25,.75,no.b*.65+no2.b*.35)),clamp(wG+wF*.6,0.,1.));C*=mix(1.,mn.a,.75);
+         C*=mix(1.,.5+no3.g*.24+n4*.48+no2.r*.35,fv*.8+.2);C*=mix(vec3(1.),mix(vec3(.92,.80,.655),vec3(.80,.735,.645),uIsl),clamp(wM,0.,1.));C*=mix(vec3(1.),vec3(.70,.67,.62),clamp(wD,0.,1.)*smoothstep(gW+2.6,gW+.6,abs(D.x)));}C*=mix(1.,.8,clamp(wR/max(wR+wG+wF+wM+wS+wD,.01),0.,1.));C*=mix(vec3(1.),mix(vec3(.72,.86,.6),vec3(1.28,1.08,.74),smoothstep(.25,.75,no.b*.65+no2.b*.35)),clamp(wG+wF*.6,0.,1.));C*=mix(1.,mn.a,.75);
          C*=1.-clamp(-dfm*1.6,0.,.45);
-         float sd=-(det+dfm)-suL(P,D)-(NN.b-.5)*.05,loP=smoothstep(-.03,.03,sd);float wetB=clamp(mud*.75+uWet*.5,0.,1.)*max(wM,on*.6);
-         float pud=loP*nf*(1.-rk);wetB=max(wetB,smoothstep(-.14,0.,sd));pud=max(pud,sit*smoothstep(.665-uWet*.06,.7-uWet*.06,ln+(NN.b-.5)*-.05)*nf);
+         float yuk=mix(NN.b,mk.b,.42*yk1),sd=-(det+dfm)-suL(P,D)-(yuk-.5)*.035;
+         float pud=smoothstep(-.012,.016,sd)*nf*(1.-rk),su=max(sd,0.),sah=sit*smoothstep(.665-uWet*.06,.7-uWet*.06,ln+(NN.b-.5)*-.05)*nf;if(sah>pud){pud=sah;su=.02;}
          float under=smoothstep(wl+.12,wl-.05,vWP.y);if(wl>${WL}.)pud*=1.-under;
-         C*=1.-.5*max(wetB,uWet*.85);C=mix(C,vec3(.085,.06,.04),pud*.82);C*=1.-under*.45;
-         gR=mix(clamp(gRg*1.12+.06,.3,1.),.2+.35*gRg,wetB*(.5+.5*(1.-NN.b)));gR=mix(gR,min(gR,.42),uWet*.6);gRef=clamp(pud*1.05-.03,0.,1.);gR=mix(gR,.05,pud);
-         vec2 tn=(NN.rg*2.-1.)*(1.-pud)*mix(1.25,.85,clamp(wM,0.,1.));tn+=(no3.rb-.5)*vec2(1.6)*smoothstep(20.,120.,cd)*(1.-pud);if(pud>.1&&cd<45.)for(int i=0;i<8;i++){float er=uEz[i].z,l=distance(P,uEz[i].xy);if(er>1.&&l<7.&&uEz[i].w>.02)tn+=(P-uEz[i].xy)/(l+.01)*(sin(l*7.5-uTime*13.)+.5*sin(l*13.-uTime*19.))*smoothstep(7.,1.2,l)*uEz[i].w*pud*.19;}/* tekerlerden yayılan dalga */if(uRain>.02&&pud>.1){vec2 rp=P*5.;vec2 id=floor(rp);float hh=fract(sin(dot(id,vec2(12.98,78.23)))*43758.5),t=fract(uTime*1.6+hh);vec2 v=fract(rp)-.5;float l=length(v);tn+=normalize(v+1e-4)*sin((l-t*.5)*42.)*smoothstep(.12,0.,abs(l-t*.5))*(1.-t)*uRain*pud*.5;}
+         // ıslaklık: yağmur (uIsl) + suya yakınlık + çamurun kendi nemi; çukurda kalır, sırtta kurur
+         float cmr=clamp(max(wM,on*.6),0.,1.),yakin=smoothstep(-.20,-.01,sd),cuk=clamp(.5+(.5-yuk)*1.9+(no3.b-.5)*.5,0.,1.);
+         float isl=clamp(max(yakin,max(cmr*mud*(.30+.55*cuk),uIsl*(.42+.75*cuk))),0.,1.);
+         // su filmi: ıslaklık arttıkça çukurlardan taşar; dik yüzden akar
+         float egm=smoothstep(.72,.93,N0.y),film=cmr*smoothstep(1.13-isl*.60,1.33-isl*.48,cuk+yakin*.20+(mk.b-.5)*-.5*yk1)*(.12+.88*egm)*smoothstep(.25,.7,isl)*nf;
+         C*=mix(vec3(1.),vec3(1.10,1.07,1.02),(1.-isl)*cmr*.8);C*=1.-mix(.42,.50,cmr)*isl;C*=mix(1.,.66+.68*yuk,cmr*(.35+.65*yk1));{/* gerçek çamur koyu ve az doygun: parlak benekler bastırılır */float lu=dot(C,vec3(.3,.55,.15));lu=lu/(1.+max(lu-.030,0.)*13.);C=mix(C,lu*mix(vec3(1.26,.96,.70),vec3(1.20,.97,.75),isl),cmr*.85);}
+         // bulanık su: ışık derinlikte soğrulur, asılı çamur kahverengi saçar; sığ yerde dip görünür
+         if(pud>.002){float yol=su*(1.+1./max(Vd.y,.22));vec3 T=exp(-yol*vec3(7.5,10.5,17.)),bul=mix(vec3(.150,.104,.064),vec3(.088,.060,.037),smoothstep(.05,.34,su))*(.84+.32*texture2D(tNoi,P*.19+uTime*.004).g);C=mix(C,mix(bul,C*.72,T),pud);}
+         C*=1.-under*.45;gPud=pud;gFl=film+cmr*isl*.35;
+         // pürüzlülük: kuru çamur mat, nemli toprak yarı mat, film ayna gibi
+         float nem=mix(clamp(.62+gRg*.42,.62,1.),.40+.24*yuk,smoothstep(.12,.75,isl));gR=mix(clamp(gRg*1.12+.06,.3,1.),nem,max(cmr,uIsl*.75));gR=mix(gR,.24+.16*yuk,film);gR=mix(gR,.07,pud);gRef=clamp(max(pud,film*.40),0.,1.);
+         vec2 tn=(NN.rg*2.-1.)*(1.-pud)*mix(1.25,.85,clamp(wM,0.,1.));tn+=(mk.rg*2.-1.)*yk1*1.1*(1.-pud);tn*=1.-film*.72;/* uzakta ince doku ışıkta tel tel parlamasın */tn*=1.-.45*cmr*smoothstep(4.,15.,cd);gR=mix(gR,max(gR,.52),cmr*smoothstep(5.,18.,cd)*(1.-egm)*(1.-pud));tn+=(no3.rb-.5)*vec2(1.6)*smoothstep(20.,120.,cd)*(1.-pud);
+         if(pud>.02||film>.2){vec3 e3=suEg(P,cd,0.);tn+=e3.xy*max(pud,film*.35);C=mix(C,vec3(.20,.145,.095),clamp(e3.z*1.6-.12,0.,.55)*pud);
+          if(uDal.w<.01&&pud>.1&&cd<30.)for(int i=0;i<8;i++){float er=uEz[i].z,l=distance(P,uEz[i].xy);if(er>1.&&l<7.&&uEz[i].w>.02)tn+=(P-uEz[i].xy)/(l+.01)*(sin(l*7.5-uTime*13.)+.5*sin(l*13.-uTime*19.))*smoothstep(7.,1.2,l)*uEz[i].w*pud*.13;}}
          /* kar: düz yerde birikir, teker izinde ve su birikintisinde açılır */float ks=0.;if(uKar>.01){float iz=clamp(tr,0.,1.),nk=no3.r*.35+no2.b*.3+NN.b*.35;ks=smoothstep(.98-uKar*.95,1.22-uKar*.78,nk*.8+N0.y*.42)*(1.-smoothstep(.12,.42,slope))*(1.-iz*.92)*(1.-on*mix(.85,.55,uKar))*(1.-under)*(1.-pud*.7*(1.-uKar*.6));C=mix(C,vec3(.70,.745,.81)*(.86+.2*no3.g),ks);gR=mix(gR,.62,ks);gRef*=1.-ks;tn*=1.-ks*.7;}
-         gN=normalize(mix(N0,vec3(0.,1.,0.),pud*.93)+vec3(tn.x,0.,tn.y)*mix(1.,.55,smoothstep(20.,200.,cd)));diffuseColor.rgb=C;`)
+         gN=normalize(mix(N0,vec3(0.,1.,0.),max(pud,film*.25))+vec3(tn.x,0.,tn.y)*mix(1.,.55,smoothstep(20.,200.,cd)));diffuseColor.rgb=C;`)
        .replace('#include <roughnessmap_fragment>','float roughnessFactor=gR;').replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-/* ormanda yatık bakışta su göğü değil karşı ağaçları yansıtır */{float ye=normalize(uCamP-vWP).y,or=smoothstep(.25,.6,texture2D(tMN,((vWP.xz+${WS/2}.)/${NC}.+.5)/${NN}.).b)*(1.-smoothstep(.16,.62,ye));reflectedLight.indirectSpecular*=mix(vec3(1.),vec3(.30,.33,.30),or);}`).replace('#include <normal_fragment_maps>','normal=normalize((viewMatrix*vec4(gN,0.)).xyz);')};
+/* ormanda yatık bakışta su göğü değil karşı ağaçları yansıtır */{float ye=normalize(uCamP-vWP).y,or=smoothstep(.25,.6,texture2D(tMN,((vWP.xz+${WS/2}.)/${NC}.+.5)/${NN}.).b)*(1.-smoothstep(.16,.62,ye));reflectedLight.indirectSpecular*=mix(vec3(1.),vec3(.40,.43,.40),or)*(1.-gPud)*(.80+.40*gFl);/* suyun yansımasını ekran uzayı geçişi verir */}
+// stop lambasının kızıllığı: ıslak zeminde uzayan parıltı
+if(uStd.w>.01){vec3 V=normalize(uCamP-vWP);for(int i=0;i<2;i++){vec3 L=uStp[i]-vWP;float d2=dot(L,L);if(d2>90.)continue;vec3 l=L*inversesqrt(d2+1e-4);float ar=smoothstep(-.25,.55,dot(-l,uStd.xyz)),nl=max(dot(gN,l),0.),a=max(gR*gR,.07);vec3 h=normalize(l+V);float nh=max(dot(gN,h),0.),q=nh*nh*(a*a-1.)+1.,gD=a*a/(3.1416*q*q),F=.03+.97*pow(1.-max(dot(h,V),0.),5.);vec3 k=vec3(1.,.035,.012)*uStd.w*ar/(.25+d2);reflectedLight.directDiffuse+=k*nl*min(diffuseColor.rgb,vec3(.22))*.5;reflectedLight.directSpecular+=k*min(gD*F*nl,2.5)*(1.-gPud*.75)*1.05;}}`).replace('#include <normal_fragment_maps>','normal=normalize((viewMatrix*vec4(gN,0.)).xyz);')};
     this.mesh=new THREE.Mesh(g,m);this.mesh.frustumCulled=false;this.mesh.receiveShadow=true;this.mesh.renderOrder=2;scene.add(this.mesh);this.geo=g;
     // düğüm yükseklik sınırları
     this.mm=[];let n=WS/8,H=W.H,a=new Float32Array(n*n*2);for(let j=0;j<n;j++)for(let i=0;i<n;i++){let lo=1e9,hi=-1e9;const x0=i*8/HC|0,x1=Math.min(HN-1,Math.ceil((i+1)*8/HC)),y0=j*8/HC|0,y1=Math.min(HN-1,Math.ceil((j+1)*8/HC));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const h=H[y*HN+x];if(h<lo)lo=h;if(h>hi)hi=h}a[(j*n+i)*2]=lo-1.4;a[(j*n+i)*2+1]=hi+1}this.mm.push([n,a]);
@@ -219,12 +260,15 @@ const Terrain={leaf:2,K:7,G:16,cap:4200,R:{2:24,4:52,8:90,16:140},rad(s){return 
 };
 // --- Su
 function makeWater(scene){const g=new THREE.PlaneGeometry(WS,460,1,1);g.rotateX(-PI/2);const m=new THREE.MeshStandardMaterial({color:'#2c3a34',roughness:.06,metalness:0,transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.ZeroFactor});
-  m.onBeforeCompile=s=>{Object.assign(s.uniforms,pick('tH','tDat','tDt2','uBat','tDef','uDefC','uWet','uTime','tNrm','uRain'));
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,Dalga.U(),pick('tH','tDat','tDt2','uBat','tDef','uDefC','uWet','uTime','tNrm','uRain','tNoi','uCamP'));
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\n${WGL}varying vec3 vWP;uniform float uTime,uRain;uniform highp sampler2DArray tNrm;`)
-     .replace('#include <map_fragment>',`float dp=vWP.y-mH(vWP.xz);if(dp<-.6)discard;float fo=smoothstep(.22,.02,dp);diffuseColor.rgb=mix(vec3(.12,.115,.07),vec3(.022,.045,.04),smoothstep(.2,1.8,dp));diffuseColor.a=clamp(.42+dp*.55,0.,.96);`)
-     .replace('#include <normal_fragment_maps>',`vec2 q=vWP.xz;vec2 n1=texture(tNrm,vec3(q*.11+vec2(uTime*.10,uTime*.012),10.)).rg*2.-1.+(texture(tNrm,vec3(q*.21+vec2(uTime*.16,-uTime*.03),0.)).rg*2.-1.)*.5;n1+=vec2(sin(q.x*2.1+uTime*2.2+sin(q.y*1.3)),cos(q.y*2.6-uTime*1.4+q.x*.7))*.05;n1*=.34+uRain*.4;
-       normal=normalize((viewMatrix*vec4(n1.x,1.,n1.y,0.)).xyz);float fm=fo*smoothstep(.45,.7,texture(tNrm,vec3(q*.35+vec2(uTime*.12,0.),0.)).b);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.6),fm*.6);`)};
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\n${WGL}varying vec3 vWP;uniform float uTime,uRain;uniform vec3 uCamP;uniform sampler2D tNoi;uniform highp sampler2DArray tNrm;${SUG}`)
+     .replace('#include <map_fragment>',`float dp=vWP.y-mH(vWP.xz);if(dp<-.6)discard;float ak=1.-smoothstep(.05,.3,abs(vWP.y-${WL}.)),fo=smoothstep(.20,.02,dp),yol=dp*(1.+1./max(normalize(uCamP-vWP).y,.2));
+       // akarsu yeşile çalar, yolu basan su çamur taşır; saydamlık ışığın su içinde aldığı yola bağlı
+       vec3 sg=mix(vec3(.105,.095,.060),vec3(.036,.052,.043),smoothstep(.15,1.6,dp)),cm=mix(vec3(.150,.104,.064),vec3(.088,.060,.037),smoothstep(.05,.4,dp))*(.84+.32*texture2D(tNoi,vWP.xz*.19+uTime*.004).g);diffuseColor.rgb=mix(cm,sg,ak);diffuseColor.a=clamp(1.-exp(-yol*mix(6.5,2.1,ak)),0.,.985);`)
+     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=0.;')
+     .replace('#include <normal_fragment_maps>',`vec2 q=vWP.xz;vec3 e3=suEg(q,distance(vWP,uCamP),ak);normal=normalize((viewMatrix*vec4(e3.x,1.,e3.y,0.)).xyz);
+       float kp=fo*smoothstep(.45,.7,texture(tNrm,vec3(q*.35+vec2(uTime*.12*ak,0.),0.)).b)*mix(.35,1.,ak)+clamp(e3.z*1.6-.12,0.,.5);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.24,.17),vec3(.58),ak),clamp(kp*.6,0.,1.));`)};
   const w=new THREE.Mesh(g,m);w.position.set(0,WL,40);w.receiveShadow=true;scene.add(w);
   // yolu basan sular: tek ağda bütün gölcükler
   if(W.gol.length){const G=W.gol.map(g=>new THREE.CircleGeometry(g.r+4,20).rotateX(-PI/2).translate(g.x,g.y,g.z)),k=new THREE.Mesh(THREE.mergeGeometries(G),m);k.frustumCulled=false;k.receiveShadow=true;scene.add(k)}return w}
@@ -303,9 +347,9 @@ function grassGeo(){const p=[],u=[],ix=[];for(let k=0;k<3;k++){const a=k*PI/3,c=
 const G_YAG=9000;
 const Particles={N:640,i:0,
   init(fx){const N=this.N,g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);
-    this.P=new THREE.InstancedBufferAttribute(new Float32Array(N*4),4);this.C=new THREE.InstancedBufferAttribute(new Float32Array(N*4),4);this.R=new THREE.InstancedBufferAttribute(new Float32Array(N*2),2);for(const a of[this.P,this.C,this.R])a.setUsage(THREE.DynamicDrawUsage);g.setAttribute('ip',this.P);g.setAttribute('ic',this.C);g.setAttribute('ir',this.R);g.instanceCount=0;
+    this.P=new THREE.InstancedBufferAttribute(new Float32Array(N*4),4);this.C=new THREE.InstancedBufferAttribute(new Float32Array(N*4),4);this.R=new THREE.InstancedBufferAttribute(new Float32Array(N*2),2);this.V=new THREE.InstancedBufferAttribute(new Float32Array(N*3),3);for(const a of[this.P,this.C,this.R,this.V])a.setUsage(THREE.DynamicDrawUsage);g.setAttribute('iv',this.V);g.setAttribute('ip',this.P);g.setAttribute('ic',this.C);g.setAttribute('ir',this.R);g.instanceCount=0;
     this.mat=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,uniforms:{tDepth:{value:null},uNF:{value:new THREE.Vector2(.1,3000)},uLit:{value:V3(1,1,1)}},
-      vertexShader:`attribute vec4 ip,ic;attribute vec2 ir;varying vec2 q;varying vec4 c;varying float ty,vz;varying vec4 cp;void main(){q=position.xy;c=ic;ty=ir.y;vec4 v=viewMatrix*vec4(ip.xyz,1.);float a=ir.x;v.xy+=mat2(cos(a),sin(a),-sin(a),cos(a))*q*ip.w;vz=-v.z;gl_Position=cp=projectionMatrix*v;}`,
+      vertexShader:`attribute vec4 ip,ic;attribute vec2 ir;attribute vec3 iv;varying vec2 q;varying vec4 c;varying float ty,vz;varying vec4 cp;void main(){q=position.xy;c=ic;ty=ir.y;vec4 v=viewMatrix*vec4(ip.xyz,1.);float a=ir.x;if(ty<.5)v.xy+=mat2(cos(a),sin(a),-sin(a),cos(a))*q*ip.w;else{/* savrulan damla ve çamur hız yönünde uzar */vec2 w=(mat3(viewMatrix)*iv).xy;float l=length(w);w=l>.05?w/l:vec2(0.,1.);float u=min(l*.011,ip.w*(ty>1.75?3.2:1.3));v.xy+=w*q.y*(ip.w+u)+vec2(w.y,-w.x)*q.x*ip.w*(ty>1.75?.55:.8);}vz=-v.z;gl_Position=cp=projectionMatrix*v;}`,
       fragmentShader:`varying vec2 q;varying vec4 c;varying float ty,vz;varying vec4 cp;uniform sampler2D tDepth;uniform vec2 uNF;uniform vec3 uLit;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
        void main(){float z=texture2D(tDepth,cp.xy/cp.w*.5+.5).r*2.-1.,d=2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x));if(vz>d+.02)discard;float r=length(q),a;vec3 col=c.rgb;
         if(ty<.5){float k=n(q*1.8+c.a*7.)*.6+n(q*4.5-c.a*5.)*.4;a=smoothstep(1.,.15,r+(k-.5)*.9)*c.a*clamp((d-vz)*1.4,0.,1.)*clamp(vz-.5,0.,1.);col*=.75+.5*k;}
@@ -330,6 +374,6 @@ const Particles={N:640,i:0,
   emit(ty,x,y,z,vx,vy,vz,size,life,col,al=1,grow=0,grav=1,drag=0){if(this.L.length>=this.N)this.L.splice(0,8);this.L.push({ty,x,y,z,vx,vy,vz,s:size,l:life,L:life,c:col,a:al,g:grow,gr:grav,d:drag,r:Math.random()*TAU,w:(Math.random()-.5)*(ty?9:.8),gy:null,cb:null});return this.L[this.L.length-1]},
   update(dt,cam){const L=this.L;for(let i=L.length-1;i>=0;i--){const p=L[i];p.l-=dt;if(p.l<=0){L[i]=L[L.length-1];L.pop();continue}p.vy-=9.81*p.gr*dt;const k=Math.exp(-p.d*dt);p.vx*=k;p.vy*=k;p.vz*=k;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.r+=p.w*dt;p.s+=p.g*dt;
       if(p.ty&&p.vy<0){if(p.gy==null)p.gy=macroH(p.x,p.z);if(p.y<p.gy+.03){if(p.cb)p.cb(p);p.l=0}}}
-    const c=cam.position;L.forEach(p=>p.q=(p.x-c.x)**2+(p.y-c.y)**2+(p.z-c.z)**2);L.sort((a,b)=>b.q-a.q);const P=this.P.array,C=this.C.array,R=this.R.array;L.forEach((p,i)=>{P[i*4]=p.x;P[i*4+1]=p.y;P[i*4+2]=p.z;P[i*4+3]=p.s;C[i*4]=p.c[0];C[i*4+1]=p.c[1];C[i*4+2]=p.c[2];C[i*4+3]=p.ty?p.a:p.a*Math.min(1,p.l/p.L*1.6)*Math.min(1,(p.L-p.l)*6+.15);R[i*2]=p.r;R[i*2+1]=p.ty});this.g.instanceCount=L.length;for(const a of[this.P,this.C,this.R])a.needsUpdate=true;
+    const c=cam.position;L.forEach(p=>p.q=(p.x-c.x)**2+(p.y-c.y)**2+(p.z-c.z)**2);L.sort((a,b)=>b.q-a.q);const P=this.P.array,C=this.C.array,R=this.R.array;L.forEach((p,i)=>{P[i*4]=p.x;P[i*4+1]=p.y;P[i*4+2]=p.z;P[i*4+3]=p.s;C[i*4]=p.c[0];C[i*4+1]=p.c[1];C[i*4+2]=p.c[2];C[i*4+3]=p.ty?p.a:p.a*Math.min(1,p.l/p.L*1.6)*Math.min(1,(p.L-p.l)*6+.15);R[i*2]=p.r;R[i*2+1]=p.ty;const V=this.V.array;V[i*3]=p.vx;V[i*3+1]=p.vy;V[i*3+2]=p.vz});this.g.instanceCount=L.length;for(const a of[this.P,this.C,this.R,this.V])a.needsUpdate=true;
     this.mat.uniforms.uNF.value.set(cam.near,cam.far);const s=Sky.col,I=Sky.I*.17,d=.02+.34*Sky.day*(1-Sky.cloud*.3);this.mat.uniforms.uLit.value.set(s.r*I+d,s.g*I+d*1.02,s.b*I+d*1.08).multiplyScalar(1.9);this.rain.visible=this.sic.visible=GU.uRain.value>.02}
 };
