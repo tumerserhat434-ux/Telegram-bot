@@ -34,6 +34,8 @@ const Snd={on:false,vol:.9,muz:.7,B:{},last:{},
   patla(){this.thump(1);this.noise(.18,'lowpass',5200,420,1,.95);this.noise(1.5,'bandpass',2800,900,1.2,.28)},
   gicir(){this.noise(.34,'bandpass',820,1500,15,.12)},
   thump(k){this.play('darbe',Math.min(1,k*.75),.62+Math.random()*.16,{n:4,lp:700+k*1500})},
+  // ahşap ya da çelik gıcırtısı: sürtünen lifin düzensiz tırlaması
+  gicir(v=.5,ce=0){if(!this.on)return;const X=this.x,t=X.currentTime,d=.5+Math.random()*.9,o=X.createOscillator(),b=X.createBiquadFilter(),g=X.createGain(),f=(ce?150:58)*(.8+Math.random()*.5),q=[];o.type='sawtooth';for(let i=0;i<14;i++)q.push(f*(1+.35*Math.sin(i*.6+Math.random())+Math.random()*.25));o.frequency.setValueCurveAtTime(new Float32Array(q),t,d);b.type='bandpass';b.Q.value=ce?9:5;b.frequency.setValueAtTime(ce?1500:620,t);b.frequency.linearRampToValueAtTime(ce?1100:420+Math.random()*500,t+d);const e=[0];for(let i=0;i<12;i++)e.push(v*(.25+Math.random()*.75)*(ce?.10:.28)*Math.sin((i+1)/13*PI));e.push(0);g.gain.setValueCurveAtTime(new Float32Array(e),t,d);o.connect(b).connect(g).connect(this.m);o.start(t);o.stop(t+d+.02)},
   crash(k){this.play('darbe',.35+k*.9,.75+Math.random()*.25,{n:4,rv:1})},
   shift(v){if(!this.on||v!=G.veh)return;this.noise(.13,'bandpass',3600,2300,.6,.07,{at:.05});this.play('el_freni',.55,1.25,{at:.1,lp:3500})},
   starter(sm){this.play('mars',1.15,sm?1.12:.92,{rv:1})},

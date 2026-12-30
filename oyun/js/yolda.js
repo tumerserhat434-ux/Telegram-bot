@@ -40,10 +40,10 @@ canta(b){if(b.cnt)return;const k=b.o.getObjectByName('Bip01_Spine2')||b.o.getObj
     if(G.veh||G.yolcu)return'';if(!w)return'Tırın ön tamponuna git, halatı tamburdan al';if(w.el)return'Halatı ileri götür: ağaca bağla ya da kazık çak';return this.kum?'{cek|ÇEK} basılı tut':'Kumandayı çantadan al, tırı çek'},
   on(v,o){return vincN(v,o).addScaledVector(v.fwd,.35)},
   // --- yerdeki eylemler
-  act(){const w=G.winch,p=Me.pos;if(!this.is&&!w?.el){const d=Devrik.act();if(d)return d}if(this.is)return{t:this.is.k=='cak'?'Kazık çakılıyor':'Kazık sökülüyor',f(){}};const d=q=>Math.hypot(q.x-p.x,q.z-p.z),k=this.kz;
+  act(){const w=G.winch,p=Me.pos;if(!this.is&&!w?.el){const d=Kopru.act()||Devrik.act();if(d)return d}if(this.is)return{t:this.is.k=='cak'?'Kazık çakılıyor':'Kazık sökülüyor',f(){}};const d=q=>Math.hypot(q.x-p.x,q.z-p.z),k=this.kz;
     if(w&&w.el){let b=null,bd=2.3;if(k&&!k.is&&d(k)<bd){bd=d(k)*.7;b={t:'Halatı kazığa bağla',f:()=>this.bagla({x:k.x,y:k.y+.5,z:k.z,kz:1})}}for(const pr of Ag.P.values())if(pr.kz&&d(pr.kz)<bd){bd=d(pr.kz)*.7;const q=pr.kz;b={t:'Halatı '+pr.ad+' kazığına bağla',f:()=>this.bagla({x:q.x,y:q.y+.5,z:q.z})}}
       for(const u of Vehs){if(u==w.v||u.d.kind!='truck'&&!u.b||u.kisi&&!u.gordu)continue;for(const z of[u.d.box[0][1]+u.d.box[0][3],u.d.box[0][1]-u.d.box[0][3]]){if(u.trailer&&z<0)continue;const q=u.toW(_y1.set(0,.85,z),_y1),D=d(q);if(D<bd){bd=D;b={t:'Halatı '+(u.npc?'duran tıra':u.kisi?(Ag.P.get(u.kisi)?.ad||'arkadaş')+' tırına':{tir:'tıra',kamyon:'kamyona',exc:'ekskavatöre'}[u.type])+' bağla',f:()=>this.bagla({av:u,al:V3(0,.85,z)})}}}}
-      {const q=Devrik.halat(p,bd);if(q){bd=q.d;b=q}}
+      {const q=Kopru.halat(p,bd)||Devrik.halat(p,bd);if(q){bd=q.d;b=q}}
       if(!b)for(const c of Col.near(p.x,p.z,3,[])){if(!c.tree&&!c.rock)continue;const D=d(c)-c.r;if(D<1.5&&D<bd){bd=D;b={t:c.tree?'Halatı ağaca bağla':'Halatı kayaya bağla',f:()=>this.bagla({x:c.x,y:macroH(c.x,c.z)+(c.tree?.75:.6),z:c.z,ag:c})}}}
       if(b)return b;const D=d(this.on(w.v,_y1));if(D<1.9)return{t:'Halatı geri sar',f:()=>{G.winch=null;Snd.ratchet()}};if(D>8&&!k)return{t:'Buraya kazık çak',f:()=>this.cak()};return null}
     if(w){const yk=d(w)<2.6,o=w.v.bat;if(!this.kum&&(o||!yk||w.yeni)&&d(w.v.pos)<45)return{t:'Kumandayı eline al',f:()=>this.kumAl(1)};if(yk&&!(this.kum&&(o||G.tus)))return{t:'Halatı sök',f:()=>this.sok()};if(!this.kum&&d(this.on(w.v,_y1))<1.7)return{t:'Halatı sök',f:()=>this.sok()};return null}

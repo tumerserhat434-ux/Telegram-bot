@@ -47,7 +47,7 @@ const Ag={ns:null,durum:'kapali',ben:'',ad:'',oda:null,kat:0,P:new Map(),lobi:[]
   olay(...a){if(!this.oda)return;this.E.push({t:performance.now(),a:[++this.es,...a]});this.gT=0},
   soz(i){this.olay('soz',0,i);G.msg('Sen: '+SOZ[i])},
   olayGel(pr,[,t,k,a,b]){if(t=='soz'){const s=SOZ[a|0];if(!s)return;pr.soz=s;pr.sozT=5;G.msg(pr.ad+': '+s);Snd.tone(740,990,.16,'sine',.1)}
-    else if(k!==this.ben)return;else if(t=='odul'){const n=Math.round(sayi(a,0,9000));if(!n)return;G.money+=n;Snd.cash();G.msg(`Yardım payın geldi: ${UI.para(n)} (${pr.ad})`,'iyi');Save.now()}
+    else if(t=='kpr')Kopru.olay(pr,k,a);else if(k!==this.ben)return;else if(t=='odul'){const n=Math.round(sayi(a,0,9000));if(!n)return;G.money+=n;Snd.cash();G.msg(`Yardım payın geldi: ${UI.para(n)} (${pr.ad})`,'iyi');Save.now()}
     else if(t=='kes'||t=='dal')Devrik.olay(pr,t,a,b);else if(t=='kayis'){const o=!!a;if(o==G.strapped)return;const d=Vehs.find(v=>v.type=='dorse');if(o&&!(d.cargoM>0))return;G.strapped=o;Snd.ratchet();G.msg(pr.ad+(o?' yükünü bağladı':' kayışları çözdü'),o?'iyi':'')}},
   // sipariş bitince yardım edenlere pay
   odul(pay){const L=[...this.yrd].filter(k=>this.P.has(k));this.yrd.clear();if(!this.oda||!L.length)return;const n=Math.round(pay*(L.length>1?.3:.4)/10)*10;for(const k of L)this.olay('odul',k,n);G.msg('Yardım edenlere pay gitti: '+L.map(k=>this.P.get(k).ad).join(', '),'iyi')},
@@ -68,7 +68,7 @@ const Ag={ns:null,durum:'kapali',ben:'',ad:'',oda:null,kat:0,P:new Map(),lobi:[]
     if(this.kurucu()==this.ben){D.hv=[r2(Sky.hour),r2(Sky.cloud),r2(W.rain),r3(W.wet)];if(Trafik.L.length)D.tf=Trafik.paket()}return D},
   gonder(z){if(!this.oda||!this.ns)return;const D=this.paket();let j=JSON.stringify(D);if(!z&&j==this.son&&this.sT<1)return;this.son=j;this.sT=0;if(j.length>3700){D.g=D.g.slice(-4);D.e=D.e.slice(-4);while(D.p.length&&JSON.stringify(D).length>3700)D.p.pop()}D.t=Date.now();this.yay({ad:this.ad,oda:this.oda,kat:this.kat,d:D})},
   // --- gelen paket
-  isle(id,ad,kat,D,ham){let pr=this.P.get(id);if(pr&&pr.ham===ham)return;const t=sayi(D.t,0,1e14),yeniP=!pr;if(!pr){if(this.P.size>=AZAMI-1)return;pr={id,ad,kat,buf:[],off:null,jit:20,gec:160,renk:RENK[this.P.size%RENK.length],es:-1,ys:-1,k:0,dk:{},o:new Set(),adam:null};this.P.set(id,pr);const sonra=kat>this.kat;
+  isle(id,ad,kat,D,ham){let pr=this.P.get(id);if(pr&&pr.ham===ham)return;const t=sayi(D.t,0,1e14),yeniP=!pr;if(!pr){if(this.P.size>=AZAMI-1)return;pr={id,ad,kat,buf:[],off:null,jit:20,gec:160,renk:RENK[this.P.size%RENK.length],es:-1,ys:-1,k:0,dk:{},o:new Set(),adam:null};this.P.set(id,pr);const sonra=kat>this.kat;if(sonra)setTimeout(()=>{if(this.oda&&this.P.has(id)&&this.kurucu()==this.ben)for(const b of Kopru.L)Kopru.yolla(b)},3000);
         const L=a=>Array.isArray(a)&&a.length?sayi(a[a.length-1]?.[0]):0;pr.es=sonra?0:L(D.e);pr.ys=sonra?0:L(D.g);if(!sonra){pr.k=sayi(D.k);pr.dk={...(D.dk||{})}}if(sonra)G.msg(ad+' odaya katıldı','iyi');this.kurArac(pr)}
     pr.ham=ham;pr.ad=ad;pr.kat=kat;pr.yok=0;if(pr.buf.length&&t<=pr.buf[pr.buf.length-1].t)return;
     const lag=Date.now()-t;pr.off=pr.off==null?lag:Math.min(pr.off+.4,lag);pr.jit=Math.max(pr.jit*.96,lag-pr.off);pr.gel=performance.now();

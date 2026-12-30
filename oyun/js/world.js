@@ -147,9 +147,11 @@ function buildWorld(){
     const cur=(ic?H[k-3]+H[k+3]+H[k-3*HN]+H[k+3*HN]:g(i-3,j)+g(i+3,j)+g(i,j-3)+g(i,j+3))/4-H[k];
     N[q]=(nx*l*.5+.5)*255;N[q+1]=(nz*l*.5+.5)*255;N[q+2]=sstep(-.12,.3,cs(fo,at(i),at(j))+.12)*255;N[q+3]=clamp(1-cur*.08,.35,1)*255}
   // köprüler
-  for(const br of W.roads){if(!br.kopru)continue;let bi=0,bd=1e9;br.P.forEach((p,i)=>{const d=W.rivDist(p[0],p[1]);if(d<bd){bd=d;bi=i}});
+  for(const[ri,br]of W.roads.entries()){if(!br.kopru)continue;let bi=0,bd=1e9;br.P.forEach((p,i)=>{const d=W.rivDist(p[0],p[1]);if(d<bd){bd=d;bi=i}});
     const p0=br.P[bi-6],p1=br.P[bi+6],an=Math.atan2(p1[0]-p0[0],p1[1]-p0[1]),x=br.P[bi][0],z=br.P[bi][1];
-    W.bridges.push({x,z,a:an,y:WL+3.4});W.plats.push({x,z,s:Math.sin(an),c:Math.cos(an),hw:3.4,hl:20.2,y:WL+3.47})}
+    const b={x,z,a:an,y:WL+3.4,ri,bi};W.bridges.push(b);W.plats.push({b,x,z,s:Math.sin(an),c:Math.cos(an),hw:3.4,hl:20.2,y:WL+3.47})
+    // tabliyenin altında ot bitmesin: köprü başları yol sayılır (iz ve çamur yok)
+    const[i0,i1,j0,j1]=kutu(x,z),sn=Math.sin(an),cn=Math.cos(an);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const u=at(i)-x,v=at(j)-z,l=u*sn+v*cn,w=u*cn-v*sn;if(Math.abs(l)<22&&Math.abs(w)<8)D[j*HN+i]=th(w);if(Math.abs(l)<19&&Math.abs(w)<5)H[j*HN+i]=Math.min(H[j*HN+i],WL+(Math.abs(l)<16.5?2.3:3.2))}}
 }
 // yumuşak (bikuadratik B-spline) yükseklik: GPU ile birebir aynı
 function macroH(x,z){let u=(x+WS/2)/HC,v=(z+WS/2)/HC;u=clamp(u,1.5,HN-2.5);v=clamp(v,1.5,HN-2.5);const i=Math.floor(u+.5),j=Math.floor(v+.5),a=u-i,b=v-j,H=W.H;
@@ -171,7 +173,7 @@ function ground(x,z,o=GR){const D=dataAt(x,z),m=macroH(x,z),det=detailH(x,z,D);l
   o.det=det;o.mud=clamp(on*clamp(D[1]+W.wet*.3)*(1-D[3])+(1-on)*(1-D[3])*(.18+W.wet*.35)+D[3]*W.wet*.12);
   o.surf=D[3]>.5?1:on>.5?0:2;            // 0 yol, 1 saha (çakıl), 2 arazi
   o.base=h;h+=Deform.get(x,z);
-  for(const p of W.plats){const dx=x-p.x,dz=z-p.z,l=dx*p.s+dz*p.c,w=dx*p.c-dz*p.s;if(Math.abs(l)<p.hl&&Math.abs(w)<p.hw&&p.y>h-1){h=p.y;o.mud=0;o.surf=3}}
+  for(const p of W.plats){const dx=x-p.x,dz=z-p.z,l=dx*p.s+dz*p.c,w=dx*p.c-dz*p.s;if(Math.abs(l)<p.hl&&Math.abs(w)<p.hw&&p.y>h-1){const y=p.b.dy?Kopru.yuk(p.b,l):p.y;if(y>h-1){h=y;o.mud=0;o.surf=3}}}
   if(W.pileOn)for(const p of W.piles)if(Math.abs(x-p.x)<p.S/2&&Math.abs(z-p.z)<p.S/2)h=Math.max(h,o.base-.05+p.at(x,z));
   o.h=h;o.water=o.surf==3?0:Math.max(0,suY(x,z)-h);return o}
 const groundH=(x,z)=>ground(x,z).h;
@@ -198,9 +200,9 @@ const Deform={N:512,R:.18,A:new Uint8Array(512*512).fill(128),cx:0,cz:0,dirty:tr
 };
 function nearestRoad(x,z){let b=1e9,o=null;for(const r of W.roads)for(let i=0;i<r.P.length;i++){const d=(r.P[i][0]-x)**2+(r.P[i][1]-z)**2;if(d<b){b=d;o={r,i,x:r.P[i][0],z:r.P[i][1]}}}const n=Math.min(o.r.P.length-1,o.i+1),p=Math.max(0,o.i-1);o.a=Math.atan2(o.r.P[n][0]-o.r.P[p][0],o.r.P[n][1]-o.r.P[p][1]);o.d=Math.sqrt(b);return o}
 // yol ağında rota (Dijkstra, düğüm: sahalar + kavşak)
-function route(from,to){const D={[from]:0},prev={},Q=new Set(W.roads.flatMap(r=>r.n));while(Q.size){let u=null;for(const n of Q)if(D[n]!=null&&(u==null||D[n]<D[u]))u=n;if(u==null)break;Q.delete(u);W.roads.forEach(({n:[a,b],P},i)=>{const v=a==u?b:b==u?a:null;if(!v)return;const c=D[u]+P.length*2;if(D[v]==null||c<D[v]){D[v]=c;prev[v]=[u,i]}})}
-  if(D[to]==null)return{pts:[],len:0};const out=[];let n=to;while(prev[n]){const[u,i]=prev[n],P=W.roads[i].P;out.unshift(W.roads[i].n[0]==u?P:P.slice().reverse());n=u}return{pts:out.flat(),len:D[to]}}
+function route(from,to){const D={[from]:0},prev={},Q=new Set(W.roads.flatMap(r=>r.n));while(Q.size){let u=null;for(const n of Q)if(D[n]!=null&&(u==null||D[n]<D[u]))u=n;if(u==null)break;Q.delete(u);W.roads.forEach(({n:[a,b],P},i)=>{const v=a==u?b:b==u?a:null;if(!v)return;const c=D[u]+P.length*2+Kopru.ceza(i);if(D[v]==null||c<D[v]){D[v]=c;prev[v]=[u,i]}})}
+  if(D[to]==null)return{pts:[],len:0};const out=[];let n=to;while(prev[n]){const[u,i]=prev[n],P=W.roads[i].P;out.unshift(W.roads[i].n[0]==u?P:P.slice().reverse());n=u}const F=out.flat();return{pts:F,len:F.length*2,ceza:D[to]-F.length*2}}
 // bulunduğun yerden bir sahaya: en yakın yola çık, kısa ucundan devam et
 function rotaBul(x,z,to){const S=SITES[to];if(Math.hypot(x-S.x,z-S.z)<S.r)return{pts:[],len:0};for(const k in SITES){const s=SITES[k];if(Math.hypot(x-s.x,z-s.z)<s.r)return route(k,to)}
-  const o=nearestRoad(x,z),P=o.r.P;let b=null;for(const e of[0,1]){const n=o.r.n[e],q=n==to?{pts:[],len:0}:route(n,to);if(n!=to&&!q.pts.length)continue;const len=(e?P.length-1-o.i:o.i)*2+q.len;if(!b||len<b.len)b={len,pts:[[x,z],...(e?P.slice(o.i):P.slice(0,o.i+1).reverse()),...q.pts]}}
+  const o=nearestRoad(x,z),P=o.r.P;let b=null;for(const e of[0,1]){const n=o.r.n[e],q=n==to?{pts:[],len:0}:route(n,to);if(n!=to&&!q.pts.length)continue;const len=(e?P.length-1-o.i:o.i)*2+q.len,cz=len+(q.ceza||0)+Kopru.arada(W.roads.indexOf(o.r),o.i,e);if(!b||cz<b.cz)b={len,cz,pts:[[x,z],...(e?P.slice(o.i):P.slice(0,o.i+1).reverse()),...q.pts]}}
   return b||{pts:[],len:0}}

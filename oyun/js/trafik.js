@@ -20,7 +20,7 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
   yolKur(ri,k,yon){const P=W.roads[ri].P,L=[];for(let i=k;i>=0&&i<P.length;i+=yon)L.push(P[i]);const a={P:[],S:[],ri,yon,J:[]};this.ekle(a,L,W.roads[ri].dar);return a},
   ekle(a,L,dar){for(const p of L){const n=a.P.length,q=a.P[n-1];if(q&&Math.hypot(p[0]-q[0],p[1]-q[1])<.4)continue;a.S.push(n?a.S[n-1]+Math.hypot(p[0]-q[0],p[1]-q[1]):0);a.P.push([p[0],p[1],dar?1:0])}},
   // yolun sonunda sıradaki yola bağlan: sahadan engelsiz bir yay çiz
-  uzat(a){const r=W.roads[a.ri],nd=a.yon>0?r.n[1]:r.n[0],E=a.P[a.P.length-1],F=a.P[a.P.length-4],C=[];W.roads.forEach((q,i)=>{if(i==a.ri)return;if(q.n[0]==nd)C.push([i,1]);if(q.n[1]==nd)C.push([i,-1])});C.sort((x,y)=>(y[0]==a.git)-(x[0]==a.git)||Math.random()-.5);a.git=null;
+  uzat(a){const r=W.roads[a.ri],nd=a.yon>0?r.n[1]:r.n[0],E=a.P[a.P.length-1],F=a.P[a.P.length-4],C=[];W.roads.forEach((q,i)=>{if(i==a.ri||Kopru.kapali(i))return;if(q.n[0]==nd)C.push([i,1]);if(q.n[1]==nd)C.push([i,-1])});C.sort((x,y)=>(y[0]==a.git)-(x[0]==a.git)||Math.random()-.5);a.git=null;
     for(const[i,y]of C){const Q=W.roads[i].P,B=y>0?Q[0]:Q[Q.length-1],D=y>0?Q[4]:Q[Q.length-5],d=Math.hypot(B[0]-E[0],B[1]-E[1])*.42+3,u=Math.hypot(E[0]-F[0],E[1]-F[1])||1,v=Math.hypot(D[0]-B[0],D[1]-B[1])||1,p1=[E[0]+(E[0]-F[0])/u*d,E[1]+(E[1]-F[1])/u*d],p2=[B[0]-(D[0]-B[0])/v*d,B[1]-(D[1]-B[1])/v*d],L=[];let ok=1,pa=null;
       for(let k=1;k<=30&&ok;k++){const t=k/30,s=1-t,x=s*s*s*E[0]+3*s*s*t*p1[0]+3*s*t*t*p2[0]+t*t*t*B[0],z=s*s*s*E[1]+3*s*s*t*p1[1]+3*s*t*t*p2[1]+t*t*t*B[1];L.push([x,z]);if(L.length>1){const o=L[L.length-2],an=Math.atan2(x-o[0],z-o[1]);if(pa!=null&&Math.abs(wrapA(an-pa))/Math.hypot(x-o[0],z-o[1])>.12)ok=0;pa=an}for(const c of Col.near(x,z,3,[]))if((c.r?Math.hypot(c.x-x,c.z-z)-c.r:Math.hypot(Math.max(0,Math.abs((c.x-x)*c.c-(c.z-z)*c.s)-c.hw),Math.max(0,Math.abs((c.x-x)*c.s+(c.z-z)*c.c)-c.hl)))<2.3)ok=0}
       if(!ok)continue;const M=[];for(let k=y>0?0:Q.length-1;k>=0&&k<Q.length;k+=y)M.push(Q[k]);this.ekle(a,L,0);this.ekle(a,M,W.roads[i].dar);a.ri=i;a.yon=y;return true}
@@ -65,6 +65,7 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
     for(const v of Vehs){if(v==h.v||v==h.d||v.npc&&!v.npc.a||v.kisi&&!v.gordu)continue;if((v.pos.x-a.x)**2+(v.pos.z-a.z)**2>14400)continue;for(const b of v.d.box){const o=boxOf(v,b,_ba);ek(o.x,o.z,o.s,o.c,o.hw,o.hl,v.v.x,v.v.z,v)}}
     if(!G.veh&&!G.yolcu)ek(Me.pos.x,Me.pos.z,0,1,.5,.5,0,0,Me);for(const p of Ag.P.values())if(p.pos&&!Ag.bul(p.b))ek(p.pos.x,p.pos.z,0,1,.5,.5,0,0,p);
     for(const t of Devrik.U)if(Math.hypot(t.x-a.x,t.z-a.z)<110)for(const c of t._?.k||[])if(c)ek(c.x,c.z,c.s,c.c,c.hw,c.hl,0,0,t);
+    for(const b of W.bridges)if(b.d==2&&Math.hypot(b.x-a.x,b.z-a.z)<130)for(const l of[-24.5,24.5]){const[x,z]=Kopru.yer(b,l,0);ek(x,z,b.s,b.c,2.9,.3,0,0,b)}
     for(const p of G.pallets)if(p.st=='yer'&&Math.hypot(p.pos.x-a.x,p.pos.z-a.z)<60)ek(p.pos.x,p.pos.z,0,1,.7,.7,0,0,p);
     const s=this.sah;if(s)for(const b of s.kutu)ek(b.x,b.z,b.s,b.c,b.hw,b.hl,0,0,s);const y=this.yur;if(y)ek(y.x,y.z,0,1,.55,.9,0,0,y);return E},
   // ================= karar =================
@@ -140,7 +141,7 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
     if(!r.dar)for(let q=0;q<N;q++){const z=this.zar(ri,q,dl);if(z>.95)continue;const a=n*(q+.12)/N,b=n*(q+.88)/N;for(let t=0;t<60;t++){const i=lerp(a,b,this.zar(ri*31+q,t,dl))|0;if(i<42||i>n-42)continue;const A=P[i-9],B=P[i+9],C=P[i],y=Math.atan2(B[0]-A[0],B[1]-A[1]),y1=Math.atan2(C[0]-A[0],C[1]-A[1]);if(Math.abs(wrapA(y-y1))>.08||Math.abs(macroH(...A)-macroH(...B))>1.5)continue;
         if(Object.values(SITES).some(s=>Math.hypot(s.x-C[0],s.z-C[1])<s.r+42)||W.rivDist(C[0],C[1])<45||suY(C[0],C[1])>macroH(C[0],C[1])-.25||YIKA.some(s=>Math.hypot(s.x-C[0],s.z-C[1])<45))continue;L.push({ri,i,x:C[0],z:C[1],y,s:Math.sin(y),c:Math.cos(y),yan:this.zar(ri,q+9,dl)<.5?1:-1,tur:z<.32?'calisma':z<.54?'cekme':z<.76?'dokuk':'lastik',id:k+'/'+q});break}}
     K.set(k,L);return L},
-  bosMu(p){return!Devrik.U.some(t=>Math.hypot(t.x-p.x,t.z-p.z)<48)&&!(W.bat||[]).some(b=>Math.hypot(b.x-p.x,b.z-p.z)<34)&&!(G.job?.agac||[]).some(t=>Math.hypot(t.x-p.x,t.z-p.z)<48)&&!Vehs.some(v=>!v.npc&&Math.hypot(v.pos.x-p.x,v.pos.z-p.z)<34)},
+  bosMu(p){return!W.bridges.some(b=>Math.hypot(b.x-p.x,b.z-p.z)<70)&&!Devrik.U.some(t=>Math.hypot(t.x-p.x,t.z-p.z)<48)&&!(W.bat||[]).some(b=>Math.hypot(b.x-p.x,b.z-p.z)<34)&&!(G.job?.agac||[]).some(t=>Math.hypot(t.x-p.x,t.z-p.z)<48)&&!Vehs.some(v=>!v.npc&&Math.hypot(v.pos.x-p.x,v.pos.z-p.z)<34)},
   sahneler(dt){const p=(G.veh||G.yolcu)?.pos||Me.pos;this.yT=(this.yT||0)-dt;if(this.yT<0){this.yT=1.1;const dl=Date.now()/12e5|0,o=nearestRoad(p.x,p.z),ri=W.roads.indexOf(o.r);
       if(this.sah){const S=this.sah,D=Math.hypot(S.x-p.x,S.z-p.z),v=G.veh;if(D>300||D>140&&v&&(S.x-p.x)*v.fwd.x+(S.z-p.z)*v.fwd.z<-100)this.sahKaldir()}
       if(!this.sah&&this.acik()&&o.d<70){let b=null,bd=265;for(const q of this.yerler(ri,dl)){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<bd&&d>60&&q.id!=this.sonS&&this.bosMu(q)){bd=d;b=q}}if(b)this.sahKur(b)}
