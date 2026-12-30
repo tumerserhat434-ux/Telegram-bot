@@ -32,7 +32,7 @@ const Bakim={d:{},bidon:2,s:null,
         o.fren=clamp(o.fren-v.brk*sp*dt*yk*9e-5);o.lastik=clamp(o.lastik-km*.0058*(.6+yk*.6)-dt*Math.min(3,v.avgSlip||0)*1.5e-4)}
       const h=v.on?.52+.2*v.load*yk+(1-o.su)*(.16+.42*v.load)+(o.yag<.25?.12:0):.2;o.isi=toward(o.isi,h,dt*(h>o.isi?.022:.03));
       v.guc=this.guc(v);v.bkF=.5+.5*Math.sqrt(o.fren);v.bkL=(1-o.lastik)*.55;
-      if(v==G.veh){if(o.isi>.97&&v.on&&Math.random()<dt*14){const p=v.toW(_t1.set(rnd(.5),1.7,(v.d.on||3.1)+.1),_t1);Particles.emit(0,p.x,p.y,p.z,rnd(.4),1.2,rnd(.4),.35,1.6,[.86,.88,.9],.28,1.1,-.05,.8)}this.uyar(o,v)}}
+      if(v==G.veh){if(o.isi>.97&&v.on&&Math.random()<dt*11){const p=v.toW(_t1.set(rnd(.5),1.7,(v.d.on||3.1)+.1),_t1);Particles.emit(0,p.x,p.y,p.z,rnd(.4),1.2,rnd(.4),.24,1.3,[.40,.42,.44],.15,.8,-.05,.9)}this.uyar(o,v)}}
     if(this.s)this.adim(dt)},
   // eşik altına ilk inişte bir kez söyle
   uyar(o,v){const U=o.u??={};const M={yag:['Motor yağı azaldı','Yağ bitmek üzere'],su:['Radyatör suyu azaldı','Su bitiyor, motor hararet yapacak'],fren:['Fren balataları inceldi','Frenler bitti sayılır'],lastik:['Lastik dişleri azaldı','Lastikler kabak'],motor:['Motor yorgun, güç düştü','Motor dökülüyor'],kap:['Tır epey ezildi','Tır hurdaya dönüyor']};
