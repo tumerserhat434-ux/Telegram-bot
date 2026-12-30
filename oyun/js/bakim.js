@@ -21,8 +21,8 @@ const Bakim={d:{},bidon:2,s:null,
   // tamir yüzdesi: 0 = yeni gibi, 100 = dökülüyor
   yuzde(v){const o=this.of(v);return Math.round(100*clamp((1-o.yag)*.14+(1-o.su)*.08+(1-o.fren)*.16+(1-o.lastik)*.16+(1-o.motor)*.24+(1-o.kap)*.34))},
   sinif:v=>v.type=='tir'?.8+(TIRLAR[v.kod]?.lk||1)*.14:1,
-  // hiç yolda bırakmaz: en kötü durumda bile yarı güçle yürür
-  guc(v){const o=this.of(v);return Math.max(.5,1-.32*Math.pow(1-o.motor,1.5)-.14*sstep(.3,0,o.yag)-.3*sstep(.92,1.08,o.isi))},
+  // hiç yolda bırakmaz: en kötü durumda bile gücün dörtte üçü kalır
+  guc(v){const o=this.of(v);return Math.max(.72,1-.2*Math.pow(1-o.motor,1.5)-.08*sstep(.3,0,o.yag)-.14*sstep(.95,1.1,o.isi))},
   kare(dt){for(const v of Vehs)if(v.d.kind=='truck'&&!v.uzak&&!v.kisi){const k=this.anah(v),o=this.al(k);if(v.bkK!=k){v.bkK=k;v.dmg=1-o.kap;v.bkD=v.dmg}
       // çarpma: kaporta + rastgele parça
       const c=v.dmg-v.bkD;if(c>.004){o.motor=clamp(o.motor-c*.45);o.fren=clamp(o.fren-c*.2);if(c>.03)o.su=clamp(o.su-c*1.3)}v.bkD=v.dmg;o.kap=1-v.dmg;

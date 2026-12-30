@@ -8,7 +8,7 @@ const TIRLAR={
   kuzey:{ad:'Kuzey V8',lk:4,kb:'Dijital gösterge, büyük ekran, turuncu dikiş, ortam ışığı',soz:'Projektörlü V8. Rampada yük tanımaz.',fiyat:42000,cek:23,bg:580,m:9000,tank:600,grip:.3,z:[2.752,-.93,-2.52],r:.52,on:4.37,ic:[0,1.19],kz:3.2,exh:[[1.0,3.95,1.31],[-1.0,3.95,1.31]],far:[[1.036,.834,3.952,.1],[.942,2.695,3.872,.05]],par:1.1,ref:.2136,renk:'#dc5a12',cam:[15,4.6],steer:.62},
   kral:{ad:'Yol Kralı',lk:5,kb:'Krem deri, ceviz ve krom, yıldızlı tavan, kahve makinesi',soz:'Kromlu Amerikan burun. En güçlüsü, en havalısı.',fiyat:70000,cek:27,bg:640,m:9800,tank:800,grip:.3,z:[4.996,-1.0,-2.44],r:.52,on:5.68,ic:[-.05,.9],kz:3.3,exh:[[1.08,3.7,2.42],[-1.08,3.7,2.42]],far:[[.706,1.112,5.428,.07],[.843,1.097,5.412,.07]],par:1.6,ref:.0793,renk:'#6d1622',cam:[17,4.8],steer:.74}
 };
-function tirDef(k){const t=TIRLAR[k],[a,b,c]=t.z,b0=VDEF.tir,hl=(t.on+3.1)/2,f=(hl/3.1)**2*t.m/8600,x=t.r>.55?-.04:0;return{...b0,ad:t.ad,mass:t.m,tq:100+t.bg*4.9,tank:t.tank,grip:t.grip,com:[0,1.05,-1.72+.58*(a+1.72)],I:[17000*f,19000*f,4200*t.m/8600],box:[[0,t.on-hl,1.25,hl,.5,3]],
+function tirDef(k){const t=TIRLAR[k],[a,b,c]=t.z,b0=VDEF.tir,hl=(t.on+3.1)/2,f=(hl/3.1)**2*t.m/8600,x=t.r>.55?-.04:0;return{...b0,ad:t.ad,mass:t.m,tq:1050+t.bg*4.9,tank:t.tank,grip:t.grip,com:[0,1.05,-1.72+.58*(a+1.72)],I:[17000*f,19000*f,4200*t.m/8600],box:[[0,t.on-hl,1.25,hl,.5,3]],
   w:[[1.02+x,a,t.r,'s',null],[.93+x,b,t.r,'d',null],[.93+x,c,t.r,'d',null]],seat:[.58,.75+t.ic[0],1.52+t.ic[1]],eye:[.58,2.51+t.ic[0],1.53+t.ic[1]],door:[1.9,t.kz],exh:t.exh,cam:t.cam,steer:t.steer,engZ:a,on:t.on}}
 // ---- Dorse: ayrıntılı model + pişmiş doku; rengi çekiciye uyar ----
 const Dorse={

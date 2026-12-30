@@ -9,7 +9,7 @@ const UI={rot:false,W:0,H:0,iw:0,wheelA:0,wheelId:null,
   // {eylem|ad}: klavyede tuş kapağı, dokunmatikte düğmenin adı
   yz(t){return String(t).replace(/[&<>]/g,c=>'&#'+c.charCodeAt(0)+';').replace(/\{(\w+)(?:\|([^}]*))?\}/g,(m,i,a)=>Tus.kap(i,a))},
   yazi(e,t){if(e._t==t&&e._k==this.klv)return;e._t=t;e._k=this.klv;e.innerHTML=this.yz(t)},
-  layout(){if(this.yaz(document.activeElement))return;const w=innerWidth,h=innerHeight,g=$('#oyun');this.iw=w;this.rot=h>w*1.05;const W_=this.rot?h:w,H_=this.rot?w:h;g.style.width=W_+'px';g.style.height=H_+'px';g.style.transform=this.rot?`translateX(${w}px) rotate(90deg)`:'none';g.classList.toggle('rot',this.rot);this.W=W_;this.H=H_;g.style.setProperty('--u',clamp(H_/390,.78,1.35));Main.resize?.()},
+  layout(){if(this.yaz(document.activeElement))return;const w=innerWidth,h=innerHeight,g=$('#oyun');this.iw=w;this.rot=h>w*1.05;const W_=this.rot?h:w,H_=this.rot?w:h;g.style.width=W_+'px';g.style.height=H_+'px';g.style.transform=this.rot?`translateX(${w}px) rotate(90deg)`:'none';g.classList.toggle('rot',this.rot);g.classList.toggle('dar',W_<H_*2);this.W=W_;this.H=H_;g.style.setProperty('--u',clamp(H_/390,.78,1.35));Main.resize?.()},
   pt(e){return this.rot?[e.clientY,this.iw-e.clientX]:[e.clientX,e.clientY]},
   rect(el){const r=el.getBoundingClientRect();return this.rot?{x:r.top,y:this.iw-r.right,w:r.height,h:r.width}:{x:r.left,y:r.top,w:r.width,h:r.height}},
   // basılı tutma: parmak kaybolursa (bildirim, sekme, çerçeve dışı) asla takılı kalmaz
@@ -29,7 +29,7 @@ const UI={rot:false,W:0,H:0,iw:0,wheelA:0,wheelId:null,
     let act=null;this.hold($('#eylem'),()=>{act=G.act;if(act&&!act.hold)act.f()},null,()=>{act=null});this.actHold=()=>act&&act.hold?act:null;
     // direksiyon
     const w=$('#direk');let c,la;this.hold(w,(x,y)=>{const r=this.rect(w);c=[r.x+r.w/2,r.y+r.h/2];la=Math.atan2(y-c[1],x-c[0]);this.wheelId=1},(x,y)=>{const a=Math.atan2(y-c[1],x-c[0]);this.wheelA=clamp(this.wheelA+wrapA(a-la),-2.5,2.5);la=a},()=>{this.wheelId=null});
-    const ped=(id,k)=>{const el=$(id),f=(x,y)=>{const r=this.rect(el);In[k]=clamp(1.15-(y-r.y)/r.h*.9,.25,1)};this.hold(el,f,f,()=>{In[k]=0})};ped('#gaz','gas');ped('#fren','brk');
+    const ped=(id,k)=>{const el=$(id),f=(x,y)=>{const r=this.rect(el);const t=(y-r.y)/r.h;/* üst üçte ikisi tam basış, en alt kenar yarım gaz */In[k]=clamp(1-(t-.66)*1.6,.45,1)};this.hold(el,f,f,()=>{In[k]=0})};ped('#gaz','gas');ped('#fren','brk');
     // kollar
     for(const el of document.querySelectorAll('.kol')){const k=el.dataset.k,kn=el.firstElementChild;const f=(x,y)=>{const r=this.rect(el),v=clamp(-((y-r.y)/r.h-.5)*2.6,-1,1);In.kol[k]=Math.abs(v)<.12?0:v;kn.style.transform=`translateY(${-v*32}%)`};this.hold(el,f,f,()=>{In.kol[k]=0;kn.style.transform=''})}
     // yüzen joystick: parmağın değdiği yerde belirir, uzağa kayarsan tabanı peşinden gelir

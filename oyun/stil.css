@@ -48,6 +48,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-off
 [data-m=exc] #bYuru{display:block}[data-m=exc] #gosterge,[data-m=exc]:not(.yuru) #direk,[data-m=exc]:not(.yuru) #pedal,[data-m=exc]:not(.yuru) #vites,[data-m=exc]:not(.yuru) .yuv,[data-m=exc].yuru .jzon{display:none!important}[data-m=exc] #orta{bottom:calc(60px*var(--u) + var(--b))}
 [data-m=fork] #gosterge,[data-m=loder] #gosterge,[data-m=kamyon] #gosterge{left:calc(210px*var(--u) + var(--l));transform:none;width:calc(170px*var(--u));height:calc(58px*var(--u))}
 .kabin #gosterge{display:none!important}
+/* dar ekran (tarayıcı çubukları açık telefon): araç düğmeleri ikinci satıra iner, iş makinesi göstergesi kolların soluna sığar */
+.dar:not(.pc) #ust{top:calc(56px*var(--u) + var(--t));left:var(--l);right:calc(166px*var(--u) + var(--r));justify-content:flex-start}
+.dar:not(.pc) #toast{top:calc(110px*var(--u) + var(--t))}.dar:not(.pc) #hiza{top:calc(108px*var(--u) + var(--t))}
+.dar:not(.pc):is([data-m=fork],[data-m=loder],[data-m=kamyon]) #gosterge{left:calc(158px*var(--u) + var(--l));bottom:calc(60px*var(--u) + var(--b));width:calc(148px*var(--u));height:calc(51px*var(--u))}
+.dar:not(.pc):is([data-m=fork],[data-m=loder],[data-m=kamyon]) #orta{bottom:calc(136px*var(--u) + var(--b))}
 /* paneller */
 #panel{position:absolute;inset:0;background:rgba(10,11,12,.5);display:grid;place-items:center;padding:var(--t) var(--r) var(--b) var(--l);z-index:5}
 .kart{background:rgba(20,23,25,.95);box-shadow:inset 0 0 0 1px var(--cz),0 18px 60px rgba(0,0,0,.45);scrollbar-color:rgba(244,241,234,.3) transparent;width:min(860px,100%);max-height:100%;overflow:auto;border-radius:12px;touch-action:pan-y;-webkit-overflow-scrolling:touch;font-size:17px;font-weight:500}
