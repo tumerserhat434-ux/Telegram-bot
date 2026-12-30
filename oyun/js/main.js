@@ -29,7 +29,7 @@ const Main={
     G.state='baslik';this.hazir=1;UI.mode();{const b=()=>{Snd.init();if(Snd.x?.state=='running')for(const n of['pointerup','touchend','click','keydown'])removeEventListener(n,b,true)};for(const n of['pointerup','touchend','click','keydown'])addEventListener(n,b,true)}Ag.baglan();$('#acilis').classList.add('git');setTimeout(()=>$('#acilis').remove(),700);Menu.goster();
     r.setAnimationLoop(t=>this.loop(t));setInterval(()=>{if(G.state=='oyun')Save.now()},9000)},
   // ekran kartına göre ilk kalite
-  gucu(r){try{const g=r.getContext(),e=g.getExtension('WEBGL_debug_renderer_info'),s=String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER));if(/RTX|Radeon RX (6[6-9]|7|9)|Arc.*[AB][57]|Apple M\d+ (Pro|Max|Ultra)|GTX 10[78]0/i.test(s))return'ultra';if(/SwiftShader|llvmpipe|Basic Render|HD Graphics|UHD/i.test(s))return'orta'}catch(e){}return null},
+  gucu(r){try{const g=r.getContext(),e=g.getExtension('WEBGL_debug_renderer_info'),s=String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER));if(/RTX (PRO|A|[2-9]0[7-9]0)|Radeon RX (6[7-9]|7[7-9]|9)|Apple M\d+ (Pro|Max|Ultra)|GTX 10[78]0/i.test(s))return'ultra';if(this.zayif())return'orta'}catch(e){}return null},
   upg(){for(const v of Vehs)if(v.d.kind=='truck'){v.tyre=G.upg.lastik+(v.d.grip||0);v.boost=1+.18*G.upg.motor}},
   // kademeler: [çizim ölçeği, yansıma, ışık hüzmesi, kenar örneği]. Kare hızı düşerse sırayla inilir; ekrana hep tam çözünürlükte basılır
 // kademe: [çizim ölçeği, yansıma, ışık huzmesi, MSAA, en az kaç kare/sn altındayken inilir]
@@ -50,6 +50,8 @@ const Main={
     if(raw<.25){this.fs=(this.fs||0)+raw;this.fn=(this.fn||0)+1}this.yas=(this.yas||0)+raw;if(this.fs>1.4){const f=this.fs/this.fn;this.fps=1/f;this.fs=this.fn=0;this.fpsYaz();
       if(this.yas>2.5&&(G.state=='oyun'||Menu.ac)&&!Nav.acik){const L=this.kad(),N=L.length-1,o=this.kd;if(this.dn&&(this.kd==N||L[this.kd][0]<=.83*L[this.dn[0]][0])&&f>this.dn[1]*.9){this.kd=this.dn[0];this.dur=this.t0+150;this.dn=null}/* çözünürlük düşünce hızlanmadıysa sorun ekran kartında değil: netliği boşuna harcama */
         else if(f>1/((L[this.kd+1]||[])[4]||52)&&this.kd<N&&!(this.t0<this.dur)){this.dn=this.dn||[this.kd,f];this.kd++;if(this.cik&&this.t0-this.cik<9)this.bek=Math.min(600,(this.bek||60)*2);this.cik=0;this.iy=0}else if(f<1/57&&this.kd>0){this.iy=(this.iy||0)+1;if(this.iy*1.4>(this.bek||14)){this.kd--;this.iy=0;this.cik=this.t0;this.bek=this.bek||30}}else{this.iy=0;if(f<1/52)this.dn=null}if(o!=this.kd){this.yas=0;this.resize()}}}this.t0=(this.t0||0)+raw},
+  // tarayıcı güçlü kartı değil de işlemcinin içindekini (ya da hiçbirini) mi kullanıyor?
+  zayif(){const k=this.kart();return/SwiftShader|llvmpipe|Basic Render/i.test(k)?'yazilim':/Intel/i.test(k)&&!/Arc.*[AB]\d/i.test(k)||/Radeon(\(TM\)| )*(Graphics|Vega|\d{3}M)/i.test(k)?'dahili':''},
   // kare sayacı: açıkken ekran kartının ve işlemcinin kare başına süresi de ölçülür
   setFps(a){this.fpsAc=!!a;if(a&&!this.fg){this.fg=document.createElement('div');this.fg.id='fps';$('#oyun').append(this.fg)}if(this.fg)this.fg.hidden=!a},
   olc(f){if(!this.fpsAc)return f();const g=this.r.getContext(),e=this.zx===undefined?this.zx=g.getExtension('EXT_disjoint_timer_query_webgl2'):this.zx;let q=null;if(e&&!this.zq){q=this.zq=g.createQuery();g.beginQuery(e.TIME_ELAPSED_EXT,q)}const t=performance.now();

@@ -172,5 +172,8 @@ const Save={k:'camuryolu1',yuva:1,now(){try{localStorage.setItem(this.k,JSON.str
   // yeni oyunda ayarlar (grafik, ses, tuşlar, ad) eskisinden gelir
   ayar(){try{return JSON.parse(localStorage.getItem('camuryolu_ayar'))}catch(e){return null}},
   liste(){return[1,2,3].map(n=>{let v=null;try{v=n==this.yuva?this.get():JSON.parse(localStorage.getItem('camuryolu'+n))}catch(e){}const x=v?.xp||0;let sv=1;while(sv<50&&x>=Sirket.esik(sv+1))sv++;return{n,v,sv}})},
+  // kayıt kodu: kaydın kendisi, düz metin olarak
+  kod(){return'CY1.'+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(this.get()))))},
+  koddan(k){let v;try{k=k.replace(/\s/g,'');if(!k.startsWith('CY1.'))throw 0;v=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(k.slice(4)),c=>c.charCodeAt(0))));if(!v||typeof v.money!='number'||!Array.isArray(v.v))throw 0}catch(e){return'Bu kod eksik ya da bozuk'}const b=this.liste().find(q=>!q.v);if(!b)return'Üç kayıt da dolu. Önce birini sil';try{localStorage.setItem('camuryolu'+b.n,JSON.stringify(v))}catch(e){return'Tarayıcı kayda izin vermiyor'}this.gec(b.n);return''},
   sil(n){if(n!=this.yuva)try{localStorage.removeItem('camuryolu'+n)}catch(e){}},
   gec(n,yeni){this.now();try{const a=this.get();localStorage.setItem('camuryolu_ayar',JSON.stringify(Object.fromEntries(['q','olc','fps','bl2','grade','vol','muz','tus','fare','kon','ad'].map(k=>[k,a[k]]))));if(yeni)localStorage.removeItem('camuryolu'+n);localStorage.setItem('camuryolu_yuva',n)}catch(e){UI.toast('Tarayıcı kayda izin vermiyor','kotu');return}this.now=()=>{};location.reload()}};

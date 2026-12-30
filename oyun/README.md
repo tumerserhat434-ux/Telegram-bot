@@ -2,6 +2,12 @@
 
 Çamurlu dağ yollarında tır ve kamyonla yük taşıma simülasyonu. Tarayıcıda çalışır, kurulum istemez: `index.html` dosyasını açman yeterli. Telefonda dik tutsan da oyun yatay görünür.
 
+## Windows sürümü
+
+`masaustu/` oyunu kendi penceresinde, tam ekran açan Windows uygulamasıdır (Electron). Çift ekran kartlı laptopta güçlü kartı seçer, internetsiz çalışır, tek kişiliktir. Kurulum dosyasını `masaustu/paketle.sh` üretir. F11 pencereye geçirir. Tarayıcıdaki kayıt "Kayıtlı Oyunlar" içindeki taşıma koduyla aktarılır.
+
+Tarayıcıda çok yavaşsa ana menüdeki sarı kutuya ya da Ayarlar, Grafik bölümündeki ekran kartı satırına bak: dahili kart yazıyorsa Windows'un Grafik ayarlarından tarayıcı için "Yüksek performans" seç.
+
 ## Nasıl oynanır
 
 Oyun ana menüde, akşam sahasında açılır. İlk girişte nakliye şirketini kurarsın (ad, renk, logo; tabelaya da yazılır), sonra "Oyuna Devam Et" ile yola çıkarsın. Oyundayken Esc ya da sağ üstteki menü düğmesi ana menüye döndürür.

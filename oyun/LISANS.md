@@ -42,3 +42,5 @@ ESC-50 veri kümesi üzerinden alındı (Karol J. Piczak). Kayıtlar kesildi, s�
 Araçlar, forklift, yol çalışması eşyaları, tır yükleri, lastikçi dükkânı ve takımları, binalar, akaryakıt istasyonu, lastikler, köprü ve arazi bu proje için üretildi (istasyon ve lastik yüzeylerinde Poly Haven dokuları kullanıldı). İstasyondaki Karayel Petrol adı uydurmadır. Emektar bu projede elle modellendi, yüzeylerinde Poly Haven dokuları kullanıldı. Diğer dört tırın kaplaması, Higgsfield ile üretilmiş görsellerden alındı (`tools/foto/kaynak`).
 
 Ana menü ve galerinin arka plan görselleri (akşam sahası, garaj) bu oyun için Higgsfield ile üretildi. Menü kartlarındaki resimler oyunun içinden çekildi. Fırça darbeleri ve logo `tools/firca.py` ile çizildi; logodaki harfler Anton, arayüz yazısı Barlow Condensed yazı tipidir (ikisi de SIL Open Font License 1.1).
+
+Windows sürümü Electron (MIT) ve Chromium ile paketlenir; lisans metinleri kurulum klasöründeki `LICENSE` ve `LICENSES.chromium.html` dosyalarındadır.
