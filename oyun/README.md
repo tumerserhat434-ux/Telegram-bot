@@ -36,7 +36,7 @@ Odadayken Ekip ekranından mikrofonu aç. Varsayılan bas konuş'tur (O tuşu, t
 
 ## Klavye ve fare
 
-Bilgisayarda her şey klavyeden yapılır, fare yalnız kamerayı döndürür (tekerlek yaklaştırır). Tuşların hepsi Ayarlar > Tuşlar bölümünden değişir; oyundaki yazılar ve öğretici seçtiğin tuşu gösterir.
+Bilgisayarda her şey klavyeden yapılır, fare yalnız kamerayı döndürür (tekerlek yaklaştırır). Kamera bıraktığın açıda kalır, kendiliğinden geri dönmez; her kamera kendi açısını hatırlar. U ya da farenin orta tuşu kamerayı aracın arkasına alır. Tuşların hepsi Ayarlar > Tuşlar bölümünden değişir; oyundaki yazılar ve öğretici seçtiğin tuşu gösterir.
 
 | Tuş | İş |
 | --- | --- |
@@ -88,13 +88,13 @@ Yolda karşından ve arkandan tırlar gelir. Modelleri, renkleri ve yükleri (ko
 
 Sol alttaki yuvarlak harita araçla döner: kabartmalı arazi, orman, nehir ve yollar oyunun gerçek arazisinden bir kez hazırlanıp saklanır. Mavi çizgi yolun, kırmızı parçalar bilinen tehlikelerdir. Yoldan çıkınca rota yeniden hesaplanır. Yerdeki yarı saydam oklar büyük haritadaki "Yolda yön okları" kutusundan kapanır.
 
-M büyük haritayı açar: tekerlek yakınlaştırır, fare sürükler. Bir yere tıklayıp yol tarifi al ya da ara nokta koy (sağ tık doğrudan koyar). İki yol varsa "Güvenli yol" ve "Kısa yol" arasından seçersin. Gitmediğin yerler karanlıktır; derin çamur, su geçidi, dik yokuş, bozuk köprü ve devrilmiş ağaç sen görünce işaretlenir, köprü onarılınca ya da ağaç kalkınca silinir. Keşfettiklerin kayda yazılır.
+M büyük haritayı açar: tekerlek yakınlaştırır, fare sürükler. Bir yere tıklayıp yol tarifi al ya da ara nokta koy (sağ tık doğrudan koyar). İki yol varsa "Güvenli yol" ve "Kısa yol" arasından seçersin. Haritanın tamamı baştan açıktır; derin çamur, su geçidi, dik yokuş, bozuk köprü ve devrilmiş ağaç sen görünce işaretlenir, köprü onarılınca ya da ağaç kalkınca silinir. Gezdiğin yerler kayda yazılır.
 
 ## Çamur, hava ve köprüler
 
 Yollar aynı genişlikte değildir: ana toprak yollar 5-6 m, orman yolları 3,5-4,5 m olur. Orman yolunda iki derin tekerlek kanalı, yüksek bir orta sırt, kabarık kenarlar ve hendek vardır; hafif, orta ve ağır çamur birbirini izler. İki tır omuzlara çıkarak zor geçer, her 130-160 metrede bir geniş karşılaşma cebi bulunur: karşıdan gelen tır orada durup seni bekler.
 
-Yağmur başlayınca yol ıslanıp parlar, çukurlardaki su yükselir; dinince yavaş yavaş kurur. Tekerler suda dalga ve iz bırakır, boşa dönen teker çamurlu suyu arkaya savurur. Çamurda sürdükçe tekerler, çamurluklar ve kasanın altı kirlenir; yıkama istasyonunda temizlenir.
+Yağmur başlayınca yol ıslanıp parlar, çukurlardaki su yükselir; dinince yavaş yavaş kurur. Tekerler suda dalga ve iz bırakır, boşa dönen teker çamurlu suyu arkaya savurur. Çamurda giderken tekerler arkaya ve iki yana çamur saçar; hızlandıkça ya da patinaj yaptıkça artar. Çamurda sürdükçe tekerler, çamurluklar ve kasanın altı kirlenir; yıkama istasyonunda temizlenir.
 
 Tekerlek izleri çamuru gerçekten kazar ve kalıcıdır; aynı izden geçtikçe derinleşir. Her teker ayrı batar, boşa döndükçe altını oyar. Su kanalların dibinde toplanır. Ağır yerde yüklü kamyon kilitsiz kalabilir: önce 4x4 ve kilit, sonra düşük vites, olmazsa vinç. Yumuşak zeminde yük arttıkça tekerler batar, 4x4 ve diferansiyel kilidi fark eder, düşük vites (en çok 16 km/s) çekişi artırır. Sağ alttaki şema hangi dingilin çektiğini gösterir. Hava açık, kapalı, çiseleyen, yağmurlu, sisli ya da karlı olabilir.
 
@@ -130,6 +130,7 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 - Kalite: `js/main.js` içindeki `KAD` her kalitenin çözünürlük kademeleridir; oyun 60 kareyi tutturacak kademeyi kendisi seçer. Ölçek inmek hız kazandırmıyorsa (sorun ekran kartında değilse) netliğe geri döner. Düşük ölçekte çizilen kare `js/post.js` içindeki EASU geçişiyle keskin büyütülür. Kare biriktirme (TAA) bilerek kullanılmaz: çimen ve çakıl ayrıntısını siliyordu.
 - Elle ölçek seçilince (%100, %75, %50) çözünürlüğe dokunulmaz; orta kalitede yalnız yan etkiler `ELLE` kademeleriyle kısılır. Orta ve düşükte arazi gölgelendirmesi ucuz yolu kullanır (`js/gfx.js`: `OKU`/`sev`, az katkılı katmanlar okunmaz). FPS göstergesi ekran kartının adını, kart ve işlemci süresini ayrı yazar.
 - Su ve ıslaklık: `js/dalga.js` tekerlerin ve ayakların etrafında 25,6 m'lik alanda gerçek dalga denklemini ekran kartında çözer (orta 192, yüksek 384, ultra 512 göz; düşükte kapalı). `SUG` içindeki `suEg` su yüzeyinin eğimidir; arazi, nehir ve yansıma aynı işlevi kullanır, biri değişirse hepsi değişir. Yansıma `js/post.js` içindedir: ekranda görünen önce ekran uzayından alınır, görünmeyen yerde gök ve ağaç sırası (`cev`) tamamlar.
+- `sacilim` (`js/vehicles.js`) tekerin savurduğu çamuru üretir: topak (tür 1), sulu damla (2) ve saçaklı çamur perdesi (3, gölgelendiricisi `Particles` içinde). Bakış açısı `Kam.bk` içinde kamera türüne göre tutulur.
 - `GU.uIsl` yüzeyin ıslaklığıdır (yağmurda ~40 saniyede ıslanır, dakikalarca kurur), `W.wet` çukurlardaki su seviyesidir ve daha yavaş değişir. Araç kiri `uberMat` içinde bölgelidir: teker, çamurluk, etek ve kasa altı (`kirli` dingil yerlerini verir).
 - `tools/gok.py` gökyüzü panoramalarını paketler (`assets/gok.js`).
 - `tools/muzik.py` ana menü müziğini notalardan çalar (`assets/muzik.js`), `tools/props4.py` tamirci binasını üretir (`assets/tamirci.js`).

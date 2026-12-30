@@ -142,7 +142,7 @@ const Ag={ns:null,durum:'kapali',ben:'',ad:'',oda:null,kat:0,P:new Map(),lobi:[]
   // hava ve saat oda kurucusundan
   hava(){if(!this.oda)return false;const k=this.kurucu();if(k==this.ben)return false;const h=this.P.get(k)?.hv;if(!h)return false;let d=(h[0]-Sky.hour+36)%24-12;if(Math.abs(d)>.03)Sky.hour=(Sky.hour+(Math.abs(d)>.5?d:d*.05)+24)%24;Sky.cloud=lerp(Sky.cloud,clamp(h[1]),.05);W.rain=lerp(W.rain,clamp(h[2]),.05);W.wet=lerp(W.wet,clamp(h[3]),.05);if(h.length>6){Hava.sis=lerp(Hava.sis,clamp(h[4]),.05);Hava.yag=lerp(Hava.yag,clamp(h[5]),.05);GU.uKar.value=lerp(GU.uKar.value,clamp(h[6]),.05)}return true},
   // --- yolcu
-  yolcuBin(v){if(G.veh||G.yolcu)return;G.yolcu=v;const o=Me.b.o;v.root.add(o);o.position.set(-v.d.seat[0],v.d.seat[1],v.d.seat[2]);o.rotation.set(0,0,0);G.camB=1;G.lookT=0;G.yawR=0;G.pit=.2;UI.mode();G.msg('Yolcu koltuğundasın');this.gT=0},
+  yolcuBin(v){if(G.veh||G.yolcu)return;G.yolcu=v;const o=Me.b.o;v.root.add(o);o.position.set(-v.d.seat[0],v.d.seat[1],v.d.seat[2]);o.rotation.set(0,0,0);G.camB=1;G.lookT=0;Kam.al();UI.mode();G.msg('Yolcu koltuğundasın');this.gT=0},
   yolcuIn(z){const v=G.yolcu;if(!v)return;if(!z&&v.v.length()>1.5){G.msg('Tır durunca inebilirsin','kotu');return}G.yolcu=null;const d=v.d.door,p=v.toW(_t1.set(-d[0],.2,d[1]),_t1);Me.pos.set(p.x,groundH(p.x,p.z),p.z);const f=v.fwd;Me.a=Math.atan2(f.x,f.z)-PI/2;Me.v=0;G.yaw=Me.a+PI;G.scene.add(Me.b.o);G.camB=1;UI.mode();this.gT=0},
   koltukBos(v){const n=this.nid(v);for(const p of this.P.values())if(p.b==n&&p.y)return false;return true},
   // --- ışınlanma

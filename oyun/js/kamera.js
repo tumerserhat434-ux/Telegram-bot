@@ -1,6 +1,11 @@
 'use strict';
 // ---- Kamera ayarları ve ağırlık hissi: araç hızlanınca geride kalır, frende öne yığılır, virajda yana yatar, bozuk yolda titrer ----
-const Kam={fov:0,uz:1,tit:1,s:{x:0,y:0,z:0,vx:0,vy:0,vz:0,r:0,n:0,px:0,py:0,pz:0},
+const Kam={fov:0,uz:1,tit:1,
+  // bakış açısı oyuncunun bıraktığı yerde kalır: her kamera kendi açısını hatırlar, kendiliğinden geri dönmez
+  bk:{},al(){[G.yawR,G.pit]=this.bk[G.cam]||[0,.2]},
+  don(dx,dy){if(G.veh||G.yolcu){G.yawR=wrapA(G.yawR-dx);if(G.cam=='ic')G.yawR=clamp(G.yawR,-2.5,2.5)}else G.yaw-=dx;G.pit=clamp(G.pit+dy,-.25,1.35);if(G.veh||G.yolcu)this.bk[G.cam]=[G.yawR,G.pit]},
+  ortala(){if(!(G.veh||G.yolcu))return;delete this.bk[G.cam];this.al();G.lookT=.4},
+  s:{x:0,y:0,z:0,vx:0,vy:0,vz:0,r:0,n:0,px:0,py:0,pz:0},
   kayit(){return[this.fov,this.uz,this.tit]},
   yukle(k){if(!Array.isArray(k))return;this.fov=clamp(+k[0]||0,-14,20);this.uz=clamp(+k[1]||1,.7,1.7);this.tit=clamp(k[2]==null?1:+k[2]||0,0,1.5)},
   sifir(){Object.assign(this.s,{x:0,y:0,z:0,vx:0,vy:0,vz:0,r:0,n:0})},
