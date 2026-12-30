@@ -78,7 +78,7 @@ class Vehicle{
       const E=.7;let nx=-(h1-h2)/(2*k)*Fx,nz=-(h1-h2)/(2*k)*Fz;const sx=e[0],sz=e[2],l1=macroH(X+sx*E,Z+sz*E),l2=macroH(X-sx*E,Z-sz*E);nx-=(l1-l2)/(2*E)*sx;nz-=(l1-l2)/(2*E)*sz;if(g.surf==3){nx=nz=0}const nl=1/Math.hypot(nx,1,nz);const Nx=nx*nl,Ny=nl,Nz=nz*nl;
       const cs=Math.cos(ang),sn=Math.sin(ang);let ax=Fx*cs+e[0]*sn,ay=Fy*cs+e[1]*sn,az=Fz*cs+e[2]*sn;const dn=ax*Nx+ay*Ny+az*Nz;ax-=Nx*dn;ay-=Ny*dn;az-=Nz*dn;const al=1/Math.hypot(ax,ay,az);ax*=al;ay*=al;az*=al;const bx=Ny*az-Nz*ay,by=Nz*ax-Nx*az,bz=Nx*ay-Ny*ax;
       const vl=vc.x*ax+vc.y*ay+vc.z*az,vt=vc.x*bx+vc.y*by+vc.z*bz;
-      const depth=clamp(-df,0,.65),m=w.mud;let mu=g.surf==3?.75:g.surf==1?.82:g.surf==0?lerp(.82,.58,m):lerp(.68,.52,m);mu-=.07*W.wet;if(w.water>.05)mu*=.9;mu+=this.tyre*(.05+.1*m)-(this.bkL||0)*(.1+.14*m);
+      const depth=clamp(-df,0,.65),m=w.mud;let mu=g.surf==3?.75:g.surf==1?.82:g.surf==0?lerp(.82,.58,m):lerp(.68,.52,m);mu-=.07*W.wet+.10*GU.uKar.value;if(w.water>.05)mu*=.9;mu+=this.tyre*(.05+.1*m)-(this.bkL||0)*(.1+.14*m);
       if(this.cekT>0)mu*=3;if(this.bat)mu*=this.bat.h&&this.awd&&this.diff?.85:.42;if(w.pat)mu*=.72;const spinv=Math.abs(w.om*w.r-vl);mu*=1-.16*clamp(spinv/5)*(1-.4*this.tyre);let duv=0;/* derine inen teker sıvı çamurda tutunamaz, kendi kazdığı çukurun duvarına yaslanır */if(depth>.16&&g.surf!=3){mu*=1-.22*clamp((depth-.18)/.4)*(1-.45*this.tyre);const yn=Math.abs(vl)>.12?Math.sign(vl):Math.sign(w.om)||1,ah=Deform.get(X+Fx*w.r*yn,Z+Fz*w.r*yn);duv=clamp(ah-df-.18,0,.45)}
       const mS=Math.max(80,N/G9),C=.32*mS/dt;const R=w.r;let Td=0,drives=w.drv||(drvAll&&w.stF);
       if(d.kind=='truck'){if(drives)Td=this.dT/this.dN}else if(d.kind=='hydro'&&this.on&&this.thr>.02&&dir){Td=clamp((dir*this.thr*d.vmax/R-w.om)*this.Iw*14,-1,1);Td=0;const n=this.wh.filter(q=>q.drv).length;Td=clamp((dir*this.thr*d.vmax-w.om*R)*d.F*1.2,-d.F,d.F)/n*R}
@@ -142,7 +142,7 @@ function physics(dt){physT=Math.min(physT+dt,.1);const h=1/HZ;for(const v of Veh
     collide();for(const v of Vehs)if(!v.asleep&&!v.uzak)v.integP(h)}
   // çamur izleri + görsel efektler
   for(const v of Vehs)if(!v.asleep)wheelFx(v,dt)}
-const MUDC=[.15,.095,.055],WATC=[.55,.58,.56],BIRC=[.4,.35,.29],DUST=[.5,.42,.32];
+const MUDC=[.095,.066,.044],WATC=[.42,.46,.47],BIRC=[.24,.20,.16],DUST=[.5,.42,.32];
 function wheelFx(v,dt){let sk=0,mu=0,spin=0;for(const w of v.wh){if(!w.contact)continue;const m=w.mud,sp=Math.abs(w.slip);sk=Math.max(sk,w.skid);mu=Math.max(mu,m);if(w.drv)spin=Math.max(spin,sp);const mv=Math.abs(w.vl)+sp;
       if(w.surf!=3&&mv>.03){const wide=w.r*(v.type=='tir'||v.type=='kamyon'?w.drv?.62:.34:v.type=='exc'?.7:.4),dp=clamp((m*.17+W.wet*.02)*clamp(w.N/26000,.35,1.5)+m*Math.min(sp,6)*.032+.006,0,.42);const e=v.R.elements,st=Math.min(3,1+(Math.abs(w.vl)*dt/.25|0));for(let i=0;i<st;i++){const k=(i/st)*w.vl*dt;Deform.press(w.cx-e[6]*k,w.cz-e[8]*k,wide,dp,clamp(dt*(4+mv*2.2),0,.8),m>.12?Math.min(.2,dp*.45):0)}
         /* boşa dönen teker toprağı söker: kaymanın hızı, çamurun yumuşaklığı ve tekere binen yük kadar, durmadan derinleşir */
