@@ -92,7 +92,9 @@ M büyük haritayı açar: tekerlek yakınlaştırır, fare sürükler. Bir yere
 
 ## Çamur, hava ve köprüler
 
-Tekerlek izleri çamuru gerçekten kazar ve kalıcıdır; aynı izden geçtikçe derinleşir. Yumuşak zeminde yük arttıkça tekerler batar, 4x4 ve diferansiyel kilidi fark eder, düşük vites (en çok 16 km/s) çekişi artırır. Sağ alttaki şema hangi dingilin çektiğini gösterir. Hava açık, kapalı, çiseleyen, yağmurlu, sisli ya da karlı olabilir.
+Yollar aynı genişlikte değildir: ana toprak yollar 5-6 m, orman yolları 3,5-4,5 m olur. Orman yolunda iki derin tekerlek kanalı, yüksek bir orta sırt, kabarık kenarlar ve hendek vardır; hafif, orta ve ağır çamur birbirini izler. İki tır omuzlara çıkarak zor geçer, her 130-160 metrede bir geniş karşılaşma cebi bulunur: karşıdan gelen tır orada durup seni bekler.
+
+Tekerlek izleri çamuru gerçekten kazar ve kalıcıdır; aynı izden geçtikçe derinleşir. Her teker ayrı batar, boşa döndükçe altını oyar. Su kanalların dibinde toplanır. Ağır yerde yüklü kamyon kilitsiz kalabilir: önce 4x4 ve kilit, sonra düşük vites, olmazsa vinç. Yumuşak zeminde yük arttıkça tekerler batar, 4x4 ve diferansiyel kilidi fark eder, düşük vites (en çok 16 km/s) çekişi artırır. Sağ alttaki şema hangi dingilin çektiğini gösterir. Hava açık, kapalı, çiseleyen, yağmurlu, sisli ya da karlı olabilir.
 
 Köprüler ahşap, kütük, demir ya da betondur ve sağlam, hasarlı ya da yıkıktır. Hasarlı köprünün levhasındaki tonajı aşarsan çatırdar, sonra çöker. Yıkık köprüde onarım işini al, malzemeleri getir, tomrukları tırın vinciyle çek, tahtaları döşe: yol herkese açılır ve kayda geçer.
 
