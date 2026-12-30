@@ -90,6 +90,16 @@ Sol alttaki yuvarlak harita araçla döner: kabartmalı arazi, orman, nehir ve y
 
 M büyük haritayı açar: tekerlek yakınlaştırır, fare sürükler. Bir yere tıklayıp yol tarifi al ya da ara nokta koy (sağ tık doğrudan koyar). İki yol varsa "Güvenli yol" ve "Kısa yol" arasından seçersin. Haritanın tamamı baştan açıktır; derin çamur, su geçidi, dik yokuş, bozuk köprü ve devrilmiş ağaç sen görünce işaretlenir, köprü onarılınca ya da ağaç kalkınca silinir. Gezdiğin yerler kayda yazılır.
 
+## Yaşayan dünya
+
+Yol boyunca 36 dağ mahallesi var; ilki ve en kalabalığı Sisliyayla. Haritada yakınlaşınca evleri ve adları görünür. Evlerin bacası rüzgârla savrulan dumanla tüter, pencereleri akşam yanar, gece yarısına doğru söner; bazı evler terk edilmiştir. Bahçelerde çamaşır, bayrak, odunluk, kümes, kuyu, bostan ve eski traktör bulunur. Evler, çitler ve eşyalar katıdır, tır içinden geçmez.
+
+Hayvanlar kendi yerinde yaşar: inek ve koyun merada otlar, tavuk kümesin çevresinde eşelenir, köpek yaklaşan araca havlar, geyik ve tavşan ormanda gezer, kelebek gündüz ve yağmursuz havada çiçeklerde uçar, kurbağa su kenarında ve yağmurdan sonra çoğalır, kuşlar çite ve çatıya tüner. Motor ve korna hayvanları ürkütür. Motoru kapatıp beklersen geri gelirler.
+
+Sis katmanlıdır: sabah vadide ve derede toplanır, öğlene doğru açılır, rüzgârla kayar. Sesler dünyadaki yerinden gelir (kulaklıkla en iyisi): gündüz kuşlar, sabah horoz, gece cırcır böceği, baykuş ve kurbağa, uzaktan köpek ve çan, evin yanındaysan çatıya vuran yağmur.
+
+Kod: `js/koy.js` (köyler), `js/hayvan.js` (hayvanlar), `js/doga.js` (sesler), `js/hava.js` ve `js/post.js` (sis).
+
 ## Çamur, hava ve köprüler
 
 Yollar aynı genişlikte değildir: ana toprak yollar 5-6 m, orman yolları 3,5-4,5 m olur. Orman yolunda iki derin tekerlek kanalı, yüksek bir orta sırt, kabarık kenarlar ve hendek vardır; hafif, orta ve ağır çamur birbirini izler. İki tır omuzlara çıkarak zor geçer, her 130-160 metrede bir geniş karşılaşma cebi bulunur: karşıdan gelen tır orada durup seni bekler.
