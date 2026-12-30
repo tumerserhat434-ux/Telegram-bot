@@ -68,7 +68,7 @@ const Teker={P:null,L:[],s:null,Y:{st:'iyi',yer:'tas'},kalan:900,el:null,ipucu:'
   tekAct(s){const Y=this.Y,v=s.v;if(v.v.length()>.25||Vehs[0].v.length()>.25)return{t:'Tır duruyor olmalı',f(){}};
     switch(s.as){
       case 0:if(Y.st!='iyi'){const f=Math.min(Math.max(0,G.money),TEKF.mobil);return{t:`Gezici lastikçi çağır · ${UI.para(f)}`,f:()=>this.mobil(f)}}if(Vehs[0].on)return{t:'Önce motoru durdur',f:()=>G.msg('Motoru durdur, el freni çekili kalsın','kotu')};return this.isle('Takozu ve krikoyu yerleştir',1.8,()=>{s.as=1;Vehs[0].park=true;this.aletKur(s);Snd.demir?.();Snd.thump(.4)});
-      case 1:return this.isle(`Bijonları gevşet ${s.n}/10`,.62,()=>{s.bi[this.sira(s.n)]=1;s.n++;Snd.demir?.();this.bijon();if(s.n>=10){s.n=0;s.as=2;s.sh=1}},(q,k)=>{q.kg=k;if(k<.1)Snd.gicir?.()});
+      case 1:return this.isle(`Bijonları gevşet ${s.n}/10`,.62,()=>{s.bi[this.sira(s.n)]=1;s.n++;Snd.demir?.();this.bijon();if(s.n>=10){s.n=0;s.as=2;s.sh=1}},(q,k)=>{q.kg=k;if(k<.1)Snd.gicir(.8,1)});
       case 2:return this.isle('Krikoyla kaldır',4.6,()=>{s.kal=.17;s.as=3;Snd.click();G.msg('Teker havada. Bijonları sök','iyi')},(q,k)=>{s.kal=.17*k;s.jh=k;const n=k*9|0;if(n!=s.pn){s.pn=n;Snd.ratchet()}});
       case 3:return this.isle(`Bijonları sök ${s.n}/10`,.42,()=>{const i=this.sira(s.n);s.bi[i]=2;s.b[i].ck=0;this.yigin(s,1);s.n++;Snd.click();this.bijon();if(s.n>=10){s.n=0;s.as=4}},(q,k)=>{const m=s.b[this.sira(s.n)];m.ck=.05*k;m.dn=(m.dn||0)+.5;this.bijon()});
       case 4:return this.isle('Patlak tekeri çek',1.5,()=>this.cikar(s),(q,k)=>{s.g.position.x=TX[s.T]*s.R+.62*k*k;s.g.rotation.z=.05*Math.sin(k*14);if(k<.05)Snd.thump(.3)});
