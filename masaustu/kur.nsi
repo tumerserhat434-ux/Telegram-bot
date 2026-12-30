@@ -1,4 +1,4 @@
-; Kurulum dosyası. makensis -DKAYNAK=<uygulama klasörü> -DCIKTI=<exe> -DIKON=<ico> kur.nsi
+; Kurulum dosyası. makensis -DKAYNAK=<uygulama klasörü> -DCIKTI=<exe> -DIKON=<ico> -DSURUM=1.4.0 -DLISTE=<liste.nsh> kur.nsi
 Unicode true
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
@@ -12,10 +12,10 @@ RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\CamurYolu"
 InstallDirRegKey HKCU "Software\CamurYolu" "Yer"
 BrandingText " "
-VIProductVersion "1.0.1.0"
+VIProductVersion "${SURUM}.0"
 VIAddVersionKey /LANG=1055 "ProductName" "${AD}"
 VIAddVersionKey /LANG=1055 "FileDescription" "${AD} kurulumu"
-VIAddVersionKey /LANG=1055 "FileVersion" "1.0.1"
+VIAddVersionKey /LANG=1055 "FileVersion" "${SURUM}"
 VIAddVersionKey /LANG=1055 "LegalCopyright" "${AD}"
 !define MUI_ICON "${IKON}"
 !define MUI_UNICON "${IKON}"
@@ -39,7 +39,7 @@ Section
   ; Windows Ayarlar > Ekran > Grafik bölümündeki "Yüksek performans" seçiminin aynısı, yalnız bu oyun için
   WriteRegStr HKCU "${KART}" "$INSTDIR\CamurYolu.exe" "GpuPreference=2;"
   WriteRegStr HKCU "${KAYIT}" "DisplayName" "${AD}"
-  WriteRegStr HKCU "${KAYIT}" "DisplayVersion" "1.0.1"
+  WriteRegStr HKCU "${KAYIT}" "DisplayVersion" "${SURUM}"
   WriteRegStr HKCU "${KAYIT}" "DisplayIcon" "$INSTDIR\CamurYolu.exe"
   WriteRegStr HKCU "${KAYIT}" "UninstallString" '"$INSTDIR\Kaldir.exe"'
   WriteRegDWORD HKCU "${KAYIT}" "NoModify" 1

@@ -13,5 +13,5 @@ sed -i 's#<link rel="stylesheet" href="https://fonts.googleapis.com[^>]*>#<link 
 grep -q 'yazi/yazi.css' "$A/oyun/index.html"; ! grep -q 'googleapis' "$A/oyun/index.html"
 # kaldırıcının sileceği dosyalar: yalnız bizim kurduklarımız
 (cd "$U"; find . -type f | sed 's#^\./##; s#/#\\#g; s#.*#  Delete "$INSTDIR\\&"#'; find . -mindepth 1 -depth -type d | sed 's#^\./##; s#/#\\#g; s#.*#  RMDir "$INSTDIR\\&"#') > "$C/liste.nsh"
-makensis -V2 -DKAYNAK="$U" -DCIKTI="$O" -DIKON="$B/simge.ico" -DLISTE="$C/liste.nsh" "$B/kur.nsi"
+makensis -V2 -DKAYNAK="$U" -DCIKTI="$O" -DIKON="$B/simge.ico" -DLISTE="$C/liste.nsh" -DSURUM="$(node -p "require('$B/package.json').version")" "$B/kur.nsi"
 ls -la "$O"
