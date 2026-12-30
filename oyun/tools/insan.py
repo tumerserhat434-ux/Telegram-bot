@@ -86,14 +86,15 @@ for name,f,step,mx in CL:
             for b in order: L[j][b][0]=L[j][b][0].slerp(L[0][b][0],w); L[j][b][1]=L[j][b][1].lerp(L[0][b][1],w)
         L.append(L[0]); fr.append(fr[-1]+step)
     ac=bpy.data.actions.new(name); rig.animation_data.action=ac
-    RI=RW.inverted()
+    RI=RW.inverted(); son={}
     for i,l in enumerate(L):
         for b in order:
             pb=rig.pose.bones[b]
             if par[b]: rl=(rest[par[b]].inverted()@rest[b]); q=rl.to_quaternion().inverted()@l[b][0]
             else:
                 m=RI@Matrix.LocRotScale(l[b][1],l[b][0],Vector((.01,.01,.01))); bm=rest[b].inverted()@m; q=bm.to_quaternion(); pb.location=bm.to_translation(); pb.keyframe_insert('location',frame=(fr[i]-fr[0]))
-            pb.rotation_quaternion=q; pb.keyframe_insert('rotation_quaternion',frame=(fr[i]-fr[0]))
+            if b in son: q.make_compatible(son[b])        # işaret değişirse ara kareler bozulur, bacak savrulur
+            son[b]=q.copy(); pb.rotation_quaternion=q; pb.keyframe_insert('rotation_quaternion',frame=(fr[i]-fr[0]))
     if name=='sit':   # eller direksiyona: iki kemikli IK pişir
         for t in range(0,fr[-1]-fr[0]+1,step):
             S.frame_set(t); bpy.context.view_layer.update()
