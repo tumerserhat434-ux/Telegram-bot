@@ -39,5 +39,9 @@ Section
   File "${OYUN}/stil.css"
   SetOutPath "$INSTDIR\resources\app\oyun\js"
   File "${OYUN}/js/*.js"
+  !ifdef ICERIK
+    ; yeni içerik dosyaları (guncelle.sh 4. ve sonraki bağımsız değişkenler)
+    !include "${ICERIK}"
+  !endif
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CamurYolu" "DisplayVersion" "${SURUM}"
 SectionEnd

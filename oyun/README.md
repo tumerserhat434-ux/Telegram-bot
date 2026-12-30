@@ -12,10 +12,11 @@ Tarayıcıda çok yavaşsa ana menüdeki sarı kutuya ya da Ayarlar, Grafik böl
 
 Oyun ana menüde, akşam sahasında açılır. İlk girişte nakliye şirketini kurarsın (ad, renk, logo; tabelaya da yazılır), sonra "Oyuna Devam Et" ile yola çıkarsın. Oyundayken Esc ya da sağ üstteki menü düğmesi ana menüye döndürür.
 
-Üst sekmeler: Ana Menü, Garaj (tır galerisi), Görevler, Harita, Şirket, Profil. Bilgisayarda ok tuşlarıyla gezilir, Enter seçer, Esc geri gider; M harita, P profil, F1 yardım. Üç ayrı oyun kaydı tutulur: "Yeni Oyun" boş kayıtta başlar, "Kayıtlı Oyunlar" aralarında geçiş yapar.
+Üst sekmeler: Ana Menü, Garaj (tır ve kamyon galerisi), Görevler, Harita, Şirket, Profil. Bilgisayarda ok tuşlarıyla gezilir, Enter seçer, Esc geri gider; M harita, P profil, F1 yardım. Üç ayrı oyun kaydı tutulur: "Yeni Oyun" boş kayıtta başlar, "Kayıtlı Oyunlar" aralarında geçiş yapar.
 
 1. Menüdeki Görevler'den ya da sağ üstteki tabletten sipariş al. Kartta tonaj ve tırının o yükle rampada ne kadar zorlanacağı yazar. Ağır yük çok kazandırır; daha ağır işler seviye atladıkça açılır, güçlü tır rampada zorlanmaz.
-2. Paletli işlerde forklifte bin, paletleri dorseye yükle, inip kayışla bağla. Palete yaklaşınca yerde giriş yolu çıkar (yeşil = hizada); "Paleti al", "Dorseye yükle" ve "Paleti buraya indir" düğmeleri işi kendi yapar, elle de sürülebilir. Mıcır işlerinde kepçe veya ekskavatörle damperli kamyonu doldur.
+2. Paletli işlerde forklifte bin, paletleri dorseye yükle, inip kayışla bağla. Palete yaklaşınca yerde giriş yolu çıkar (yeşil = hizada); "Paleti al", "Dorseye yükle" ve "Paleti buraya indir" düğmeleri işi kendi yapar, elle de sürülebilir. 
+   Görev kartında TIR ya da KAMYON yazar. KAMYON görevlerinde yük dökmedir (mıcır, kum, taş, kömür, cevher, toprak, moloz, kil, klinker, talaş, gübre, tuz): kamyonu ekskavatörün yanındaki çizgiye çek, ekskavatöre bin. "Kamyona bir kova yükle" her basışta yığından bir kova alıp kasaya boşaltır; kollarla elle de kazılır. Kovalar kasada düştüğü yere yığılır.
 3. Kontağı çevir, el frenini indir, D'ye al ve yola çık.
 4. Çamurda diferansiyel kilidini ve 4x4'ü aç.
 5. Yolda batağa saplanırsan (çoğu işte 1-2 kez, bazen hiç) in, ön tampondaki tamburdan halatı al, ağaca bağla ya da demir kazık çak, çantadan kumandayı alıp ÇEK'e basılı tut. Çıkınca halatı ve kazığı topla.
@@ -45,7 +46,7 @@ Bilgisayarda her şey klavyeden yapılır, fare yalnız kamerayı döndürür (t
 | 1 2 3 | D, N, R vites |
 | L K H | Far, dörtlü, korna |
 | X / Z | Diferansiyel kilidi / 4x4 |
-| R F, T G, Y | Çatal, kepçe, damper ve ekskavatör kolları |
+| R F, T G, Y | Çatal, damper ve ekskavatör kolları |
 | V / B / N | Vinç: çek / sal / halatı topla |
 | M, J | Harita, en yakın servise yol tarifi |
 | O | Arkadaşlarla konuş (basılı tut) |
@@ -56,6 +57,10 @@ Bilgisayarda her şey klavyeden yapılır, fare yalnız kamerayı döndürür (t
 ## Yakıt
 
 Haritada pompa simgesi olan on bir istasyondan birine yanaş, motoru kapatıp in. Adaya yürü, pompayı eline al, deponun ağzına tak: litre ve tutar akarken istediğin yerde durdur, sonra pompayı yerine as. Hortum 5,6 metre uzar. Yolda kalırsan ana menüdeki Tır Servisi bidonla 60 litreye kadar getirir, daha pahalıdır.
+
+## Kamyon galerisi
+
+Tır galerisinin yanındaki sekmede altı damperli kamyon durur: Emektar Damper, Karaca 6x4, Boz Ayı Damper, Sarp 8x4, Yol Kralı Damper ve Kara Elmas V8. Her birinin kasa hacmi, tonajı, gücü ve kabini farklıdır; büyük kasalı kamyon daha çok kazandıran dökme işleri açar. Kamyon ayrı satın alınır, tırın yerini almaz.
 
 ## Tır galerisi
 
@@ -85,6 +90,8 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 
 - `js/`: oyun kodu, düz script. `lib/`: three.js r170. `assets/`: modeller, dokular ve sesler (base64).
 - `assets/tir/`: satın alınabilir beş tır (Emektar, Bozkır, Boz Ayı 6x6, Kuzey V8, Yol Kralı). Her tırın dosyası yalnız kullanılınca iner; tanımları `js/tirlar.js`, 3D galeri `js/galeri.js` içindedir.
+- `assets/kamyon/`: damperli kamyonların şasi, damper ve kapak modelleri; kabinleri `assets/tir/` içindedir. `tools/kamyon.py` ikisini de modeller ve pişirir, `tools/paket.py` paketler, `tools/parca.py` ortak parçalardır. `js/kamyonlar.js`: kamyon tanımları, damper, kasadaki yük ve satın alma.
+- `tools/ekskavator.py` ekskavatörü modeller (`assets/ekskavator.js`). `js/ekskavator.js`: paletler, silindirler, malzemeler, kazma, tek düğmeyle kova (`Kazi`) ve yükleme yerleri (`KAZI`).
 - `tools/foto/`: tırları fotoğraftan modelleme. `kamera.py` fotoğrafın kamerasını çözer, `tirlar.py` ölçülen kesitlerden gövdeyi kurar, `foto.py` fotoğrafı kaplama olarak giydirir. Yeniden üretmek için: `bash tools/foto/yap.sh tools/foto/kaynak <geçici klasör> <python>`.
 - `js/catal.js`: forklift yardımı (hizalama, otomatik alma/bırakma). `js/yolda.js`: saplanma, kazık, halat ve kumanda. `js/yika.js`: yıkama. `js/saha.js`: yeni sahaların binaları. `js/kabin.js`: tır kabini ve direksiyonu tutan eller.
 - `tools/kabin.py` kabini kurar ve ışığını pişirir, `kabin_paket.py` paketler. Her tırın kendi kabini vardır; malzeme ve donanım farkları `tools/kabin_stil.py` içindedir. Hepsini üretmek için: `bash tools/kabin_tum.sh <çıktı> <bpy'li python> <gltf-transform klasörü> [stil…]`. Oyun `assets/kabin/<ad>.js` dosyasını yalnız o tır kullanılınca indirir.

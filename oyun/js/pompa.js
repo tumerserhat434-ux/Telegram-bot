@@ -27,7 +27,7 @@ const Pompa={L:[],e:null,ak:null,UZ:5.6,
         this.gn=Dorse.kat([[R(new THREE.LatheGeometry(V([[.078,-.03],[.074,.004],[.055,.012],[.053,.045],[.047,.047],[.045,.0]]),20),[.42,.43,.43]),1,1],[R(new THREE.LatheGeometry(V([[.046,.008],[.0,.008]]),20),[.004,.004,.004]),1,1]]);const k=[[.0,.078],[.050,.078],[.059,.070],[.060,.036],[.054,.034]],g=new THREE.LatheGeometry(V(k),24),p=g.attributes.position;for(let i=0;i<p.count;i++){const r=Math.hypot(p.getX(i),p.getZ(i));if(r>.057&&Math.round(i/5)%2){p.setX(i,p.getX(i)*.93);p.setZ(i,p.getZ(i)*.93)}}g.computeVertexNormals();this.gk=Dorse.kat([[R(g,[.10,.105,.11]),1,1],[R(new THREE.BoxGeometry(.085,.016,.018).translate(0,.084,0),[.13,.13,.135]),1,1]])}
     v.kpk={};for(const s of[1,-1]){const g=new THREE.Group();g.position.set(D[0]*s,D[1],D[2]+dz);g.rotation.z=-s*.3;const n=new THREE.Mesh(this.gn,this.mc),k=new THREE.Mesh(this.gk,this.mc);g.add(n,k);n.castShadow=k.castShadow=true;ek(g);v.kpk[s]=k}},
   ac(v,s,o){const k=v.kpk?.[s];if(k){k.position.set(0,o?-.02:0,o?.13:0);k.rotation.set(o?1.2:0,0,0)}},
-  agiz(v,s,o){const D=DOLUM[v.kod]||DOLUM.emektar;return v.toW(o.set(D[0]*s,D[1],D[2]+(v.type=='kamyon'?-.395:0)),o)},
+  agiz(v,s,o){const D=DOLUM[v.kod]||DOLUM.emektar;return v.toW(o.set(D[0]*s,D[1],D[2]),o)},
   arac(){let b=null,bd=1.5;for(const v of Vehs)if(v.d.kind=='truck'&&!v.uzak&&!v.kisi&&v.kod)for(const s of[1,-1]){const p=this.agiz(v,s,_p1),d=Math.hypot(p.x-Me.pos.x,p.z-Me.pos.z);if(d<bd){bd=d;b={v,s}}}return b},
   // --- yaya eylemi; undefined: bu işle ilgisi yok
   act(){const e=this.e,p=Me.pos,dy=n=>Math.hypot(n.x-p.x,n.z-p.z);

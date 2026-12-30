@@ -22,7 +22,7 @@ canta(b){if(b.cnt)return;const k=b.o.getObjectByName('Bip01_Spine2')||b.o.getObj
   arac(){const j=G.job;return j?j.kg?Vehs[0]:Vehs.find(v=>v.bed):null},
   // --- her kare
   adim(dt){const w=G.winch,t=this.arac();this.ipucu='';for(const v of Vehs){if(v.cekT>0)v.cekT-=dt;if(v.yedT>0)v.yedT-=dt}
-    for(const v of Vehs)if(v.d.kind=='truck'&&(v.fm||v.type=='kamyon')){if(!v.mkr){v.mkr=this.mesh('t_makara');v.root.add(v.mkr)}v.mkr.position.set(0,.86,(v.type=='tir'?v.d.on||3.1:3.5)+.02);v.mkr.visible=!!v.fm}
+    for(const v of Vehs)if(v.d.kind=='truck'&&(v.fm||v.type=='kamyon')){if(!v.mkr){v.mkr=this.mesh('t_makara');v.root.add(v.mkr)}v.mkr.position.set(0,.86,(v.d.on||3.5)+.02);v.mkr.visible=!!v.fm}
     if(t&&!t.uzak){const j=G.job,b=t.bat,yuk=j.kg?t.trailer.cargoM>0:t.bed.fill>2;
       if(!b){if(yuk)for(const q of j.bat||[])if(q.d<2&&Math.hypot(q.x-t.pos.x,q.z-t.pos.z)<q.r*.8){q.d=1;t.bat={b:q,h:q.h,ax:t.pos.x,az:t.pos.z,t:0};t.sleep=0;Snd.thump(1);if(t==G.veh)G.camB=0;break}}
       else{b.t+=dt;const sp=t.v.length();if(!b.dur&&(sp<.35||b.t>6)){b.dur=1;b.x=t.pos.x;b.z=t.pos.z;G.msg(b.h?'Çamura gömüldün! 4x4 ve kilidi aç, gazı az ver':'Tekerler gömüldü, tır kıpırdamıyor!','kotu')}if(b.dur&&Math.hypot(t.pos.x-b.x,t.pos.z-b.z)>5.5)this.cik(t,'Kurtuldun!');else if(b.dur)this.ipucu=this.ne(t,w)}}
@@ -42,7 +42,7 @@ canta(b){if(b.cnt)return;const k=b.o.getObjectByName('Bip01_Spine2')||b.o.getObj
   // --- yerdeki eylemler
   act(){const w=G.winch,p=Me.pos;if(!this.is&&!w?.el){const d=Devrik.act();if(d)return d}if(this.is)return{t:this.is.k=='cak'?'Kazık çakılıyor':'Kazık sökülüyor',f(){}};const d=q=>Math.hypot(q.x-p.x,q.z-p.z),k=this.kz;
     if(w&&w.el){let b=null,bd=2.3;if(k&&!k.is&&d(k)<bd){bd=d(k)*.7;b={t:'Halatı kazığa bağla',f:()=>this.bagla({x:k.x,y:k.y+.5,z:k.z,kz:1})}}for(const pr of Ag.P.values())if(pr.kz&&d(pr.kz)<bd){bd=d(pr.kz)*.7;const q=pr.kz;b={t:'Halatı '+pr.ad+' kazığına bağla',f:()=>this.bagla({x:q.x,y:q.y+.5,z:q.z})}}
-      for(const u of Vehs){if(u==w.v||u.d.kind!='truck'&&!u.b||u.kisi&&!u.gordu)continue;for(const z of[u.d.box[0][1]+u.d.box[0][3],u.d.box[0][1]-u.d.box[0][3]]){if(u.trailer&&z<0)continue;const q=u.toW(_y1.set(0,.85,z),_y1),D=d(q);if(D<bd){bd=D;b={t:'Halatı '+(u.npc?'duran tıra':u.kisi?(Ag.P.get(u.kisi)?.ad||'arkadaş')+' tırına':{tir:'tıra',kamyon:'kamyona',loder:'kepçeye',exc:'ekskavatöre'}[u.type])+' bağla',f:()=>this.bagla({av:u,al:V3(0,.85,z)})}}}}
+      for(const u of Vehs){if(u==w.v||u.d.kind!='truck'&&!u.b||u.kisi&&!u.gordu)continue;for(const z of[u.d.box[0][1]+u.d.box[0][3],u.d.box[0][1]-u.d.box[0][3]]){if(u.trailer&&z<0)continue;const q=u.toW(_y1.set(0,.85,z),_y1),D=d(q);if(D<bd){bd=D;b={t:'Halatı '+(u.npc?'duran tıra':u.kisi?(Ag.P.get(u.kisi)?.ad||'arkadaş')+' tırına':{tir:'tıra',kamyon:'kamyona',exc:'ekskavatöre'}[u.type])+' bağla',f:()=>this.bagla({av:u,al:V3(0,.85,z)})}}}}
       {const q=Devrik.halat(p,bd);if(q){bd=q.d;b=q}}
       if(!b)for(const c of Col.near(p.x,p.z,3,[])){if(!c.tree&&!c.rock)continue;const D=d(c)-c.r;if(D<1.5&&D<bd){bd=D;b={t:c.tree?'Halatı ağaca bağla':'Halatı kayaya bağla',f:()=>this.bagla({x:c.x,y:macroH(c.x,c.z)+(c.tree?.75:.6),z:c.z,ag:c})}}}
       if(b)return b;const D=d(this.on(w.v,_y1));if(D<1.9)return{t:'Halatı geri sar',f:()=>{G.winch=null;Snd.ratchet()}};if(D>8&&!k)return{t:'Buraya kazık çak',f:()=>this.cak()};return null}

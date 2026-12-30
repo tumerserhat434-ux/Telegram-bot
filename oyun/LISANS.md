@@ -21,7 +21,7 @@ ESC-50 veri kümesi üzerinden alındı (Karol J. Piczak). Kayıtlar kesildi, s�
 | 22882 | Corsica_S | CC BY | rölanti gövdesi |
 | 243773, 243783 | fastson | CC0 | sürüş ve yük |
 | 259622 | Stevious42 | CC BY | dizel takırtısı |
-| 50661 | BoilingSand | CC BY | kepçe |
+| 50661 | BoilingSand | CC BY | ekskavatör |
 | 209992 | Yuval | CC BY | ekskavatör |
 | 232272 | wikusv | CC BY | forklift |
 | 218304 | MentalSanityOff | CC0 | çakıl adımı |
@@ -39,7 +39,7 @@ ESC-50 veri kümesi üzerinden alındı (Karol J. Piczak). Kayıtlar kesildi, s�
 | 54086 | guitarguy1985 | CC0 | korna |
 | 149294 | Vocalphobic | CC0 | motorlu testere |
 
-Araçlar, forklift, yol çalışması eşyaları, tır yükleri, lastikçi dükkânı ve takımları, binalar, akaryakıt istasyonu, lastikler, köprü ve arazi bu proje için üretildi (istasyon ve lastik yüzeylerinde Poly Haven dokuları kullanıldı). İstasyondaki Karayel Petrol adı uydurmadır. Emektar bu projede elle modellendi, yüzeylerinde Poly Haven dokuları kullanıldı. Diğer dört tırın kaplaması, Higgsfield ile üretilmiş görsellerden alındı (`tools/foto/kaynak`).
+Araçlar, damperli kamyonlar, ekskavatör, forklift, yol çalışması eşyaları, tır yükleri, lastikçi dükkânı ve takımları, binalar, akaryakıt istasyonu, lastikler, köprü ve arazi bu proje için üretildi (istasyon ve lastik yüzeylerinde Poly Haven dokuları kullanıldı). İstasyondaki Karayel Petrol adı uydurmadır. Emektar bu projede elle modellendi, yüzeylerinde Poly Haven dokuları kullanıldı. Diğer dört tırın kaplaması, Higgsfield ile üretilmiş görsellerden alındı (`tools/foto/kaynak`).
 
 Ana menü ve galerinin arka plan görselleri (akşam sahası, garaj) bu oyun için Higgsfield ile üretildi. Menü kartlarındaki resimler oyunun içinden çekildi. Fırça darbeleri ve logo `tools/firca.py` ile çizildi; logodaki harfler Anton, arayüz yazısı Barlow Condensed yazı tipidir (ikisi de SIL Open Font License 1.1).
 
