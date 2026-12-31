@@ -1,7 +1,7 @@
 'use strict';
 // ---- Akaryakıt istasyonları: pompayı elinle al, hortumu çek, deponun ağzına tak, doldur, yerine as ----
 // istasyon yereli: ada x boyunca, tır şeritleri z=±2.9; dört yuva: 0/1 sağ pompa, 2/3 sol pompa (yarım tur dönmüş)
-const MOTORIN=42,DOLUM={emektar:[1.03,.985,.40],bozkir:[1.0,.975,.80],ayi:[1.02,1.25,1.5],kuzey:[1.0,.965,.75],kral:[1.13,.875,1.75]};
+const MOTORIN=42,DOLUM={emektar:[1.03,.985,.40],bozkir:[1.0,.975,.80],ayi:[1.02,1.25,1.5],dafar:[1.02,1.22,.62],kuzey:[1.0,.965,.75],kral:[1.13,.875,1.75]};
 const _p1=V3(),_p2=V3(),_p3=V3(),_p4=V3(),_p5=V3(),_pm=new THREE.Matrix4();
 const Pompa={L:[],e:null,ak:null,UZ:5.6,
   async yukle(){const D=window.ISTASYON;window.ISTASYON=null;const b=atob(D.g),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);

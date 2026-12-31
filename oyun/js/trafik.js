@@ -6,7 +6,7 @@
 const _q8=new THREE.Quaternion(),_m8=new THREE.Matrix4(),_f1=V3(),_f2=V3(),_f3=V3();
 const _gn=[0,0,0],_gm=[0,0,0];
 const TR={boy:[17.2,8.2],sag:3.3,dur:9};
-// geçen tırların boyaları ve yükleri; kod = tır + 8*renk + 128*yük + 1024*yazı (kamyonda +4096)
+// geçen tırların boyaları ve yükleri; kod = tır + 8*renk + 128*yük + 1024*yazı (kamyonda +4096, sekizinciden sonraki tırlarda +8192)
 const TRENK=['#2f6aa3','#b3ad9e','#2e6b45','#c98a1b','#6b7378','#7a2430','#e2ddd0','#1f2f4a','#c4511f','#3d8a8c','#a9202a','#4b3a6b'],BRANDA=['#e6e2d6','#2b5f94','#a83228','#3c6b45','#d8a42c','#5a6266'],KONT=['#a5402c','#2c5c86','#4a7a4c','#c8862a','#8a8f90'];
 const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
   // yol hep canlı: sipariş, yük ya da öğretici beklemez
@@ -51,9 +51,9 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
     if(h.tur=='kamyon'){const v=h.v=mk('nk'+h.n,'kamyon');v.bed.fill=9}else{h.v=mk('nt'+h.n,'tir');h.d=h.v.trailer=mk('nd'+h.n,'dorse')}
     await this.giyin(h,this.yeniKod(h))},
   // son geçenlere ve oyuncunun tırına benzemeyen yeni bir görünüş seç
-  yeniKod(h){const K=Object.keys(TIRLAR),R=n=>Math.random()*n|0,s=this.sonK||(this.sonK=[]);let k,c,y,t=0;do{k=R(h.d?K.length:6);c=R(TRENK.length);y=this.ym?R(8):R(2)*7}while(++t<60&&(h.d&&(K[k]==Tir.aktif||s.some(q=>q[0]==k)||s.some(q=>q[2]==y))||s.some(q=>q[1]==c)));s.push([h.d?k:-1,c,h.d?y:-1]);if(s.length>2)s.shift();return k+8*c+128*y+1024*R(3)+(h.d?0:4096)},
+  yeniKod(h){const K=Object.keys(TIRLAR),R=n=>Math.random()*n|0,s=this.sonK||(this.sonK=[]);let k,c,y,t=0;do{k=R(h.d?K.length:6);c=R(TRENK.length);y=this.ym?R(8):R(2)*7}while(++t<60&&(h.d&&(K[k]==Tir.aktif||s.some(q=>q[0]==k)||s.some(q=>q[2]==y))||s.some(q=>q[1]==c)));s.push([h.d?k:-1,c,h.d?y:-1]);if(s.length>2)s.shift();return (k&7)+8192*(k>>3)+8*c+128*y+1024*R(3)+(h.d?0:4096)},
   // tırı kodun söylediği kasa, boya ve yükle giydir
-  async giyin(h,kod){h.is=1;h.yeni=0;h.v.hs=[];if(h.d)h.d.hs=[];try{const v=h.v,k=Object.keys(TIRLAR)[kod&7]||'emektar',c=TRENK[(kod>>3&15)%TRENK.length];if(!h.d){const kk=Object.keys(KAMYONLAR)[kod&7]||'k_emektar',t=KAMYONLAR[kk];if(v.kod!=kk){await Kamyon.giydir(v,kk);v.pos.set(0,-500,0)}Tir.renk(v,KAPI[kk].as?c:'');const y=kod>>7&7;h.D=[t.dz[0][0],t.dz.filter(q=>q[1]=='d').reduce((a,q)=>a+q[0],0)/2];v.bed.t=MNO[(kod>>10&3)*3+y%3]||'cakil';h.yf=v.bed.fill=y<2?0:t.hac*.86;h.agir=v.bed.fill?1:0}
+  async giyin(h,kod){h.is=1;h.yeni=0;h.v.hs=[];if(h.d)h.d.hs=[];try{const v=h.v,k=Object.keys(TIRLAR)[kod&7|kod>>10&8]||'emektar',c=TRENK[(kod>>3&15)%TRENK.length];if(!h.d){const kk=Object.keys(KAMYONLAR)[kod&7]||'k_emektar',t=KAMYONLAR[kk];if(v.kod!=kk){await Kamyon.giydir(v,kk);v.pos.set(0,-500,0)}Tir.renk(v,KAPI[kk].as?c:'');const y=kod>>7&7;h.D=[t.dz[0][0],t.dz.filter(q=>q[1]=='d').reduce((a,q)=>a+q[0],0)/2];v.bed.t=MNO[(kod>>10&3)*3+y%3]||'cakil';h.yf=v.bed.fill=y<2?0:t.hac*.86;h.agir=v.bed.fill?1:0}
       else{if(v.kod!=k){Tir.govde(v,k);await Tir.giydir(v,k)}Tir.renk(v,c);const z=TIRLAR[k].z;h.D=[z[0],(z[1]+z[2])/2];this.yukle2(h,kod>>7&7,kod>>10&3);v.pos.set(0,-500,0)}h.kod=kod;h.is=0;Tir.temizle();Kamyon.temizle()}catch(e){console.warn('trafik',e);h.is=0;h.yeni=1;h.kod=-1}},
   yukle2(h,t,n){const d=h.d;for(const q of h.yk||[])d.root.remove(q);h.yk=[];h.agir=t==6?0:1;const ek=(g,m,z=0)=>{const q=g.isObject3D?g:new THREE.Mesh(g,m);q.position.set(0,1.375,z);q.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});d.root.add(q);h.yk.push(q);return q},P=this.P,M=this.ym,c=h.n*7+n*3+t;
     if(M&&t==1){ek(P.y_tb,M(BRANDA[(h.kodR=(h.kodR||0)+c+1)%BRANDA.length]));ek(P.y_tn,M('#ffffff'));ek(P['y_y'+(n%3+1)],M('#ffffff'))}
@@ -193,7 +193,7 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
   gel(pr,D){pr.tf=Array.isArray(D)?D.slice(0,5).filter(a=>Array.isArray(a)&&(a.length==7||a.length==8)&&a.every(Number.isFinite)&&Math.abs(a[2])<WS&&Math.abs(a[3])<WS):[];pr.tfT=performance.now()},
   uzakTir(dt){const pr=Ag.P.get(Ag.kurucu()),T=pr?.tf||[];if(!this.uz){this.uz=1;for(const a of[...this.L])this.sil(a)}const yas=Math.min(.6,(performance.now()-(pr?.tfT||0)+(pr?.gec||160)*.5)/1e3+.14);
     for(const a of[...this.L])if(!T.some(t=>t[0]==a.id))this.sil(a);
-    for(const[id,n,x,z,v,y,f,kod]of T){let a=this.L.find(q=>q.id==id);if(!a){const tu=(kod==null?n==1:kod&4096)?'kamyon':'tir',B=this.H.filter(h=>h.tur==tu&&!h.a&&!h.is),h=B.find(h=>h.kod==kod)||B[0];if(!h){if(this.H.length<this.sinir())this.yuva();continue}if(kod!=null&&h.kod!=kod){this.giyin(h,kod&8191);continue}a={id,h,x,z,y,v,iz:[],haz:0,fT:0,kn:0,ri:0,lat:0,o:[0,0,y]};for(let j=60;j>=0;j--)a.iz.push([x-Math.sin(y)*j*.4,z-Math.cos(y)*j*.4,0,0]);h.a=a;this.L.push(a)}
+    for(const[id,n,x,z,v,y,f,kod]of T){let a=this.L.find(q=>q.id==id);if(!a){const tu=(kod==null?n==1:kod&4096)?'kamyon':'tir',B=this.H.filter(h=>h.tur==tu&&!h.a&&!h.is),h=B.find(h=>h.kod==kod)||B[0];if(!h){if(this.H.length<this.sinir())this.yuva();continue}if(kod!=null&&h.kod!=kod){this.giyin(h,kod&16383);continue}a={id,h,x,z,y,v,iz:[],haz:0,fT:0,kn:0,ri:0,lat:0,o:[0,0,y]};for(let j=60;j>=0;j--)a.iz.push([x-Math.sin(y)*j*.4,z-Math.cos(y)*j*.4,0,0]);h.a=a;this.L.push(a)}
       const X=x+Math.sin(y)*v*yas,Z=z+Math.cos(y)*v*yas,k=1-Math.exp(-7*dt),far=Math.hypot(X-a.x,Z-a.z)>15;a.x=far?X:lerp(a.x,X,k);a.z=far?Z:lerp(a.z,Z,k);a.v=v;a.o[2]=y;a.haz=f&1?.3:a.haz-dt;a.fT=f&2?Math.max(a.fT-dt,.05)||.5:a.fT-dt;a.kn=f&4?.1:a.kn-dt;
       const q=a.iz[a.iz.length-1],l=Math.hypot(a.x-q[0],a.z-q[1]),on=(a.x-q[0])*Math.sin(y)+(a.z-q[1])*Math.cos(y);if(l>.4&&on>0){a.iz.push([a.x,a.z,0,0]);if(a.iz.length>80)a.iz.shift()}else if(on<-.2&&a.iz.length>9)a.iz.pop();
       const d=Main.cam.position.distanceTo(_f1.set(a.x,Main.cam.position.y,a.z));if(d<360)this.poz(a,dt);else a.h.v.root.visible=false,a.h.d&&(a.h.d.root.visible=false);Snd.kornaU(a.h,a.kn>0&&d<170,a.h.v,d)}},

@@ -99,6 +99,7 @@ S={'emektar':dict(govde=celik('ddd6c2',.55),kenar=celik('d2cab4',.55),koyu=koyu,
  'bozkir':dict(govde=celik('d3d7da',.4),kenar=celik('dde1e3',.36),koyu=koyu,N=10,delik=(.229,.0225,.0190),som=(met('8f9396',.32),.0170,.026),pul=met('7e8285',.4),sap=met('9da1a4',.3),poyra='kapak',pm=celik('565c62',.42),kapak=met('b5b9bb',.28)),
  'ayi':dict(govde=celik('5c6064',.5),kenar=celik('666a6e',.48),koyu=koyu,N=8,delik=(.229,.0270,.0180),som=(met('9a9da0',.3),.0172,.028),pul=met('7e8285',.4),sap=met('b0b3b6',.25),poyra='rediktor',pm=celik('85898c',.42),pk=1.15,cember=celik('e08a1c',.45),cv=24),
  'kuzey':dict(govde=met('e4e7e9',.24),kenar=met('eef0f1',.16),dkenar=met('dfe3e5',.1),koyu=koyu,N=10,delik=(.229,.0205,.0205),som=(met('c9cdd0',.16),.0168,.030),pul=met('b6babd',.25),sap=met('c9cdd0',.2),kap='kapali',poyra='kapak',pm=met('d6dadc',.24),kapak=met('1b3c63',.3)),
+ 'dafar':dict(govde=celik('6f665b',.72),kenar=celik('5f564c',.74),koyu=koyu,N=8,delik=(.229,.0270,.0180),som=(met('8a847b',.45),.0172,.028),pul=met('6f6a62',.55),sap=met('9a948a',.4),poyra='rediktor',pm=celik('6a6259',.6),pk=1.15),
  'kral':dict(govde=krom,kenar=krom,dkenar=krom,koyu=koyu,N=10,delik=(.229,.0255,.0175),som=(krom,.0170,.030),pul=krom,sap=krom,kap='sivri',poyra='krom',pm=krom)}
 def golge(A,cift,n=96):                          # köşe başına ortam gölgesi; lastik yanağı da engel
     P=np.vstack(A.p); N=np.vstack(A.n); I=np.vstack(A.i); L=.262 if cift else .150; t=np.arange(33)/32*T2; W=[(L-.012,.315),(L+.012,.345),(L+.016,.42)]; o=len(P); TP=np.vstack([yer(x,r,t) for x,r in W]); TI=[[o+k*33+j,o+k*33+j+1,o+(k+1)*33+j] for k in range(2) for j in range(32)]+[[o+k*33+j+1,o+(k+1)*33+j+1,o+(k+1)*33+j] for k in range(2) for j in range(32)]
@@ -116,7 +117,11 @@ def paket(A,ao):
     return dict(p=b64((P/.52*32000).round().astype('<i2')),n=b64((N*127).round().astype('i1')),c=b64((np.sqrt(np.clip(c,0,1))*255).round().astype('u1')),m=b64(np.stack([rm[:,0]*255,rm[:,1]*255,fl],1).round().astype('u1')),i=b64(I.astype('<u2')))
 if __name__=='__main__':
     J={}
+    TEK=sys.argv[2:] if 'sys' in globals() else []      # adı verilen jantlar: yalnız onlar, tır paketine eklenecek satır olarak
     for k,st in S.items():
+        if (k in TEK) if TEK else k=='dafar':
+            if not TEK:continue
+        elif TEK:continue
         for c in(0,1):
             for q in(1,0): A=jant(st,c,q); ao=golge(A,c,96 if q else 48); J[k+str(c)+('' if q else 'L')]=paket(A,ao); print(k,c,q,'köşe',A.k,'üçgen',sum(map(len,A.i)),'gölge',ao.mean().round(2),flush=True)
-    open(OUT,'w').write('window.JANT='+json.dumps(J)+';\n'); print(len(open(OUT).read())//1024,'KB')
+    open(OUT,'w').write('Object.assign(window.JANT??={},'+json.dumps(J)+');\n' if TEK else 'window.JANT='+json.dumps(J)+';\n'); print(len(open(OUT).read())//1024,'KB')
