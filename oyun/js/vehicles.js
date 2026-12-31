@@ -23,7 +23,7 @@ class Vehicle{
     this.pos=V3();this.q=new THREE.Quaternion();this.v=V3();this.w=V3();this.R=new THREE.Matrix3();this.mass0=d.mass;this.mass=d.mass;this.com=V3(...d.com);this.I=V3(...d.I);this.F=V3();this.T=V3();
     this.mat=uberMat({paint:d.paint});this.mat.u.uMud.value=.12;this.wmat=uberMat({paint:d.paint});this.wmat.u=this.wmat.u;this.root=new THREE.Group();scene.add(this.root);this.n={};
     const m=P[d.node].clone(true);m.position.set(0,0,0);this.root.add(m);m.traverse(o=>{this.n[o.name]=o;if(o.isMesh){if(o.name.endsWith('_glass')){o.material=MATS.glass;o.castShadow=false;o.renderOrder=3}else{o.material=this.mat;o.castShadow=o.receiveShadow=true}}});
-    if(type=='kamyon'){const c=this.icn=P.kamyon_body.clone(true);this.root.add(c);c.traverse(o=>{this.n[o.name]=o;if(o.isMesh)o.name.endsWith('_glass')?(o.material=MATS.glass,o.renderOrder=3):o.material=this.mat})}
+    if(type=='kamyon'||type=='yardim'){const c=this.icn=P.kamyon_body.clone(true);this.root.add(c);c.traverse(o=>{this.n[o.name]=o;if(o.isMesh)o.name.endsWith('_glass')?(o.material=MATS.glass,o.renderOrder=3):o.material=this.mat})}
     this.rest={};for(const k in this.n)this.rest[k]={p:this.n[k].position.clone(),q:this.n[k].quaternion.clone()};
     this.tekerKur(wheelsP);if(type=='dorse')Dorse.kur(this);
     // girdiler

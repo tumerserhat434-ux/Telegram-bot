@@ -4,7 +4,8 @@ import sys,os,io,base64,numpy as np,cv2
 from PIL import Image,ImageDraw,ImageFont
 A,FT,OUT=sys.argv[1:4]; PV=sys.argv[4] if len(sys.argv)>4 else None
 N=1024; SS=2; HT,HY=600,344                      # doku satırları: sırt 0-600, yanak 600-944, jant içi 944-1024
-P5=5; PT=.109; D=.019                            # bir döşemede 5 diş adımı, adım boyu, diş derinliği (m)
+CAM=os.environ.get('TIP')=='camur'     # çamur lastiği: seyrek, derin, ortada buluşan kalın dişler (assets/lastik2.js)
+P5,PT,D=(3,.182,.036) if CAM else (5,.109,.019)                            # bir döşemede 5 diş adımı, adım boyu, diş derinliği (m)
 rs=np.random.RandomState(4)
 def ss(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def nz(h,w,cy,cx,seed,okt=4):                     # x'te dikişsiz gürültü
@@ -14,10 +15,10 @@ def nz(h,w,cy,cx,seed,okt=4):                     # x'te dikişsiz gürültü
         gx=np.tile(((np.arange(w)+.5)/w*n+2-.5).astype('f4'),(h,1)); gy=np.tile(((np.arange(h)+.5)/h*(a.shape[0]-1)).astype('f4')[:,None],(1,w)); o+=k*cv2.remap(a,gx,gy,cv2.INTER_CUBIC); t+=k; k*=.55
     return o/t
 def adim(p): return p-np.floor(p)
-SL=.42                                            # diş eğimi (adım cinsinden)
-QK=.045; QS=.150                                  # orta blok kenarı, omuz (yarı genişlik .15)
+SL=.30 if CAM else .42                                            # diş eğimi (adım cinsinden)
+QK=.012 if CAM else .045; QS=.150                                  # orta blok kenarı, omuz (yarı genişlik .15)
 def kay(q): return SL*np.clip((QS-q)/(QS-QK),0,1.)
-LG=.60                                            # dişin adımdaki payı
+LG=.40 if CAM else .60                                            # dişin adımdaki payı
 def sirt(ph,q):                                   # yükseklik (0 dip, 1 tepe); ph: adım, q: yanal (m)
     aq=np.abs(q); s=np.where(q>0,0.,.5); f=adim(ph+s-kay(aq)); e=.05
     lug=ss(-e*.5,e*.9,f)*(1-ss(LG-e*.9,LG+e*.5,f)); lug=np.maximum(lug,0)
@@ -25,7 +26,7 @@ def sirt(ph,q):                                   # yükseklik (0 dip, 1 tepe); 
     # dişte iki kılcal yarık + iç kenarda pah
     sp=np.abs(f-LG*.5-.03*np.sin(aq*240)); lug*=1-.42*(1-ss(.012,.026,sp))*ss(.060,.066,aq)*(1-ss(.128,.134,aq))
     # orta: zikzak blok sırası
-    zz=.018*(2*np.abs(adim(ph)*2%2-1)-1)*.35; c=q-zz; fb=adim(ph*1.+.25+c*4.2); blk=(1-ss(.0315,.0355,np.abs(c)))*ss(0,.07,fb)*(1-ss(.80,.87,fb)); blk*=1-.5*(1-ss(.0012,.0026,np.abs(c)))
+    zz=.018*(2*np.abs(adim(ph)*2%2-1)-1)*.35; c=q-zz; fb=adim(ph*1.+.25+c*4.2); blk=(1-ss(.0315,.0355,np.abs(c)))*ss(0,.07,fb)*(1-ss(.80,.87,fb)); blk*=1-.5*(1-ss(.0012,.0026,np.abs(c))); blk*=0 if CAM else 1
     # dişler arası bağ + taş atıcı kabarcık
     bag=.38*(1-ss(.012,.018,np.abs(aq-.078)))*(1-lug); g=adim(ph+s-kay(aq)); ta=.30*(1-ss(.35,.6,np.hypot((g-(LG+1)/2)/.10,(aq-.115)/.011)))
     return np.maximum(np.maximum(lug,blk),np.maximum(bag,ta))
@@ -45,7 +46,7 @@ def yazi(t,yuk,c,x,k,ara=0):
     f=ImageFont.truetype(FT,int(yuk/.35*HY2)); im=Image.new('L',(W,HY2)); d=ImageDraw.Draw(im); w=sum(d.textlength(ch,font=f)+ara for ch in t); px=x*W-w/2; cy=(c-.575)/.35*HY2
     for ch in t: d.text((px,cy),ch,font=f,fill=255,anchor='lm'); px+=d.textlength(ch,font=f)+ara
     return cv2.GaussianBlur(np.asarray(im)[::-1].astype('f4')/255 if 0 else np.asarray(im).astype('f4')/255,(0,0),1.3)*k
-ys=np.zeros_like(y); ys+=yazi('ÇAMUR KRALI',.080,.765,.31,3.,12)+yazi('315/80 R22.5',.046,.745,.80,2.2,4)+yazi('M+S  156/150 L',.027,.792,.80,1.5,3)
+ys=np.zeros_like(y); ys+=yazi('BATAK ADAM' if CAM else 'ÇAMUR KRALI',.080,.765,.31,3.,12)+yazi('315/80 R22.5',.046,.745,.80,2.2,4)+yazi('M+S  156/150 L',.027,.792,.80,1.5,3)
 _a=int((.640-.575)/.35*HY2);_b=int((.890-.575)/.35*HY2);ys[_a:_b]=ys[_a:_b][::-1].copy(); y+=ys; yn=nz(HY2,W,10,40,5); ym=y-(yn-.5)*.7-nz(HY2,W,60,200,6)*.25
 mmY=(.52*2*np.pi*.75/3*1000/W, .35*.52*1000/HY2)
 # --- jant içi (koyu sac)
@@ -117,8 +118,8 @@ def ag(NP,isik=False):
     fn=np.cross(V_[F_[:,1]]-V_[F_[:,0]],V_[F_[:,2]]-V_[F_[:,0]]); dt=(fn*NR_[F_].mean(1)).sum(1); print('ters',(dt<-1e-12).sum(),'/',len(F_))
     return V_,NR_,np.array(UV),F_
 def b64(a): return base64.b64encode(a.tobytes()).decode()
-o='window.LASTIK={HT:%d,'%HT
-for ad,np_,isk in(('tir',30,False),('tirL',30,True),('buyuk',20,False),('kucuk',15,False)):
+o='window.LASTIK'+('2' if CAM else '')+'={HT:%d,'%HT
+for ad,np_,isk in((('tir',18,False),('tirL',18,True)) if CAM else (('tir',30,False),('tirL',30,True),('buyuk',20,False),('kucuk',15,False))):
     V,NR,UV,F=ag(np_,isk); print(ad,len(V),len(F),V.min(0),V.max(0),UV.min(0),UV.max(0)); o+='%s:{p:"%s",n:"%s",u:"%s",i:"%s"},'%(ad,b64(np.round(V*32000).astype('<i2')),b64(np.round(NR*127).astype('i1')),b64(np.round(UV*4000).astype('<i2')),b64(F.astype('<u2')))
 def wp(x,q): b=io.BytesIO(); Image.fromarray(np.clip(x*255+.5,0,255).astype('u1')).save(b,'WEBP',quality=q,method=6); print(len(b.getvalue())//1024,'KB'); return 'data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
 C=np.clip(c,0,1)**(1/2.2); NM=nn*.5+.5

@@ -8,7 +8,7 @@ class Halat extends THREE.Mesh{constructor(){const N=24,K=6,g=new THREE.BufferGe
   // P noktalarının çevresine boru ör
   deri(r){const P=this.P,N=24,K=6;const A=this.geometry.attributes.position,B=this.geometry.attributes.normal,q=A.array,n=B.array;for(let i=0;i<=N;i++){_y1.subVectors(P[Math.min(N,i+1)],P[Math.max(0,i-1)]).normalize();_y2.set(0,1,0).cross(_y1);if(_y2.lengthSq()<1e-4)_y2.set(1,0,0);_y2.normalize();_y3.crossVectors(_y1,_y2);for(let k=0;k<K;k++){const a=k/K*TAU,c=Math.cos(a),s=Math.sin(a),j=(i*K+k)*3;for(const[o,e]of[[0,'x'],[1,'y'],[2,'z']]){n[j+o]=_y2[e]*c+_y3[e]*s;q[j+o]=P[i][e]+n[j+o]*r}}}A.needsUpdate=B.needsUpdate=true}}
 const Yolda={kz:null,kum:false,is:null,uz:0,ipucu:'',
-  R:()=>26+G.upg.vinc*14,
+  R:()=>Gelis.halat(),
   mesh(n){const m=new THREE.Mesh(G.P[n].geometry,MATS.stat);m.castShadow=m.receiveShadow=true;return m},
   init(){const s=G.scene;this.kzm=this.mesh('t_kazik');this.bal=this.mesh('t_balyoz');this.kmm=this.mesh('t_kumanda');this.kan=this.mesh('t_kanca');for(const m of[this.kzm,this.bal,this.kmm,this.kan]){m.visible=false;s.add(m)}this.sar=new THREE.Mesh(new THREE.TorusGeometry(1,.02,6,28).rotateX(PI/2),Halat.m||new Halat().material);this.sar.visible=false;s.add(this.sar)},
   // sırt çantası omurgaya bağlı
@@ -40,9 +40,9 @@ canta(b){if(b.cnt)return;const k=b.o.getObjectByName('Bip01_Spine2')||b.o.getObj
     if(G.veh||G.yolcu)return'';if(!w)return'Tırın ön tamponuna git, halatı tamburdan al';if(w.el)return'Halatı ileri götür: ağaca bağla ya da kazık çak';return this.kum?'{cek|ÇEK} basılı tut':'Kumandayı çantadan al, tırı çek'},
   on(v,o){return vincN(v,o).addScaledVector(v.fwd,.35)},
   // --- yerdeki eylemler
-  act(){const w=G.winch,p=Me.pos;if(!this.is&&!w?.el){const d=Kopru.act()||Devrik.act()||Yer.act();if(d)return d}if(this.is)return{t:this.is.k=='cak'?'Kazık çakılıyor':'Kazık sökülüyor',f(){}};const d=q=>Math.hypot(q.x-p.x,q.z-p.z),k=this.kz;
+  act(){const w=G.winch,p=Me.pos;if(!this.is&&!w?.el){const d=Kurtar.act()||Kopru.act()||Devrik.act()||Yer.act();if(d)return d}if(this.is)return{t:this.is.k=='cak'?'Kazık çakılıyor':'Kazık sökülüyor',f(){}};const d=q=>Math.hypot(q.x-p.x,q.z-p.z),k=this.kz;
     if(w&&w.el){let b=null,bd=2.3;if(k&&!k.is&&d(k)<bd){bd=d(k)*.7;b={t:'Halatı kazığa bağla',f:()=>this.bagla({x:k.x,y:k.y+.5,z:k.z,kz:1})}}for(const pr of Ag.P.values())if(pr.kz&&d(pr.kz)<bd){bd=d(pr.kz)*.7;const q=pr.kz;b={t:'Halatı '+pr.ad+' kazığına bağla',f:()=>this.bagla({x:q.x,y:q.y+.5,z:q.z})}}
-      for(const u of Vehs){if(u==w.v||u.d.kind!='truck'&&!u.b||u.kisi&&!u.gordu)continue;for(const z of[u.d.box[0][1]+u.d.box[0][3],u.d.box[0][1]-u.d.box[0][3]]){if(u.trailer&&z<0)continue;const q=u.toW(_y1.set(0,.85,z),_y1),D=d(q);if(D<bd){bd=D;b={t:'Halatı '+(u.npc?'duran tıra':u.kisi?(Ag.P.get(u.kisi)?.ad||'arkadaş')+' tırına':{tir:'tıra',kamyon:'kamyona',exc:'ekskavatöre'}[u.type])+' bağla',f:()=>this.bagla({av:u,al:V3(0,.85,z)})}}}}
+      for(const u of Vehs){if(u==w.v||u.d.kind!='truck'&&!u.b&&u.type!='otom'||(u.type=='otom'||u.npc?.sf)&&!u.root.visible||u.kisi&&!u.gordu)continue;if(u.type=='otom'||u.npc?.sf){for(const l of Kurtar.uc(u)){const q=u.toW(_y1.copy(l),_y1),D=d(q);if(D<bd){bd=D;b={t:'Halatı '+(u.npc?'tıra':'arabaya')+' bağla',f:()=>this.bagla({av:u,al:l})}}}continue}for(const z of[u.d.box[0][1]+u.d.box[0][3],u.d.box[0][1]-u.d.box[0][3]]){if(u.trailer&&z<0)continue;const q=u.toW(_y1.set(0,.85,z),_y1),D=d(q);if(D<bd){bd=D;b={t:'Halatı '+(u.npc?'duran tıra':u.kisi?(Ag.P.get(u.kisi)?.ad||'arkadaş')+' tırına':{tir:'tıra',kamyon:'kamyona',exc:'ekskavatöre',yardim:'yardım aracına'}[u.type])+' bağla',f:()=>this.bagla({av:u,al:V3(0,.85,z)})}}}}
       {const q=Kopru.halat(p,bd)||Devrik.halat(p,bd);if(q){bd=q.d;b=q}}
       if(!b)for(const c of Col.near(p.x,p.z,3,[])){if(!c.tree&&!c.rock)continue;const D=d(c)-c.r;if(D<1.5&&D<bd){bd=D;b={t:c.tree?'Halatı ağaca bağla':'Halatı kayaya bağla',f:()=>this.bagla({x:c.x,y:macroH(c.x,c.z)+(c.tree?.75:.6),z:c.z,ag:c})}}}
       if(b)return b;const D=d(this.on(w.v,_y1));if(D<1.9)return{t:'Halatı geri sar',f:()=>{G.winch=null;Snd.ratchet()}};if(D>8&&!k)return{t:'Buraya kazık çak',f:()=>this.cak()};return null}
@@ -63,7 +63,7 @@ canta(b){if(b.cnt)return;const k=b.o.getObjectByName('Bip01_Spine2')||b.o.getObj
   isle(dt){const s=this.is,k=this.kz;if(!k){this.is=null;return}s.t+=dt;if(s.k=='cak'){const u=s.t/.78,i=Math.floor(u+.2);if(i>s.n){s.n=i;k.hh=.75-i*.09;Snd.demir();for(let q=0;q<5;q++)Particles.emit(1.5,k.x+rnd(.1),k.y+.05,k.z+rnd(.1),rnd(1.2),1+Math.random(),rnd(1.2),.02+Math.random()*.02,.8,MUDC,1)}k.h=toward(k.h,k.hh??.75,dt*2.2);if(u>=5){this.is=null;k.is=0;k.h=.3;G.msg('Kazık sağlam','iyi');if(G.winch?.el)this.bagla({x:k.x,y:k.y+.5,z:k.z,kz:1})}}
     else{k.h=.3+.75*sstep(.35,1.3,s.t);if(s.t>1.45){this.is=null;this.kz=null;Snd.step(.6,false);G.msg('Kazık çantada')}}},
   // --- ellerin yaptığı iş (kendi avatarım ve arkadaşlar)
-  durum(){return Teker.durum()||Pompa.durum()||Devrik.durum()||(this.is?this.is.k=='cak'?3:4:this.kum?2:G.winch?.el?1:0)},
+  durum(){return Teker.durum()||Pompa.durum()||Devrik.durum()||Kurtar.durum()||(this.is?this.is.k=='cak'?3:4:this.kum?2:G.winch?.el?1:0)},
   // beli öne eğ (rad): omurganın iki kemiğine paylaştır
   egil(b,r){const X=V3(1,0,0).transformDirection(b.o.matrixWorld),q=new THREE.Quaternion().setFromAxisAngle(X,r/2);for(const n of['Bip01_Spine1','Bip01_Spine2']){const k=b.o.getObjectByName(n);if(!k)continue;const w=k.getWorldQuaternion(new THREE.Quaternion()),p=k.parent.getWorldQuaternion(new THREE.Quaternion()).invert();k.quaternion.copy(p.multiply(q.clone().multiply(w)));k.updateMatrixWorld(true)}},
   poz(b,k,t,kz,B,M){if(k==10||k==11){if(b!=Me.b)B.visible=M.visible=false;return}const E=b.el||El.hazir(b),{L,R}=E.h,m=b.o.matrixWorld,P=(x,y,z)=>V3(x,y,z).applyMatrix4(m),Y=(x,y,z)=>V3(x,y,z).transformDirection(m);b.o.updateWorldMatrix(true,true);

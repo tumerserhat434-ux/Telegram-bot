@@ -52,4 +52,4 @@ function makeOffers(){const r=rng(G.done*7919+31),T=Vehs[0],b=T?enYakin(T.pos.x,
   // büyük kasa isteyenler: bir üst kamyonlara göre
   for(const k in KAMYONLAR)if(KAMYONLAR[k].hac>KAMYONLAR[Kamyon.aktif].hac+1&&KS.length<13)ka(o=>o.bos*.5+o.r*7,t=>kasaSig(k,t),o=>kasaSig(k,o.j[2])>=sg(o.j[2])+1);
   const KO=KS.map(o=>isKur([o.j[0],o.j[1],o.j[2],o.n],o.km,o.bos,0));
-  G.offers=[...TO,...KO].sort((a,b)=>!!Sirket.kilit(a)-!!Sirket.kilit(b)||(G.sonA=='kamyon'?!!a.kg-!!b.kg:!!b.kg-!!a.kg)||(G.done?a.bos+a.km-b.bos-b.km:0))}
+  G.offers=Musteri.isle([...TO,...KO]).sort((a,b)=>!!Sirket.kilit(a)-!!Sirket.kilit(b)||(G.sonA=='kamyon'?!!a.kg-!!b.kg:!!b.kg-!!a.kg)||(G.done?a.bos+a.km-b.bos-b.km:0))}

@@ -50,7 +50,7 @@ const AgirYuk={RENK:['#8f1f1a','#d8d5cc','#23405f','#4c5a3c','#b9862b','#1f2326'
   // q: yük / tırın taşıma sınırı. Sınıra kadar yorulur, aşınca çekişi hızla düşer
   oran:(v,ton)=>(ton??(v.trailer?.cargoM||0)/1000)/(v.d.tas||20),
   // rampada beklenen hız (km/s): çekiş gücü / ağırlık
-  rampa(k,ton,eg=.12){const T=TIRLAR[k],M=T.m/1000+5.2+ton,q=ton/T.tas,P=T.bg*.7457*.8*(1+.18*G.upg.motor)*this.guc(q);return Math.min(T.hiz*.8,P/(M*9.81*(eg+.02))*3.6)},
+  rampa(k,ton,eg=.12){const T=TIRLAR[k],M=T.m/1000+5.2+ton,q=ton/T.tas,P=T.bg*.7457*.8*Gelis.guc(k)*this.guc(q);return Math.min(T.hiz*.8,P/(M*9.81*(eg+.02))*3.6)},
   guc:q=>q<=.8?1:q<=1?1-(q-.8)*.6:Math.max(.2,.88-(q-1)*.62),
   // güçlü tırların çeker dingilleri ağır yükte daha iyi basar; sınır aşılınca bu üstünlük biter
   tut(v){const T=TIRLAR[v.kod],t=(v.trailer?.cargoM||0)/1000;return v.type=='tir'&&T&&t>6?1+clamp((T.tas-12)/16)*.7*clamp((t-6)/9)*clamp((1.25-t/T.tas)/.25):1},
