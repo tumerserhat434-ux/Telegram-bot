@@ -1,6 +1,6 @@
 'use strict';
 // ---- Şoförler ve müşteriler: boştaki araçların çalışması, yolda kalıp araması, müşterinin güveni ----
-const SFR=[['Kemal Demirtaş',2],['Yusuf Karaca',3],['Hatice Aydın',4],['Bekir Uslu',1],['Şaban Koç',2],['Derya Şen',3],['Veysel Tunç',5],['Osman Bulut',1],['Gülten Er',4],['Cevat Yıldız',3]];
+const SFR=[['Kemal Demirtaş',2],['Yusuf Karaca',3],['Hakan Aydın',4],['Bekir Uslu',1],['Şaban Koç',2],['Deniz Şen',3],['Veysel Tunç',5],['Osman Bulut',1],['Gültekin Er',4],['Cevat Yıldız',3]];
 // boş araç başına: tutma ücreti ve kazançtan aldığı pay
 const SFU=n=>450+n*350,SFP=n=>.30+n*.03;
 const Sofor={L:[],y:0,cT:0,

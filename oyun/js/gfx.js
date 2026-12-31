@@ -1,6 +1,6 @@
 'use strict';
 // ---- Malzemeler, arazi LOD (displacement), bitki örtüsü (instancing), parçacıklar ----
-const GU={uWet:{value:0},uHr:{value:0},uNight:{value:0},uTime:{value:0},tAlb:{value:null},tNrm:{value:null},tH:{value:null},tDat:{value:null},tDt2:{value:null},tBl:{value:null},uGol:{value:[0,1,2,3].map(()=>new THREE.Vector4(0,0,-1,0))},tMN:{value:null},tNoi:{value:null},tDef:{value:null},uDefC:{value:new THREE.Vector2()},uCamP:{value:V3()},uRain:{value:0},uBat:{value:[V3(),V3(),V3()]},uYk:{value:new THREE.Vector4()},uYa:{value:0},uYer:{value:[0,0,0,0].map(()=>new THREE.Vector4())},uEz:{value:[0,0,0,0,0,0,0,0].map(()=>new THREE.Vector4(0,0,-1,0))}};
+const GU={uWet:{value:0},tDs:{value:null},uHr:{value:0},uNight:{value:0},uTime:{value:0},tAlb:{value:null},tNrm:{value:null},tH:{value:null},tDat:{value:null},tDt2:{value:null},tBl:{value:null},uGol:{value:[0,1,2,3].map(()=>new THREE.Vector4(0,0,-1,0))},tMN:{value:null},tNoi:{value:null},tDef:{value:null},uDefC:{value:new THREE.Vector2()},uCamP:{value:V3()},uRain:{value:0},uBat:{value:[V3(),V3(),V3()]},uYk:{value:new THREE.Vector4()},uYa:{value:0},uYer:{value:[0,0,0,0].map(()=>new THREE.Vector4())},uEz:{value:[0,0,0,0,0,0,0,0].map(()=>new THREE.Vector4(0,0,-1,0))}};
 const pick=(...k)=>Object.fromEntries(k.map(n=>[n,GU[n]]));
 const WGL=`
 uniform highp sampler2D tH;uniform highp sampler2D tDat;uniform highp sampler2D tDt2;uniform highp sampler2D tBl;uniform sampler2D tDef;uniform vec2 uDefC;uniform float uWet;uniform vec3 uBat[3];
@@ -51,14 +51,16 @@ async function loadImg(src){const i=new Image();i.src=src;await i.decode();const
 function uberMat(o={}){
   const m=new THREE.MeshStandardMaterial({vertexColors:!o.foto,roughness:1,metalness:1,side:o.side??THREE.FrontSide});
   m.defines={...m.defines,USE_UV1:''};if(o.foto)m.defines.FOTO='';if(o.foto?.[2])m.defines.FOTON='';
-  m.u={uPaint:{value:new THREE.Color(o.paint||'#c9402a')},uL:{value:new Float32Array(10)},uMud:{value:o.mud||0},uGY:{value:0},uTm:{value:new THREE.Matrix4()},uTz:{value:[0,1,2,3].map(()=>new THREE.Vector2())},uSu:{value:0},uStat:{value:o.stat?1:0},uHf:{value:new THREE.Vector2()}};if(o.foto)Object.assign(m.u,{tF:{value:o.foto[0]},tO:{value:o.foto[1]},uPK:{value:0},uRef:{value:.15},uKz:{value:1},uIs:{value:0}});if(o.foto?.[2])m.u.tN={value:o.foto[2]};
-  m.onBeforeCompile=s=>{Object.assign(s.uniforms,m.u,pick('uWet','uIsl','tAlb','tNrm','tNoi','uNight','uYk','uYa','uKar'));
+  m.u={uPaint:{value:new THREE.Color(o.paint||'#c9402a')},uL:{value:new Float32Array(10)},uMud:{value:o.mud||0},uGY:{value:0},uTm:{value:new THREE.Matrix4()},uTz:{value:[0,1,2,3].map(()=>new THREE.Vector2())},uSu:{value:0},uStat:{value:o.stat?1:0},uHf:{value:new THREE.Vector2()}};if(o.foto)Object.assign(m.u,{tF:{value:o.foto[0]},tO:{value:o.foto[1]},uPK:{value:0},uRef:{value:.15},uKz:{value:1},uIs:{value:0},uDs:{value:new THREE.Vector4()},uDk:{value:new THREE.Vector4(0,0,1,1)},uDx:{value:1.2}});if(o.foto?.[2])m.u.tN={value:o.foto[2]};
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,m.u,pick('uWet','uIsl','tAlb','tNrm','tNoi','uNight','uYk','uYa','uKar','tDs'));
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float hsr;varying float vHs;varying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvHs=hsr;vRM=uv;vLF=floor(uv1*16.+.5);vOP=position;vON=normal;vec4 wq=vec4(position,1.);\n#ifdef USE_SKINNING\nwq=vec4(0.);\n#endif\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWP=(modelMatrix*wq).xyz;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
       varying float vHs;uniform vec2 uHf;varying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;uniform vec3 uPaint;uniform float uL[10];uniform float uMud,uGY,uStat,uWet,uNight,uIsl,uSu;uniform mat4 uTm;uniform vec2 uTz[4];uniform highp sampler2DArray tAlb,tNrm;uniform sampler2D tNoi;uniform vec4 uYk;uniform float uYa;${KARG}float gM,gRo,gGr,gMd,gKp,gIs;vec3 gN;vec2 gRM;
       #ifdef FOTO
-      uniform sampler2D tF,tO;uniform float uPK,uRef,uKz,uIs;
+      uniform sampler2D tF,tO,tDs;uniform float uPK,uRef,uKz,uIs,uDx;uniform vec4 uDs,uDk;
+      // araç deseni: yan yüze serilir, burunda köşeden ortaya döner (js/boya.js)
+      vec3 desen(){float u=1.-(uDk.x-vOP.z+max(uDx-abs(vOP.x),0.))/uDk.z,y=clamp((vOP.y-uDk.y)/uDk.w,.006,.994),n=uDs.x-1.;u=uDs.z>.5?abs(mod(u,2.)-1.):1.-clamp(u,0.,1.);u=1.-clamp(u,.003,.997);return texture2D(tDs,vec2((mod(n+.01,2.)>=1.?1.:0.)+u,floor(n*.5+.01)+1.-y)/vec2(2.,5.)).rgb;}
       #endif
       #ifdef FOTON
       uniform sampler2D tN;
@@ -74,7 +76,7 @@ function uberMat(o={}){
      .replace('#include <color_fragment>',`#include <color_fragment>
       int fl=int(vLF.y+.5);int ly=int(vLF.x+.5)-1;if(fl==1)diffuseColor.rgb*=uPaint;gN=vec3(0.);gRo=1.;gGr=0.;gRM=vRM;
       #ifdef FOTO
-      {vec3 f=min(texture2D(tF,vRM).rgb*uKz,vec3(.95)),q=texture2D(tO,vRM).rgb;float l=dot(f,vec3(.2126,.7152,.0722))/(uRef*uKz);f=mix(f,min(uPaint*l,vec3(1.))+max(l-1.6,0.)*.12,q.b*uPK);diffuseColor.rgb=f*.92;gRM=q.rg;}
+      {vec3 f=min(texture2D(tF,vRM).rgb*uKz,vec3(.95)),q=texture2D(tO,vRM).rgb;float l=dot(f,vec3(.2126,.7152,.0722))/(uRef*uKz);vec3 bo=uPaint;if(uDs.x>.5&&q.b*uPK>.01)bo=mix(bo,desen(),uDs.y);f=mix(f,min(bo*l,vec3(1.))+max(l-1.6,0.)*.12,q.b*uPK);diffuseColor.rgb=f*.92;gRM=q.rg;}
       #else
       if(ly>=0){vec3 a=abs(vON);vec2 q;vec3 T,B;float sc=ly==6?2.4:ly==7?1.4:ly==8?4.:ly==9?2.6:ly==10?4.:ly==11?1.3:ly==2?3.6:1.8;
         if(a.y>a.x&&a.y>a.z||(ly==9&&a.y>.3)){if(ly==9){q=vec2(vOP.z,abs(vOP.x));T=vec3(0,0,1);B=vec3(sign(vOP.x),0,0);}else{q=vOP.xz;T=vec3(1,0,0);B=vec3(0,0,1);}}

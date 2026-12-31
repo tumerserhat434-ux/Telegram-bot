@@ -31,7 +31,7 @@ const Sirket={d:null,xp:0,
 // --- siparişler: yakın işler, uzun yol seferleri ve ağır yükler (tırın taşıyamadığı kilitli görünür)
 const UZUN=4.6;   // km: bundan uzunu uzun yol seferidir
 function isKur([from,to,t,n],km,bos,ton){const b=YUK[t][1],uz=km>=UZUN?1:0;let kg=0;if(b){n=ton>16?6:ton>9?Math.max(5,n):n;kg=Math.round(ton*1000/n/10)*10;ton=kg*n/1000}else ton=n*yogun(t);
-  const k=Math.min(km,3)+Math.max(0,km-3)*.45,pay=Math.round((k*1050+k*ton*165+Math.min(bos,4)*350+ton*130+n*(b?110:150)+250)*(uz?1.25:1)/50)*50;return{from,to,t,n,km,bos,kg,ton,uz,pay,dur:Math.round((km+bos)*(330+ton*5)+n*(b?55:38)+420),st:'yukle',del:0,time:0}}
+  const k=Math.min(km,3)+Math.max(0,km-3)*.45,pay=Math.round((k*1050+k*ton*165+Math.min(bos,4)*350+ton*130+n*(b?110:150)+250)*(uz?1.25:1)/50)*50;return{from,to,t,n,km,bos,kg,ton,uz,pay,dur:Math.round((km+bos)*(430+ton*9)+n*(b?55:38)+660),st:'yukle',del:0,time:0}}
 function makeOffers(){const r=rng(G.done*7919+31),T=Vehs[0],b=T?enYakin(T.pos.x,T.pos.z):'depo',mx=Sirket.azami();
   const kur=L=>L.map(j=>({j,km:yolKm(j[0],j[1]),bos:j[0]==b?0:yolKm(b,j[0]),r:r()})),J=kur([...JOBT,...UZUNT]),S=[],ag=o=>YUK[o.j[2]][1]>0;
   // f: sıralama puanı (küçük iyi), ton: yük, k: koşul. Aynı güzergâh iki kez çıkmaz

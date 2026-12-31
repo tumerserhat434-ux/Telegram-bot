@@ -49,7 +49,7 @@ Object.assign(SITES,{
   Y('kereste','eskikoy',[[-3950,-1250],[-4450,-1950]],[56,150],{tip:AS});
   Y('eskikoy','sazlik',[[-5250,-1300],[-5120,-350],[-5060,150],[-5200,1100]],[64,135],{eng:.5,gecit:1});
   // dağ yolları: kantarın olduğu ana yolların etrafından dolaşan dik, taşlı kaçış yolları (dag: kantarsız)
-  const DG=[[0,'kaya',.3],[.18,'kaya',.9],[1,'kaya',.8]];
+  const DG=[[0,'kaya',.2],[.18,'kaya',.5],[1,'kaya',.45]];
   Y('kasaba','sehir',[[-1450,1100],[-1800,1300],[-2100,1500],[-2450,1750],[-2750,1600],[-3050,1250]],[62,118],{dik:1,dag:1,ad:'Karaçam Rampası',uc:[.3,.7],tip:DG});
   Y('sanayi','lojistik',[[-50,1800],[0,2200],[-150,2550],[-100,2950],[150,3150],[550,3150]],[62,118],{dik:1,dag:1,ad:'Deveboynu Rampası',uc:[.2,.6],tip:DG});
   Y('kasaba','sanayi',[[-1050,800],[-700,650],[-350,950],[-50,1150]],[50,115],{dik:1,dag:1,ad:'Kartalkaya Rampası',uc:[.45,.8],tip:DG});

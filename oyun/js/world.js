@@ -122,6 +122,8 @@ async function buildWorld(){
     let P=spline(r.p,2);if(r.g)P=yumusat(P,r.dar?17:20);const n=P.length,h=new Float64Array(n),pin=new Uint8Array(n);if(!r.dag)W.yolE=ri+1;
     for(let i=0;i<n;i++){h[i]=lerp(lerp(r.a,r.b,i/(n-1)),natural(P[i][0],P[i][1]),r.dik?.8:.55);if(r.dag){/* dağ yolu: basamak basamak dik rampalarla tepeye çıkar, öbür yandan iner */const t=i/(n-1),b=u=>{u=clamp(u)*3;const k=Math.floor(u);return(k+sstep(.08,.80,u-k))/3};h[i]=lerp(lerp(r.a,r.b,t)+(r.tepe||66)*b((t-.05)/.27)*b((.95-t)/.27),natural(P[i][0],P[i][1]),.34*sstep(.03,.12,Math.min(t,1-t)))}const d=W.rivDist(P[i][0],P[i][1]);
       if(r.kopru?d<23:d<13){h[i]=r.kopru?WL+3.4:WL-.42;pin[i]=1}if(i<7){h[i]=r.a;pin[i]=1}if(i>n-8){h[i]=r.b;pin[i]=1}}
+    // dağ yolu ana yolu kesiyorsa iki yol kesişmede aynı yükseklikte buluşur (yoksa yolun ortasında uçurum kalır)
+    if(r.dag)for(const q of W.roads)for(let i=8;i<n-8;i++){let b=144,k=-1;for(let j=0;j<q.P.length;j++){const dx=q.P[j][0]-P[i][0],dz=q.P[j][1]-P[i][1],d=dx*dx+dz*dz;if(d<b){b=d;k=j}else if(d>1e4)j+=20}if(k>=0){h[i]=q.h[k];pin[i]=1}}
     if(r.baraj)for(let i=0;i<n;i++)if(Math.abs(P[i][0]-BARAJ.x)<BARAJ.hl+16&&Math.abs(P[i][1]-BARAJ.z)<8){h[i]=67;pin[i]=1}
     for(let k=0;k<(r.dik?420:900);k++){for(let i=1;i<n-1;i++)if(!pin[i])h[i]=.5*h[i]+.25*(h[i-1]+h[i+1])}
     const mx=r.dik?.3:.23,mq=new Float32Array(n).fill(mx);if(r.yeni)for(let i=0;i<n;i++)mq[i]=lerp(mx,.17,sstep(.1,.5,Dunya.agirlik(BOLGE[1],P[i][0],P[i][1])));for(let k=0;k<40;k++){for(let i=1;i<n;i++)if(!pin[i])h[i]=clamp(h[i],h[i-1]-mq[i],h[i-1]+mq[i]);for(let i=n-2;i>=0;i--)if(!pin[i])h[i]=clamp(h[i],h[i+1]-mq[i],h[i+1]+mq[i])}
