@@ -206,10 +206,11 @@ class G:
             for i in range(n-(j%2)):
                 q=s.u(.8,1.15); R=r*s.u(.82,1.05); a=x-L/2+r+(j%2)*r+i*2*r; Y=y+r+j*r*1.74; d=s.u(-.04,.04); s.cyl((a,Y,z-boy/2+d),(a,Y,z+boy/2+d),R,n=6,t=tuple(v*q for v in t),uc='UC')
     # ---- çıktı: köşeleri birleştir, ortam gölgesi hesapla
-    def bitir(s,yer=True,isin=40,uzak=2.6):
+    def bitir(s,yer=True,isin=40,uzak=2.6,ek=None):   # ek: yalnız gölge düşüren komşu parçalar
         P=np.concatenate(s.P);N=np.concatenate(s.N);U=np.concatenate(s.U);Kk=np.concatenate(s.K);C=np.concatenate(s.C);I=np.array(s.I,int); N/=np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9)
         tri=[tuple(map(int,f)) for i,f in enumerate(I) if i not in s.sz]; pv=[tuple(p) for p in P]
         if yer: b=len(pv); pv+=[(-30,0,-30),(30,0,-30),(30,0,30),(-30,0,30)]; tri+=[(b,b+2,b+1),(b,b+3,b+2)]
+        for e in ek or (): b=len(pv); pv+=[tuple(p) for p in np.concatenate(e.P)]; tri+=[tuple(int(j)+b for j in f) for f in e.I]
         B=BVHTree.FromPolygons(pv,tri); ao=np.ones(len(P)); D=[]
         for i in range(isin): u=(i+.5)/isin; f=i*2.399963; r_=math.sqrt(u); D.append((r_*math.cos(f),r_*math.sin(f),math.sqrt(1-u)))
         D=np.array(D); on={}; ky=[(*a,*b) for a,b in zip(np.round(P,2).tolist(),np.round(N,1).tolist())]

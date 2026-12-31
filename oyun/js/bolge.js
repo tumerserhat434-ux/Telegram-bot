@@ -47,7 +47,13 @@ Object.assign(SITES,{
   Y('yayla','moryayla',[[-3500,-3050],[-4150,-3750]],[88,118],{dik:1});
   Y('moryayla','eskikoy',[[-5180,-3950],[-5030,-3150]],[70,130],{dik:1,uc:[.3,.8],dar:1,selale:1});
   Y('kereste','eskikoy',[[-3950,-1250],[-4450,-1950]],[56,150],{tip:AS});
-  Y('eskikoy','sazlik',[[-5250,-1300],[-5120,-350],[-5060,150],[-5200,1100]],[64,135],{eng:.5,gecit:1});}
+  Y('eskikoy','sazlik',[[-5250,-1300],[-5120,-350],[-5060,150],[-5200,1100]],[64,135],{eng:.5,gecit:1});
+  // dağ yolları: kantarın olduğu ana yolların etrafından dolaşan dik, taşlı kaçış yolları (dag: kantarsız)
+  const DG=[[0,'kaya',.3],[.18,'kaya',.9],[1,'kaya',.8]];
+  Y('kasaba','sehir',[[-1450,1100],[-1800,1300],[-2100,1500],[-2450,1750],[-2750,1600],[-3050,1250]],[62,118],{dik:1,dag:1,ad:'Karaçam Rampası',uc:[.3,.7],tip:DG});
+  Y('sanayi','lojistik',[[-50,1800],[0,2200],[-150,2550],[-100,2950],[150,3150],[550,3150]],[62,118],{dik:1,dag:1,ad:'Deveboynu Rampası',uc:[.2,.6],tip:DG});
+  Y('kasaba','sanayi',[[-1050,800],[-700,650],[-350,950],[-50,1150]],[50,115],{dik:1,dag:1,ad:'Kartalkaya Rampası',uc:[.45,.8],tip:DG});
+  Y('lojistik','tugla',[[600,3550],[300,3850],[-50,3800],[-400,3950],[-800,3850],[-1150,3800],[-1400,3500],[-1750,3250]],[62,118],{dik:1,dag:1,ad:'Akyokuş Rampası',uc:[.25,.7],tip:DG});}
 {const S=[[-6300,-120],[-6000,-40],[-5700,70],[-5400,60],[-5100,-30],[-4880,-90]],E=[[4900,30],[5150,-50],[5400,-30],[5650,60],[5950,20],[6300,-60]];RIVER.unshift(...S);RIVER.push(...E)}
 // eski demiryolu hattı: Eski Gar'ın içinden geçer, iki yolu keser
 const RAY={g:[[1500,4120],[1750,4560],[2140,4900],[2560,5022],[3020,5060],[3420,4930],[3820,4640],[4020,4300]],P:null,h:null};
@@ -69,7 +75,7 @@ const Dunya={dere:[],oz:[],tun:[],
     for(const b of BOLGE){const w=this.ortW(b,x,z);if(w>0)for(const k of['kaya','kum','kar','batak'])if(b[k])o[k]=Math.max(o[k],b[k]*sstep(.15,.6,w))}const q=1-Math.max(o.kar,o.batak);o.asf*=1-o.kum;o.kaya*=q*(1-o.kum)*(1-o.asf);o.asf*=q;return o},
   kesit(T,o,v,q){const L=(k,w,r,m,b)=>{const a=T[k];if(a>0){o.w=lerp(o.w,w,a);o.r=lerp(o.r,r,a);o.m=lerp(o.m,m,a);o.b*=1-a*(1-b)}};L('asf',3.05+v*.35,.03,.05,.3);L('kaya',2.35+v*.75,.10,.09,.9);L('kum',2.75+v*.4,.42,.09,.8);L('kar',2.45+v*.4,.34,.14,.8);L('batak',2.25+v*.3,.86,.97,.6)},
   // ---- dereler ----
-  hazirla(){const M=this.M=new Map();W.roads.forEach((r,ri)=>r.P.forEach((p,i)=>{if(i%3)return;const k=Math.floor(p[0]/32)*4096+Math.floor(p[1]/32);(M.get(k)||M.set(k,[]).get(k)).push([p[0],p[1],ri,i])}))},
+  hazirla(){const M=this.M=new Map();W.roads.forEach((r,ri)=>r.dag||r.P.forEach((p,i)=>{if(i%3)return;const k=Math.floor(p[0]/32)*4096+Math.floor(p[1]/32);(M.get(k)||M.set(k,[]).get(k)).push([p[0],p[1],ri,i])}))},
   yolUz(x,z,ri,i0,ps=45){const I=Math.floor(x/32),J=Math.floor(z/32);let b=80,o=null;for(let i=I-2;i<=I+2;i++)for(let j=J-2;j<=J+2;j++)for(const p of this.M.get(i*4096+j)||[]){if(p[2]==ri&&Math.abs(p[3]-i0)<ps)continue;const d=Math.hypot(p[0]-x,p[1]-z);if(d<b){b=d;o=p}}this.yp=o;return b},
   iz(ri,i,yon,nat,alt){const r=W.roads[ri],P=r.P,a=Math.atan2(P[i+4][0]-P[i-4][0],P[i+4][1]-P[i-4][1])+PI/2*yon,h0=r.h[i],L=[];let x=P[i][0],z=P[i][1],A=a,y=h0-3.4,s=0;
     const zem=(X,Z)=>{const d=this.yolUz(X,Z,-1,0),k=d<80?(1-sstep(9,92,d))*.93:0,n=nat(X,Z);if(!k)return n;const c=W.roads[this.yp[2]].h[this.yp[3]];return lerp(n,c+clamp(n-c,-26,26)*.22,k)};
@@ -85,7 +91,7 @@ const Dunya={dere:[],oz:[],tun:[],
   kopruler(nat){for(const D of this.dere)this.gz(D.P);const bul=(ri,i)=>{const r=W.roads[ri],P=r.P,h=r.h,a=P[i-13],b=P[i+13],l=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/l,uz=(b[1]-a[1])/l;let e=0;for(let k=-13;k<=13;k++)e=Math.max(e,Math.abs((P[i+k][0]-a[0])*uz-(P[i+k][1]-a[1])*ux));const g=Math.abs(h[i+12]-h[i-12]);if(e>1.25||g>3.2)return null;for(let k=-20;k<=20;k++)if(r.pin[i+k])return null;if(!this.dikMi(r,i))return null;
       const x=P[i][0],z=P[i][1];if(W.rivDist(x,z)<130||W.gol.some(q=>Math.hypot(q.x-x,q.z-z)<75)||r.dik&&r.uc&&i/P.length>r.uc[0]&&i/P.length<r.uc[1])return null;for(const n in SITES)if(Math.hypot(SITES[n].x-x,SITES[n].z-z)<SITES[n].r+120)return null;for(const q of BOLGE)if((q.batak||q.kum)&&this.agirlik(q,x,z)>.02)return null;if(r.tunel&&Math.abs(i/P.length-r.tunel[0])*P.length*2<r.tunel[1]/2+90)return null;
       if(ri==DENEME.ri&&i>DENEME.k0-40&&i<DENEME.k1+40||W.bridges.some(q=>Math.hypot(q.x-x,q.z-z)<480))return null;const nx=uz,nz=-ux,s=nat(x+nx*60,z+nz*60)<nat(x-nx*60,z-nz*60)?1:-1;return{ri,i,s,e,g,x,z}};
-    W.roads.forEach((r,ri)=>{const n=r.P.length,N=Math.max(1,Math.round(n*2/1350)),w=(n-140)/N;if(n<260)return;for(let q=0;q<N;q++){let E=null,bs=-1e9;for(let i=Math.round(70+q*w);i<70+(q+1)*w;i+=6){const c=bul(ri,i);if(!c)continue;const D=this.iz(ri,i,c.s,nat,1),U=this.iz(ri,i,-c.s,nat,0);if(D.L.length<11||U.L.length<8)continue;const m=Math.min(D.s,260)+Math.min(U.s,200)+(D.son=='nehir'?90:0)-c.e*50-c.g*14;if(m>bs){bs=m;E={...c,D,U}}}
+    W.roads.forEach((r,ri)=>{if(r.dag)return;const n=r.P.length,N=Math.max(1,Math.round(n*2/1350)),w=(n-140)/N;if(n<260)return;for(let q=0;q<N;q++){let E=null,bs=-1e9;for(let i=Math.round(70+q*w);i<70+(q+1)*w;i+=6){const c=bul(ri,i);if(!c)continue;const D=this.iz(ri,i,c.s,nat,1),U=this.iz(ri,i,-c.s,nat,0);if(D.L.length<11||U.L.length<8)continue;const m=Math.min(D.s,260)+Math.min(U.s,200)+(D.son=='nehir'?90:0)-c.e*50-c.g*14;if(m>bs){bs=m;E={...c,D,U}}}
         if(!E)continue;const i=E.i,h=r.h,h0=h[i],ho=h.slice(i-46,i+47);for(let k=-46;k<=46;k++)if(!r.pin[i+k])h[i+k]=lerp(h0,ho[k+46],sstep(13,46,Math.abs(k)));for(let k=-12;k<=12;k++)r.pin[i+k]=1;
         const P=[...E.D.L.reverse(),[E.x,E.z,h0-3.4,h0],...E.U.L],o=E.D.L.length;this.dere.push({P,o});this.gz(P);this.koy(r,ri,i,h0,h0-3.4)}})},
   gz(P){this.dG??=new Map();for(const p of P){const k=Math.floor(p[0]/50)*4096+Math.floor(p[1]/50);(this.dG.get(k)||this.dG.set(k,[]).get(k)).push(p)}},
