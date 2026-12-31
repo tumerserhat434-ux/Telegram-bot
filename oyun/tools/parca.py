@@ -63,7 +63,7 @@ def onizle(O,KM,YER,ornek=24,cam=(),W=960,H=700):       # KM: (konum,bakış,mer
     sc.view_settings.view_transform='AgX'; sc.render.resolution_x,sc.render.resolution_y=W,H
     for i in[int(q) for q in os.environ.get('KAM','0123')]:
         p,h,L_=KM[i]; cc=bpy.data.cameras.new('c'); cc.lens=L_; o=bpy.data.objects.new('c',cc); sc.collection.objects.link(o); o.location=G(p); o.rotation_euler=(G(h)-G(p)).to_track_quat('-Z','Y').to_euler(); sc.camera=o; sc.render.filepath=f'{O}/on{i}.png'; bpy.ops.render.render(write_still=True)
-def pisir_hepsi(O,ad,RES,SPP,YER,cam=(),ayna=(),ek=()):   # her parça kendi yerinde (kapanma ışığı) pişer; ayna: x'i aynalanacak parçalar; glb: parça adları = g
+def pisir_hepsi(O,ad,RES,SPP,YER,cam=(),ayna=(),ek=(),ORN=(6,8,6)):   # her parça kendi yerinde (kapanma ışığı) pişer; ayna: x'i aynalanacak parçalar; glb: parça adları = g
     bg=dunya(); N={}; [N.setdefault(o['g'],[]).append(o) for o in OB]; dk=[k for k in N if k not in cam and not k.startswith('l_')]; AN=[o for k in dk for o in N[k]]; print('ucgen',{k:tri(v) for k,v in N.items()},flush=True)
     uvle(AN); BK=[birles(N[k],k) for k in dk]; paketle(BK); EK=[]
     for o in BK:
@@ -81,13 +81,13 @@ def pisir_hepsi(O,ad,RES,SPP,YER,cam=(),ayna=(),ek=()):   # her parça kendi yer
     def kay(I,n,f='PNG'): I.filepath_raw=O+'/'+n; I.file_format=f; I.save(); print(n,flush=True)
     for M in MT.values(): M.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value=0
     sc.render.bake.margin=5; sc.render.bake.use_clear=False; bpy.context.view_layer.update(); sel(BK)
-    I=img('n',True); sc.cycles.samples=6; bpy.ops.object.bake(type='NORMAL',normal_space='TANGENT'); kay(I,ad+'_n.png')
-    I=img('a',False); sc.cycles.samples=8; bpy.ops.object.bake(type='DIFFUSE',pass_filter={'COLOR'}); kay(I,ad+'_a.png')
-    I=img('r',True); sv={}
+    RN=min(RES,2048); I=img('n',True,RN); sc.cycles.samples=ORN[0]; bpy.ops.object.bake(type='NORMAL',normal_space='TANGENT'); kay(I,ad+'_n.png')
+    I=img('a',False); sc.cycles.samples=ORN[1]; bpy.ops.object.bake(type='DIFFUSE',pass_filter={'COLOR'}); kay(I,ad+'_a.png')
+    I=img('r',True,RN); sv={}
     for n,M in MT.items(): t=M.node_tree; ot=t.nodes['Material Output']; sv[n]=ot.inputs[0].links[0].from_socket; t.links.new(t.nodes['rm'].outputs[0],ot.inputs[0])
-    sc.cycles.samples=6; bpy.ops.object.bake(type='EMIT'); kay(I,ad+'_r.png')
+    sc.cycles.samples=ORN[2]; bpy.ops.object.bake(type='EMIT'); kay(I,ad+'_r.png')
     for n,M in MT.items(): t=M.node_tree; t.links.new(sv[n],t.nodes['Material Output'].inputs[0])
-    I=img('l',True,RES//2,True); sc.cycles.samples=SPP; bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'}); kay(I,ad+'_l.exr','OPEN_EXR')
+    I=img('l',True,min(RES//2,1024),True); sc.cycles.samples=SPP; bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'}); kay(I,ad+'_l.exr','OPEN_EXR')
     CK=[birles(N[k],k) for k in N if k in cam or k.startswith('l_')]; M=bpy.data.materials.new('ck')
     for o in BK+CK: o.hide_render=False; o.matrix_world=I4; o.data.materials.clear(); o.data.materials.append(M); [setattr(p,'material_index',0) for p in o.data.polygons]
     bpy.context.view_layer.update(); sel(BK+CK); bpy.ops.export_scene.gltf(filepath=f'{O}/{ad}.glb',export_format='GLB',use_selection=True,export_yup=True,export_animations=False,export_tangents=False); print('BITTI',flush=True)

@@ -9,7 +9,7 @@ const VB={y0:1.55,py:1.35,pz:-1.6,L0:8.68,LU:12.4,MO:310,UST:14.4};
 const _vn1=V3(),_vn2=V3(),_vn3=V3(),_vn4=V3(),_vnm=new THREE.Matrix4();
 const Vinc={o:null,h:null,hT:0,L:[],
   async dok(s,c,n){const im=(await loadImg(s)).image;let src=im;if(n<im.width){src=document.createElement('canvas');src.width=src.height=n;src.getContext('2d').drawImage(im,0,0,n,n)}const t=new THREE.Texture(src);t.flipY=false;t.colorSpace=c?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=c?6:2;t.needsUpdate=true;return t},
-  async yukle(){const D=window.VNC;window.VNC=null;const b=atob(D.g),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);const n=G.q=='dusuk'?1024:2048;
+  async yukle(){const D=window.VNC;window.VNC=null;const b=atob(D.g),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);const n=G.q=='dusuk'?1024:G.q=='orta'?2048:4096;
     const[g,c,o,nr]=await Promise.all([new THREE.GLTFLoader().parseAsync(a.buffer,''),this.dok(D.c,1,n),this.dok(D.o,0,n/2),this.dok(D.n,0,G.q=='yuksek'||G.q=='ultra'?2048:1024)]);const m=this.m={};for(const q of g.scene.children)m[q.name]=q.geometry;this.foto=[c,o,nr];this.ref=D.ref;
     const T=(x,y,z,d=0)=>new THREE.Matrix4().makeRotationY(d).setPosition(x,y,z),L=[[m.sasi,T(0,0,0)]];for(const z of[1.75,-3.95])for(const d of[0,PI])L.push([m.ayak,T(0,0,z,d)]);for(const z of[3.35,-1.45,-2.85])for(const s of[1,-1])L.push([m.teker,T(1.02*s,.56,z,s>0?0:PI)]);m.alt=this.birlestir(L);
     for(const[k,r]of Object.entries({l_far:[2,.86,.86,.8],l_stop:[3,.30,.006,.004],l_tepe:[8,.80,.26,0],l_isik:[2,.86,.86,.8]}))m[k]=Kapi.renkli(m[k],r.slice(1),.18,0,r[0]);
@@ -19,7 +19,7 @@ const Vinc={o:null,h:null,hT:0,L:[],
     h.setAttribute('position',new THREE.BufferAttribute(P,3));h.setAttribute('normal',new THREE.BufferAttribute(Q,3));h.setAttribute('uv',new THREE.BufferAttribute(U,2));return h},
   // araç iskeleti: Vehicle kopyalar. Kule düğümünün adı ekskavatörünkiyle aynı: operatör kabini ortak
   iskelet(){const N=n=>{const o=new THREE.Group();o.name=n;return o},a=N('vinc_govde'),e=N('exc_house');e.position.y=VB.y0;a.add(e);const b1=N('vinc_b1'),b2=N('vinc_b2'),b3=N('vinc_b3');b1.position.set(0,VB.py,VB.pz);e.add(b1);b1.add(b2);b2.add(b3);return a},
-  kur(v){const n=v.n,m=this.m,M=v.dm=uberMat({foto:this.foto,paint:v.d.paint});M.u.uRef.value=this.ref;M.u.uPK.value=1;const ek=(g,p,mt=M)=>{const q=new THREE.Mesh(g,mt);q.castShadow=q.receiveShadow=mt==M;p.add(q);return q},E=n.exc_house;
+  kur(v){const n=v.n,m=this.m,M=v.dm=uberMat({foto:this.foto,paint:v.d.paint});M.u.uKz.value=1.24;const ek=(g,p,mt=M)=>{const q=new THREE.Mesh(g,mt);q.castShadow=q.receiveShadow=mt==M;p.add(q);return q},E=n.exc_house;
     ek(m.alt,v.root);ek(m.l_far,v.root,v.mat);ek(m.l_stop,v.root,v.mat);ek(m.ev,E);ek(m.l_tepe,E,v.mat);ek(m.l_isik,E,v.mat);{const c=ek(m.cam_ev,E,MATS.glass);c.castShadow=false;c.renderOrder=3}ek(m.b1,n.vinc_b1);ek(m.b2,n.vinc_b2);ek(m.b3,n.vinc_b3);
     const c=v.vn={slew:0,boom:.34,ext:0,ip:1.7,vs:0,vb:0,ve:0,vi:0,is:0,ib:0,ie:0,ii:0,sx:0,sz:0,wx:0,wz:0,sg:ek(m.sg,E),sm:ek(m.sm,E),tip:V3(),tp:null,H:V3(),otur:null,R:0};
     // dünya uzayında: halat, kanca, sapanlar, kaldırma çerçevesi
