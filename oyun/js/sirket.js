@@ -43,7 +43,7 @@ function makeOffers(){const r=rng(G.done*7919+31),T=Vehs[0],b=T?enYakin(T.pos.x,
   // ağır yükler: bir üst tırlara göre
   for(const t of[15,18,20,24,28])if(t>mx)al(o=>o.bos*.5+o.r*7-(t>16?o.km*.4:0),t-(t>15?1.5*r():0),ag);
   if(mx>=28)al(o=>-o.km*.4+o.r*6,26+2*r(),ag);
-  const TO=S.map(o=>isKur(o.j,o.km,o.bos,o.ton));AgirYuk.isler(TO,b,r);
+  const TO=S.map(o=>isKur(o.j,o.km,o.bos,o.ton));AgirYuk.isler(TO,b,r);Ozel.isler(TO,b,r);
   // KAMYON görevleri: kamyonun olduğu yere göre, kasasını dolduracak kadar dökme yük
   const km=Kamyon.arac?.(),kb=km?enYakin(km.pos.x,km.pos.z):'depo',KJ=JOBK.map(j=>({j,km:yolKm(j[0],j[1]),bos:j[0]==kb?0:yolKm(kb,j[0]),r:r()})),KS=[],sg=t=>kasaSig(Kamyon.aktif,t);
   const ka=(f,n,k)=>{const o=KJ.filter(o=>!KS.some(s=>s.j[0]==o.j[0]&&(s.j[1]==o.j[1]||s.j[2]==o.j[2]&&KS.filter(q=>q.j[2]==o.j[2]).length>1))&&(!k||k(o))).sort((a,b)=>f(a)-f(b))[0];if(o)KS.push({...o,n:Math.max(4,Math.floor(n(o.j[2])))})};
@@ -52,4 +52,4 @@ function makeOffers(){const r=rng(G.done*7919+31),T=Vehs[0],b=T?enYakin(T.pos.x,
   // büyük kasa isteyenler: bir üst kamyonlara göre
   for(const k in KAMYONLAR)if(KAMYONLAR[k].hac>KAMYONLAR[Kamyon.aktif].hac+1&&KS.length<13)ka(o=>o.bos*.5+o.r*7,t=>kasaSig(k,t),o=>kasaSig(k,o.j[2])>=sg(o.j[2])+1);
   const KO=KS.map(o=>isKur([o.j[0],o.j[1],o.j[2],o.n],o.km,o.bos,0));
-  G.offers=Musteri.isle([...TO,...KO]).sort((a,b)=>!!Sirket.kilit(a)-!!Sirket.kilit(b)||(G.sonA=='kamyon'?!!a.kg-!!b.kg:!!b.kg-!!a.kg)||(G.done?a.bos+a.km-b.bos-b.km:0))}
+  {const H=[];Hikaye.teklif(H);G.offers=[...H,...Musteri.isle([...TO,...KO])]}G.offers.sort((a,b)=>!!b.hk-!!a.hk||!!Sirket.kilit(a)-!!Sirket.kilit(b)||(G.sonA=='kamyon'?!!a.kg-!!b.kg:!!b.kg-!!a.kg)||(G.done?a.bos+a.km-b.bos-b.km:0))}

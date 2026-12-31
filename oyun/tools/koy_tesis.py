@@ -34,8 +34,8 @@ def masa(g,x,z,a=0,w=1.25,d=.82,oru=(.62,.13,.10)):   # kareli örtülü lokanta
         if g.L: return
         n,m=10,6; a_,b_=(w+.06)/n,(d+.06)/m
         for i in range(n):
-            for j in range(m): x_,z_=-w/2-.03+a_*i,-d/2-.03+b_*j; c=[(.92,.90,.84),oru,cok(oru,1.55)][(i%2)+(j%2)]; g.quad((x_,.762,z_+b_),(x_+a_,.762,z_+b_),(x_+a_,.762,z_),(x_,.762,z_),'BY',c)
-        for s in(1,-1): q=[(-w/2-.03,.60,s*(d/2+.032)),(w/2+.03,.60,s*(d/2+.032)),(w/2+.03,.762,s*(d/2+.032)),(-w/2-.03,.762,s*(d/2+.032))]; g.quad(*(q if s>0 else q[::-1]),'BY',cok(oru,.95)); q=[(s*(w/2+.032),.60,d/2+.03),(s*(w/2+.032),.60,-d/2-.03),(s*(w/2+.032),.762,-d/2-.03),(s*(w/2+.032),.762,d/2+.03)]; g.quad(*(q if s>0 else q[::-1]),'BY',cok(oru,.95))
+            for j in range(m): x_,z_=-w/2-.03+a_*i,-d/2-.03+b_*j; c=[(.92,.90,.84),oru,cok(oru,1.55)][(i%2)+(j%2)]; g.quad((x_,.762,z_+b_),(x_+a_,.762,z_+b_),(x_+a_,.762,z_),(x_,.762,z_),'YS',c)
+        for s in(1,-1): q=[(-w/2-.03,.60,s*(d/2+.032)),(w/2+.03,.60,s*(d/2+.032)),(w/2+.03,.762,s*(d/2+.032)),(-w/2-.03,.762,s*(d/2+.032))]; g.quad(*(q if s>0 else q[::-1]),'YS',cok(oru,.95)); q=[(s*(w/2+.032),.60,d/2+.03),(s*(w/2+.032),.60,-d/2-.03),(s*(w/2+.032),.762,-d/2-.03),(s*(w/2+.032),.762,d/2+.03)]; g.quad(*(q if s>0 else q[::-1]),'YS',cok(oru,.95))
         r=g.r; g.box((.02,.81,0),(.13,.09,.07),'BP',(.72,.72,.72)); g.box((.02,.83,0),(.11,.09,.05),'BY',(.94,.93,.9)); [g.cyl((-.14+i*.06,.763,.05),(-.14+i*.06,.84,.05),.018,n=7,k='BY',t=c) for i,c in enumerate(((.9,.9,.88),(.5,.12,.08)))]; g.cyl((-.32,.763,-.12),(-.32,.99,-.12),.036,.030,n=9,k='BY',t=(.52,.60,.62)); g.cyl((-.32,.99,-.12),(-.32,1.02,-.12),.018,n=7,k='BY',t=(.2,.4,.7))
 RNK=[(.70,.13,.09),(.86,.62,.10),(.16,.36,.58),(.20,.46,.24),(.90,.87,.78),(.74,.40,.14),(.46,.16,.36),(.88,.76,.52),(.15,.15,.16),(.62,.76,.82)]
 def urun(g,x0,x1,y,z,d,hm,yon=1):   # raf dolusu mal: aynı üründen yan yana sıralar
@@ -368,4 +368,61 @@ def tost(g): g.box((0,.02,0),(.15,.012,.10),'BY',(.95,.93,.88)); g.box((0,.045,0
 def sise(g): lathe(g,[(0,0),(0,.031),(.14,.031),(.18,.013),(.21,.013),(.215,0)],'BY',(.58,.72,.80),12,m=rz(PI/2)); g.cyl((0,.05,0),(0,.11,0),.0325,n=12,k='BY',t=(.20,.42,.70),kap=False); g.cyl((0,.205,0),(0,.225,0),.016,n=9,k='BY',t=(.2,.42,.7)); return {}
 def pano(g):   # denetim memurunun kıskaçlı panosu: el alttan tutar
     g.box((0,.15,0),(.23,.32,.008),'KT',(.60,.44,.30)); g.quad((-.10,.01,.006),(.10,.01,.006),(.10,.28,.006),(-.10,.28,.006),'BY',(.95,.94,.9)); g.box((0,.295,.01),(.10,.03,.02),'BP',(.75,.75,.75)); [g.quad((-.08,.04+i*.03,.008),(.05+.02*(i%2),.04+i*.03,.008),(.05+.02*(i%2),.046+i*.03,.008),(-.08,.046+i*.03,.008),'BY',(.2,.2,.24)) for i in range(7)]; return {}
-EVLER=dict(s_tesis=tesis,s_tesik=esya('k'),s_tesim=esya('m'),s_tesil=esya('l'),s_tesiw=esya('w'),s_kantar=kantar,s_pilon=pilon); ESYA=dict(d_kol=kol,d_ayak=ayak,d_corba=corba,d_kofte=kofte,d_kuru=kuru,d_cay=cay,d_tost=tost,d_sise=sise,d_pano=pano)
+# ---- özel yükler: forkliftle taşınan palet boyunda (1.2 x 1.15 m)
+def palet_(g,t=(.56,.44,.33)):
+    r=g.r
+    for i in range(7 if g.L==0 else 1): w=.135 if g.L==0 else 1.16; g.box((-.51+i*.17 if g.L==0 else 0,.128,0),(w,.022,1.14),'RW',cok(t,r.uniform(.8,1.15)))
+    [g.box((0,.105,z),(1.18,.024,.10),'RW',cok(t,r.uniform(.8,1.05))) for z in(-.51,0,.51)]; [g.box((x,.055,z),(.12,.08,.10),'RW',cok(t,r.uniform(.7,1.))) for x in(-.52,0,.52) for z in(-.51,0,.51)]; [g.box((0,.010,z),(1.18,.02,.10),'RW',cok(t,.8)) for z in(-.51,0,.51)]
+def levha_(g,x,y,z,a,c,s=.13):   # baklava biçimli tehlike levhası
+    with g.at(tr(x,y,z),ry(a)):
+        q=lambda s,d,c:g.quad((0,-s,d),(s,0,d),(0,s,d),(-s,0,d),'BY',c); q(s,.004,(.93,.92,.88)); q(s*.92,.006,c)
+        if g.L==0: g.quad((-.032,-.03,.008),(.032,-.03,.008),(.040,.020,.008),(.004,.085,.008),'BY',(.05,.05,.05)); g.quad((-.032,-.03,.008),(.004,.085,.008),(-.012,.035,.008),(-.042,.028,.008),'BY',(.05,.05,.05)); g.quad((-.045,-.052,.008),(.045,-.052,.008),(.045,-.043,.008),(-.045,-.043,.008),'BY',(.05,.05,.05))
+def soguk(g,ilac=0):   # yalıtımlı soğuk zincir kutusu: alüminyum köşeler, kapak, soğutma ünitesi, ısı göstergesi
+    palet_(g,(.50,.50,.50)); L=g.L; W,H,D=1.14,1.02,1.08; y0=.14; B=(.82,.85,.86); K=(.60,.62,.64); R=(.16,.36,.52) if not ilac else (.18,.44,.28)
+    g.box((0,y0+H/2,0),(W-.04,H-.04,D-.04),'BP',B)
+    if L>1: return {}
+    [g.box((sx*(W/2-.025),y0+H/2,sz*(D/2-.025)),(.055,H,.055),'PS',K) for sx in(-1,1) for sz in(-1,1)]; [g.box((0,y0+h,sz*(D/2-.025)),(W-.1,.05,.055),'PS',K) for h in(.025,H-.025) for sz in(-1,1)]; [g.box((sx*(W/2-.025),y0+h,0),(.055,.05,D-.1),'PS',K) for h in(.025,H-.025) for sx in(-1,1)]
+    [g.box((sx*(W/2-.018),y0+.60,0),(.012,.16,D-.11),'BP',R) for sx in(-1,1)]; g.box((0,y0+.60,-D/2+.018),(W-.11,.16,.012),'BP',R)
+    # ön yüz: kapı, menteşe, kilit kolu, soğutma ızgarası, gösterge
+    f=D/2-.012; g.box((-.16,y0+.50,f),(.66,.84,.03),'BP',cok(B,1.05)); [g.box((-.46,y0+h,f+.02),(.07,.09,.03),'PS',K) for h in(.22,.78)]; g.cyl((.12,y0+.34,f+.05),(.12,y0+.66,f+.05),.013,n=6,k='PS',t=K); [g.box((.12,y0+h,f+.03),(.035,.03,.05),'PS',K) for h in(.34,.66)]
+    g.box((.36,y0+.62,f+.012),(.27,.44,.06),'BP',(.30,.33,.35)); [g.box((.36,y0+.46+i*.035,f+.046),(.22,.014,.012),'BP',(.13,.14,.15)) for i in range(7)]; g.box((.36,y0+.79,f+.046),(.16,.07,.012),'BY',(.04,.05,.05)); g.quad((.30,y0+.77,f+.054),(.42,y0+.77,f+.054),(.42,y0+.81,f+.054),(.30,y0+.81,f+.054),'BY',(.20,.62,.72))
+    if L==0:
+        boru(g,[(.46,y0+.40,f+.02),(.50,y0+.30,f+.03),(.47,y0+.18,f+.02),(.40,y0+.12,f)],.012,(.08,.08,.08)); [g.box((sx*.35,y0+H+.004,0),(.05,.012,D+.02),'KM' if 0 else 'BY',(.16,.17,.18)) for sx in(-1,1)]
+        # kar tanesi (soğuk) ya da artı (ilaç) işareti
+        for sx in(-1,1):
+            with g.at(tr(sx*(W/2-.008),y0+.60,.0),ry(sx*PI/2)):
+                if ilac: g.box((0,0,.002),(.034,.11,.004),'BY',(.95,.95,.93)); g.box((0,0,.002),(.11,.034,.004),'BY',(.95,.95,.93))
+                else:
+                    for k in range(3):
+                        with g.at(rz(k*PI/3)): g.box((0,0,.002),(.012,.13,.004),'BY',(.95,.96,.97)); [g.box((s*.013,q*.045,.002),(.036,.010,.004),'BY',(.95,.96,.97)) for s in(-1,1) for q in(-1,1)]
+    return {}
+def ibc(g):   # 1000 litrelik tehlikeli sıvı tankı: plastik gövde, galvaniz kafes, vana, levhalar
+    L=g.L; Z=(.60,.62,.62); W,D=1.10,1.02
+    [g.box((x,.06,0),(.14,.10,D+.06),'PS',cok(Z,.8)) for x in(-.48,0,.48)]; g.box((0,.125,0),(W+.06,.03,D+.08),'PS',cok(Z,.9))
+    g.box((0,.62,0),(W-.08,.90,D-.08),'BR',(.74,.76,.70)); g.box((0,1.09,0),(W-.24,.08,D-.24),'BR',(.78,.80,.74))
+    if L>1: return {}
+    g.cyl((0,1.10,0),(0,1.19,0),.115,.105,n=14,k='BY',t=(.10,.11,.12)); g.cyl((0,1.19,0),(0,1.205,0),.06,n=8,k='BY',t=(.62,.12,.08))
+    n=6 if L==0 else 5; rr=.011
+    for s in(-1,1):
+        for i in range(5): y=.20+i*.215; g.cyl((-W/2,y,s*D/2),(W/2,y,s*D/2),rr,n=n,k='PS',t=Z); g.cyl((s*W/2,y,-D/2),(s*W/2,y,D/2),rr,n=n,k='PS',t=Z)
+        for i in range(7): x=-W/2+W*i/6; g.cyl((x,.14,s*(D/2+.012)),(x,1.08,s*(D/2+.012)),rr,n=n,k='PS',t=Z)
+        for i in range(6): z=-D/2+D*i/5; g.cyl((s*(W/2+.012),.14,z),(s*(W/2+.012),1.08,z),rr,n=n,k='PS',t=Z)
+    [g.cyl((x,1.12,-D/2),(x,1.12,D/2),.014,n=n,k='PS',t=Z) for x in(-.34,.34)]; [g.cyl((x,1.08,s*D/2),(x,1.12,s*D/2),.012,n=n,k='PS',t=Z) for x in(-.34,.34) for s in(-1,1)]
+    # vana ve levhalar
+    g.cyl((0,.22,D/2-.04),(0,.22,D/2+.055),.045,n=10,k='BY',t=(.12,.12,.13)); g.box((0,.285,D/2+.02),(.15,.022,.035),'BY',(.70,.12,.08)); g.box((0,.66,D/2+.022),(.42,.36,.008),'PS',(.70,.71,.70)); levha_(g,-.095,.66,D/2+.028,0,(.66,.10,.07),.10); levha_(g,.10,.66,D/2+.028,0,(.88,.62,.10),.10)
+    for s in(-1,1): g.box((s*(W/2+.022),.68,.05),(.008,.34,.34),'PS',(.70,.71,.70)); levha_(g,s*(W/2+.028),.68,.05,s*PI/2,(.66,.10,.07),.14)
+    levha_(g,0,.68,-D/2-.03,PI,(.66,.10,.07),.14)
+    return {}
+def kafes(g):   # canlı hayvan kafesi: tahta çıtalar, demir köşeler, saman
+    palet_(g); L=g.L; r=g.r; W,H,D=1.18,1.12,1.14; y0=.14; T=(.58,.45,.33)
+    g.box((0,y0+.012,0),(W-.04,.02,D-.04),'BY',(.70,.56,.28))
+    if L==0:
+        for i in range(170): x,z,a=r.uniform(-.52,.52),r.uniform(-.5,.5),r.uniform(0,PI); l=r.uniform(.04,.10); g.box((x,y0+.028+r.uniform(0,.03),z),(.006,.005,l),'BY',cok((.80,.66,.34),r.uniform(.7,1.2)),m=None) if 0 else g.quad((x-l*math.cos(a),y0+.03,z-l*math.sin(a)),(x-l*math.cos(a)+.008,y0+.03,z-l*math.sin(a)+.008),(x+l*math.cos(a)+.008,y0+.045,z+l*math.sin(a)+.008),(x+l*math.cos(a),y0+.045,z+l*math.sin(a)),'BY',cok((.82,.68,.36),r.uniform(.7,1.2)))
+    [g.box((sx*(W/2-.03),y0+H/2,sz*(D/2-.03)),(.065,H,.065),'RW',cok(T,.8)) for sx in(-1,1) for sz in(-1,1)]; [g.box((sx*(W/2-.03),y0+H/2,0),(.05,H,.05),'RW',cok(T,.85)) for sx in(-1,1)]
+    if L>1: [g.box((0,y0+h,s*(D/2-.01)),(W,.10,.02),'RW',T) for h in(.12,.45,.78,1.06) for s in(-1,1)]; [g.box((s*(W/2-.01),y0+h,0),(.02,.10,D),'RW',T) for h in(.12,.45,.78,1.06) for s in(-1,1)]; return {}
+    for i,h in enumerate((.075,.215,.385,.60,.84,1.06)):
+        for s in(-1,1): t=cok(T,r.uniform(.78,1.18)); e=r.uniform(-.008,.008); g.box((0,y0+h+e,s*(D/2+.002)),(W+.01,.095,.022),'RW',t); t=cok(T,r.uniform(.78,1.18)); g.box((s*(W/2+.002),y0+h-e,0),(.022,.095,D-.02),'RW',t)
+    [g.box((x,y0+H+.005,0),(.085,.022,D),'RW',cok(T,r.uniform(.8,1.1))) for x in(-.53,-.27,0,.27,.53)]
+    if L==0: [g.box((sx*(W/2+.012),y0+h,sz*(D/2+.012)),(.075,.10,.075),'PS',(.42,.40,.38)) for sx in(-1,1) for sz in(-1,1) for h in(.075,1.06)]; [g.cyl((-.30,y0+h,D/2+.02),(.30,y0+h,D/2+.02),.012,n=6,k='PS',t=(.5,.48,.45)) for h in(.49,)]; g.box((.26,y0+.72,D/2+.018),(.22,.13,.006),'BY',(.90,.88,.80))
+    return {}
+EVLER=dict(s_tesis=tesis,s_tesik=esya('k'),s_tesim=esya('m'),s_tesil=esya('l'),s_tesiw=esya('w'),s_kantar=kantar,s_pilon=pilon); ESYA=dict(d_soguk=soguk,d_ilac=lambda g:soguk(g,1),d_ibc=ibc,d_kafes=kafes,d_kol=kol,d_ayak=ayak,d_corba=corba,d_kofte=kofte,d_kuru=kuru,d_cay=cay,d_tost=tost,d_sise=sise,d_pano=pano)

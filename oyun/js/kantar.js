@@ -39,7 +39,7 @@ const Kantar={s:null,ipucu:'',
   yaz(q,t,c='#ff3b24'){if(q.yz==t+c)return;q.yz=t+c;const g=q.eg;g.fillStyle='#0b0c0c';g.fillRect(0,0,340,160);g.font='700 27px "Barlow Condensed",sans-serif';g.textAlign='left';g.fillStyle='#8a8f8c';g.fillText('TARTI',16,34);g.textAlign='right';g.fillText('kg',326,34);g.font='700 88px "Barlow Condensed",monospace';g.fillStyle=c;g.shadowColor=c;g.shadowBlur=14;g.fillText(t,322,130);g.shadowBlur=0;q.et.needsUpdate=true},
   // --- denetim: tonaj, bağ, hasar, far
   yuk:v=>v.trailer?v.trailer.cargoM||0:v.bed?Math.max(0,v.mass-v.mass0):0,
-  denet(v){const y=this.yuk(v)/1000,s=ARAC[v.kod]?.tas||20,L=[],f=y-s*1.03;if(f>0)L.push(['Fazla yük: sınır '+Sirket.tonY(s)+', yükün '+Sirket.tonY(y),Math.round(Math.min(400+f*250,Math.max(600,(G.job?.pay||0)*.4))/10)*10]);if(v.trailer&&y>.1&&!G.strapped)L.push(['Yük bağlanmamış',150]);if((v.yzd||0)>60)L.push(['Araç bakımsız, hasar %'+Math.round(v.yzd),200]);if(Sky.day<.35&&!v.lights)L.push(['Farlar kapalı',100]);return L},
+  denet(v){const y=this.yuk(v)/1000,s=ARAC[v.kod]?.tas||20,L=[],f=y-s*1.03;if(f>0)L.push(['Fazla yük: sınır '+Sirket.tonY(s)+', yükün '+Sirket.tonY(y),Math.round(Math.min(400+f*250,Math.max(600,(G.job?.pay||0)*.4))/10)*10]);if(v.trailer&&y>.1&&!G.strapped&&G.job?.t!='ibc')L.push(['Yük bağlanmamış',150]);if(v.type=='tir')L.push(...Ozel.denet(G.job));if((v.yzd||0)>60)L.push(['Araç bakımsız, hasar %'+Math.round(v.yzd),200]);if(Sky.day<.35&&!v.lights)L.push(['Farlar kapalı',100]);return L},
   // --- eylem: evrak
   act(v){const s=this.s;return s&&s.v==v&&s.as==3?{t:'Evrakları uzat',f:()=>{s.as=4;s.t=0;Snd.noise(.25,'highpass',2600,4200,1,.05);this.soz('Bir bakalım... Ruhsat, irsaliye, taşıma belgesi')}}:null},
   soz(t,c){G.msg('Memur: '+t,c||'')},
@@ -62,7 +62,7 @@ const Kantar={s:null,ipucu:'',
         if(s.as==1){this.ipucu=vf<3.6?'Kantar: tartı platformunda dur':yer?Math.abs(v.speed)<.3?'':'Burada dur':'Biraz geri gel, tartıda dur';if(yer&&Math.abs(v.speed)<.3){if((s.du=(s.du||0)+dt)>.7){s.as=2;s.t=0;this.gel(s,q,v,vf);v.sleep=0}}else s.du=0;s.kg=damp(s.kg,vf>-6?(v.mass+(v.trailer?v.trailer.mass:0))*clamp((vf+9)/12):0,3,dt)}
         else if(s.as<5&&(Math.abs(v.speed)>1.2||!yer)){s.as=1;s.du=0;this.soz('Dur bakalım, işimiz bitmedi','kotu');this.don()}
         else if(s.as==2){this.ipucu='Memur geliyor, bekle';const k=this.b.k;if(!k.Y.length&&k.son)s.as=3}
-        else if(s.as==4){this.ipucu='Evraklar inceleniyor';if(s.t>3.4){const L=this.denet(v);if(!L.length){this.soz(['Evraklar tamam, tonaj uygun. Hayırlı yolculuklar','Her şey yerinde. Yolun açık olsun usta','Tamamdır, geçebilirsin. Çamura dikkat et'][Math.random()*3|0],'iyi');this.gecti(q)}else{s.as=5;this.tutanak(q,v,L)}}}
+        else if(s.as==4){this.ipucu=G.job?.t=='ibc'?'Tehlikeli madde evrakı inceleniyor':'Evraklar inceleniyor';if(s.t>(G.job?.t=='ibc'?5.6:3.4)){const L=this.denet(v);if(!L.length){this.soz(['Evraklar tamam, tonaj uygun. Hayırlı yolculuklar','Her şey yerinde. Yolun açık olsun usta','Tamamdır, geçebilirsin. Çamura dikkat et'][Math.random()*3|0],'iyi');this.gecti(q)}else{s.as=5;this.tutanak(q,v,L)}}}
         if(s.as>=2)s.kg=damp(s.kg,v.mass+(v.trailer?v.trailer.mass:0),2.4,dt);this.yaz(q,(Math.round(s.kg/10)*10).toLocaleString('tr-TR'),s.as==5?'#ff3b24':q.gec?'#39e06a':'#ffb020')}}
     }else if(s){this.s=null;this.don()}
     if(!this.s&&!q.gec&&q.yz&&!q.yz.startsWith('-')&&G.t>(q.yt||0))this.yaz(q,'- - -');if(q.gec)q.yt=G.t+6;
