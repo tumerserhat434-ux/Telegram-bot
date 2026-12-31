@@ -56,7 +56,7 @@ Dağ evleri, ahır, serender, bahçe eşyaları, eski traktör, inek, koyun, kö
 
 Yeni bölgelerin yıkık evleri, garı, lokomotifi, vagonları, gözetleme kulesi, barajı, santrali, tünel ağızları ve kamp eşyaları bu proje için modellendi (`tools/koy_bolge.py`). Yıkık ev, vagon, lokomotif, kule ve kurt için Higgsfield ile üretilmiş görsellere bakıldı.
 
-Sahalardaki atölye, ofis, ambar, hangar, silo, kırıcı, maden kulesi, tank, konteyner, apartman, bakkal, belediye, gümrük, çimento ve tuğla fabrikası, cami, saat kulesi, inşaat, radyo merkezi ve paslı araba bu proje için elle modellendi (`tools/koy_sanayi.py`, `tools/koy_sehir.py`). Tabelalardaki adlar uydurmadır, harfler Inter yazı tipidir (SIL Open Font License 1.1). Damla sesi kodla üretilir.
+Sahalardaki atölye, ofis, ambar, hangar, silo, kırıcı, maden kulesi, tank, konteyner, apartman, bakkal, belediye, gümrük, çimento ve tuğla fabrikası, cami, saat kulesi, inşaat, radyo merkezi, paslı araba ve tamir atölyesi (liftleri ve takımlarıyla) bu proje için elle modellendi (`tools/koy_sanayi.py`, `tools/koy_sehir.py`, `tools/koy_tamir.py`). Tabelalardaki adlar uydurmadır, harfler Inter yazı tipidir (SIL Open Font License 1.1). Damla sesi kodla üretilir.
 
 Yol levhaları, yön ve köy tabelaları, tahta levhalar ile sokak lambaları bu proje için kodla çizildi ve modellendi (`js/levha.js`). Teneke ve cızırtı sesleri de kodla üretilir.
 

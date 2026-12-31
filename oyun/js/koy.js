@@ -10,7 +10,7 @@ const EVISIK=`vec3 evIci(vec2 p,vec2 sz,vec3 d,float sd,float isk,out vec3 em){e
 const Koy={M:{},EV:['kutuk','yayla','ikikat','kulube','terk','ciftlik','ahir','ormanci','yamac','kereste','serender','mavi'],
   U:{tKc:{value:null},tKn:{value:null}},
   // ikili blok -> geometriler
-  geo(){this.ac(KOYM);for(const k of['KOYB','KOYS']){const D=window[k];if(!D)continue;this.ac(D);for(const t of['ev','es'])Object.assign(KOYM[t],D[t]);window[k]=null}},
+  geo(){this.ac(KOYM);for(const k of['KOYB','KOYS','KOYT']){const D=window[k];if(!D)continue;this.ac(D);for(const t of['ev','es'])Object.assign(KOYM[t],D[t]);window[k]=null}},
   ac(D){const s=atob(D.b),b=new Uint8Array(s.length);for(let i=0;i<b.length;i++)b[i]=s.charCodeAt(i);D.b=null;const B=b.buffer;
     for(const t of['ev','es'])for(const n in D[t]){const e=D[t][n];this.M[n]={...e,g:e.L.map(([o,v,m])=>{const g=new THREE.BufferGeometry(),q=new Int16Array(B,o,v*4),p=new Float32Array(v*3);for(let i=0;i<v;i++){p[i*3]=q[i*4]/1000;p[i*3+1]=q[i*4+1]/1000;p[i*3+2]=q[i*4+2]/1000}o+=v*8;const A=(a,k,c)=>g.setAttribute(a,new THREE.BufferAttribute(k,c[0],c[1]));
       A('position',p,[3]);A('normal',new Int8Array(B,o,v*4),[4,true]);o+=v*4;A('kuv',new Uint16Array(B,o,v*2),[2]);o+=v*4;A('kk',new Uint8Array(B,o,v*4),[4]);o+=v*4;A('kc',new Uint8Array(B,o,v*4),[4,true]);o+=v*4;g.setIndex(new THREE.BufferAttribute(new Uint16Array(B,o,m),1));return g})}}},
@@ -57,7 +57,7 @@ varying vec2 vKu;varying vec3 vKt,vYp,vKs;varying vec4 vEv;varying float vYn,vLy
   // sahalardaki eski köy evlerinin yerine yeni modeller
   SAHA:{ev0:['kutuk','ciftlik','yayla'],ev1:['mavi','ormanci','ikikat'],ev2:['ikikat','kulube','mavi'],ev3:['yayla','kutuk','kulube'],ahir:['ahir'],traktor:['traktor']},
   // saha yapıları: düz boyalı eski parçaların yerine ayrıntılı modeller (assets/sanayi.js); çarpışma kutuları çağıranda, taban ölçüleri aynı
-  SAN:{ambar:['s_ambar'],atolye:['s_atolye'],ofis:['s_ofis'],kulube:['s_kulube'],hangar:['s_hangar'],konteyner:['s_konteyner','s_kont1','s_kont2','s_kont3'],silo:['s_silo'],kirici:['s_kirici'],bant:['s_bant'],kuyu:['s_kuyu'],vagon:['s_vagon'],sukule:['s_sukule'],hizar:['s_hizar'],tank:['s_tank'],komur:['s_komur'],apart0:['s_apart0'],apart1:['s_apart1'],apart2:['s_apart2'],dukkan:['s_dukkan'],bina:['s_bina'],belediye:['s_bina1'],fabrika:['s_fabrika'],baca:['s_baca'],kule:['s_kule'],firin:['s_firin'],gumruk_kapi:['s_gumruk'],cami:['s_cami'],saat:['s_saat'],insaat:['s_insaat']},yapi:[],
+  SAN:{tamirci:['s_tamir'],ambar:['s_ambar'],atolye:['s_atolye'],ofis:['s_ofis'],kulube:['s_kulube'],hangar:['s_hangar'],konteyner:['s_konteyner','s_kont1','s_kont2','s_kont3'],silo:['s_silo'],kirici:['s_kirici'],bant:['s_bant'],kuyu:['s_kuyu'],vagon:['s_vagon'],sukule:['s_sukule'],hizar:['s_hizar'],tank:['s_tank'],komur:['s_komur'],apart0:['s_apart0'],apart1:['s_apart1'],apart2:['s_apart2'],dukkan:['s_dukkan'],bina:['s_bina'],belediye:['s_bina1'],fabrika:['s_fabrika'],baca:['s_baca'],kule:['s_kule'],firin:['s_firin'],gumruk_kapi:['s_gumruk'],cami:['s_cami'],saat:['s_saat'],insaat:['s_insaat']},yapi:[],
   san(n,x,z,a,o){const L=this.SAN[n],k=L[Math.floor(Math.abs(x*7.3+z*3.1))%L.length],q={n:k,x,z,a,y:macroH(x,z)+(o.y||0),esya:1,c:0,sc:o.sc||1};this.sg.push(q);this.yapi.push(q)},
   saha(n,s,x,z,a){const L=this.SAHA[n],k=L[(this.sn=(this.sn||0)+1)%L.length];this.sg.push({n:k,x,z,a,saha:s,s:(this.sn*.618)%1,on:0,esya:!KOYM.ev[k]})},
   // dünya kurulurken: yer seçimi, zemin düzleme ve avlu (herkeste aynı sonuç: sabit tohum)

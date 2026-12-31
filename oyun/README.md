@@ -68,9 +68,17 @@ Tır galerisinin yanındaki sekmede altı damperli kamyon durur: Emektar Damper,
 
 Ana menüden, siparişlerden ya da depodan açılır. Tırlar garaj salonunda 3D durur: A / D ya da oklarla gez, sürükleyerek döndür, C ile kabine bin, Enter ile satın al, Esc ile çık. Telefonda aynı işler ekrandaki düğmelerle yapılır.
 
-## Bakım
+## Hasar, bakım ve tamir atölyesi
 
-Tır kullandıkça motor yağı, radyatör suyu, fren balatası ve lastikler eskir; çarpınca tamir yüzdesi hemen artar. Bakımsız tır güç kaybeder, hararet yapar, geç durur. Haritada anahtar simgesi olan on tamirciden birine gir ve E'ye bas.
+Tır kullandıkça motor yağı, radyatör suyu, fren balatası ve lastikler eskir; çarpınca tamir yüzdesi hemen artar. Bakımsız tır güç kaybeder, hararet yapar, geç durur. 
+
+Çarpınca araç, çarpmanın hızına ve yönüne göre ezilir: hafif dokunuşta çizik, 35 km/s'te göçük, 50 km/s'ten sonra ön düzen dağılır, cam çatlar, far söner, radyatörden buhar çıkar. Bu bütün araçlarda geçerlidir ve ezikler kayda yazılır.
+
+- %50: ekranda arada bir "Lütfen en yakın tamir istasyonuna uğrayın" yazar. %60'ta sıklaşır, %70'ten sonra hiç kapanmaz.
+- %60-70 arasında araç yavaşlar, %80-90'da neredeyse sürünür.
+- Tamir menüden yapılmaz. Haritada anahtar simgesi olan 15 atölyeden birine git, burnu önde içeri gir, sarı çizgilerin arasında dur, E'ye bas ve yapılacak işi seç. Ustalar aracı liftle kaldırır, kaynak yapar, tekeri söker, çekiçle kaportayı düzeltir. "Geç" ya da Esc sahneyi atlar.
+- İş bitince E ile usta aracı kapının önüne çıkarır.
+- %70'in üstünde ana menüdeki servisten çekici çağırabilirsin (900 ₺): aracı en yakın atölyenin kapısına bırakır.
 
 ## Hız ve tonaj
 
@@ -182,6 +190,7 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 - `sacilim` (`js/vehicles.js`) tekerin savurduğu çamuru üretir: topak (tür 1), sulu damla (2) ve saçaklı çamur perdesi (3, gölgelendiricisi `Particles` içinde). Bakış açısı `Kam.bk` içinde kamera türüne göre tutulur.
 - `GU.uIsl` yüzeyin ıslaklığıdır (yağmurda ~40 saniyede ıslanır, dakikalarca kurur), `W.wet` çukurlardaki su seviyesidir ve daha yavaş değişir. Araç kiri `uberMat` içinde bölgelidir: teker, çamurluk, etek ve kasa altı (`kirli` dingil yerlerini verir).
 - `tools/gok.py` gökyüzü panoramalarını paketler (`assets/gok.js`).
-- `tools/muzik.py` ana menü müziğini notalardan çalar (`assets/muzik.js`), `tools/props4.py` tamirci binasını üretir (`assets/tamirci.js`).
+- `tools/muzik.py` ana menü müziğini notalardan çalar (`assets/muzik.js`), `tools/props4.py` tamirci tabelasını ve eski binayı üretir (`assets/tamirci.js`).
+- `js/hasar.js`: çarpma ezikleri, saçılan parçalar, çatlak cam, far. `js/tamir.js`: atölyeye park, liftler, ustalar, tamir kamerası, çekici. `tools/koy_tamir.py` atölyeyi ve takımları modeller (`BOLGE=3 python koy_paket.py assets`, çıktı `assets/tamir.js`).
 - Hazır içeriklerin kaynakları ve lisansları: [LISANS.md](LISANS.md).
 - `js/kum.js`: taneli dökme malzeme ve kovadaki yük. `js/agir.js`: ağırlık merkezi, düşük vites, kabin yaylanması. `js/kopru.js`: parçalı köprüler, tonaj, çökme ve onarım. `js/hava.js`: hava durumu, sis, rüzgâr, kar. `js/kamera.js`: ağırlık hissi veren kamera ve süspansiyon, kabin, çevre sesleri. `js/sasi.js`: araçların eksik şasi parçaları.

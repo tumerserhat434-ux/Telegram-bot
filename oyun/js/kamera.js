@@ -15,7 +15,7 @@ const Kam={fov:0,uz:1,tit:1,
     // yolun pürüzü: amortisör hızı ve tekerin zemini
     let c=0;for(const w of v.wh)c+=Math.abs((w.comp||0)-(w.kc??w.comp??0)),w.kc=w.comp;c/=v.wh.length*Math.max(dt,.008);const sp=v.v.length(),n=clamp(c*.55+(v.spin||0)*.02*(v.mudUnder||0)+v.impact*.05,0,1);s.n=damp(s.n,n,n>s.n?14:4,dt);
     const t=G.t,k=this.tit,A=s.n*(ic?.010:.020)*clamp(sp/3+.3)*k+(v.on?(ic?.0009:.0004)*(1+v.load*2.2)*k:0),q=(f,p)=>Math.sin(t*f+p)*.6+Math.sin(t*f*1.73+p*2.1)*.4;
-    const X=_kmV.set(s.x*k+q(31,0)*A,s.y*k+q(37,1.7)*A*1.3,s.z*k).applyMatrix3(v.R);cam.position.add(X);
+    {const S=G.sars||0;if(S>.01)cam.position.y+=Math.sin(t*74)*S*S*.13,cam.rotateZ(Math.sin(t*61+1)*S*S*.028)}const X=_kmV.set(s.x*k+q(31,0)*A,s.y*k+q(37,1.7)*A*1.3,s.z*k).applyMatrix3(v.R);cam.position.add(X);
     if(ic){cam.rotateZ((s.x*.35+q(23,2.2)*A*.35)*k);cam.rotateX((s.z*.30+q(27,.6)*A*.45)*k)}else{s.r=damp(s.r,clamp(yan*-.0045*yk,-.03,.03),2.2,dt);cam.rotateZ(s.r*k+q(19,1.1)*A*.18);cam.rotateX(q(29,2.9)*A*.16)}}
 };
 const _kmV=V3();

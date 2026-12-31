@@ -51,12 +51,12 @@ async function loadImg(src){const i=new Image();i.src=src;await i.decode();const
 function uberMat(o={}){
   const m=new THREE.MeshStandardMaterial({vertexColors:!o.foto,roughness:1,metalness:1,side:o.side??THREE.FrontSide});
   m.defines={...m.defines,USE_UV1:''};if(o.foto)m.defines.FOTO='';if(o.foto?.[2])m.defines.FOTON='';
-  m.u={uPaint:{value:new THREE.Color(o.paint||'#c9402a')},uL:{value:new Float32Array(10)},uMud:{value:o.mud||0},uGY:{value:0},uTm:{value:new THREE.Matrix4()},uTz:{value:[0,1,2,3].map(()=>new THREE.Vector2())},uSu:{value:0},uStat:{value:o.stat?1:0}};if(o.foto)Object.assign(m.u,{tF:{value:o.foto[0]},tO:{value:o.foto[1]},uPK:{value:0},uRef:{value:.15},uKz:{value:1},uIs:{value:0}});if(o.foto?.[2])m.u.tN={value:o.foto[2]};
+  m.u={uPaint:{value:new THREE.Color(o.paint||'#c9402a')},uL:{value:new Float32Array(10)},uMud:{value:o.mud||0},uGY:{value:0},uTm:{value:new THREE.Matrix4()},uTz:{value:[0,1,2,3].map(()=>new THREE.Vector2())},uSu:{value:0},uStat:{value:o.stat?1:0},uHf:{value:new THREE.Vector2()}};if(o.foto)Object.assign(m.u,{tF:{value:o.foto[0]},tO:{value:o.foto[1]},uPK:{value:0},uRef:{value:.15},uKz:{value:1},uIs:{value:0}});if(o.foto?.[2])m.u.tN={value:o.foto[2]};
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,m.u,pick('uWet','uIsl','tAlb','tNrm','tNoi','uNight','uYk','uYa','uKar'));
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvRM=uv;vLF=floor(uv1*16.+.5);vOP=position;vON=normal;vec4 wq=vec4(position,1.);\n#ifdef USE_SKINNING\nwq=vec4(0.);\n#endif\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWP=(modelMatrix*wq).xyz;');
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float hsr;varying float vHs;varying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvHs=hsr;vRM=uv;vLF=floor(uv1*16.+.5);vOP=position;vON=normal;vec4 wq=vec4(position,1.);\n#ifdef USE_SKINNING\nwq=vec4(0.);\n#endif\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWP=(modelMatrix*wq).xyz;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-      varying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;uniform vec3 uPaint;uniform float uL[10];uniform float uMud,uGY,uStat,uWet,uNight,uIsl,uSu;uniform mat4 uTm;uniform vec2 uTz[4];uniform highp sampler2DArray tAlb,tNrm;uniform sampler2D tNoi;uniform vec4 uYk;uniform float uYa;${KARG}float gM,gRo,gGr,gMd,gKp,gIs;vec3 gN;vec2 gRM;
+      varying float vHs;uniform vec2 uHf;varying vec2 vRM;flat varying vec2 vLF;varying vec3 vOP,vON,vWP;uniform vec3 uPaint;uniform float uL[10];uniform float uMud,uGY,uStat,uWet,uNight,uIsl,uSu;uniform mat4 uTm;uniform vec2 uTz[4];uniform highp sampler2DArray tAlb,tNrm;uniform sampler2D tNoi;uniform vec4 uYk;uniform float uYa;${KARG}float gM,gRo,gGr,gMd,gKp,gIs;vec3 gN;vec2 gRM;
       #ifdef FOTO
       uniform sampler2D tF,tO;uniform float uPK,uRef,uKz,uIs;
       #endif
@@ -88,6 +88,10 @@ function uberMat(o={}){
       #else
       float nz=n3(vOP*3.1)*.62+n3(vOP*13.)*.38;
       #endif
+      if(vHs>.01&&fl<2){ // çarpılan yer: boya kalkar, çizikten çıplak ve paslı sac görünür
+        float c1=n3(vOP*vec3(9.,37.,9.)+7.),c2=n3(vOP*vec3(41.,13.,41.)+3.),q=c1*.55+c2*.45,s=smoothstep(.66-.26*vHs,.76-.18*vHs,q)*smoothstep(.05,.35,vHs);
+        diffuseColor.rgb*=1.-.42*vHs*smoothstep(.25,.75,nz);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.29,.28),vec3(.12,.075,.05),smoothstep(.42,.66,nz)),s*.82);gRM=mix(gRM,vec2(.52,.7),s*.75);gRo=mix(gRo,1.,s);}
+      float hf=fl==2?(vOP.x>0.?uHf.x:uHf.y):0.;if(hf>.5)diffuseColor.rgb*=.16;
       
       gMd=uMud;gKp=0.;if(uYa>.5&&uStat<.5){float ys=dot(vWP.xz,uYk.xy)+(nz-.5)*.5,yf=1.-smoothstep(uYk.z-.12,uYk.z+.12,ys),yc=smoothstep(uYk.w-.12,uYk.w+.12,ys);yf=uYk.z>9e4?1.:yf;yc=uYk.w>9e4?0.:yc;gKp=yf*(1.-yc);gMd*=mix(1.,.05,yc)*mix(1.,.6,gKp);}
       gIs=uStat>.5?uWet:uIsl;float du;
@@ -120,7 +124,7 @@ function uberMat(o={}){
        if(gM>.02){float e=nz+gM*.8;vec3 g=cross(py,normal)*dFdx(e)+cross(normal,px)*dFdy(e);float D=dot(px,cross(py,normal));normal=normalize(normal-clamp(sign(D)*g/max(abs(D),1e-6)*.018,-.8,.8));}}`)
      .replace('#include <emissivemap_fragment>',`
       #ifndef FOTO
-      if(fl>1){vec3 bc=vColor.rgb;float k=uL[fl];if(fl==9)k=uL[9]*step(.45,hs(floor(vWP*.31)));totalEmissiveRadiance+=(fl==9?vec3(1.,.62,.26):fl==7?vec3(.12,.9,.62):bc+(fl==3?0.:.02))*k*(1.-gM*.6);}
+      if(fl>1){vec3 bc=vColor.rgb;float k=uL[fl]*(1.-hf*.96);if(fl==9)k=uL[9]*step(.45,hs(floor(vWP*.31)));totalEmissiveRadiance+=(fl==9?vec3(1.,.62,.26):fl==7?vec3(.12,.9,.62):bc+(fl==3?0.:.02))*k*(1.-gM*.6);}
       #else
       totalEmissiveRadiance+=diffuseColor.rgb*uIs;
       #endif`)};
@@ -336,7 +340,7 @@ function scatter(scene,geo,mat,n,S,kind){const g=new THREE.InstancedBufferGeomet
         float by=sp<2.5?.66:sp<3.5?.95:sp<4.5?1.0:sp<5.5?.95:sp<6.5?1.5:sp<7.5?1.15:sp<8.5?1.12:sp<9.5?.86:sp<10.5?1.30:.85;float an=rn.z*6.283,c=cos(an),s2=sin(an);vec3 q=position*k*by*(.72+rn.w*.5);if(rn.x*7.-floor(rn.x*7.)>.5)q.x=-q.x;q.xz=mat2(c,s2,-s2,c)*q.xz;vUvO=vec2(mod(sp,4.)*.25,floor(sp*.25+.01)/3.);vGT=vec3(rn.w,rn.z,sp);
         {float gu=uRuz*(.4+1.2*smoothstep(-.1,1.,sin(uTime*.9-dot(wp,vec2(.07,.045)))));q.xz+=(vec2(sin(uTime*1.9+wp.x*.4+wp.y*.3),cos(uTime*1.5+wp.y*.5))*(.04+.10*gu)+vec2(.17,.09)*gu)*q.y*q.y;}q.y*=1.-uKar*.2;${EZ}`
       :`float k=max((1.-smoothstep(gW+.8,gW+2.4,abs(D.x))),D.w)*fd*(1.-.8*max(gT.z,0.));float an=rn.z*6.283;float c=cos(an),s2=sin(an);vec3 q=position*k*(.018+rn.w*rn.w*rn.w*rn.w*.13);q.xz=mat2(c,s2,-s2,c)*q.xz;`}
-      for(int i=0;i<4;i++){vec2 y=wp-uYer[i].xy;float yc=cos(uYer[i].z),ys=sin(uYer[i].z);if(abs(y.x*yc-y.y*ys)<mix(4.1,9.1,uYer[i].w)&&abs(y.x*ys+y.y*yc)<mix(15.6,8.6,uYer[i].w))q*=0.;}
+      for(int i=0;i<4;i++){vec2 y=wp-uYer[i].xy;float yc=cos(uYer[i].z),ys=sin(uYer[i].z);if(abs(y.x*yc-y.y*ys)<mix(4.1,9.1,uYer[i].w)&&abs(y.x*ys+y.y*yc)<mix(15.6,10.8,uYer[i].w))q*=0.;}
       vec3 transformed=vec3(wp.x,hh+detH(wp,D)+df,wp.y)+q;`);
     if(kind!='tas'){s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vUvO;varying vec3 vGT;').replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);');
       s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vUvO;varying vec3 vGT;uniform float uWet,uKar;').replace('#include <map_fragment>',(kind=='ky'?'vec4 gt=texture2D(map,vMapUv+vUvO);float gy=1.-vMapUv.y*3.,ck=vGT.z<2.5||vGT.z>7.5&&vGT.z<9.5?1.:0.;vec3 gr=mix(vec3(.72,.80,.62),vec3(1.02,.96,.78),vGT.x*.55+vGT.y*.45);if(vGT.z>9.5&&vGT.z<10.5)gr*=vec3(1.05,.84,.72);if(ck>.5)gr=mix(gr,vec3(1.),smoothstep(.02,.16,gt.b-gt.g*.8));diffuseColor.rgb*=gt.rgb*gr*(.46+.66*smoothstep(0.,.42,gy))*(1.-uWet*.18)*(1.+.45*ck*smoothstep(.25,.7,gy));diffuseColor.a*=gt.a;':'vec4 gt=texture2D(map,vMapUv+vUvO);diffuseColor.rgb*=gt.rgb*mix(vec3(.42,.52,.33),vec3(.9,.78,.5),vGT.x*.6+vGT.y*.4)*(.72+.50*smoothstep(0.,.5,1.-vMapUv.y*2.))*(1.-uWet*.25);diffuseColor.a*=gt.a;')+'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.76,.82),uKar*.72*smoothstep(.1,.5,1.-vMapUv.y*'+(kind=='ky'?'3.':'2.')+'+.2));').replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);')}
