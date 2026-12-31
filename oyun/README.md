@@ -77,7 +77,7 @@ Tır kullandıkça motor yağı, radyatör suyu, fren balatası ve lastikler esk
 Çarpınca araç, çarpmanın hızına ve yönüne göre ezilir: hafif dokunuşta çizik, 35 km/s'te göçük, 50 km/s'ten sonra ön düzen dağılır, cam çatlar, far söner, radyatörden buhar çıkar. Bu bütün araçlarda geçerlidir ve ezikler kayda yazılır.
 
 - %50: ekranda arada bir "Lütfen en yakın tamir istasyonuna uğrayın" yazar. %60'ta sıklaşır, %70'ten sonra hiç kapanmaz.
-- %50'den sonra motor arada bir kendiliğinden stop eder, hasar arttıkça sıklaşır (%60'ta 20 dakikada 9, %90'da 28 kez). Kontağı yeniden çevir; bazen iki üç denemede çalışır. Her seferinde ekranda acil servise gitmen gerektiği yazar.
+- %50'den sonra motor arada bir kendiliğinden stop eder, hasar arttıkça sıklaşır (20 dakikada %60'ta yaklaşık 8, %90'da yaklaşık 25 kez). Kontağı yeniden çevir; bazen iki üç denemede çalışır. Her seferinde ekranda acil servise gitmen gerektiği yazar.
 - %60-70 arasında araç yavaşlar, %80-90'da neredeyse sürünür.
 - Tamir menüden yapılmaz. Haritada anahtar simgesi olan 15 atölyeden birine git, burnu önde içeri gir, sarı çizgilerin arasında dur, E'ye bas ve yapılacak işi seç. Ustalar aracı liftle kaldırır, kaynak yapar, tekeri söker, çekiçle kaportayı düzeltir. "Geç" ya da Esc sahneyi atlar.
 - İş bitince E ile usta aracı kapının önüne çıkarır.
