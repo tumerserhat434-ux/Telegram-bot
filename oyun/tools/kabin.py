@@ -39,6 +39,7 @@ def mat(n,c,r=.6,m=0,bump=None,c2=None,vs=30,line=None):
 mat('ust','55565a',.62,0,('deri',117,.55)); mat('alt','988d7b',.68,0,('deri',108,.5)); mat('siyah','2b2c2f',.45,0,('g',120,.2)); mat('piyano','0b0b0c',.12,0)
 mat('deri','3a3431',.5,0,('deri',85,.8),'4a433e'); mat('kumas','4a525e',.95,0,('kumas',36,.9),'5d6675',90); mat('desen','857a6e',.95,0,('kumas',36,.9),'9a8c7b',60); mat('tavan','b3aa99',.96,0,('g',168,.8),'c0b7a5',160); mat('kilim','6a1f22',.98,0,('kumas',21,1),'8a3a2c',18); mat('hali','42403d',.98,0,('g',96,1),'5a554d',120)
 mat('metal','8b8d90',.32,1); mat('krom','c9ccd0',.12,1); mat('lastik','141414',.88,0,('g',64,.5)); mat('ahsap','6b3d20',.28,0,None,'a5683a',9); mat('sari','d9a21a',.4); mat('kirmizi','b3221a',.4); mat('beyaz','d9d6cc',.6); mat('kagit','e9e4d6',.9,0,None,'d8d2c0',40); mat('mavi','1746a8',.12); mat('camg','cfe4f2',.1); mat('dis','303236',.6,0,('g',120,.3)); mat('perde','40372f',.95,0,('kumas',28,.8),'57493c',30); mat('yatak','4a4f58',.95,0,('kumas',28,.8),'5b616b',50); mat('kizil','6e2a22',.95,0,('kumas',26,.8),'8b3a2c',12); mat('ikon','dfe3e6',.5); mat('led','ffffff',.5); mat('panel','7d8a7c',.42); mat('dikis','d9d6cc',.8); mat('simit','3a3431',.5,0,('deri',85,.8)); mat('simit2','3a3431',.5); mat('altin','c79a3a',.2,1); mat('yesil','2c6b35',.7); mat('dantel','e8e2d2',.95); mat('cicek','c2263a',.7)
+for q in ('yesilL','0b2a12',.2),('kizilT','8f1f1a',.25),('cayR','5a1606',.1),('sandik','4d5148',.6,0,('g',150,.3)),('mavi2','3f6f86',.35),('tunc','7a5a2c',.35,1),('aynacam','6d7a84',.08,1),('puskul','c9b98a',.8),('siper','6f6b56',.9): mat(*q)
 OB=[]
 def mk(n,vs,fs,m,smooth=True,w=1,g='kb_ic',mi=None,ang=40):
     me=bpy.data.meshes.new(n); me.from_pydata([G(v) for v in vs],[],fs); o=bpy.data.objects.new(n,me); sc.collection.objects.link(o)
@@ -322,7 +323,7 @@ if Q['sus']=='nazar':
     for i in range(3): tube([(-.008+i*.008,2.51,2.50),(-.01+i*.01,2.45,2.50)],.0009,'mavi',4,g='kb_sus')
     for i in range(33):
         a=i/33*math.tau; p=(.045*math.sin(a),2.575+.085*math.cos(a)-.01*(math.sin(a)**2),2.492+.008*math.sin(a*2)); lathe([(.0,-.0048),(.0036,-.0034),(.0048,0),(.0036,.0034),(.0,.0048)],'kizil',fr(p),8,g='kb_sus',w=1.6)
-else:
+elif Q['sus']!='yok':
     tube([(.0,2.665,2.50),(.0,2.575,2.50)],.0012,'siyah',5,g='kb_sus'); F=fr((0,2.53,2.50),(0,math.pi,0))
     if Q['sus']=='cam':
         P_=[(-.006,-.045),(.006,-.045),(.006,-.03),(.036,-.03),(.016,-.006),(.028,-.006),(.011,.016),(.020,.016),(.0,.045)]; P_=P_+[(-a,b) for a,b in P_[::-1][1:-2]]; n=len(P_); mk('cam',[F@Vector((a,b,z)) for z in(-.0015,.0015) for a,b in P_],[list(range(n)),list(range(n,2*n))[::-1]]+[[i,(i+1)%n,(i+1)%n+n,i+n] for i in range(n)],'yesil',False,g='kb_sus',w=2)
@@ -330,7 +331,7 @@ else:
         for q in(-.006,.006): rbox((q,-.002+q,q*.5),(.028,.048,.0018),.0008,'metal',rot=(0,0,q*14),F=F,g='kb_sus',w=2)
     elif Q['sus']=='halka':
         rbox((0,.0,0),(.016,.085,.003),.001,'dikis',F=F,g='kb_sus',w=1.6); tube([F@Vector((math.cos(i/20*math.tau)*.016,-.056+math.sin(i/20*math.tau)*.016,0)) for i in range(20)],.0028,'krom',6,True,g='kb_sus',w=1.4)
-    else:      # altın taç
+    elif Q['sus']=='tac':      # altın taç
         n=40; vs=[];fs=[]
         for i in range(n):
             t=i/n*math.tau; h=.018+.022*abs(math.cos(t*2.5))**1.5
