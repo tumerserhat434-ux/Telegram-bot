@@ -24,7 +24,7 @@ attribute vec2 kuv;attribute vec4 kk,kc;
 attribute vec4 iEv;
 #endif
 uniform float uTime,uRuz;varying vec2 vKu;varying vec3 vKt,vYp,vKs;varying vec4 vEv;varying float vYn,vLy;flat varying vec2 vKl;`).replace('#include <begin_vertex>',`#include <begin_vertex>
- vKu=kuv/2048.;vKt=kc.rgb*1.25;vKl=vec2(kk.x,kk.z);vKs=vec3(kk.y/255.,0.,0.);vLy=position.y;mat4 iM=modelMatrix;vEv=vec4(.3,0.,.5,0.);
+ vKu=kuv/2048.;vKt=kc.rgb*1.25;vKl=vec2(kk.x,kk.z);vKs=vec3(kk.y/255.,0.,0.);vLy=position.y;mat4 iM=modelMatrix;vEv=vec4(-.7,0.,.5,0.);
  #ifdef USE_INSTANCING
  iM=modelMatrix*instanceMatrix;vEv=iEv;
  #endif
@@ -35,7 +35,8 @@ varying vec2 vKu;varying vec3 vKt,vYp,vKs;varying vec4 vEv;varying float vYn,vLy
 `+YOS+EVISIK).replace('#include <map_fragment>',`
  kAo=.24+.76*vKs.x;kEm=vec3(0.);kCm=step(17.5,vKl.x)*step(vKl.x,18.5);{vec4 kt=texture(tKc,vec3(vKu,vKl.x)),kn=texture(tKn,vec3(vKu,vKl.x));kNr=vec3(kn.rg*2.-1.,1.);kRo=kn.b;
  vec4 g1=texture2D(tNoi,vYp.xz*.043+vYp.y*.061),g2=texture2D(tNoi,vec2(vYp.x+vYp.z,vYp.y*.35)*.31);
- if(kCm>.5){vec2 sz=vKt.rg*2.55,p=vKu;vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),N=normalize(cross(dx,dy));vec2 ux=dFdx(p),uy=dFdy(p);vec3 T=normalize(dx*uy.y-dy*ux.y),B_=normalize(dy*ux.x-dx*uy.x);if(ux.x*uy.y-ux.y*uy.x<0.){T=-T;B_=-B_;}
+ if(kCm>.5&&vKt.b>.7&&abs(vKt.b-1.)>.05){/* düz cam ve ayna: perdesiz, arkası görünmez */float ay=step(.95,vKt.b);vec3 c=mix(vec3(.060,.070,.070),vec3(.30,.34,.35),ay)*(.75+.5*g2.r);c=mix(c,vec3(.20,.18,.15),.45*smoothstep(.55,.85,g1.g));diffuseColor.rgb=c;kNr=vec3((g1.r-.5)*.02,(g2.r-.5)*.02,1.);kRo=.05+.3*smoothstep(.5,.9,g1.g);kYs=0.;}
+ else if(kCm>.5){vec2 sz=vKt.rg*2.55,p=vKu;vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),N=normalize(cross(dx,dy));vec2 ux=dFdx(p),uy=dFdy(p);vec3 T=normalize(dx*uy.y-dy*ux.y),B_=normalize(dy*ux.x-dx*uy.x);if(ux.x*uy.y-ux.y*uy.x<0.){T=-T;B_=-B_;}
   vec3 V=normalize(-vViewPosition);float id=fract(vKl.y*.137+vEv.x*17.31),ac=vEv.y*step(id,.78);vec3 e;vec3 c=evIci(p,sz,vec3(dot(V,T),dot(V,B_),dot(V,N)),id,ac,e);
   /* perde: iki yanda kıvrımlı kumaş, üstte kısa farbala */float x=min(p.x,sz.x-p.x)/sz.x,k1=.5+.5*sin(p.x*62.+sin(p.y*3.)*1.2),pw=(.16+.16*fract(id*5.1))*(1.-.35*smoothstep(.75,.2,p.y/sz.y));float pr=max(smoothstep(pw+.01,pw,x),smoothstep(.80,.81,p.y/sz.y+.012*sin(p.x*40.)))*step(vEv.z,.9);
   vec3 pc=mix(vec3(.62,.57,.47),vec3(.50,.30,.22),step(.62,fract(id*11.7)))*(.62+.38*k1);c=mix(c,pc*(.42+.3*(1.-uNight)),pr);e=mix(e,pc*vec3(1.,.60,.27)*ac*.95,pr);
@@ -43,7 +44,7 @@ varying vec2 vKu;varying vec3 vKt,vYp,vKs;varying vec4 vEv;varying float vYn,vLy
  else{float by=step(23.5,vKl.x)*step(vKl.x,25.5);/* boyalı sac: renk yalnız boyada, pas kendi renginde */vec3 c=kt.rgb*mix(vKt,vec3(.92),by*smoothstep(.10,.30,(kt.r-kt.b)/max(kt.r,.02)))*1.16;c*=.84+.32*g1.r;c*=1.-.22*smoothstep(.45,.8,g2.r)*(1.-abs(vYn));/* yağmur akıntısı */
   float ct=step(8.5,vKl.x)*step(vKl.x,12.5),ts=step(5.5,vKl.x)*step(vKl.x,8.5);
   c=mix(c,vec3(dot(c,vec3(.33)))*vec3(1.02,.99,.93),vEv.w*.45);
-  float ck=smoothstep(.85,-.15,vLy+g2.g*.7-.2)*(.28+.42*g1.g);c=mix(c,vec3(.115,.082,.055)*(.7+.6*g2.r),ck*(1.-step(20.5,vKl.x)*step(vKl.x,21.5)));
+  float ck=smoothstep(.85,-.15,vLy+g2.g*.7-.2)*(.28+.42*g1.g)*(vEv.x<0.?.22:1.);c=mix(c,vec3(.115,.082,.055)*(.7+.6*g2.r),ck*(1.-step(20.5,vKl.x)*step(vKl.x,21.5)));
   kYs=yosun(vYp,vYn,(.30+.75*vEv.z)*(ct*.72+ts*.8+(1.-ct)*(1.-ts)*.55))*smoothstep(.25,.6,vYn+ts*.35)*step(.5,abs(vKl.x-20.))*(1.-step(20.5,vKl.x)*step(vKl.x,21.5))*(1.-by*.75)*step(vKl.x,28.5);kYs=max(kYs,ts*smoothstep(1.1,.0,vLy+g2.b*.9)*smoothstep(.35,.75,g1.b)*.8);
   c=mix(c,mix(vec3(.030,.050,.012),vec3(.110,.135,.032),g2.g)*(.55+dot(c,vec3(.33))*2.2),kYs);
   float wt=uWet*mix(.35,1.,smoothstep(.35,.8,kAo))*mix(.6,1.,step(.1,vYn));c*=1.-wt*.36;kRo=mix(kRo,mix(.28,.5,kYs),wt*.72);kRo=mix(kRo,.95,ck*.5);
