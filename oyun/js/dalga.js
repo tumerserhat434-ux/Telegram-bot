@@ -46,5 +46,5 @@ const Dalga={N:0,h:12.8,can:0,K:[],
   // yüzey yağmurda çabuk ıslanır, yağmur dinince saatlerce değil dakikalarca kurur; çukurdaki suyun seviyesi W.wet ile daha yavaş değişir
   islan(dt){const y=W.rain,t=GU.uIsl;t.value=y>.05?Math.min(1,t.value+dt/38*(.25+y)):toward(t.value,clamp((W.wet-.3)*1.05+.06*Hava.sis,.04,.62),dt/210*(1+.6*Hava.ruz)*(Hava.d=='acik'?1.7:1))},
   // stop lambaları ıslak zemine vurur
-  stop(foc){const v=G.veh||Vehs.find(q=>q.lights&&q.pos.distanceTo(foc)<40),D=GU.uStd.value,a=v&&v.trailer||v,b=a&&a.d.box;if(!b||v.f||v.b){D.w=0;return}const I0=(v.brk>.05&&v.occupied?1:0)+(v.lights?.22:0);const I=I0*(1-.62*GU.uNight.value);const z=b[0][1]-b[0][3];let zm=z;for(const q of a.d.box)zm=Math.min(zm,q[1]-q[3]);GU.uStp.value.forEach((p,i)=>a.toW(p.set(i?.78:-.78,.85,zm-.1),p));const e=a.R.elements;D.set(-e[6],-e[7],-e[8],I)}
+  stop(foc){const v=G.veh||Vehs.find(q=>q.lights&&q.pos.distanceTo(foc)<40),D=GU.uStd.value,a=v&&v.trailer||v,b=a&&a.d.box;if(!b||v.f||v.b||v.vn){D.w=0;return}const I0=(v.brk>.05&&v.occupied?1:0)+(v.lights?.22:0);const I=I0*(1-.62*GU.uNight.value);const z=b[0][1]-b[0][3];let zm=z;for(const q of a.d.box)zm=Math.min(zm,q[1]-q[3]);GU.uStp.value.forEach((p,i)=>a.toW(p.set(i?.78:-.78,.85,zm-.1),p));const e=a.R.elements;D.set(-e[6],-e[7],-e[8],I)}
 };

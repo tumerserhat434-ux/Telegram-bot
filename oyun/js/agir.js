@@ -4,7 +4,7 @@ const DUSUK=1.75,DUSUK_HIZ=16;                 // dağıtıcı kutusu oranı ve 
 const Agir={
   // yük nerede: araç ekseninde kg ve merkez
   yuk(v,o){if(v.bed&&v.d.ks){const b=v.bed,m=v.mass-v.mass0,K=v.d.ks,a=b.a||0,h=.12+K.H*.5*clamp(b.fill/b.cap),l=K.L*.5;o.set(0,K.hy+h*Math.cos(a)+l*Math.sin(a),K.hz+l*Math.cos(a)-h*Math.sin(a));return m}
-    if(v.d.deck){let m=0,x=0,z=0,y=0;for(const p of G.pallets||[])if(p.st=='deck'&&p.v==v){m+=p.kg;x+=p.lx*p.kg;z+=p.lz*p.kg;y+=((p.ly||0)+.6)*p.kg}if(m>0)o.set(x/m,v.d.deck.y+y/m,z/m);return m}return 0},
+    if(v.d.deck){let m=0,x=0,z=0,y=0;for(const p of G.pallets||[])if(p.st=='deck'&&p.v==v){m+=p.kg;x+=p.lx*p.kg;z+=p.lz*p.kg;y+=((p.ly||0)+(p.ag?p.H*.32:.6))*p.kg}if(m>0)o.set(x/m,y/m,z/m);return m}return 0},
   // ağırlık merkezi yükün yerine ve yüksekliğine göre yer değiştirir; araç zıplamasın diye konum da birlikte kayar
   merkez(v,dt){if(!v.bed&&!v.d.deck||v.uzak)return;const c=v.d.com,m=this.yuk(v,_ag1),t=_ag2.set(c[0],c[1],c[2]);if(m>50)t.multiplyScalar(v.mass0).addScaledVector(_ag1,m).divideScalar(v.mass0+m);t.sub(v.com);if(t.lengthSq()<4e-6)return;t.multiplyScalar(1-Math.exp(-3*dt));v.com.add(t);v.pos.add(t.applyMatrix3(v.R))},
   // kabin takozları: ivmeye göre öne, arkaya ve yana yatar; şasi burulması ön ve arka dingilin farkından

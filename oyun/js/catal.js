@@ -13,12 +13,12 @@ const Catal={o:null,h:null,m:null,
   kenar(h){const p=h.p;if(!p||p.st!='deck')return 0;const e=p.v.R.elements;return p.v.d.deck.hw+p.lx*Math.sign(Math.sin(h.A)*e[0]+Math.cos(h.A)*e[2])},
   uzakta(v,p){const h=this.poz(v,p);h.p=p;return this.kenar(h)+1.21>2.2+h.q},
   bosalt(){const j=G.job;return!!(j&&j.kg&&G.zone.visible)},
-  sec(v){const j=G.job,at=this.bosalt(),z=at&&zoneOf(j.to,'pal');let b=null,bs=1e9;for(const p of G.pallets){if(p.st!='yer'&&p.st!='deck')continue;const D=Math.hypot(p.pos.x-v.pos.x,p.pos.z-v.pos.z);if(D>7.5)continue;
+  sec(v){const j=G.job,at=this.bosalt(),z=at&&zoneOf(j.to,'pal');let b=null,bs=1e9;for(const p of G.pallets){if(p.ag||p.st!='yer'&&p.st!='deck')continue;const D=Math.hypot(p.pos.x-v.pos.x,p.pos.z-v.pos.z);if(D>7.5)continue;
       if(p.job&&p.job==j){if(!at&&p.st=='deck')continue;if(at&&p.st=='yer'&&Math.abs(p.pos.x-z.x)<z.hw&&Math.abs(p.pos.z-z.z)<z.hl)continue}
       if(p.st=='deck'&&!p.v)continue;const h=this.poz(v,p);if(h.uz<1||Math.abs(h.ac)>1.1||Math.abs(h.yan)>2.6)continue;const s=h.uz+Math.abs(h.yan)*2.4+Math.abs(h.ac)*1.5+(p==this.h?.p?-.6:0);if(s<bs){bs=s;b=h;b.p=p}}return b},
   tip:v=>v.n.fork_carriage.localToWorld(_ct1.set(0,.03,.6)).y,
   dorse(v,p){let b=null,bs=11;for(const d of Vehs)if(d.d.deck&&d.root.visible!==false){const k=d.d.deck,l=d.toL(v.pos,_ct2);if(Math.abs(l.x)<1.6||Math.abs(l.x)>9)continue;const sg=Math.sign(l.x),e=d.fwd,A=Math.atan2(e.x,e.z)-sg*PI/2,f=v.fwd;if(Math.abs(wrapA(A-Math.atan2(f.x,f.z)))>1.25)continue;
-      for(let z=k.z0+.95;z<k.z1-.9;z+=1.28){if(G.pallets.some(o=>o!=p&&o.st=='deck'&&o.v==d&&Math.abs(o.lz-z)<1.2))continue;const s=Math.abs(l.z-z)+Math.abs(l.x)*.5;if(s<bs&&Math.abs(l.z-z)<4){bs=s;b={d,z,sg,A}}}}return b},
+      for(let z=k.z0+.95;z<k.z1-.9;z+=1.28){if(G.pallets.some(o=>o!=p&&o.st=='deck'&&o.v==d&&Math.abs(o.lz-z)<1.2+(o.ag?.l||0)))continue;const s=Math.abs(l.z-z)+Math.abs(l.x)*.5;if(s<bs&&Math.abs(l.z-z)<4){bs=s;b={d,z,sg,A}}}}return b},
   act(v){if(this.o)return{t:'Durdur',f:()=>this.birak()};if(!v.on||v.v.length()>2.5)return null;const p=v.f.pal;
     if(p){if(!(p.job&&p.job==G.job&&this.bosalt())){const y=this.dorse(v,p);if(y)return{t:'Dorseye yükle',f:()=>this.basla(v,{p,y,k:'yukle',f:'yaklas',y0:1})}}
       const s=supportUnder(p,p.pos.x,p.pos.y,p.pos.z);if(s.on)return{t:'Paleti dorseye bırak',f:()=>this.basla(v,{p,k:'yukle',f:'indir'})};
@@ -54,7 +54,7 @@ const Catal={o:null,h:null,m:null,
     if(uc<1.7&&uc>-1&&y<.7&&a<.55&&v.speed>.12&&v.speed<2.4&&Math.abs(v.steerT)<.6){const e=wrapA(h.ac+clamp(Math.atan(1.7*h.yan),-.7,.7)),k=1-Math.exp(-9*dt);v.w.y+=(clamp(3*e,-1,1)*Math.min(1,v.speed*1.4)-v.w.y)*k;const t=clamp(h.yan,-.25,.25)*Math.min(1,v.speed)*.9,c=Math.cos(h.A),s=Math.sin(h.A),l=v.v.x*c-v.v.z*s;v.v.x+=c*(t-l)*k*.5;v.v.z-=s*(t-l)*k*.5}},
   // çataldaki palet aynaya oturur; dorseye bırakılan palet ortaya kayar ki iki yandan da alınabilsin
   yerles(dt){for(const p of G.pallets){if(p.uz)continue;if(p.st=='catal'&&p.v?.f){const n=Math.round(p.la/(PI/2))*PI/2,q=Math.abs(Math.sin(n))>.7?.6:.5;p.lx=toward(p.lx,0,dt*.4);p.lz=toward(p.lz,q+.06,dt*.75);p.la=toward(p.la,n,dt*.5)}
-      else if(p.st=='deck'&&p.v&&Math.abs(p.lx)>.1&&p.v.v.length()<.3&&!G.pallets.some(o=>o!=p&&o.st=='deck'&&o.v==p.v&&Math.abs(o.lz-p.lz)<1.02))p.lx=toward(p.lx,.1*Math.sign(p.lx),dt*.45)}},
+      else if(p.st=='deck'&&!p.ag&&p.v&&Math.abs(p.lx)>.1&&p.v.v.length()<.3&&!G.pallets.some(o=>o!=p&&o.st=='deck'&&o.v==p.v&&Math.abs(o.lz-p.lz)<1.02))p.lx=toward(p.lx,.1*Math.sign(p.lx),dt*.45)}},
   // --- gösterge ve yer çizgisi
   kur(){const g=new THREE.PlaneGeometry(1,1);g.rotateX(-PI/2);g.translate(0,0,-.5);this.m=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uC:{value:new THREE.Color()},uT:{value:0}},vertexShader:'varying vec2 k;void main(){k=vec2(position.x,-position.z);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader:'uniform vec3 uC;uniform float uT;varying vec2 k;void main(){float x=abs(k.x),z=k.y*3.4;float e=smoothstep(.44,.46,x)*(1.-smoothstep(.485,.5,x));float r=(1.-smoothstep(.05,.062,abs(x-.24)))*.75;float o=fract(z*1.6+x*1.1+uT);float c=smoothstep(.0,.05,o)*(1.-smoothstep(.24,.3,o))*(1.-smoothstep(.13,.15,x));float a=max(max(e,r),c*.8)*(1.-smoothstep(.55,1.,k.y));gl_FragColor=vec4(uC,a*.85);}'}));this.m.renderOrder=5;this.m.frustumCulled=false;this.m.visible=false;G.scene.add(this.m);

@@ -51,8 +51,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-off
 [data-m=yolcu] .jzon,[data-m=yolcu] .arac:not(#ust),[data-m=yolcu] #ust button:not(#bCam):not(#bIn),[data-m=yaya] .arac,[data-m=yaya] #jr,[data-m=tir] .jzon,[data-m=kamyon] .jzon,[data-m=fork] .jzon,[data-m=loder] .jzon{display:none!important}
 [data-m=fork] #kollar,[data-m=loder] #kollar,[data-m=kamyon] #kollar{display:flex}[data-m=kamyon] .k2{display:none}
 [data-m=fork] .ka::after{content:"Kaldır"}[data-m=fork] .kb::after{content:"Eğ"}[data-m=loder] .ka::after{content:"Kol"}[data-m=loder] .kb::after{content:"Kepçe"}[data-m=kamyon] .ka::after{content:"Damper"}
-[data-m=fork] .kmy,[data-m=loder] .kmy,[data-m=exc] .kmy{display:none!important}
-[data-m=exc] #bYuru{display:block}[data-m=exc] #gosterge,[data-m=exc]:not(.yuru) #direk,[data-m=exc]:not(.yuru) #pedal,[data-m=exc]:not(.yuru) #vites,[data-m=exc]:not(.yuru) .yuv,[data-m=exc].yuru .jzon{display:none!important}[data-m=exc] #orta{bottom:calc(60px*var(--u) + var(--b))}
+[data-m=fork] .kmy,[data-m=loder] .kmy,[data-m=exc] .kmy,[data-m=vinc] .kmy{display:none!important}
+[data-m=exc] #bYuru{display:block}[data-m=exc] #gosterge,[data-m=exc]:not(.yuru) #direk,[data-m=exc]:not(.yuru) #pedal,[data-m=exc]:not(.yuru) #vites,[data-m=exc]:not(.yuru) .yuv,[data-m=exc].yuru .jzon{display:none!important}[data-m=exc] #orta{bottom:calc(60px*var(--u) + var(--b))}[data-m=vinc] :is(#gosterge,#direk,#pedal,#vites,.yuv,#bYuru,#bEl){display:none!important}[data-m=vinc] #orta{bottom:calc(60px*var(--u) + var(--b))}
 [data-m=fork] #gosterge,[data-m=loder] #gosterge,[data-m=kamyon] #gosterge{left:calc(210px*var(--u) + var(--l));transform:none;width:calc(170px*var(--u));height:calc(58px*var(--u))}
 .kabin #gosterge{display:none!important}
 /* dar ekran (tarayıcı çubukları açık telefon): araç düğmeleri ikinci satıra iner, iş makinesi göstergesi kolların soluna sığar */
@@ -282,3 +282,7 @@ kbd{display:inline-grid;place-items:center;min-width:1.55em;height:1.5em;padding
 /* öğretici açıkken liste yerine tek satır görev: iki kart üst üste binmez */
 .pc #hud:has(#ogr:not([hidden])) #isl{display:none}.pc #hud:has(#ogr:not([hidden])) #is.lst #isb{display:block;max-width:300px}
 #oyun.yakin :is(#pus,#hdf,#akt,#hvk){opacity:0}
+/* ağır yük onayı */
+.ony{max-width:640px;margin:0 auto;font-size:18px;line-height:1.4}.ony p{margin:0 0 12px}.ony .oB{font-size:24px;font-weight:700;line-height:1.2}.ony dl{display:grid;grid-template-columns:1fr auto;gap:0;margin:0 0 14px;background:rgba(0,0,0,.3);border-radius:4px}.ony dt,.ony dd{margin:0;padding:8px 14px;border-top:1px solid rgba(244,241,234,.08)}.ony dt:first-of-type,.ony dd:first-of-type{border-top:0}.ony dt{color:rgba(244,241,234,.72)}.ony dd{font-weight:700;text-align:right}.ony dd.orta{color:#ffcc5c}.ony dd.kotu{color:#ff8a70}.ony .oT{padding:10px 14px;border-left:3px solid var(--or);background:rgba(0,0,0,.22)}.ony .oD{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.ony .oD button{width:auto;flex:1 1 150px;min-height:46px;margin:0}
+.iso .alt{flex-wrap:wrap}
+.ony{padding:14px 0 18px}.ony .oD .mavi{min-height:46px}@media(max-height:480px){.ony{font-size:15px;padding:6px 0 10px}.ony .oB{font-size:19px;margin-bottom:6px}.ony p{margin-bottom:8px}.ony dl{margin-bottom:8px}.ony dt,.ony dd{padding:4px 12px}.ony .oT{padding:6px 12px}.ony .oD{margin-top:8px}.ony .oD button{min-height:44px}}

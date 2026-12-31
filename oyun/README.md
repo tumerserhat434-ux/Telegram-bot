@@ -14,9 +14,10 @@ Oyun ana menüde, akşam sahasında açılır. İlk girişte nakliye şirketini 
 
 Üst sekmeler: Ana Menü, Garaj (tır ve kamyon galerisi), Görevler, Harita, Şirket, Profil. Bilgisayarda ok tuşlarıyla gezilir, Enter seçer, Esc geri gider; M harita, P profil, F1 yardım. Üç ayrı oyun kaydı tutulur: "Yeni Oyun" boş kayıtta başlar, "Kayıtlı Oyunlar" aralarında geçiş yapar.
 
-1. Menüdeki Görevler'den ya da sağ üstteki tabletten sipariş al. Kartta tonaj ve tırının o yükle rampada ne kadar zorlanacağı yazar. Ağır yük çok kazandırır; daha ağır işler seviye atladıkça açılır, güçlü tır rampada zorlanmaz.
+1. Menüdeki Görevler'den ya da sağ üstteki tabletten sipariş al. Kartta tonaj ve tırının o yükle rampada ne kadar zorlanacağı yazar. Ağır yük çok kazandırır, güçlü tır rampada zorlanmaz. Tırının sınırını aşan iş kilitli değildir: "Emin misiniz?" diye sorar, istersen alırsın.
 2. Paletli işlerde forklifte bin, paletleri dorseye yükle, inip kayışla bağla. Palete yaklaşınca yerde giriş yolu çıkar (yeşil = hizada); "Paleti al", "Dorseye yükle" ve "Paleti buraya indir" düğmeleri işi kendi yapar, elle de sürülebilir. 
    Görev kartında TIR ya da KAMYON yazar. KAMYON görevlerinde yük dökmedir (mıcır, kum, taş, kömür, cevher, toprak, moloz, kil, klinker, talaş, gübre, tuz): kamyonu ekskavatörün yanındaki çizgiye çek, ekskavatöre bin. "Kamyona bir kova yükle" her basışta yığından bir kova alıp kasaya boşaltır; kollarla elle de kazılır. Kovalar kasada düştüğü yere yığılır.
+   Ağır yükler (araba kafesi, dozer, ekskavatör, silindir, yakıt tankı, trafo, beton kiriş) mobil vinçle yüklenir; ayrıntısı [aşağıda](#ağır-yük-ve-vinç).
 3. Kontağı çevir, el frenini indir, D'ye al ve yola çık.
 4. Çamurda diferansiyel kilidini ve 4x4'ü aç.
 5. Yolda batağa saplanırsan (çoğu işte 1-2 kez, bazen hiç) in, ön tampondaki tamburdan halatı al, ağaca bağla ya da demir kazık çak, çantadan kumandayı alıp ÇEK'e basılı tut. Çıkınca halatı ve kazığı topla.
@@ -47,6 +48,7 @@ Bilgisayarda her şey klavyeden yapılır, fare yalnız kamerayı döndürür (t
 | L K H | Far, dörtlü, korna |
 | X / Z / 4 | Diferansiyel kilidi / 4x4 / düşük vites |
 | R F, T G | Çatal, damper ve ekskavatör kolları |
+| A D, W S, R F, ↑ ↓ | Vinçte: döndür, bomu uzat, bomu kaldır, kanca |
 | Y | Ekskavatör: kol ile sürüş arasında geç |
 | V / B / N | Vinç: çek / sal / halatı topla |
 | M, J | Harita, en yakın servise yol tarifi |
@@ -75,6 +77,7 @@ Tır kullandıkça motor yağı, radyatör suyu, fren balatası ve lastikler esk
 Çarpınca araç, çarpmanın hızına ve yönüne göre ezilir: hafif dokunuşta çizik, 35 km/s'te göçük, 50 km/s'ten sonra ön düzen dağılır, cam çatlar, far söner, radyatörden buhar çıkar. Bu bütün araçlarda geçerlidir ve ezikler kayda yazılır.
 
 - %50: ekranda arada bir "Lütfen en yakın tamir istasyonuna uğrayın" yazar. %60'ta sıklaşır, %70'ten sonra hiç kapanmaz.
+- %50'den sonra motor arada bir kendiliğinden stop eder, hasar arttıkça sıklaşır (%60'ta 20 dakikada 9, %90'da 28 kez). Kontağı yeniden çevir; bazen iki üç denemede çalışır. Her seferinde ekranda acil servise gitmen gerektiği yazar.
 - %60-70 arasında araç yavaşlar, %80-90'da neredeyse sürünür.
 - Tamir menüden yapılmaz. Haritada anahtar simgesi olan 15 atölyeden birine git, burnu önde içeri gir, sarı çizgilerin arasında dur, E'ye bas ve yapılacak işi seç. Ustalar aracı liftle kaldırır, kaynak yapar, tekeri söker, çekiçle kaportayı düzeltir. "Geç" ya da Esc sahneyi atlar.
 - İş bitince E ile usta aracı kapının önüne çıkarır.
@@ -82,7 +85,17 @@ Tır kullandıkça motor yağı, radyatör suyu, fren balatası ve lastikler esk
 
 ## Hız ve tonaj
 
-Boş tır hızlıdır, yük bindikçe azami hız ve kalkış düşer. Her tırın bir üst sınırı vardır: Emektar 12, Bozkır 16, Boz Ayı 20, Kuzey V8 25, Yol Kralı 28 ton. Tablette yükün yanında bu tırla düz yolda ne kadar gideceğin yazar. Tırının çekemediği yükler kilitlidir ve hangi tırı alman gerektiğini söyler. Üstteki süzgeçler: Hepsi, Yakın, Uzun yol, Ağır yük. Uzun yol seferleri 4,6 km'den uzundur, fazla öder.
+Boş tır hızlıdır, yük bindikçe azami hız ve kalkış düşer. Her tırın bir üst sınırı vardır: Emektar 12, Bozkır 16, Boz Ayı 20, Kuzey V8 25, Yol Kralı 28 ton. Tablette yükün yanında bu tırla düz yolda ne kadar gideceğin yazar. Sınırı aşan yük kilitli değildir: kart hangi tırın daha uygun olduğunu yazar, siparişi alırken onay sorulur. Üstteki süzgeçler: Hepsi, Yakın, Uzun yol, Ağır yük. Uzun yol seferleri 4,6 km'den uzundur, fazla öder.
+
+## Ağır yük ve vinç
+
+On iki sahada 40 tonluk mobil vinç durur. Ağır yük işinde:
+
+1. Tırı vincin yanındaki çizgili şeride çek, in, vince bin.
+2. "Dorseye yükle" düğmesi (E) işi baştan sona kendi yapar: kancayı takar, yükü kaldırır, döndürür, dorseye oturtur. Elle de kullanılır: A D döndürür, W S bomu uzatıp kısaltır, R F bomu kaldırıp indirir, ↑ ↓ kancayı oynatır. Yük halatta sallanır, bir yere çarparsa hasar alır.
+3. İn, yükü zincirle bağla, yola çık. Varınca aynı sırayla zinciri çöz, vinçle işaretli alana indir.
+
+Yükler 5,8 ile 26 ton arasındadır. Emektar'ın sınırı 12 tondur: 18 tonla dik ya da çamurlu rampada 4-14 km/s'e, 24 tonla 3-6 km/s'e düşer, 26 tonla çoğu yerde yürüyemez. Yol Kralı 26 tonla aynı rampaları 15 km/s ile çıkar. Yük ne kadar ağırsa düşük vites, 4x4 ve diferansiyel kilidi o kadar gerekir.
 
 ## Lastik patlaması
 
@@ -192,5 +205,6 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 - `tools/gok.py` gökyüzü panoramalarını paketler (`assets/gok.js`).
 - `tools/muzik.py` ana menü müziğini notalardan çalar (`assets/muzik.js`), `tools/props4.py` tamirci tabelasını ve eski binayı üretir (`assets/tamirci.js`).
 - `js/hasar.js`: çarpma ezikleri, saçılan parçalar, çatlak cam, far. `js/tamir.js`: atölyeye park, liftler, ustalar, tamir kamerası, çekici. `tools/koy_tamir.py` atölyeyi ve takımları modeller (`BOLGE=3 python koy_paket.py assets`, çıktı `assets/tamir.js`).
+- `js/ariza.js`: hasarlı aracın stop etmesi ve zor çalışması. `js/agiryuk.js`: ağır yükler, rampa hesabı, onay penceresi. `js/vinc.js`: mobil vinç, sahaları, halat ve sarkaç fiziği, tek düğmeyle yükleme. Modeller: `tools/vinc.py` (`assets/vinc.js`), `tools/agir_yuk.py` (`assets/agir.js`).
 - Hazır içeriklerin kaynakları ve lisansları: [LISANS.md](LISANS.md).
 - `js/kum.js`: taneli dökme malzeme ve kovadaki yük. `js/agir.js`: ağırlık merkezi, düşük vites, kabin yaylanması. `js/kopru.js`: parçalı köprüler, tonaj, çökme ve onarım. `js/hava.js`: hava durumu, sis, rüzgâr, kar. `js/kamera.js`: ağırlık hissi veren kamera ve süspansiyon, kabin, çevre sesleri. `js/sasi.js`: araçların eksik şasi parçaları.

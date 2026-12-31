@@ -83,7 +83,7 @@ const Trafik={L:[],H:[],P:null,sah:null,yur:null,sT:3,dT:0,koni:[],mT:0,g0:0,
     for(const t of Devrik.U)if(Math.hypot(t.x-a.x,t.z-a.z)<110)for(const c of t._?.k||[])if(c)ek(c.x,c.z,c.s,c.c,c.hw,c.hl,0,0,t);
     for(const h of Yer.H)if(!h.ac&&Math.hypot(h.x-a.x,h.z-a.z)<120)for(const t of h.T)if(!t.d)ek(t.x,t.z,0,1,t.r,t.r,0,0,t);
     for(const b of W.bridges)if(b.d==2&&Math.hypot(b.x-a.x,b.z-a.z)<130)for(const l of[-24.5,24.5]){const[x,z]=Kopru.yer(b,l,0);ek(x,z,b.s,b.c,2.9,.3,0,0,b)}
-    for(const p of G.pallets)if(p.st=='yer'&&Math.hypot(p.pos.x-a.x,p.pos.z-a.z)<60)ek(p.pos.x,p.pos.z,0,1,.7,.7,0,0,p);
+    for(const p of G.pallets)if(p.st=='yer'&&Math.hypot(p.pos.x-a.x,p.pos.z-a.z)<60)p.ag?ek(p.pos.x,p.pos.z,Math.sin(p.a),Math.cos(p.a),p.ag.w,p.ag.l,0,0,p):ek(p.pos.x,p.pos.z,0,1,.7,.7,0,0,p);
     const s=this.sah;if(s)for(const b of s.kutu)ek(b.x,b.z,b.s,b.c,b.hw,b.hl,0,0,s);const y=this.yur;if(y)ek(y.x,y.z,0,1,.55,.9,0,0,y);return E},
   // ================= karar =================
   dusun(a,dt){const E=this.gor(a),B=TR.boy[a.h.d?0:1],yn=a.P[a.i],yw=Math.min(yn[2],a.P[Math.min(a.P.length-1,a.i+4)][2]),dar=yw<2.45,mx=clamp(yw-.25,1.4,3.05);/* boş yolda izlerden gider; karşıdan araç gelince sağa, omuza çıkar */const kr=E.filter(e=>e.vs<-.8&&e.g>-B&&e.ds<115&&e.hw>.8).sort((x,y)=>x.ds-y.ds)[0];let want=kr&&kr.ds<70||a.yol>0?mx:dar?0:1.2;if(a.yol>0)a.yol-=dt;
