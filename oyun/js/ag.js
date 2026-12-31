@@ -4,7 +4,7 @@
 // bu yüzden her pakette durumun tamamı bulunur. Sayaçlar toplam değer, olaylar sıra numaralıdır: kayıp ve tekrar zarar vermez.
 // Yetki: her aracı ve paleti tek oyuncu hesaplar. Devralan "ep" sayısını artırır; büyük ep kazanır, eşitse küçük kimlik.
 // Kişisel: tır + dorse + sipariş. Ortak: damperli kamyon, forkliftler, kepçe, ekskavatör.
-const MAK=['kamyon','fork1','fork2','fork3','fork4','exc',...Array.from({length:12},(_,i)=>'exc'+(i+2)),'fork5','fork6','fork7','fork8','fork9','fork10','fork11','fork12','fork13','fork14','fork15','fork16','fork17','fork18','fork19'],PTUR=Object.keys(YUK).filter(k=>YUK[k][1]),ANIM=['idle','walk','run','sit'];
+const MAK=['kamyon','fork1','fork2','fork3','fork4','exc',...Array.from({length:12},(_,i)=>'exc'+(i+2)),'fork5','fork6','fork7','fork8','fork9','fork10','fork11','fork12','fork13','fork14','fork15','fork16','fork17','fork18','fork19',...Array.from({length:10},(_,i)=>'fork'+(i+20)),...Array.from({length:10},(_,i)=>'exc'+(i+14))],PTUR=Object.keys(YUK).filter(k=>YUK[k][1]),ANIM=['idle','walk','run','sit'];
 const SOZ=['Yardım lazım','Geliyorum','Yükler misin?','Bekle','Saplandım!','Hadi gidelim','Teşekkürler','Tamamdır'];
 const ADLAR=['Dursun Kaptan','Çamur Ali','Rampa Veli','Kara Murat','Dizel Cemal','Koca Yusuf','Tozlu Hasan','Uzun Yol','Vites Rıza','Dağ Keçisi','Kayış Kemal','Mazot Nuri'];
 const RENK=['#ffb020','#38c6f4','#ff6b5e','#9be15d','#d58bff','#ffffff'];

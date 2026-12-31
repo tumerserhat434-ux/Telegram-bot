@@ -1,4 +1,4 @@
-# Köy malzemeleri: 22 katmanlı doku dizisi -> assets/koy_doku.js   (python koy_doku.py <Poly Haven kökü> <assets>)
+# Köy malzemeleri: 24 katmanlı doku dizisi -> assets/koy_doku.js   (python koy_doku.py <Poly Haven kökü> <assets>)
 import sys,io,base64,json,math,random,numpy as np
 from PIL import Image,ImageDraw,ImageFilter
 from scipy.ndimage import gaussian_filter as gf
@@ -33,8 +33,10 @@ def kumas():
     el(.5,.25,(240,238,232)); el(.5625,.2,(188,20,30)); P=[]
     for i in range(10): w=math.pi+i*math.pi/5; r=.125 if i%2==0 else .125*.382; P.append(f(.5+.3333+.0208-.0208+math.cos(w)*r+.0,math.sin(w)*r))
     d.polygon(P,fill=(240,238,232)); a=np.asarray(c).astype(float)/255; y,x=np.mgrid[0:N,0:N]; w=.5+.25*np.sin(x*2*math.pi/4)*np.sin(y*2*math.pi/4); kir=gur(60); fl=gur(30,3); return a*(.86+.14*w)[...,None]*(1.02-.22*kir)[...,None]**1.6*.92,nor(fl*2+w*.05,3.),np.full((N,N),.95)
+def branda():   # çadır bezi: sık dokuma, kırışık, leke
+    y,x=np.mgrid[0:N,0:N]; w=.5+.25*np.sin(x*2*math.pi/8)+.25*np.sin(y*2*math.pi/8); k=gur(120,4); l=gur(50); kv=np.abs(gur(70,3)-.5)*2; return np.ones((N,N,3))*np.array([.78,.76,.70])*((.90+.10*w)*(1.05-.30*l**2)*(.86+.14*np.clip(kv*4,0,1)))[...,None],nor(w*.10+k*7+np.clip(kv*3,0,1)*1.2,2.),np.full((N,N),.93)
 n1=gur(80); n2=gur(14,4); pas=np.clip((n2-.60)*9,0,1)*np.clip((n1-.35)*3,0,1); by=duz(np.array([.90,.89,.87]),.5,n1); by=(by[0]*(1-.16*n2[...,None])*(1-pas[...,None])+pas[...,None]*np.array([.30,.15,.08]),nor(n2-.4*pas,2.5),.42+.4*pas+.1*n2)
-L=[ph('weathered_brown_planks',1.0,.75),ph('old_planks_02',1.1,.9),ph('wood_planks_grey',1.25,.8),ph('wood_trunk_wall',1.1,.85),ph('brown_planks_09',.92,.8),ph('rough_wood',.98,.9),ph('castle_wall_slates',.82,.75),ph('old_stone_wall',.92,.75),ph('mossy_stone_wall',1.05,.85),ph('roof_slates_02',.82,.8),ph('clay_roof_tiles_03',.80,.70),ph('ceramic_roof_01',.80,.80),ph('rusty_corrugated_iron',1.0,.62),ph('plaster_stone_wall_01',.98,.75),ph('blue_painted_planks',1.0,.85),ph('green_rough_planks',.9,.7),ph('reed_roof_03',1.12,.9,kes=.42),uc(),duz(np.array([.5,.5,.5]),.1,gur(40)),ph('rusty_metal_02',.9,.8,ka=.3),by,kumas()]
+L=[ph('weathered_brown_planks',1.0,.75),ph('old_planks_02',1.1,.9),ph('wood_planks_grey',1.25,.8),ph('wood_trunk_wall',1.1,.85),ph('brown_planks_09',.92,.8),ph('rough_wood',.98,.9),ph('castle_wall_slates',.82,.75),ph('old_stone_wall',.92,.75),ph('mossy_stone_wall',1.05,.85),ph('roof_slates_02',.82,.8),ph('clay_roof_tiles_03',.80,.70),ph('ceramic_roof_01',.80,.80),ph('rusty_corrugated_iron',1.0,.62),ph('plaster_stone_wall_01',.98,.75),ph('blue_painted_planks',1.0,.85),ph('green_rough_planks',.9,.7),ph('reed_roof_03',1.12,.9,kes=.42),uc(),duz(np.array([.5,.5,.5]),.1,gur(40)),ph('rusty_metal_02',.9,.8,ka=.3),by,kumas(),ph('concrete_wall_006',1.0,.8),branda()]
 def b64(a,q): f=io.BytesIO(); Image.fromarray((np.clip(a,0,1)*255+.5).astype('u1')).save(f,'JPEG',quality=q,subsampling=0 if q in(79,) else 2,optimize=True); return 'data:image/jpeg;base64,'+base64.b64encode(f.getvalue()).decode()
 D=[];Q=[];ort=[]
 for c,n,r in L: D.append(b64(c,80)); Q.append(b64(np.dstack([n,r]),79)); ort.append([round(float(v),3) for v in np.clip(c,0,1).mean((0,1))])

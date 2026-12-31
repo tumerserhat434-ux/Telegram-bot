@@ -169,13 +169,13 @@ async function buildWorld(){
         if(d<best[q]){best[q]=d;dd[q*3]=clamp(sg*d,-16,16);dd[q*3+1]=mud;dd[q*3+2]=yr;dw[q*2]=yw;dt[q]=tn?1:0}}}});
   for(const t of Dunya.tun){/* tünelin üstü: oyulmadan önceki yüzey */const R=t.hl+40,i0=Math.floor((t.x-R+WS/2)/HC),j0=Math.floor((t.z-R+WS/2)/HC),N=Math.ceil(2*R/HC)+2,A=new Float32Array(N*N);for(let j=0;j<N;j++)for(let i=0;i<N;i++)A[j*N+i]=H[(j0+j)*HN+i0+i];t.T={i0,j0,N,A}}
   if(nS>=cap-1)console.warn('yol hücresi taştı',nS,cap);
-  for(let c=0;c<HN*HN;c++){const q=slot[c];if(!q)continue;const d=best[q],h=hh[q]/ww[q],dh=Math.abs(H[c]-h);{const yw=dw[q*2];H[c]=lerp(h,H[c],dt[q]?sstep(4.6,7.4,d):sstep(yw+1.7,clamp(yw+3+dh*1.5,yw+4.2,21.5),d))}D[c]=th(dd[q*3]);
+  for(let c=0;c<HN*HN;c++){const q=slot[c];if(!q)continue;const d=best[q],h=hh[q]/ww[q],dh=Math.abs(H[c]-h);{const yw=dw[q*2];H[c]=lerp(h,H[c],dt[q]?sstep(8.6,11.6,d):sstep(yw+1.7,clamp(yw+3+dh*1.5,yw+4.2,21.5),d))}D[c]=th(dd[q*3]);
     const i=c%HN,j=(c-i)/HN;if(!(i&1)&&!(j&1)){const k=((j>>1)*NN+(i>>1))*4;X[k]=dd[q*3+1]*(d>9?1-sstep(9,20,d):1)*255;X[k+1]=clamp(dd[q*3+2])*255;X[k+3]=clamp((dw[q*2]-1.5)/2.5)*255}}
   // su basan yerlerin çanağı: ortası çukur, kıyısı su üstünde
   for(const g of W.gol){const R=g.r+17,i0=Math.ceil((g.x-R+WS/2)/HC),i1=(g.x+R+WS/2)/HC|0,j0=Math.ceil((g.z-R+WS/2)/HC),j1=(g.z+R+WS/2)/HC|0;
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=at(i),z=at(j),d=Math.hypot(x-g.x,z-g.z)*(1+.22*pn(x*.07,z*.07)),q=j*HN+i,c=g.y-g.d+(g.d+.16)*sstep(g.r*.42,g.r+1.5,d);H[q]=lerp(d<g.r?c:Math.max(c,Math.min(H[q],c+(d-g.r)*.12)),H[q],sstep(g.r+2,g.r+16,d))}}
   W.dere=Dunya.dere;W.golI=new Map();W.gol.forEach(g=>{for(let i=Math.floor((g.x-g.r-6)/32);i<=Math.floor((g.x+g.r+6)/32);i++)for(let j=Math.floor((g.z-g.r-6)/32);j<=Math.floor((g.z+g.r+6)/32);j++)W.golI.set(i*4096+j,g)});
-  for(const k in SITES){const s=SITES[k],R=s.r+20,i0=((s.x-R+WS/2)/NC|0),i1=((s.x+R+WS/2)/NC|0)+1,j0=((s.z-R+WS/2)/NC|0),j1=((s.z+R+WS/2)/NC|0)+1;for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=-WS/2+i*NC,z=-WS/2+j*NC,d=Math.hypot(x-s.x,z-s.z)+fbm(x*.05,z*.05,2)*12,a=1-sstep(s.r-10,s.r,d),q=(j*NN+i)*4;if(a>0){X[q+2]=Math.max(X[q+2],a*255);X[q+1]*=1-a}}}
+  for(const k in SITES){const s=SITES[k],R=s.r+20,i0=((s.x-R+WS/2)/NC|0),i1=((s.x+R+WS/2)/NC|0)+1,j0=((s.z-R+WS/2)/NC|0),j1=((s.z+R+WS/2)/NC|0)+1;for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=-WS/2+i*NC,z=-WS/2+j*NC,d=Math.hypot(x-s.x,z-s.z)+fbm(x*.05,z*.05,2)*12,a=1-sstep(s.r-10,s.r,d),q=(j*NN+i)*4;if(a>0){X[q+2]=Math.max(X[q+2],a*Dis.zemin(k,x-s.x,z-s.z)*255);X[q+1]*=1-a}}}
   Koy.yer(at,X);
   // makro normal + orman + eğrilik AO (yarım ızgara)
   const N=W.N=new Uint8Array(NN*NN*4),g=(i,j)=>H[clamp(j,0,HN-1)*HN+clamp(i,0,HN-1)],fo=new Float32Array(CN*CN);for(let j=0;j<CN;j++)for(let i=0;i<CN;i++){const x=-WS/2+i*CS,z=-WS/2+j*CS;fo[j*CN+i]=fbm(x*.006+40,z*.006,3);/* yollar ormanın içinden geçer: orman yolu boyunca ağaç sıklaşır */const yk=1-sstep(34,110,cd[j*CN+i]);fo[j*CN+i]+=yk*(cc[j*CN+i]==1?.42:.16)}
@@ -188,7 +188,7 @@ async function buildWorld(){
     const[i0,i1,j0,j1]=kutu(x,z),sn=Math.sin(an),cn=Math.cos(an);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const u=at(i)-x,v=at(j)-z,l=u*sn+v*cn,w=u*cn-v*sn;if(Math.abs(l)<22&&Math.abs(w)<8)D[j*HN+i]=th(w);if(Math.abs(l)<26&&Math.abs(w)<14&&!(i&1)&&!(j&1)){const k=((j>>1)*NN+(i>>1))*4;X[k+3]=180;if(Math.abs(l)<21)X[k+1]=0}if(Math.abs(l)<19&&Math.abs(w)<5)H[j*HN+i]=Math.min(H[j*HN+i],b.su+(Math.abs(l)<16.5?2.3:3.2))}}
   W.plats.push({b:{},x:BARAJ.x,z:BARAJ.z,s:1,c:0,hw:4.6,hl:BARAJ.hl,y:67});
   for(let i=0;i<RAY.P.length;i++){const[x,z]=RAY.P[i],a=Math.round((x+WS/2)/NC),b=Math.round((z+WS/2)/NC);for(const[u,v]of[[0,0],[1,0],[0,1],[-1,0],[0,-1]]){const q=((b+v)*NN+a+u)*4,d=Math.hypot(-WS/2+(a+u)*NC-x,-WS/2+(b+v)*NC-z);X[q+2]=Math.max(X[q+2],255*(1-sstep(2,5.5,d)))}}
-  Dunya.ortu();
+  Dunya.ortu();Yer.sec();
 }
 // yumuşak (bikuadratik B-spline) yükseklik: GPU ile birebir aynı
 function macroH(x,z){let u=(x+WS/2)/HC,v=(z+WS/2)/HC;u=clamp(u,1.5,HN-2.5);v=clamp(v,1.5,HN-2.5);const i=Math.floor(u+.5),j=Math.floor(v+.5),a=u-i,b=v-j,H=W.H;

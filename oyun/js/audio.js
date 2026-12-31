@@ -7,7 +7,7 @@ const Snd={on:false,vol:.9,muz:.7,B:{},last:{},
     // dış dünya kabin içinde boğuklaşır
     this.lp=X.createBiquadFilter();this.lp.type='lowpass';this.lp.frequency.value=16000;this.lp.Q.value=.3;this.lp.connect(this.m);this.w=G_(1,this.lp);
     // vadi yankısı
-    const ir=X.createBuffer(2,sr*2.2|0,sr);for(let c=0;c<2;c++){const d=ir.getChannelData(c);let l=0;for(let i=0;i<d.length;i++){const t=i/sr;l+=((Math.random()*2-1)-l)*(.45*Math.exp(-t*1.8)+.04);d[i]=l*Math.exp(-t*2.9)*(t<.04?.15:1)}}this.rv=X.createConvolver();this.rv.buffer=ir;this.rv.connect(G_(.5,this.m));
+    const ir=X.createBuffer(2,sr*2.2|0,sr);for(let c=0;c<2;c++){const d=ir.getChannelData(c);let l=0;for(let i=0;i<d.length;i++){const t=i/sr;l+=((Math.random()*2-1)-l)*(.45*Math.exp(-t*1.8)+.04);d[i]=l*Math.exp(-t*2.9)*(t<.04?.15:1)}}this.rv=X.createConvolver();this.rv.buffer=ir;this.rv.connect(G_(.5,this.m));this.tg=G_(0,this.rv);this.w.connect(this.tg);
     const N=this.N=X.createBuffer(1,sr*2,sr),n=N.getChannelData(0);for(let i=0;i<n.length;i++)n[i]=Math.random()*2-1;
     this.load()},
   async load(){const X=this.x,D=SES.d;await Promise.all(Object.keys(D).map(async k=>{const s=atob(D[k][0]),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);const L=D[k][1];D[k]=null;try{this.B[k]={b:await new Promise((ok,no)=>{const p=X.decodeAudioData(a.buffer,ok,no);p&&p.catch&&p.catch(no)}),L}}catch(e){console.warn('ses',k,e)}}));
@@ -57,7 +57,7 @@ const Snd={on:false,vol:.9,muz:.7,B:{},last:{},
     const e=v&&(v.on||v.crank>0||v.rpm>60)?v:Vehs.filter(q=>q.on).sort((a,b)=>a.pos.distanceToSquared(cam.position)-b.pos.distanceToSquared(cam.position))[0];S.eng.update(e,cab&&e==v,e?1/(1+Math.max(0,e.pos.distanceTo(cam.position)-9)*.09):0);
     {let u=null,d=140;for(const q of Vehs)if(q.uzak&&q.on&&q!=e){const D=q.pos.distanceTo(cam.position);if(D<d){d=D;u=q}}S.eng2.update(u,false,u?(cab?.55:1)*(1-d/140)/(1+Math.max(0,d-9)*.09):0)}
     let sp=0,mu=0,sk=0,wt=0,h=0,tk=0;if(v){const a=v.trailer;sp=v.v.length();mu=v.mudUnder||0;sk=v.skid||0;if(a)sk=Math.max(sk,(a.skid||0)*.7);wt=v.water;h=v.d.kind=='truck'?(v.bed?Math.abs(v.bed.v):0):v.f?Math.abs(v.f.vl)+Math.abs(v.f.vt)*.6:v.b?Math.min(1.2,Math.abs(v.b.va||0)+Math.abs(v.b.vb||0)+Math.abs(v.b.vs||0)+Math.abs(v.b.v1||0)+Math.abs(v.b.v2||0)+Math.abs(v.b.v3||0)):0;if(!v.on)h=0;tk=v.d.kind=='track'?Math.max(...v.wh.map(w=>Math.abs(w.om*w.r))):0;}if(G.winchPull&&G.winch)h=Math.max(h,.85/(1+Math.max(0,G.winch.v.pos.distanceTo(cam.position)-8)*.05));
-    const r=clamp(sp/9),sl=clamp(((v&&v.spin||0)-.6)/5),D=Sky.day,R=W.rain;
+    const r=clamp(sp/9),sl=clamp(((v&&v.spin||0)-.6)/5),D=Sky.day,R=W.rain*(1-Dis.ic*.9)*(1-(Hava.B?.kar||0)*.95)*(1-.6*(Hava.B?.kum||0));
     SesK.adim(dt,v,cab,cam);const kr=GU.uKar.value;S.set(S.gravel.g.gain,Math.pow(r,.8)*(1-mu*.8)*(1-kr*.5)*1.25*out);S.set(S.gravel.s.playbackRate,.62+r*.6);
     S.set(S.mud.g.gain,clamp(mu*(Math.pow(r,.7)*.9+sl*.7))*1.7*out);S.set(S.mud.s.playbackRate,.6+r*.5+sl*.3);
     S.set(S.slide.g.gain,clamp(sk*.8+sl*.55)*(.3+mu*.7)*1.35*out,.1);S.set(S.slide.s.playbackRate,.72+sl*.45+sk*.2,.12);

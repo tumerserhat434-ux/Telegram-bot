@@ -6,7 +6,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 PI=math.pi
 # katman: (sıra, bir tekrarın metre boyu)
-K=dict(YT=(0,2.),DT=(1,2.),GT=(2,1.5),KT=(3,2.),AT=(4,1.6),RW=(5,.9),TS=(6,2.2),TE=(7,2.4),TY=(8,2.2),HC=(9,2.4),KR=(10,1.9),KY=(11,2.6),SC=(12,2.),SV=(13,2.6),MT=(14,1.5),YB=(15,1.5),SM=(16,1.2),UC=(17,1.),CM=(18,1.),PS=(19,1.),BY=(20,1.),YS=(21,1.))
+K=dict(YT=(0,2.),DT=(1,2.),GT=(2,1.5),KT=(3,2.),AT=(4,1.6),RW=(5,.9),TS=(6,2.2),TE=(7,2.4),TY=(8,2.2),HC=(9,2.4),KR=(10,1.9),KY=(11,2.6),SC=(12,2.),SV=(13,2.6),MT=(14,1.5),YB=(15,1.5),SM=(16,1.2),UC=(17,1.),CM=(18,1.),PS=(19,1.),BY=(20,1.),YS=(21,1.),BT=(22,2.4),BR=(23,1.))
 def V(*a): return np.array(a,float)
 def ry(a): c,s=math.cos(a),math.sin(a); m=np.eye(4); m[0,0]=c;m[0,2]=s;m[2,0]=-s;m[2,2]=c; return m
 def rx(a): c,s=math.cos(a),math.sin(a); m=np.eye(4); m[1,1]=c;m[1,2]=-s;m[2,1]=s;m[2,2]=c; return m
