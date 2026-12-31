@@ -138,7 +138,7 @@ function collide(){for(const v of Vehs){if(v.uzak||v.asleep&&!(G.ag&&Vehs.some(u
       for(const u of Vehs){if(u==v||u.trailer==v||v.trailer==u||(!u.uzak&&(v.asleep||u.asleep==v.asleep&&Vehs.indexOf(u)<Vehs.indexOf(v))))continue;const D=u.pos.x-v.pos.x,E=u.pos.z-v.pos.z,uz=D*D+E*E>260;/* odaya girince iç içe görünen araçlar, bir kez ayrılana kadar birbirini itmez */if(u.kisi&&!(u.ayr||(u.ayr=new WeakSet())).has(v)){if(!uz&&v.d.box.some(a=>{const A2=boxOf(v,a,{});return u.d.box.some(b=>sat(A2,boxOf(u,b,{}),{}))}))continue;u.ayr.add(v)}if(uz)continue;for(const b2 of u.d.box){const B=boxOf(u,b2,_bb);if(Math.abs(B.y-A.y)<2.2&&sat(A,B,_o))resolve(v,_o,u)}}}}}
 // beşinci teker (çekici-dorse) bağlantısı
 const _M=new THREE.Matrix3(),_r1=V3(),_r2=V3();
-function hitch(a,b,dt){a.toW(_h1.set(...a.d.hitch),_h1);b.toW(_h2.set(...b.d.pin),_h2);const e=_c2.subVectors(_h2,_h1);const r1=_r1.subVectors(_h1,a.pos),r2=_r2.subVectors(_h2,b.pos);
+function hitch(a,b,dt){a.toW(_h1.set(...a.d.hitch),_h1);b.toW(_h2.set(...b.d.pin),_h2);const e=_c2.subVectors(_h2,_h1);if(!(e.lengthSq()<16)){/* dorse uzakta kaldıysa çekilmez, arkaya yanaştırılır */arkaya(a,b);return}const r1=_r1.subVectors(_h1,a.pos),r2=_r2.subVectors(_h2,b.pos);
   const v1=a.velAt(r1.x,r1.y,r1.z,_v3),v2=b.velAt(r2.x,r2.y,r2.z,_v4),B=.12/dt,rhs=[-(v2.x-v1.x)-e.x*B,-(v2.y-v1.y)-e.y*B,-(v2.z-v1.z)-e.z*B];
   // etkin kütle matrisi
   const K=[];for(let c=0;c<3;c++){const n=[+(c==0),+(c==1),+(c==2)];let o=[n[0]*(1/a.mass+1/b.mass),n[1]*(1/a.mass+1/b.mass),n[2]*(1/a.mass+1/b.mass)];for(const[s,r]of[[a,r1],[b,r2]]){s.invI(_i1.set(r.y*n[2]-r.z*n[1],r.z*n[0]-r.x*n[2],r.x*n[1]-r.y*n[0]),_i2);o[0]+=_i2.y*r.z-_i2.z*r.y;o[1]+=_i2.z*r.x-_i2.x*r.z;o[2]+=_i2.x*r.y-_i2.y*r.x}K.push(o)}
@@ -148,12 +148,18 @@ function hitch(a,b,dt){a.toW(_h1.set(...a.d.hitch),_h1);b.toW(_h2.set(...b.d.pin
   const tq=(s,x,y,z)=>{s.invI(_i1.set(x,y,z),_i2);s.w.add(_i2)};tq(b,fx*t,fy*t,fz*t);tq(a,-fx*t,-fy*t,-fz*t);
   if(cy<.12){const k=(.12-cy)*4e5*Math.sign(yaw)*dt;tq(a,0,-k,0);tq(b,0,k,0)}
   const wy=(b.w.y-a.w.y),ky=-wy*9000*dt;tq(b,0,ky,0);tq(a,0,-ky,0)}
+function arkaya(a,b){const f=a.fwd,y=Math.atan2(f.x,f.z),p=a.toW(_v2.set(0,0,-6.17),_v3);b.place(p.x,p.z,y);b.acc?.set?.(0,0,0);b.lv?.set?.(0,0,0);for(const w of b.wh){w.comp=0;w.kc=0}}
+// Fizik bozulursa (konum haritadan çıkar, sayı olmaktan çıkar, yerin dibine düşer) araç son sağlam yerine konur: oyun donmaz
+function saglam(v,h){const L=v.v.lengthSq();if(L>2025)v.v.multiplyScalar(45/Math.sqrt(L));const p=v.pos,K=WS/2+120;
+  if(Number.isFinite(p.x+p.y+p.z+v.v.x+v.v.y+v.v.z+v.w.x+v.w.y+v.w.z+v.q.x+v.q.w)&&Math.abs(p.x)<K&&Math.abs(p.z)<K&&p.y<900&&p.y>-60){v.iT=(v.iT||0)-h;if(v.iT<0){v.iT=.5;if(p.y<macroH(p.x,p.z)-9)return kurtar(v);if(v.R.elements[4]>.8&&v.wh.some(w=>w.contact)){const f=v.fwd;(v.iyi||=[0,0,0]).splice(0,3,p.x,p.z,Math.atan2(f.x,f.z))}}return}
+  kurtar(v)}
+function kurtar(v){const c=v.type=='dorse'&&Vehs.find(u=>u.trailer==v),t=c||v,i=t.iyi||v.iyi||[SITES.depo.x-9,SITES.depo.z+4,-PI/2];t.pos.set(i[0],0,i[1]);t.w.set(0,0,0);t.place(...i);for(const w of t.wh){w.comp=0;w.kc=0}t.bat=null;if(t.trailer)arkaya(t,t.trailer);console.warn('fizik kurtarma',v.id||v.type)}
 let physT=0;const HZ=120;
 function physics(dt){physT=Math.min(physT+dt,.1);const h=1/HZ;for(const v of Vehs)if(!v.uzak)v.drive(dt);let n=0;
   while(physT>=h&&n<10){physT-=h;n++;for(const v of Vehs){if(v.uzak)continue;if(v.trailer){const a=v,b=v.trailer;b.brk=a.kum?0:a.brk;b.park=a.park&&!a.kum;if(a.asleep!=b.asleep||(a.occupied&&a.thr>.02))a.sleep=b.sleep=0}if(v.asleep){if(v.occupied&&(v.thr>.02&&!v.park||v.d.kind=='track'&&Math.abs(v.steer)>.05))v.sleep=0;else continue}v.forces(h);v.integV(h)}
     if(G.winch)G.winchForce(h);if(G.ag)G.ag.cekme(h);
     for(const v of Vehs)if(v.trailer&&!v.asleep&&!v.uzak)hitch(v,v.trailer,h);
-    collide();for(const v of Vehs)if(!v.asleep&&!v.uzak)v.integP(h)}
+    collide();for(const v of Vehs)if(!v.asleep&&!v.uzak){v.integP(h);saglam(v,h)}}
   // çamur izleri + görsel efektler
   for(const v of Vehs)if(!v.asleep)wheelFx(v,dt)}
 const MUDC=[.095,.066,.044],WATC=[.42,.46,.47],BIRC=[.19,.150,.112],DUST=[.5,.42,.32];

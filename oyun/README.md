@@ -94,11 +94,34 @@ Sol alttaki yuvarlak harita araçla döner: kabartmalı arazi, orman, nehir ve y
 
 M büyük haritayı açar: tekerlek yakınlaştırır, fare sürükler. Bir yere tıklayıp yol tarifi al ya da ara nokta koy (sağ tık doğrudan koyar). İki yol varsa "Güvenli yol" ve "Kısa yol" arasından seçersin. Haritanın tamamı baştan açıktır; derin çamur, su geçidi, dik yokuş, bozuk köprü ve devrilmiş ağaç sen görünce işaretlenir, köprü onarılınca ya da ağaç kalkınca silinir. Gezdiğin yerler kayda yazılır.
 
+## Bölgeler
+
+Dünya 12,3 × 12,3 km'dir. Eski harita ortada olduğu gibi durur, çevresini on yeni bölge sarar:
+
+| Bölge | Ne var |
+| --- | --- |
+| Karagöl Sazlığı | Su basmış yol, derin balçık, kazık üstünde evler, iskeleler, balık yükü |
+| Karlı Geçit | Kar ve buz, kar kazıkları, donmuş dönemeçler; zincir takmak gerekir |
+| Taşlı Kanyon | Uçurum kenarı, kaya basamakları, taş ocağı |
+| Kuzgun Dağı | İki karanlık maden tüneli, kuyu, kömür ve cevher |
+| Karasu Barajı | Üstünden geçilen baraj, göl, dolu savak, santral |
+| Kızılkum | Tekerin gömüldüğü kum yolu, kum ocağı |
+| Eski Gar | Ray geçitleri, lokomotif, vagonlar, ray yükü |
+| Kuzgun Ormanı | Kereste kampı, sık orman |
+| Mor Yayla | Çiçekli açık arazi, yayla evleri, arı kovanları |
+| Eskiköy | Terk edilmiş yıkık köy, şelale, çökmüş asfalt |
+
+Her yol türü ayrı sürülür: kuru asfalt en iyi tutar, sonra taş, kum, kar ve buz gelir. Kum tekeri yavaşlatır, kaya sarsar, buz fren mesafesini uzatır, derenin akıntısı aracı yana iter. Kar zinciri çantadan bir kez alınır (450 ₺); karda ve buzda tutunmayı artırır, kuru yolda yavaşlatır. Tünelde farlarını yak, kamera duvardan geçmez, motor sesi yankılanır.
+
+Haritada 57 köprü vardır. Dokuz yerde heyelan yolun yarısını kapatır: kenardan geç ya da inip taşları yuvarla (hepsi temizlenince 180 ₺). On gözetleme kulesine çıkınca çevredeki tehlikeler haritana işlenir. Sekiz kampta dinlenip kaydeder, bulduğun kamplar arasında aracınla geçiş yaparsın. On keşif noktası para ve deneyim verir.
+
+Kod: `js/bolge.js` (bölgeler, yollar, baraj ve şelale arazisi), `js/dis.js` (sahalar, işler, tüneller, raylar), `js/yerler.js` (kule, kamp, keşif, heyelan, zincir). Modeller: `tools/koy_bolge.py` (`assets/bolge.js`).
+
 ## Yaşayan dünya
 
 Yol boyunca 36 dağ mahallesi var; ilki ve en kalabalığı Sisliyayla. Haritada yakınlaşınca evleri ve adları görünür. Evlerin bacası rüzgârla savrulan dumanla tüter, pencereleri akşam yanar, gece yarısına doğru söner; bazı evler terk edilmiştir. Bahçelerde çamaşır, bayrak, odunluk, kümes, kuyu, bostan ve eski traktör bulunur. Evler, çitler ve eşyalar katıdır, tır içinden geçmez.
 
-Hayvanlar kendi yerinde yaşar: inek ve koyun merada otlar, tavuk kümesin çevresinde eşelenir, köpek yaklaşan araca havlar, geyik ve tavşan ormanda gezer, kelebek gündüz ve yağmursuz havada çiçeklerde uçar, kurbağa su kenarında ve yağmurdan sonra çoğalır, kuşlar çite ve çatıya tüner. Motor ve korna hayvanları ürkütür. Motoru kapatıp beklersen geri gelirler.
+Hayvanlar kendi yerinde yaşar: inek ve koyun merada otlar, tavuk kümesin çevresinde eşelenir, köpek yaklaşan araca havlar, geyik ve tavşan ormanda gezer, kelebek gündüz ve yağmursuz havada çiçeklerde uçar, kurbağa su kenarında ve yağmurdan sonra çoğalır, kuşlar çite ve çatıya tüner. Kurt sürüsü gece ve karda, tilki çayırda, ayı derin ormanda ara sıra görünür. Yaya yaklaşırsan ayı önce homurdanır, sonra üstüne yürür ama zarar vermez; korna uzaklaştırır. Motor ve korna hayvanları ürkütür. Motoru kapatıp beklersen geri gelirler.
 
 Sis katmanlıdır: sabah vadide ve derede toplanır, öğlene doğru açılır, rüzgârla kayar. Sesler dünyadaki yerinden gelir (kulaklıkla en iyisi): gündüz kuşlar, sabah horoz, gece cırcır böceği, baykuş ve kurbağa, uzaktan köpek ve çan, evin yanındaysan çatıya vuran yağmur.
 

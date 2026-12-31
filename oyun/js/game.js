@@ -15,6 +15,8 @@ class Pile{constructor(x,z,S,scene,t='cakil'){this.t=t;this.x=x;this.z=z;this.S=
   // boşalınca başka malzemeye döner
   boya(t){if(t==this.t)return;this.t=t;this.m.material=Tane.mat(t);const c=this.g.attributes.color,m=mrenk(t);for(let i=0;i<c.count;i++){const q=1+this.nz[i]*2.4;c.setXYZ(i,m[0]*q,m[1]*q,m[2]*q)}c.needsUpdate=true}
   at(x,z){const N=this.N,u=clamp((x-this.x)/this.c+N/2,0,N-.001),v=clamp((z-this.z)/this.c+N/2,0,N-.001),i=u|0,j=v|0,a=u-i,b=v-j,k=j*(N+1)+i,h=this.h;return(h[k]*(1-a)+h[k+1]*a)*(1-b)+(h[k+N+1]*(1-a)+h[k+N+2]*a)*b}
+  // uzaktaki yığın çizilmez, taneleri yalnız yakında görünür
+  gor(c){const d=(this.x-c.x)**2+(this.z-c.z)**2;this.m.visible=d<4.9e5;this.tn.visible=d<19600}
   vol(){let s=0;for(const v of this.h)s+=v;return s*this.c*this.c}
   mod(x,z,r,v){const N=this.N,q=[];let w=0;const cx=(x-this.x)/this.c+N/2,cz=(z-this.z)/this.c+N/2,R=r/this.c;for(let j=Math.max(1,cz-R|0);j<=Math.min(N-1,cz+R+1);j++)for(let i=Math.max(1,cx-R|0);i<=Math.min(N-1,cx+R+1);i++){const d=Math.hypot(i-cx,j-cz)/R;if(d<1){const k=j*(N+1)+i,g=1-d*d;q.push([k,g]);w+=g}}if(!w)return 0;let got=0;const A=this.c*this.c;for(const[k,g]of q){const d=v*g/w/A,o=this.h[k];this.h[k]=Math.max(0,o+d);got+=(this.h[k]-o)*A}this.dirty=8;return got}
   relax(n){const N=this.N,h=this.h,W1=N+1,m=this.c*.72;for(let q=0;q<n;q++)for(let j=1;j<N;j++)for(let i=1;i<N;i++){const k=j*W1+i,a=h[k];if(a<=0)continue;for(const d of[1,-1,W1,-W1]){const s=a-h[k+d];if(s>m){const t=(s-m)*.22;h[k]-=t;h[k+d]+=t}}}}
@@ -50,7 +52,7 @@ function palletsUpdate(dt){let any=false;Catal.yerles(dt);for(const p of G.palle
 // --- çakıl akışı
 function pourAt(x,y,z,vol,src,t='cakil'){if(vol<=0)return;G.pourT=.15;const r=mrenk(t),R=r.map(q=>q*.82),D=r.map((q,i)=>lerp(q,DUST[i],.5));for(let i=0;i<4;i++)if(Math.random()<.85)Particles.emit(3,x+rnd(.6),y+rnd(.15),z+rnd(.6),rnd(.5),-.6,rnd(.5),.03+Math.random()**2*.09,1.3,R,1);if(Math.random()<.35)Particles.emit(0,x+rnd(.5),y-.6,z+rnd(.5),rnd(.4),.2,rnd(.4),.4,1.6,D,.15,.9,0,.6);
   for(const v of Vehs)if(v.bed&&v!=src&&!v.npc&&v.d.ks){const l=v.toL(_v1.set(x,y,z),_v4),K=v.d.ks;if(Math.abs(l.x)<1.45&&l.z>K.hz-.2&&l.z<K.hz+K.L+.25&&l.y>K.hy+.1){if(v.uzak){Ag.k+=Math.min(vol,v.bed.cap-v.bed.fill);return}const a=Kamyon.ekle(v,vol,l.z,t);if(a>0){if(!(v.dsT>G.t)){v.dsT=G.t+.5;Snd.dok?.(clamp(vol*22,.3,1))}if(a>=vol*.98)return;vol-=a}/* taşan kenardan dökülür */x+=(l.x<0?-1:1)*v.R.elements[0]*1.7;z+=(l.x<0?-1:1)*v.R.elements[2]*1.7;break}}
-  let p=W.piles.find(p=>Math.abs(x-p.x)<p.S/2-.7&&Math.abs(z-p.z)<p.S/2-.7);if(!p&&W.piles.length<44){p=new Pile(x,z,10,G.scene,t);p.dk=1}if(p){if(p.dk&&p.t!=t&&p.vol()<1.5)p.boya(t);p.mod(x,z,1.25,vol);Ag.yigin(x,z,1.25,vol,p.t)}}
+  let p=W.piles.find(p=>Math.abs(x-p.x)<p.S/2-.7&&Math.abs(z-p.z)<p.S/2-.7);if(!p&&W.piles.length<60){p=new Pile(x,z,10,G.scene,t);p.dk=1}if(p){if(p.dk&&p.t!=t&&p.vol()<1.5)p.boya(t);p.mod(x,z,1.25,vol);Ag.yigin(x,z,1.25,vol,p.t)}}
 function lerpV(o,k,i,dt,on){o[k]=damp(o[k],on?i||0:0,8,dt);return o[k]*dt}
 // --- vinç
 const vincN=(v,o)=>v.toW(o.set(0,.85,(v.d.on||3.6)-.1),o);

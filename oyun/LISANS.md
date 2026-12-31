@@ -7,6 +7,7 @@
 | Çamur, kum, yaprak ve ahşap adım sesleri, araç kapısı, marş, el freni, flaşör, yağmur (cam), su, kuş, hidrolik | OpenGameArt, CC0 koleksiyonları | CC0 |
 | Geyik, tavşan, tavuk ve kelebek modelleri ile hareketleri (tavuk: Čestmír Dammer) | OpenGameArt | CC0 |
 | Orman kuşu, karga, kurbağa, köpek ve gece kuşu sesleri | OpenGameArt | CC0 |
+| Yeni bölgelerin kırık asfalt, kum, beton ve paslı sac dokuları (`road_damaged`, `coast_sand_01`, `concrete_wall_006`, `rusty_metal_02` ve benzerleri) | Poly Haven | CC0 |
 | Dağ evlerinin ahşap, taş, sac ve kiremit dokuları; yosun, eğrelti ve kır çiçeği taramaları | Poly Haven | CC0 |
 | Kırılan dal sesi | OpenGameArt, Fantasy Sound Effects (TinySized SFX) | CC0 |
 | Darbe sesleri | Godot demo projects, `truck_town` | MIT, © Godot Engine contributors |
@@ -50,7 +51,9 @@ ESC-50 veri kümesi üzerinden alındı (Karol J. Piczak). Kayıtlar kesildi, s�
 
 Araçlar, damperli kamyonlar, ekskavatör, forklift, yol çalışması eşyaları, tır yükleri, lastikçi dükkânı ve takımları, binalar, akaryakıt istasyonu, lastikler, köprü ve arazi bu proje için üretildi (istasyon ve lastik yüzeylerinde Poly Haven dokuları kullanıldı). İstasyondaki Karayel Petrol adı uydurmadır. Emektar bu projede elle modellendi, yüzeylerinde Poly Haven dokuları kullanıldı. Diğer dört tırın kaplaması, Higgsfield ile üretilmiş görsellerden alındı (`tools/foto/kaynak`).
 
-Dağ evleri, ahır, serender, bahçe eşyaları, eski traktör, inek, koyun, köpek, kurbağa ve kuş bu proje için modellendi (`tools/koy_*.py`, `tools/hayvan_sdf.py`). Mor yayla çiçeği, eğrelti ve mantar `tools/bitki.py`, çan ve baykuş sesleri `tools/ses_doga.py` ile üretildi.
+Dağ evleri, ahır, serender, bahçe eşyaları, eski traktör, inek, koyun, köpek, kurt, tilki, ayı, kurbağa ve kuş bu proje için modellendi (`tools/koy_*.py`, `tools/hayvan_sdf.py`). Mor yayla çiçeği, eğrelti ve mantar `tools/bitki.py`, çan ve baykuş sesleri `tools/ses_doga.py` ile üretildi.
+
+Yeni bölgelerin yıkık evleri, garı, lokomotifi, vagonları, gözetleme kulesi, barajı, santrali, tünel ağızları ve kamp eşyaları bu proje için modellendi (`tools/koy_bolge.py`). Yıkık ev, vagon, lokomotif, kule ve kurt için Higgsfield ile üretilmiş görsellere bakıldı.
 
 Ana menü ve galerinin arka plan görselleri (akşam sahası, garaj) bu oyun için Higgsfield ile üretildi. Menü kartlarındaki resimler oyunun içinden çekildi. Fırça darbeleri ve logo `tools/firca.py` ile çizildi; logodaki harfler Anton, arayüz yazısı Barlow Condensed yazı tipidir (ikisi de SIL Open Font License 1.1).
 

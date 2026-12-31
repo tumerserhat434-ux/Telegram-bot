@@ -55,7 +55,7 @@ const Ag={ns:null,durum:'kapali',ben:'',ad:'',oda:null,kat:0,P:new Map(),lobi:[]
   dokuldu(x,z,q){if(!this.oda)return;for(const s in ZONES)if(ZONES[s].grav){const Z=zoneOf(s,'grav');if(Math.hypot(x-Z.x,z-Z.z)<Z.r+3)this.dk[s]=(this.dk[s]||0)+q}},
   yigin(x,z,r,v,ma){if(!this.oda||!v)return;const a=this.ya;if(a&&a.r==r&&a.v*v>0&&Math.hypot(a.x-x,a.z-z)<.7){a.v+=v;return}this.yiginAt();this.ya={x,z,r,v,ma,t:performance.now()}},
   yiginAt(){const a=this.ya;if(!a)return;this.ya=null;if(Math.abs(a.v)<1e-3)return;this.Y.push([++this.ys,r2(a.x),r2(a.z),a.r,r3(a.v),Math.max(0,MNO.indexOf(a.ma))]);while(this.Y.length>12)this.Y.shift()},
-  yiginGel(x,z,r,v,ma){let p=W.piles.find(p=>Math.abs(x-p.x)<p.S/2-.5&&Math.abs(z-p.z)<p.S/2-.5);if(!p&&v>0&&W.piles.length<30){p=new Pile(x,z,10,G.scene,MNO[ma]||'cakil');p.dk=1}if(p)p.mod(x,z,r,v)},
+  yiginGel(x,z,r,v,ma){let p=W.piles.find(p=>Math.abs(x-p.x)<p.S/2-.5&&Math.abs(z-p.z)<p.S/2-.5);if(!p&&v>0&&W.piles.length<60){p=new Pile(x,z,10,G.scene,MNO[ma]||'cakil');p.dk=1}if(p)p.mod(x,z,r,v)},
   // --- paketle
   kod(v,id){const e=v.b||v.bed||v.f,fl=(v.on||v.crank>0?1:0)|(v.park?2:0)|(v.brk>.05&&v.occupied?4:0)|((v.lights|0)&3)<<3|(v.haz?32:0)|(v.sel=='D'?64:v.sel=='R'?128:0)|(v.occupied?256:0)|(v.diff?512:0)|(v.awd?1024:0)|(v.low?4096:0)|(this.korna&&v==G.veh?2048:0);
     const a=[id,v.ep||0,r3(v.pos.x),r3(v.pos.y),r3(v.pos.z),r4(v.q.x),r4(v.q.y),r4(v.q.z),r4(v.q.w),r2(v.steer),r2(Math.min(12,v.avgSlip||0)),Math.round(v.rpm),r2(v.load),fl,r2(v.mud),Math.round(v.fuel),r2(v.dmg)];

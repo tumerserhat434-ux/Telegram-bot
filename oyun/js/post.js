@@ -50,9 +50,9 @@ const Post={grade:'sinema',scale:1,ao:true,bloom:true,exp:1,
        return mix(s,g*vec3(.12,.135,.10),smoothstep(.16,.02,R.y)*o*.8);}
       void main(){float z=texture2D(tDepth,vUv).r;vec4 C4=texture2D(tC,vUv);vec3 c=C4.rgb;vec4 v4=uPI*vec4(vUv*2.-1.,1.,1.);vec3 v=v4.xyz/v4.w;vec3 d=normalize((vec4(normalize(v),0.)*uV).xyz);
       float mu=max(dot(d,uSun),0.);
-      float L=1.;bool ke=false;if(C4.a<.96){vec4 q=vec4(texture2D(tDepth,vUv+vec2(uPx.x,0.)).r,texture2D(tDepth,vUv-vec2(uPx.x,0.)).r,texture2D(tDepth,vUv+vec2(0.,uPx.y)).r,texture2D(tDepth,vUv-vec2(0.,uPx.y)).r);ke=max(max(q.x,q.y),max(q.z,q.w))>=.99999;}vec3 vb=vec3(0.);
+      float L=1.;bool ke=false;if(C4.a<.96){vec4 q=vec4(texture2D(tDepth,vUv+vec2(uPx.x,0.)).r,texture2D(tDepth,vUv-vec2(uPx.x,0.)).r,texture2D(tDepth,vUv+vec2(0.,uPx.y)).r,texture2D(tDepth,vUv-vec2(0.,uPx.y)).r);ke=max(max(q.x,q.y),max(q.z,q.w))>=.9999998;}vec3 vb=vec3(0.);
       if(uVol>.5){L=0.;for(int i=0;i<9;i++)L+=texture2D(tVol,vUv+(vec2(mod(float(i),3.),float(i/3))-1.)*uPx*2.).r;L/=9.;}
-      if(z>=.99999){vec3 s=skyL(d);if(uKp<.99&&uHM>.01&&d.y>-.02)s=mix(s,hdri(d),uHM);s+=uSunC*smoothstep(.99982,.99994,mu)*30.*(1.-uCloud*.9)*step(.0,d.y);
+      if(z>=.9999998){vec3 s=skyL(d);if(uKp<.99&&uHM>.01&&d.y>-.02)s=mix(s,hdri(d),uHM);s+=uSunC*smoothstep(.99982,.99994,mu)*30.*(1.-uCloud*.9)*step(.0,d.y);
         if(d.y>.0&&uHM<.99){vec3 s0=s;vec2 q=d.xz/(d.y+.09)*1.1+uT*.0035;float n=fb(q),n2=uLow>.5?n-.05:fb(q+uSun.xz*.22);float cv=mix(.68,.26,uCloud),a=smoothstep(cv,cv+.3,n);
           float lit=clamp(.62+(n-n2)*2.6,0.,1.);vec3 amb=skyL(normalize(vec3(d.x,.7,d.z)))*1.5;vec3 cc=amb*mix(1.,.55,uCloud)+uSunC*.13*lit*(1.+5.*pow(mu,14.));cc*=mix(1.,.55,a*uCloud);
           a*=smoothstep(.0,.16,d.y)*.96;s=mix(s,cc,a);
@@ -66,20 +66,20 @@ const Post={grade:'sinema',scale:1,ao:true,bloom:true,exp:1,
           if(su<.99){vec3 p0=vpos(vUv),a=vpos(vUv+vec2(uPx.x,0.))-p0,b=p0-vpos(vUv-vec2(uPx.x,0.)),e=vpos(vUv+vec2(0.,uPx.y))-p0,f=p0-vpos(vUv-vec2(0.,uPx.y));vec3 g=normalize((vec4(cross(abs(a.z)<abs(b.z)?a:b,abs(e.z)<abs(f.z)?e:f),0.)*uV).xyz);g+=vec3(vn(wp.xz*23.)-.5,0.,vn(wp.zx*21.+4.)-.5)*.30;n=normalize(mix(g,n,su));}
           vec3 R=reflect(d,n);R=normalize(vec3(R.x,max(abs(R.y),.015),R.z));float F=.07+.93*pow(1.-max(dot(n,-d),0.),3.3),e=0.,ac=1.;vec3 h=vec3(0.);
           if(uSSR>.5){vec3 rv=(uV*vec4(R,0.)).xyz,p=v/-v.z*lin(z);float st=.10+dist*.010,M=su>.5?uAd:uAd*.5;vec2 hu=vec2(0.);p+=rv*st*(.35+.65*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
-           for(int i=0;i<28;i++){if(float(i)>=M)break;vec3 o=p;p+=rv*st;st*=uBu;if(p.z>-.1)break;vec4 q=uP*vec4(p,1.);vec2 u=q.xy/q.w*.5+.5;if(u.x<0.||u.x>1.||u.y<0.||u.y>1.){ac=1.;break;}float zd=texture2D(tDepth,u).r,sd=lin(zd),df=-p.z-sd;ac=zd>=.99999?0.:1.;
+           for(int i=0;i<28;i++){if(float(i)>=M)break;vec3 o=p;p+=rv*st;st*=uBu;if(p.z>-.1)break;vec4 q=uP*vec4(p,1.);vec2 u=q.xy/q.w*.5+.5;if(u.x<0.||u.x>1.||u.y<0.||u.y>1.){ac=1.;break;}float zd=texture2D(tDepth,u).r,sd=lin(zd),df=-p.z-sd;ac=zd>=.9999998?0.:1.;
             if(df>0.&&df<st*2.2+.3){vec3 a=o,b=p;hu=u;for(int j=0;j<5;j++){vec3 m=(a+b)*.5;vec4 w=uP*vec4(m,1.);vec2 g=w.xy/w.w*.5+.5;if(-m.z>lin(texture2D(tDepth,g).r)){b=m;hu=g;}else a=m;}
              vec2 g=smoothstep(vec2(0.),vec2(.09),hu)*smoothstep(vec2(0.),vec2(.09),1.-hu);e=g.x*g.y;h=min(texture2D(tC,hu).rgb,vec3(9.));float hd=length(b-v/-v.z*lin(z));h=mix(h,skyL(normalize(vec3(R.x,.06,R.z)))*.62,1.-exp(-hd*(uFog*1.3+.0045*uSis*uSis)));break;}}}
           if(su>.01){vec3 s=e<.99?cev(wp,R,mix(ac,1.,uSSR>.5?0.:1.)):vec3(0.);vec3 y=mix(s,h,e);float w=F*k*su;c=c*(1.-w)+y*w;}
           if(su<.99&&e>.01){vec3 y=skyL(R)*.55;float w=(.03+.5*F)*k*(1.-su)*e;c=max(c*.45,c+(h-y)*w);}}}
         if(uAO>.5){float a=0.,w=1e-4,dz=lin(z);for(int i=0;i<9;i++){vec2 q=texture2D(tAO,vUv+(vec2(mod(float(i),3.),float(i/3))-1.)*uPx*2.).rg;float k=max(1e-3,1.-abs(q.g-dz)/(.12+dz*.03));a+=q.r*k;w+=k;}a=max(a/w,.5);c*=mix(1.,a,.9*(uAO>1.5?smoothstep(1.8,2.8,abs(dz)):1.));}
         float y0=uCam.y,y1=uCam.y+d.y*dist,k=.0065;float dy=(y1-y0)*k;float od=uFog*dist*exp(-max(y0-8.,0.)*k)*(abs(dy)>1e-3?(1.-exp(-dy))/dy:1.);
-        float od2=vsis(uCam,d,dist)*(.0014+.0130*uSis*uSis)*uYg.x*smoothstep(12.,130.,dist)+ysis(uCam+d*dist,d,dist);float t=exp(-od-od2);vec3 e=exp(-od*vec3(.75,1.,1.35)-od2);vec3 fd=normalize(vec3(d.x,max(d.y,.02)+.035,d.z));vec3 ins=skyL(fd);
+        od+=smoothstep(2350.,3100.,dist)*5.;/* çizim sınırındaki dağlar sise karışır */float od2=vsis(uCam,d,dist)*(.0014+.0130*uSis*uSis)*uYg.x*smoothstep(12.,130.,dist)+ysis(uCam+d*dist,d,dist);float t=exp(-od-od2);vec3 e=exp(-od*vec3(.75,1.,1.35)-od2);vec3 fd=normalize(vec3(d.x,max(d.y,.02)+.035,d.z));vec3 ins=skyL(fd);
         c=c*mix(vec3(t),e,.6)+ins*(1.-t)*mix(vec3(.60,.67,.70),vec3(1.),smoothstep(90.,900.,dist))*mix(1.,L,.25);vb=uSunC*(uHF*(pow(mu,6.)*.8+.12+pow(mu,40.)*1.6))*(1.-exp(-dist*uVF))*mix(.7,1.,L);c+=vb+vec3(1.,.86,.62)*farS(uCam,d,dist);}
       // kapalı havada ağaç tepelerindeki açıklıklardan süzülen yumuşak ışık: dünya uzayında sabit hüzmeler, sisle birlikte görünür
-      if(uHz>.5&&z<.99999&&uSis>.04&&uKr<.9){float ds=lin(z)*length(v)/-v.z;if(ds>9.){vec2 ey=uSun.xz/max(uSun.y,.5);float dm=min(ds,80.),j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),s=0.;
+      if(uHz>.5&&z<.9999998&&uSis>.04&&uKr<.9){float ds=lin(z)*length(v)/-v.z;if(ds>9.){vec2 ey=uSun.xz/max(uSun.y,.5);float dm=min(ds,80.),j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),s=0.;
        for(int i=0;i<7;i++){if(float(i)>=uHz)break;float a=(float(i)+j)/uHz;vec3 p=uCam+d*mix(7.,dm,a);vec2 g=p.xz-ey*p.y;float n=texture2D(tSn,g*.0165).r*.62+texture2D(tSn,g.yx*.052+.3).g*.38;s+=smoothstep(.52,.70,n)*smoothstep(.10,.45,texture2D(tMN,((p.xz+${WS/2}.)/${NC}.+.5)/${NN}.).b);}
        float si=s/uHz*(1.-exp(-(dm-7.)*.022))*(.30+.70*pow(dot(d,uSun)*.5+.5,2.))*smoothstep(.02,.22,uSun.y)*min(1.,.35+uSis)*uYg.w;c+=(skyL(vec3(0.,1.,0.))*vec3(1.10,1.02,.88)+uSunC*.02)*si*1.05;}}
-      if(z>=.99999)c+=uSunC*uHF*(pow(mu,6.)*.8+.12+pow(mu,40.)*1.6)*mix(.7,1.,L)*(1.-exp(-uVF*160.))*(1.-smoothstep(.0,.5,d.y));
+      if(z>=.9999998)c+=uSunC*uHF*(pow(mu,6.)*.8+.12+pow(mu,40.)*1.6)*mix(.7,1.,L)*(1.-exp(-uVF*160.))*(1.-smoothstep(.0,.5,d.y));
       gl_FragColor=vec4(min(c,vec3(60.)),1.);}`,{...U,tBl:GU.tBl,tC:{value:null},tAO:{value:null},tVol:{value:null},uP:{value:cam.projectionMatrix},uSSR:{value:1},uHz:{value:5},uAd:{value:26},uBu:{value:1.19},uVol:{value:1},uHM:{value:1},uVF:{value:.01},...Sky.hu,tSky:{value:Sky.rt.texture},uPx:V2(),uV:{value:cam.matrixWorldInverse},uSun:{value:Sky.sun},uSunC:{value:V3()},uCam:{value:cam.position},uFog:{value:.0011},uT:{value:0},uCloud:{value:.4},uAO:{value:1},uDay:{value:1},uHF:{value:.05},uLow:{value:0},uKp:{value:0},uSis:{value:.3},uSisY:GU.uSisY,...Dalga.U(),tMN:GU.tMN,tHg:GU.tH,tSs:GU.tSs,uYg:GU.uYg,uGk:{value:1},uKr:GU.uKar,uHp:{value:V3()},uHd:{value:V3(0,0,1)},uHl:{value:0}});
     // hacimsel ışık: gölge haritası boyunca ışın yürüyüşü
     this.mVol=SM(com+`\n#include <packing>
