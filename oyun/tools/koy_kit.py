@@ -6,15 +6,21 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 PI=math.pi
 # katman: (sıra, bir tekrarın metre boyu)
-K=dict(YT=(0,2.),DT=(1,2.),GT=(2,1.5),KT=(3,2.),AT=(4,1.6),RW=(5,.9),TS=(6,2.2),TE=(7,2.4),TY=(8,2.2),HC=(9,2.4),KR=(10,1.9),KY=(11,2.6),SC=(12,2.),SV=(13,2.6),MT=(14,1.5),YB=(15,1.5),SM=(16,1.2),UC=(17,1.),CM=(18,1.),PS=(19,1.),BY=(20,1.),YS=(21,1.),BT=(22,2.4),BR=(23,1.))
+K=dict(YT=(0,2.),DT=(1,2.),GT=(2,1.5),KT=(3,2.),AT=(4,1.6),RW=(5,.9),TS=(6,2.2),TE=(7,2.4),TY=(8,2.2),HC=(9,2.4),KR=(10,1.9),KY=(11,2.6),SC=(12,2.),SV=(13,2.6),MT=(14,1.5),YB=(15,1.5),SM=(16,1.2),UC=(17,1.),CM=(18,1.),PS=(19,1.),BY=(20,1.),YS=(21,1.),BT=(22,2.4),BR=(23,1.),OL=(24,2.2),BP=(25,2.6),TG=(26,1.9),SI=(27,2.4),KL=(28,1.8),YZ=(29,1.),Y2=(30,1.))
 def V(*a): return np.array(a,float)
 def ry(a): c,s=math.cos(a),math.sin(a); m=np.eye(4); m[0,0]=c;m[0,2]=s;m[2,0]=-s;m[2,2]=c; return m
 def rx(a): c,s=math.cos(a),math.sin(a); m=np.eye(4); m[1,1]=c;m[1,2]=-s;m[2,1]=s;m[2,2]=c; return m
 def rz(a): c,s=math.cos(a),math.sin(a); m=np.eye(4); m[0,0]=c;m[0,1]=-s;m[1,0]=s;m[1,1]=c; return m
 def tr(x,y,z): m=np.eye(4); m[:3,3]=(x,y,z); return m
 class G:
-    def __init__(s,L=0,seed=1): s.L=L; s.r=random.Random(seed); s.M=[np.eye(4)]; s.P=[];s.N=[];s.U=[];s.K=[];s.C=[];s.I=[]; s.n=0
+    def __init__(s,L=0,seed=1): s.L=L; s.r=random.Random(seed); s.M=[np.eye(4)]; s.P=[];s.N=[];s.U=[];s.K=[];s.C=[];s.I=[]; s.n=0; s.gs=0; s.sz=set()
     def u(s,a,b): return s.r.uniform(a,b)
+    def suz(s):
+        g=s
+        class C:
+            def __enter__(c): g.gs+=1
+            def __exit__(c,*a): g.gs-=1
+        return C()
     # with g.at(matris): alt eleman yerleştirme
     def at(s,*m):
         g=s
@@ -28,7 +34,7 @@ class G:
     def put(s,P,N,U,k,F,t=(1,1,1),sw=0,win=0):
         P=np.asarray(P,float); N=np.asarray(N,float); m=s.M[-1]; n=len(P); s.P.append(P@m[:3,:3].T+m[:3,3]); s.N.append(N@m[:3,:3].T); U=np.asarray(U,float); s.U.append(U if k=='CM' else U-np.floor(U.min(0))); s.K.append(np.tile([K[k][0],win,sw if np.isscalar(sw) else 0],(n,1)).astype(float))
         if not np.isscalar(sw): s.K[-1][:,2]=sw
-        s.C.append(np.tile(t,(n,1))); s.I+= [[i+s.n for i in f] for f in F]; s.n+=n
+        s.gs and s.sz.update(range(len(s.I),len(s.I)+len(F))); s.C.append(np.tile(t,(n,1))); s.I+= [[i+s.n for i in f] for f in F]; s.n+=n
     # dörtgen: a,b,c,d saat yönünün tersine; uv metre (a köşesinden b yönü = u)
     def quad(s,a,b,c,d,k,t=(1,1,1),o=None,uv=None,**q):
         a,b,c,d=map(lambda p:np.asarray(p,float),(a,b,c,d)); n=np.cross(b-a,d-a); l=np.linalg.norm(n)
@@ -202,15 +208,20 @@ class G:
     # ---- çıktı: köşeleri birleştir, ortam gölgesi hesapla
     def bitir(s,yer=True,isin=40,uzak=2.6):
         P=np.concatenate(s.P);N=np.concatenate(s.N);U=np.concatenate(s.U);Kk=np.concatenate(s.K);C=np.concatenate(s.C);I=np.array(s.I,int); N/=np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9)
-        tri=[tuple(map(int,f)) for f in I]; pv=[tuple(p) for p in P]
+        tri=[tuple(map(int,f)) for i,f in enumerate(I) if i not in s.sz]; pv=[tuple(p) for p in P]
         if yer: b=len(pv); pv+=[(-30,0,-30),(30,0,-30),(30,0,30),(-30,0,30)]; tri+=[(b,b+2,b+1),(b,b+3,b+2)]
         B=BVHTree.FromPolygons(pv,tri); ao=np.ones(len(P)); D=[]
         for i in range(isin): u=(i+.5)/isin; f=i*2.399963; r_=math.sqrt(u); D.append((r_*math.cos(f),r_*math.sin(f),math.sqrt(1-u)))
-        D=np.array(D); on={}
+        D=np.array(D); on={}; ky=[(*a,*b) for a,b in zip(np.round(P,2).tolist(),np.round(N,1).tolist())]
+        # köşe başka bir parçanın içinde kalmasın: ölçüm noktası aynı yüzdeki üçgenlerin ortasına doğru biraz çekilir
+        kay={}; M_=P[I].mean(1)
+        for f,m in zip(I,M_):
+            for i in f: e=kay.setdefault(ky[i],[np.zeros(3),0]); e[0]+=m-P[i]; e[1]+=1
+        def kaydir(i): e=kay.get(ky[i]); v=e[0]/e[1] if e else np.zeros(3); l=np.linalg.norm(v); return P[i]+v*min(.3,.22/max(l,1e-6))
         for i in range(len(P)):
-            key=(*np.round(P[i],2),*np.round(N[i],1))
+            key=ky[i]
             if key in on: ao[i]=on[key]; continue
-            n=N[i]; x=np.cross(n,(0,1,0) if abs(n[1])<.9 else (1,0,0)); x/=np.linalg.norm(x); y=np.cross(n,x); o=Vector(P[i]+n*.03); W=D@np.array([x,y,n]); h=0.
+            n=N[i]; x=np.cross(n,(0,1,0) if abs(n[1])<.9 else (1,0,0)); x/=np.linalg.norm(x); y=np.cross(n,x); o=Vector(kaydir(i)+n*.03); W=D@np.array([x,y,n]); h=0.
             if P[i][1]<-.05 and yer: ao[i]=on[key]=.6; continue
             for d in W:
                 q=B.ray_cast(o,Vector(d),uzak)

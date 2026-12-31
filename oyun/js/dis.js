@@ -62,6 +62,8 @@ const Dis={dolu:{},K:[],uz:[],karan:0,LAMBA:8,
     p('gar',[['ambar',-44,14,12.5],['konteyner',40,20,3.4],['konteyner',44,12,3.4],['sukule',30,32,4],['komur',-30,-34,3.4],['kulube',44,-26,2.6],['varil1',-24,24,.8],['varil1',28,-34,.8],['tabela',8,-52,.8]]);lb('gar',4);
     // Kuzgun Kereste Kampı: istifler, çadırlar, ateş
     p('kamp',[['hizar',-34,20,9],['tomruk',36,20,4],['tomruk',40,10,4],['tomruk',38,-4,4],['tomruk',34,-16,4],['tomruk',-6,44,4],['tomruk',4,46,4],['kulube',16,42,2.6],['varil1',-24,32,.8],['tabela',-42,-14,.8]]);for(let i=0;i<6;i++)p('kamp',[['stump',Math.sin(i+3)*52,Math.cos(i+3)*52,.7]]);e('kamp',[['ormanci',-30,-36,6],['cadir',-14,-46,3.6],['cadir',-4,-48,3.6],['ates',-8,-38,2.6],['masa',2,-40,1.6],['odunluk',22,34,1.8]]);lb('kamp',3);
+    // terk edilmiş paslı arabalar
+    for(const[s,x,z]of[['eskikoy',20,-34],['eskikoy',-30,14],['eskikoy',36,24],['gar',-20,-40],['kuzgun',-26,40],['kumluk',40,34],['kamp',-40,30]])e(s,[['s_hurda',x,z,2.4,.7+x*.31]]);
     // hemzemin geçit levhaları
     for(const g of RAY.gec){const r=W.roads[g.ri],q=r.P[g.k],u=r.P[g.k+1],a=Math.atan2(u[0]-q[0],u[1]-q[1]),nx=Math.cos(a),nz=-Math.sin(a);for(const s of[1,-1]){const o=r.yw[g.k]+2.1,y=r.P[g.k-s*4];this.K.push({n:'gecit',x:y[0]-nx*o*s,z:y[1]-nz*o*s,a:a+(s>0?PI:0)})}}
     // geçitte ve karlı yollarda kar kazıkları
@@ -79,7 +81,7 @@ const Dis={dolu:{},K:[],uz:[],karan:0,LAMBA:8,
       // maden tüneli: 6 m'de bir ahşap ikszalar; her iki türde tavanda lamba
       for(let k=2;k<n-1;k++){const p=P[t.i0+k],y=r.h[t.i0+k],[nx,nz,tx,tz]=N[k],a=Math.atan2(tx,tz),[ao]=isik(k,6);if(maden&&k%3==0){for(const s of[1,-1])A.kutu(p[0]+nx*4.02*s,y+1.9,p[1]+nz*4.02*s,.15,2.3,.16,a,'RW',[.62,.52,.42],ao);A.kutu(p[0],y+4.72,p[1],3.3,.16,.17,a,'RW',[.62,.52,.42],ao);for(const s of[1,-1]){/* köşe payandası */const e=s*3.72;A.q([[p[0]+nx*(e+s*.28)-tx*.12,y+3.6,p[1]+nz*(e+s*.28)-tz*.12],[p[0]+nx*(e+s*.28)+tx*.12,y+3.6,p[1]+nz*(e+s*.28)+tz*.12],[p[0]+nx*(e-s*.9)+tx*.12,y+4.7,p[1]+nz*(e-s*.9)+tz*.12],[p[0]+nx*(e-s*.9)-tx*.12,y+4.7,p[1]+nz*(e-s*.9)-tz*.12]][s>0?'slice':'reverse'](),'RW',[.6,.5,.4],ao)}}
         if((k-4)%this.LAMBA==0&&k<n-3){const Y=y+(maden?4.38:5.5);A.kutu(p[0],Y+.14,p[1],.05,.22,.05,a,'BY',[.12,.12,.12],.5);this.ampul.push([p[0],Y-.12,p[1]])}}
-      const m=A.bit();this.ekle(m,t.x,t.z,900);
+      const m=A.bit();this.ekle(m,t.x,t.z,900);t.H=H;
       // duvar çarpışması
       for(let k=0;k<n;k+=2){const p=P[t.i0+k+1],[nx,nz,tx,tz]=N[k+1];for(const s of[1,-1])Col.add({x:p[0]+nx*4.75*s,z:p[1]+nz*4.75*s,s:tx,c:tz,hw:.42,hl:2.2})}
       // ağızlar
@@ -94,7 +96,7 @@ const Dis={dolu:{},K:[],uz:[],karan:0,LAMBA:8,
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec3 vDp,vDn;uniform highp sampler2DArray tAlb;uniform sampler2D tNoi;uniform float uWet;${KARG}`).replace('#include <map_fragment>',`{vec3 n=abs(normalize(vDn));vec2 q=n.y>.72?vDp.xz:n.x>n.z?vDp.zy:vDp.xy;float z=texture2D(tNoi,vDp.xz*.013).r;vec3 a=texture(tAlb,vec3(vDp.xz/3.1,1.)).rgb,b=texture(tAlb,vec3(vDp.xz/3.7,4.)).rgb,r=texture(tAlb,vec3(q/6.,2.)).rgb;vec3 c=mix(mix(a,b,smoothstep(.4,.6,z)),r,smoothstep(.80,.64,n.y+(z-.5)*.15));diffuseColor.rgb=karla(c*(1.-uWet*.25),n.y,texture2D(tNoi,vDp.xz*.21).g);}`)};return m},
   // yakındaki tünelin orta çizgisi gölgelendiriciye gider; kameranın tünelde ne kadar içeride olduğu yağmuru ve sesi keser
   ic:0,adim(c,dt){let t=null,b=1e9;for(const q of Dunya.tun)if(q.b){const d=Math.hypot(q.x-c.x,q.z-c.z)-q.hl;if(d<b){b=d;t=q}}if(!t||b>420)TNL[0]=0;else if(this.te!=t||!TNL[0]){this.te=t;const r=W.roads[t.ri],n=t.i1-t.i0;TNL[0]=1;TNL[1]=TNN;TNL[2]=n*2;TNL[3]=this.LAMBA*2;for(let i=0;i<TNN;i++){const f=t.i0+i/(TNN-1)*n,k=Math.min(t.i1-1,Math.floor(f)),u=f-k,p=r.P[k],q=r.P[k+1];TNL.set([lerp(p[0],q[0],u),lerp(r.h[k],r.h[k+1],u),lerp(p[1],q[1],u),0],4+i*4)}}
-    const d=this.icerde(c.x,c.z,c.y);this.ic=damp(this.ic,d?Math.min(1,d/6):0,6,dt);this.derin=d;if(Snd.tg&&Math.abs((this.tg||0)-this.ic)>.02){this.tg=this.ic;Snd.set(Snd.tg.gain,this.ic*.75,.3)}},
+    const d=this.icerde(c.x,c.z,c.y);this.ic=damp(this.ic,d?Math.min(1,d/6):0,6,dt);this.derin=d;if(Snd.tg&&Math.abs((this.tg||0)-this.ic)>.02){this.tg=this.ic;Snd.set(Snd.tg.gain,this.ic*.75,.3)}TSu.adim(c,dt)},
   // araç tüneldeyken kamera kaplamanın içinde kalır
   kamera(p,o){if(!this.icerde(o.x,o.z,o.y))return;const t=this.tk[0],r=W.roads[t.ri],P=r.P;let b=1e9,k=0;for(let i=Math.max(1,t.i0-12);i<=Math.min(P.length-2,t.i1+12);i++){const d=(P[i][0]-p.x)**2+(P[i][1]-p.z)**2;if(d<b){b=d;k=i}}const e=3.2,d=Math.sqrt(b);if(d>e){p.x=P[k][0]+(p.x-P[k][0])*e/d;p.z=P[k][1]+(p.z-P[k][1])*e/d}p.y=Math.min(p.y,r.h[k]+(d>2?4.1:4.9))},
   // noktanın tünel ağzından içeriye uzaklığı (m); dışarıdaysa 0

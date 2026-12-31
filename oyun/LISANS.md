@@ -9,6 +9,7 @@
 | Orman kuşu, karga, kurbağa, köpek ve gece kuşu sesleri | OpenGameArt | CC0 |
 | Yeni bölgelerin kırık asfalt, kum, beton ve paslı sac dokuları (`road_damaged`, `coast_sand_01`, `concrete_wall_006`, `rusty_metal_02` ve benzerleri) | Poly Haven | CC0 |
 | Dağ evlerinin ahşap, taş, sac ve kiremit dokuları; yosun, eğrelti ve kır çiçeği taramaları | Poly Haven | CC0 |
+| Saha ve şehir yapılarının boyalı sac, tuğla, sıva ve kepenk dokuları (`box_profile_metal_sheet`, `red_brick_plaster_patch_02`, `white_plaster_02`, `worn_mossy_plasterwall`, `painted_metal_shutter`) | Poly Haven | CC0 |
 | Kırılan dal sesi | OpenGameArt, Fantasy Sound Effects (TinySized SFX) | CC0 |
 | Darbe sesleri | Godot demo projects, `truck_town` | MIT, © Godot Engine contributors |
 | three.js r170 | threejs.org | MIT |
@@ -54,6 +55,8 @@ Araçlar, damperli kamyonlar, ekskavatör, forklift, yol çalışması eşyalar�
 Dağ evleri, ahır, serender, bahçe eşyaları, eski traktör, inek, koyun, köpek, kurt, tilki, ayı, kurbağa ve kuş bu proje için modellendi (`tools/koy_*.py`, `tools/hayvan_sdf.py`). Mor yayla çiçeği, eğrelti ve mantar `tools/bitki.py`, çan ve baykuş sesleri `tools/ses_doga.py` ile üretildi.
 
 Yeni bölgelerin yıkık evleri, garı, lokomotifi, vagonları, gözetleme kulesi, barajı, santrali, tünel ağızları ve kamp eşyaları bu proje için modellendi (`tools/koy_bolge.py`). Yıkık ev, vagon, lokomotif, kule ve kurt için Higgsfield ile üretilmiş görsellere bakıldı.
+
+Sahalardaki atölye, ofis, ambar, hangar, silo, kırıcı, maden kulesi, tank, konteyner, apartman, bakkal, belediye, gümrük, çimento ve tuğla fabrikası, cami, saat kulesi, inşaat, radyo merkezi ve paslı araba bu proje için elle modellendi (`tools/koy_sanayi.py`, `tools/koy_sehir.py`). Tabelalardaki adlar uydurmadır, harfler Inter yazı tipidir (SIL Open Font License 1.1). Damla sesi kodla üretilir.
 
 Ana menü ve galerinin arka plan görselleri (akşam sahası, garaj) bu oyun için Higgsfield ile üretildi. Menü kartlarındaki resimler oyunun içinden çekildi. Fırça darbeleri ve logo `tools/firca.py` ile çizildi; logodaki harfler Anton, arayüz yazısı Barlow Condensed yazı tipidir (ikisi de SIL Open Font License 1.1).
 

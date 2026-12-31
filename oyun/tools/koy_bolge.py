@@ -3,18 +3,32 @@
 from koy_kit import *
 from koy_esya import lathe
 from koy_evler import A1,A2,A3,bosluk
+from koy_sanayi import kir,boru,korku,dikmer,basamak,yazi,dpen,dkapi,kepenk,olukboru,lamba,varil,CEL,KOY,SAR,BEY,GRI,YES,KIR,BET as BE
 PAS=(.95,.90,.86); BET=(1,1,1)
 def cok(t,k): return tuple(v*k for v in t)
 # yıkık duvar: üst kenarı kırık taş duvar, iki yüzlü; yuk(x) -> yükseklik
 def kirik(g,w,yuk,k,bos=(),kal=.5,t=(1,1,1)):
-    n=max(2,int(w/[.42,.9,2.2][g.L])); X=np.linspace(-w/2,w/2,n+1); h=[max(.15,yuk(x)+(g.u(-.16,.16) if 0<i<n else 0)) for i,x in enumerate(X)]
-    for i in range(n):
-        a,b=X[i],X[i+1]; m=(a+b)/2; P=[(-.9 if g.L else -1.4,None)]; H=(h[i]+h[i+1])/2; q=[w_ for w_ in bos if w_[0]<m<w_[1]]
-        sg=[(-1.2,H)] if not q else [(-1.2,min(H,q[0][2]))]+([(q[0][3],H)] if H>q[0][3]+.25 else [])
-        for y0,y1 in sg: g.box((m,(y0+y1)/2,0),(b-a+.004,y1-y0,kal*(1 if g.L else g.u(.96,1.05))),k,cok(t,g.u(.93,1.06)),yuz='zZY'+('x' if i==0 or q or h[i-1 if i else 0]<H-.3 else '')+('X' if i==n-1 or q else 'x'))
+    n=max(2,int(w/[.30,.9,2.2][g.L])); X=sorted({*np.linspace(-w/2,w/2,n+1),*[v for w_ in bos for v in w_[:2] if -w/2<v<w/2]}); h=[max(.12,yuk(x)+(g.u(-.13,.13) if 0<i<len(X)-1 else 0)) for i,x in enumerate(X)]; T=K[k][1]; o=(g.r.random(),g.r.random()); r=g.r; z=kal/2
+    def yuz(a,b,y0,ya,yb,q,son):   # iki yüz, üst ve gerekirse yanlar
+        for s in(1,-1):
+            p=[(a,y0,s*z),(b,y0,s*z),(b,yb,s*z),(a,ya,s*z)]; uv=[(v[0]/T+o[0],v[1]/T+o[1]) for v in p]; g.quad(*(p if s>0 else p[::-1]),k,t,uv=uv if s>0 else uv[::-1])
+        g.quad((a,ya,z),(b,yb,z),(b,yb,-z),(a,ya,-z),k,cok(t,.95))
+        if q: g.quad((b,y0,-z),(a,y0,-z),(a,y0,z),(b,y0,z),k,cok(t,.8))
+        for x,y,s in((a,ya,-1),(b,yb,1)):
+            if son[0 if s<0 else 1]: p=[(x,y0,s*-z),(x,y0,s*z),(x,y,s*z),(x,y,s*-z)]; g.quad(*(p[::-1] if s>0 else p[::-1]),k,cok(t,.95)); g.quad(*p,k,cok(t,.95))
+    for i in range(len(X)-1):
+        a,b=X[i],X[i+1]; m=(a+b)/2; q=[w_ for w_ in bos if w_[0]<m<w_[1]]; ic=lambda j:0<=j<len(X)-1 and any(w_[0]<(X[j]+X[j+1])/2<w_[1] for w_ in bos); uc=(i==0 or ic(i-1)!=bool(q),i==len(X)-2 or ic(i+1)!=bool(q))
+        if not q: yuz(a,b,-1.2,h[i],h[i+1],0,uc)
+        else:
+            yuz(a,b,-1.2,min(h[i],q[0][2]),min(h[i+1],q[0][2]),0,(0,0))
+            if min(h[i],h[i+1])>q[0][3]+.2: yuz(a,b,q[0][3],h[i],h[i+1],1,(0,0))
+        if g.L==0 and (not q or h[i]>q[0][3]+.2):
+            for _ in range(2):
+                f=r.random(); s_=r.uniform(.16,.34)
+                with g.at(tr(a+(b-a)*f,h[i]+(h[i+1]-h[i])*f+s_*.16,r.uniform(-.5,.5)*(kal-s_)),ry(r.uniform(-.5,.5)),rz(math.atan2(h[i+1]-h[i],b-a)*.6+r.uniform(-.15,.15))): g.box((0,0,0),(s_*1.35,s_*.62,s_),k,cok(t,r.uniform(.86,1.12)))
     if g.L==0:
         for w_ in bos:
-            if w_[3]<yuk((w_[0]+w_[1])/2): g.box(((w_[0]+w_[1])/2,w_[3]+.02,0),(w_[1]-w_[0]+.5,.17,kal*.9),'RW',(.6,.56,.52))
+            if w_[3]<yuk((w_[0]+w_[1])/2): g.box(((w_[0]+w_[1])/2,w_[3]+.02,0),(w_[1]-w_[0]+.5,.17,kal*1.06),'RW',(.6,.56,.52))
 def moloz(g,x,z,R,n,k='TS',ah=6):
     r=g.r
     if g.L==2: g.box((x,.12,z),(R*1.2,.3,R*1.1),k); return
@@ -127,76 +141,93 @@ def sasi(g,L,Y=1.0,t=(.42,.38,.36),Z=None,W=1.3):   # vagon alt çerçevesi: kir
                 for q in range(4): g.box((s*1.02,.80-q*.035,z),(.09,.03,1.5-q*.3),'PS',cok(t,.8))
             g.box((s*1.0,.55,z),(.16,.32,.3),'PS',t); [g.box((s*1.02,.72,z+q*.32),(.05,.5,.06),'PS',t) for q in(-1,1)]
 def vagon(g):   # kapalı yük vagonu
-    L=8.6; Y=1.2; H=2.45; W=1.42; r=g.r; b=(.52,.21,.16); Z=(-2.5,2.5)
-    sasi(g,L,1.05,Z=Z); [tekerray(g,z) for z in Z]; g.box((0,Y+.0,0),(W*2,.09,L),'GT',(.5,.45,.4))
+    L=8.6; Y=1.2; H=2.45; W=1.42; r=g.r; b=(1.12,.44,.33); Z=(-2.5,2.5); dk=(.56,.22,.16)
+    sasi(g,L,1.05,Z=Z); [tekerray(g,z) for z in Z]; g.box((0,Y+.0,0),(W*2,.09,L),'DT',(.5,.45,.4))
     for s in(-1,1):
         with g.at(ry(s*PI/2),tr(0,0,W)):
             if g.L==0:
                 for i in range(13):
                     y=Y+.05+H*(i+.5)/13
                     for a,e in((-L/2,-1.05),(1.05,L/2)): 
-                        if r.random()>.03: g.tahta(((a+e)/2,y,0),(e-a,H/13-.012,.04),b,'MT' if 0 else 'GT',e=.22)
-            g.duvar(-L/2,L/2,Y,Y+H,'GT',(),cok(b,.8 if g.L==0 else 1.0),z=-.02)
-            for x in np.linspace(-L/2+.05,L/2-.05,9): abs(x)<1 or g.box((x,Y+H/2,.05),(.09,H,.07),'PS',(.62,.40,.34))
+                        if r.random()>.03: q=r.random(); g.tahta(((a+e)/2,y,0),(e-a,H/13-.012,.04),b if q<.62 else (.98,.60,.48) if q<.8 else (1.05,1.0,.92),'RW',e=.18)
+            g.duvar(-L/2,L/2,Y,Y+H,'DT',(),cok(b,.8 if g.L==0 else 1.0),z=-.02)
+            for x in np.linspace(-L/2+.05,L/2-.05,9): abs(x)<1 or g.box((x,Y+H/2,.05),(.09,H,.07),'BP',dk)
             if g.L<2:
                 for sx in(-1,1): 
                     for a in(1.75,3.2):
-                        with g.at(tr(sx*(a+.05),Y+H*.5,.045),rz(sx*.62*(1 if a<2 else -1))): g.box((0,0,0),(.07,H*1.1,.04),'PS',(.6,.38,.32))
-            g.box((.25,Y+H/2,.09),(2.2,H-.08,.06),'GT',cok(b,1.12)); [g.box((.25+q,Y+H/2,.13),(.08,H-.1,.04),'PS',(.62,.40,.34)) for q in(-1.02,0,1.02)]; [g.box((.25,Y+q,.13),(2.1,.08,.04),'PS',(.62,.40,.34)) for q in(.35,H-.35)]
+                        with g.at(tr(sx*(a+.05),Y+H*.5,.045),rz(sx*.62*(1 if a<2 else -1))): g.box((0,0,0),(.07,H*1.1,.04),'BP',dk)
+            g.box((.25,Y+H/2,.09),(2.2,H-.08,.06),'DT',cok(b,1.12)); [g.box((.25+q,Y+H/2,.13),(.08,H-.1,.04),'BP',dk) for q in(-1.02,0,1.02)]; [g.box((.25,Y+q,.13),(2.1,.08,.04),'BP',dk) for q in(.35,H-.35)]
             g.box((.6,Y+H+.02,.10),(4.6,.07,.09),'PS',(.5,.34,.3)); g.box((.6,Y-.05,.10),(4.6,.06,.09),'PS',(.5,.34,.3)); g.L==0 and g.box((-.7,Y+H*.48,.18),(.06,.36,.05),'PS',(.4,.36,.34))
-            if g.L==0: g.box((-3.1,Y+H-.42,.05),(.75,.42,.04),'PS',(.55,.36,.3)); g.box((3.4,Y+H-.42,.05),(.75,.42,.04),'PS',(.55,.36,.3))
+            if g.L==0: g.box((-3.1,Y+H-.42,.05),(.75,.42,.04),'BP',(.92,.90,.84)); g.box((3.4,Y+H-.42,.05),(.75,.42,.04),'BP',(.92,.90,.84))
     for z in(-1,1):
         with g.at(ry(0 if z>0 else PI),tr(0,0,L/2)):
-            g.duvar(-W,W,Y,Y+H,'GT',(),b); [g.box((x,Y+H/2,.03),(.1,H+.2,.07),'PS',(.62,.40,.34)) for x in(-W+.05,-.5,.5,W-.05)]; 
+            g.duvar(-W,W,Y,Y+H,'DT',(),b); [g.box((x,Y+H/2,.03),(.1,H+.2,.07),'BP',dk) for x in(-W+.05,-.5,.5,W-.05)]; 
             if g.L==0: [g.box((W-.25,Y+.3+i*.36,.12),(.36,.03,.03),'PS',(.5,.44,.4)) for i in range(7)]
     N=[10,6,3][g.L]
     for i in range(N):   # kavisli sac çatı
-        a0,a1=PI*(.18+.64*i/N),PI*(.18+.64*(i+1)/N); R=(W+.12)/math.cos(PI*.18); yb=Y+H-R*math.sin(PI*.18)*.62+.02; p=lambda a:(R*math.cos(a),yb+R*math.sin(a)*.62); A,B=p(a0),p(a1); g.quad((A[0],A[1],L/2+.1),(A[0],A[1],-L/2-.1),(B[0],B[1],-L/2-.1),(B[0],B[1],L/2+.1),'PS',(.78,.72,.70))
-        for z in(-1,1): q=[(A[0],A[1],z*(L/2+.02)),(B[0],B[1],z*(L/2+.02)),(B[0],Y+H-.02,z*(L/2+.02)),(A[0],Y+H-.02,z*(L/2+.02))]; g.quad(*(q if z<0 else q[::-1]),'GT',b)
+        a0,a1=PI*(.18+.64*i/N),PI*(.18+.64*(i+1)/N); R=(W+.12)/math.cos(PI*.18); yb=Y+H-R*math.sin(PI*.18)*.62+.02; p=lambda a:(R*math.cos(a),yb+R*math.sin(a)*.62); A,B=p(a0),p(a1); g.quad((A[0],A[1],L/2+.1),(A[0],A[1],-L/2-.1),(B[0],B[1],-L/2-.1),(B[0],B[1],L/2+.1),'BP',(.62,.62,.60))
+        for z in(-1,1): q=[(A[0],A[1],z*(L/2+.02)),(B[0],B[1],z*(L/2+.02)),(B[0],Y+H-.02,z*(L/2+.02)),(A[0],Y+H-.02,z*(L/2+.02))]; g.quad(*(q if z<0 else q[::-1]),'DT',b)
     if g.L==0: [g.box((0,Y+H+.42,z),(W*1.5,.05,.07),'PS',(.5,.44,.4)) for z in np.linspace(-L/2,L/2,7)]
     return dict(kutu=[[0,0,W+.1,L/2+.4]])
 def vagon2(g):   # açık yük vagonu, içinde kömür kalıntısı
     L=8.0; Y=1.2; H=1.35; W=1.42; b=(.36,.34,.32); Z=(-2.3,2.3); sasi(g,L,1.05,Z=Z); [tekerray(g,z) for z in Z]; g.box((0,Y,0),(W*2,.09,L),'GT',(.4,.36,.32))
     for a,w,l in((PI/2,L,W),(-PI/2,L,W),(0,W*2,L/2),(PI,W*2,L/2)):
         with g.at(ry(a),tr(0,0,l)):
-            g.duvar(-w/2,w/2,Y,Y+H,'PS',(),(.80,.70,.66)); g.quad((w/2,Y,-.05),(-w/2,Y,-.05),(-w/2,Y+H,-.05),(w/2,Y+H,-.05),'PS',(.5,.44,.42)); g.box((0,Y+H,-.01),(w+.06,.1,.13),'PS',(.62,.52,.48))
-            for x in np.linspace(-w/2+.06,w/2-.06,8 if w>4 else 4): g.box((x,Y+H/2,.04),(.09,H,.08),'PS',(.66,.55,.5))
+            g.duvar(-w/2,w/2,Y,Y+H,'BP',(),(.34,.44,.52)); g.quad((w/2,Y,-.05),(-w/2,Y,-.05),(-w/2,Y+H,-.05),(w/2,Y+H,-.05),'PS',(.5,.44,.42)); g.box((0,Y+H,-.01),(w+.06,.1,.13),'BP',(.28,.37,.44))
+            for x in np.linspace(-w/2+.06,w/2-.06,8 if w>4 else 4): g.box((x,Y+H/2,.04),(.09,H,.08),'BP',(.28,.37,.44))
     moloz(g,0,0,1.0,0); r=g.r
     for i in range([50,14,0][g.L]):
         with g.at(tr(r.uniform(-1.2,1.2),Y+.12+r.random()*.22,r.uniform(-3.6,2)),ry(r.random()*3),rz(r.random())): s=r.uniform(.2,.42); g.box((0,0,0),(s,s*.7,s*.9),'BT',(.10,.10,.105))
     return dict(kutu=[[0,0,W+.1,L/2+.4]])
-def loko(g):   # terk edilmiş manevra lokomotifi: uzun kaporta, arkada kabin, üç dingil
-    L=9.0; W=1.42; Y=1.25; ye=(.24,.33,.25); sa=(.72,.55,.16); r=g.r; Z=(-2.4,-.4,1.6); [tekerray(g,z,.56) for z in Z]
-    for s in(-1,1): g.box((s*1.12,.86,-.4),(.07,.55,6.2),'PS',(.42,.38,.36)); g.box((s*1.2,.56,-.4),(.06,.1,4.2),'PS',(.55,.5,.46)); g.L==0 and [g.box((s*1.17,.56,z),(.08,.3,.3),'PS',(.5,.45,.42)) for z in Z]
-    g.box((0,Y,0),(W*2.05,.26,L),'PS',(.55,.42,.38))
+def loko(g):   # terk edilmiş manevra lokomotifi: uzun kaporta, arkada kabin, üç dingil, yan biyel
+    L=9.0; W=1.42; Y=1.25; ye=(.30,.44,.34); sa=(.95,.70,.16); kz=(.62,.17,.12); r=g.r; Z=(-2.4,-.4,1.6); [tekerray(g,z,.56) for z in Z]
+    for s in(-1,1):
+        g.box((s*1.10,.90,-.4),(.07,.50,6.6),'BP',(.34,.34,.34))
+        if g.L<2:
+            g.box((s*1.27,.50,-.4),(.05,.10,4.15),'PS',(.75,.70,.66)); [g.cyl((s*1.05,.50,z),(s*1.31,.50,z),.09,n=9,k='PS',t=(.7,.65,.6)) for z in Z]
+            for z in Z: g.box((s*1.18,.58,z),(.12,.34,.36),'PS',(.55,.5,.47)); g.L==0 and [g.box((s*1.17,.98-q*.035,z),(.08,.03,1.25-q*.22),'PS',(.5,.46,.44)) for q in range(5)]
+            for z in(-3.3,.6): g.box((s*1.16,.98,z),(.24,.36,.42),'BP',ye); g.L==0 and boru(g,[(s*1.16,.8,z),(s*1.0,.45,z+.12),(s*.86,.2,z+.22)],.018,(.5,.48,.46),'PS')
+    g.box((0,Y,0),(W*2.05,.22,L),'PS',(.66,.58,.54)); g.box((0,Y-.17,0),(W*1.9,.14,L-.3),'BP',(.34,.34,.34))
     for z in(-1,1):
-        g.box((0,Y-.2,z*(L/2)),(W*2.05,.62,.14),'BY',(.42,.12,.09))
-        for s in(-1,1): g.cyl((s*.88,Y-.15,z*L/2),(s*.88,Y-.15,z*(L/2+.42)),.1,n=8,k='PS',t=(.4,.36,.34)); g.cyl((s*.88,Y-.15,z*(L/2+.42)),(s*.88,Y-.15,z*(L/2+.5)),.25,n=14 if g.L==0 else 7,k='PS',t=(.5,.45,.42))
+        g.box((0,Y-.22,z*(L/2)),(W*2.05,.66,.12),'BP',kz)
         for s in(-1,1):
-            if g.L<2: g.cyl((s*1.3,Y+.13,z*(L/2-.05)),(s*1.3,Y+1.05,z*(L/2-.05)),.022,n=5,k='BY',t=sa); [g.box((s*1.28,Y-.35-q*.32,z*(L/2-.45)),(.3,.04,.42),'PS',(.45,.4,.38)) for q in range(3)]
-        g.L<2 and g.cyl((-1.3,Y+1.05,z*(L/2-.05)),(1.3,Y+1.05,z*(L/2-.05)),.022,n=5,k='BY',t=sa)
-    # kaporta (z -4..1.9), yuvarlatılmış omuzlar
-    z0,z1=-L/2+.45,1.55; w=.98; h=1.62; y=Y+.13; pr=[(-w,0),(-w,h*.80),(-w*.84,h*.95),(-w*.5,h*1.0),(w*.5,h*1.0),(w*.84,h*.95),(w,h*.80),(w,0)]; nz=[7,3,1][g.L]
+            lathe(g,[(0,.15),(.06,.15),(.07,.11),(.30,.10),(.31,.07),(.44,.07),(.45,.24),(.49,.255),(.51,.24),(.53,0)],'PS',(.55,.5,.47),16 if g.L==0 else 8,m=tr(s*.88,Y-.17,z*L/2)@ry(-z*PI/2))
+            if g.L<2: boru(g,[(s*1.36,Y+.1,z*(L/2-.05)),(s*1.36,Y+1.12,z*(L/2-.05)),(s*.62,Y+1.12,z*(L/2-.05)),(s*.62,Y+.1,z*(L/2-.05))],.02,sa); [g.box((s*1.28,Y-.42-q*.30,z*(L/2-.45)),(.30,.035,.46),'PS',(.7,.66,.63)) for q in range(3)]; [g.box((s*1.42,Y-.60,z*(L/2-.45)+q*.23),(.03,.85,.05),'BP',(.34,.34,.34)) for q in(-1,1)]
+        g.L==0 and (g.box((0,Y-.2,z*(L/2+.14)),(.10,.12,.26),'PS',(.5,.45,.42)),boru(g,[(.32,Y-.2,z*(L/2+.05)),(.32,Y-.5,z*(L/2+.16)),(.24,Y-.72,z*(L/2+.12))],.025,(.08,.08,.08),'BY'))
+    # kaporta: yuvarlatılmış omuzlar
+    z0,z1=-L/2+.55,1.5; w=.98; h=1.66; y=Y+.11; m=[7,3,1][g.L]; R=.34; pr=[(w,0),(w,h-R)]+[(w-R+R*math.cos(a),h-R+R*math.sin(a)) for a in np.linspace(0,PI/2,m+2)[1:]]; pr=pr+[(-a,b) for a,b in pr[::-1]]; nz=[8,3,1][g.L]; tp=(.52,.50,.46)
     for (a,b),(c,d) in zip(pr,pr[1:]):
-        for i in range(nz): q0,q1=z0+(z1-z0)*i/nz,z0+(z1-z0)*(i+1)/nz; g.quad((a,y+b,q1),(a,y+b,q0),(c,y+d,q0),(c,y+d,q1),'BY',ye if d<h*.99 or b<h*.99 else (.46,.24,.17))
-    g.put([(a,y+b,z0) for a,b in pr],[(0,0,-1)]*8,[(a,b) for a,b in pr],'BY',[[0,i,i+1] for i in range(1,7)],sa)
+        for i in range(nz):
+            q0,q1=z0+(z1-z0)*i/nz,z0+(z1-z0)*(i+1)/nz; g.quad((a,y+b,q1),(a,y+b,q0),(c,y+d,q0),(c,y+d,q1),'BP',tp if b>h-.05 and d>h-.05 else ye) if a>=c else 0
+    g.put([(a,y+b,z0) for a,b in pr],[(0,0,-1)]*len(pr),[(a/2.6,b/2.6) for a,b in pr],'BP',[[0,i+1,i] if 1 else 0 for i in range(1,len(pr)-1)][::1],sa); g.put([(a,y+b,z0+.004) for a,b in pr],[(0,0,-1)]*len(pr),[(a/2.6,b/2.6) for a,b in pr],'BP',[[0,i,i+1] for i in range(1,len(pr)-1)],sa)
     if g.L<2:
-        for i in range(11): g.box((0,y+.32+i*.10,z0-.02),(1.35,.035,.05),'BY',cok(sa,.7))   # ön ızgara
-        for s in(-1,1): g.box((s*.72,y+h*.86,z0-.03),(.26,.24,.1),'BY',(.75,.73,.66))
+        g.box((0,y+.74,z0-.03),(1.36,1.06,.05),'BY',(.035,.035,.035)); [g.box((0,y+.26+i*.082,z0-.07),(1.32,.028,.05),'BP',sa) for i in range(13 if g.L==0 else 5)]; [g.box((x,y+.74,z0-.07),(.06,1.12,.07),'BP',cok(sa,.8)) for x in(-.70,0,.70)]   # radyatör ızgarası
+        for s in(-1,1): lathe(g,[(0,.15),(.12,.15),(.13,.125),(.05,.11),(.03,0)],'BP',(.4,.4,.4),16,m=tr(s*.70,y+h*.90,z0-.02)@ry(PI/2)); g.cyl((s*.70,y+h*.90,z0-.02),(s*.70,y+h*.90,z0-.08),.115,n=12,k='BY',t=(.72,.76,.74) if s>0 else (.04,.04,.04))
         for s in(-1,1):
-            for i in range(6): zz=z0+.5+i*.88; g.box((s*(w+.012),y+h*.42,zz),(.03,h*.66,.80),'BY',cok(ye,1.12)); g.L==0 and [g.box((s*(w+.035),y+h*.62+q*.07-.2,zz),(.02,.025,.5),'BY',cok(ye,.6)) for q in range(5) if i%2] ; g.L==0 and g.box((s*(w+.04),y+h*.42,zz+.33),(.03,.12,.03),'PS',(.4,.36,.34))
-            g.box((s*1.2,y+.28,-1.6),(.4,.55,1.9),'BY',cok(ye,.92)); g.cyl((s*(w+.05),y+h*.9,z0+.3),(s*(w+.05),y+h*.9,z1),.025,n=5,k='BY',t=sa)
-        g.cyl((0,y+h,-1.9),(0,y+h+.42,-1.9),.13,n=9,k='PS',t=(.35,.3,.28)); g.box((0,y+h+.05,-.3),(.7,.12,1.3),'PS',(.55,.45,.4))
+            for i in range(6):
+                zz=z0+.46+i*.86; g.box((s*(w+.010),y+.70,zz),(.024,1.12,.80),'BP',cok(ye,r.uniform(.94,1.12)))
+                if g.L==0:
+                    [g.box((s*(w+.024),y+.30+q*.075,zz),(.022,.03,.60),'BP',cok(ye,.55)) for q in range(6 if i%2 else 3)]; g.box((s*(w+.034),y+.98,zz+.30),(.035,.13,.028),'PS',(.55,.5,.46)); [g.cyl((s*(w+.02),y+e,zz-.40),(s*(w+.02),y+e+.10,zz-.40),.017,n=5,k='BP',t=cok(ye,.7)) for e in(.25,1.0)]
+            boru(g,[(s*(w+.07),y+h-.16,z0+.25),(s*(w+.07),y+h-.16,z1-.05)],.02,sa); g.L==0 and [g.cyl((s*(w-.01),y+h-.16,zz),(s*(w+.07),y+h-.16,zz),.014,n=4,k='BP',t=sa) for zz in np.linspace(z0+.3,z1-.1,5)]
+            g.box((s*1.20,y+.30,-1.7),(.40,.60,1.9),'BP',cok(ye,.9)); g.L==0 and [g.box((s*1.405,y+.30,-2.35+q*.65),(.02,.46,.56),'BP',ye) for q in range(3)]
+        g.cyl((0,y+h-.02,-2.0),(0,y+h+.40,-2.0),.15,.13,n=12,k='PS',t=(.42,.38,.36)); g.box((0,y+h+.04,-.3),(.72,.11,1.5),'BP',tp); g.L==0 and [g.box((0,y+h+.10,-.9+i*.24),(.6,.03,.05),'BY',(.05,.05,.05)) for i in range(6)]; g.box((0,y+h+.05,.95),(.5,.12,.5),'BP',tp); g.L==0 and [g.cyl((x,y+h+.18,.95),(x,y+h+.18,1.35),.045,.07,8,k='BP',t=sa) for x in(-.1,.1)]
     # kabin
-    kz0,kz1=1.55,L/2-.35; kh=2.55; kw=1.38; ky=Y+.13
-    for a,ww,m,b in((0,kw*2,tr(0,0,kz1),[(-1.05,-.2,1.35,2.15),(.2,1.05,1.35,2.15)]),(PI,kw*2,tr(0,0,kz0),[(-1.15,-.75,1.75,2.25),(.75,1.15,1.75,2.25)]),(PI/2,kz1-kz0,tr(kw,0,(kz0+kz1)/2),[(-.95,.0,1.3,2.15),(.3,.95,.12,2.1)]),(-PI/2,kz1-kz0,tr(-kw,0,(kz0+kz1)/2),[(.0,.95,1.3,2.15),(-.95,-.3,.12,2.1)])):
+    kz0,kz1=1.5,L/2-.35; kh=2.55; kw=1.40; ky=Y+.11
+    for i,(a,ww,m,b) in enumerate(((0,kw*2,tr(0,0,kz1),[(-1.12,-.18,1.35,2.1),(.18,1.12,1.35,2.1)]),(PI,kw*2,tr(0,0,kz0),[(-1.26,-.66,1.75,2.25),(.66,1.26,1.75,2.25)]),(PI/2,kz1-kz0,tr(kw,0,(kz0+kz1)/2),[(-.98,.12,1.3,2.1),(.40,1.05,.12,2.1)]),(-PI/2,kz1-kz0,tr(-kw,0,(kz0+kz1)/2),[(-.12,.98,1.3,2.1),(-1.05,-.40,.12,2.1)]))):
         with g.at(m,ry(a)):
-            bb=[(x0,x1,ky+y0,ky+y1) for x0,x1,y0,y1 in b]; g.duvar(-ww/2,ww/2,ky,ky+kh*.88,'BY',bb,ye,c=.5); g.duvar(-ww/2,ww/2,ky,ky+kh*.88,'BY',(),(.05,.05,.05),z=-.12)
-            g.box((0,ky+.95,.012),(ww+.02,.16,.03),'BY',sa)
-            for x0,x1,y0,y1 in bb:
-                if g.L==0: [g.box(((x0+x1)/2,q,.01),(x1-x0+.1,.05,.05),'BY',(.13,.14,.13)) for q in(y0,y1)]; [g.box((q,(y0+y1)/2,.01),(.05,y1-y0,.05),'BY',(.13,.14,.13)) for q in(x0,x1)]
-    N=[8,5,3][g.L]
-    for i in range(N): a0,a1=PI*i/N,PI*(i+1)/N; p=lambda a:((kw+.1)*math.cos(a),ky+kh*.86+.42*math.sin(a)); A,B=p(a0),p(a1); g.quad((A[0],A[1],kz1+.12),(A[0],A[1],kz0-.12),(B[0],B[1],kz0-.12),(B[0],B[1],kz1+.12),'BY',(.5,.24,.16)); [g.quad(*(q if z>0 else q[::-1]),'BY',ye) for z,q in((1,[(A[0],A[1],kz1+.1),(B[0],B[1],kz1+.1),(B[0],ky+kh*.86,kz1+.1),(A[0],ky+kh*.86,kz1+.1)]),(-1,[(A[0],A[1],kz0-.1),(B[0],B[1],kz0-.1),(B[0],ky+kh*.86,kz0-.1),(A[0],ky+kh*.86,kz0-.1)]))]
+            bb=[(x0,x1,ky+y0,ky+y1) for x0,x1,y0,y1 in b]; g.duvar(-ww/2,ww/2,ky,ky+kh*.90,'BP',bb,ye,c=.5); g.duvar(-ww/2+.05,ww/2-.05,ky,ky+kh*.90,'BY',(),(.045,.05,.05),z=-.16)
+            for x0,x1 in((-ww/2,ww/2),): 
+                if i>1: q=bb[1]; [g.box(((e+f)/2,ky+.95,.012),(f-e,.15,.022),'BP',sa) for e,f in((x0,q[0]),(q[1],x1)) if f-e>.05]
+                elif i==0: g.box((0,ky+.95,.012),(ww,.15,.022),'BP',sa)
+            for n_,(x0,x1,y0,y1) in enumerate(bb):
+                if g.L==0: [g.box(((x0+x1)/2,q,.012),(x1-x0+.12,.06,.05),'BP',(.2,.24,.2)) for q in(y0,y1)]; [g.box((q,(y0+y1)/2,.012),(.06,y1-y0,.05),'BP',(.2,.24,.2)) for q in(x0,x1)]
+                if y1-y0<1: g.quad((x0,y0,-.05),(x1,y0,-.05),(x1,y1,-.05),(x0,y1,-.05),'CM',uv=[(0,0),(x1-x0,0),(x1-x0,y1-y0),(0,y1-y0)],win=r.randint(1,250),t=((x1-x0)/2.55,(y1-y0)/2.55,1.)) if (i+n_)%3 else g.quad((x0,y0,-.05),(x1,y0,-.05),(x0+.1,y0+.34,-.05),(x0,y0+.5,-.05),'BY',(.30,.34,.34))
+                else: g.box(((x0+x1)/2,(y0+y1)/2-.42,-.05),(x1-x0,1.12,.04),'BP',cok(ye,.8)); g.L==0 and [boru(g,[(q+e,ky+.3,.05),(q+e,ky+1.7,.05)],.016,sa) for q,e in((x0,-.08),(x1,.08))]
+    N=[9,5,3][g.L]
+    for i in range(N):
+        a0,a1=PI*i/N,PI*(i+1)/N; p=lambda a:((kw+.12)*math.cos(a),ky+kh*.88+.42*math.sin(a)); A,B=p(a0),p(a1); g.quad((A[0],A[1],kz1+.22),(A[0],A[1],kz0-.18),(B[0],B[1],kz0-.18),(B[0],B[1],kz1+.22),'BP',tp); g.quad((B[0],B[1]-.03,kz1+.22),(B[0],B[1]-.03,kz0-.18),(A[0],A[1]-.03,kz0-.18),(A[0],A[1]-.03,kz1+.22),'BP',cok(tp,.5))
+        [g.quad(*(q if z>0 else q[::-1]),'BP',ye) for z,q in((1,[(A[0],A[1],kz1+.0),(B[0],B[1],kz1+.0),(B[0],ky+kh*.86,kz1+.0),(A[0],ky+kh*.86,kz1+.0)][::1]),(-1,[(A[0],A[1],kz0-.0),(B[0],B[1],kz0-.0),(B[0],ky+kh*.86,kz0-.0),(A[0],ky+kh*.86,kz0-.0)]))]
+    if g.L==0: g.box((0,ky+.62,kz1+.02),(.9,.26,.02),'BP',BEY); lathe(g,[(0,.12),(.1,.12),(.1,0)],'BP',(.4,.4,.4),12,m=tr(0,ky+kh*.88+.18,kz1+.2)@ry(-PI/2)); [g.cyl((s*.45,ky+kh+.13,2.6),(s*.45,ky+kh+.28,2.6),.09,n=9,k='BP',t=(.4,.4,.4)) for s in(-1,1)]
     return dict(kutu=[[0,0,W+.1,L/2+.4]])
 def durdurucu(g):   # hat sonu durdurma takozu
     for s in(-1,1): g.cyl((s*.75,-.3,0),(s*.75,1.5,0),.09,n=7,k='PS',t=(.6,.5,.46)); g.cyl((s*.75,1.3,0),(s*.75,.0,-1.5),.07,n=6,k='PS',t=(.6,.5,.46))
@@ -310,12 +341,20 @@ def santral(g):   # barajın eteğindeki türbin binası
     W,D,Y,H=9.0,5.0,.3,6.2; g.temel(-W,W,-D,D,Y,'BT')
     def f(i,w):
         P=[(x,3.6,1.5,2.6) for x in(np.linspace(-w/2+1.9,w/2-1.9,6 if w>12 else 3))]; b=bosluk([(x,Y+y,a,h) for x,y,a,h in P])+([(-1.7,1.7,Y,Y+1.9)] if 0 else [])
-        g.duvar(-w/2,w/2,Y,Y+H,'BT',b,(1.0,.99,.95)); [g.pencere(x,Y+y,a,h,z=.02,ren=(.30,.38,.36),pan=(3,5)) for x,y,a,h in P]
-        for x in np.linspace(-w/2+.2,w/2-.2,7 if w>12 else 4): g.box((x,Y+H/2,.12),(.45,H,.3),'BT',(.92,.91,.88))
-        g.box((0,Y+H+.1,.12),(w+.5,.5,.5),'BT',(.95,.94,.9)); i==0 and g.box((0,Y+1.0,.1),(2.6,2.0,.14),'SC',(.55,.62,.6))
-    g.yuzler(-W,W,-D,D,f); g.quad((-W,Y+H+.3,D),(W,Y+H+.3,D),(W,Y+H+.3,-D),(-W,Y+H+.3,-D),'BT',(.6,.6,.58))
+        g.duvar(-w/2,w/2,Y,Y+H,'SI',b,(.88,.86,.79)); [dpen(g,x,Y+y,a,h,ren=(.30,.40,.37),pan=(3,5)) for x,y,a,h in P]
+        with g.suz(): [g.box((x,Y+H/2,.12),(.45,H,.3),'SI',(.80,.79,.74)) for x in np.linspace(-w/2+.2,w/2-.2,7 if w>12 else 4)]
+        g.box((0,Y+H+.1,.12),(w+.5,.5,.5),'SI',(.76,.75,.71)); i==0 and (kepenk(g,0,Y-.2,2.4,2.0,.2,(.55,.66,.62)),lamba(g,-1.9,Y+2.3,.27),lamba(g,1.9,Y+2.3,.27)); i==1 and dkapi(g,0,Y,1.0,2.1,.02,YES)
+    g.yuzler(-W,W,-D,D,f); g.quad((-W,Y+H+.3,D),(W,Y+H+.3,D),(W,Y+H+.3,-D),(-W,Y+H+.3,-D),'SI',(.42,.42,.41))
     for x in(-5,0,5): g.box((x,Y+H+.75,0),(1.4,.9,1.4),'PS',(.8,.78,.75)); g.L<2 and g.cyl((x,Y+H+1.2,0),(x,Y+H+1.6,0),.5,n=10,k='PS',t=(.7,.68,.66))
-    return dict(kutu=[[0,0,W+.3,D+.3]])
+    if g.L<2:
+        dikmer(g,W+.05,-3.4,Y,Y+H+.3,PI/2,GRI) if 0 else 0; [olukboru(g,x,Y,Y+H,D+.12) for x in(-W+.7,W-.7)]; korku(g,[(-W+.3,Y+H+.34,D-.2),(W-.3,Y+H+.34,D-.2),(W-.3,Y+H+.34,-D+.2),(-W+.3,Y+H+.34,-D+.2),(-W+.3,Y+H+.34,D-.2)],.95,GRI,2.4)
+        for x in(-5.4,0,5.4): g.cyl((x,2.6,-D-3.4),(x,1.5,-D+.1),.75,n=18 if g.L==0 else 9,k='BP',t=(.55,.64,.62)); g.L==0 and [lathe(g,[(-.09,.75),(-.09,.90),(.09,.90),(.09,.75)],'BP',(.45,.54,.52),18,m=tr(x,1.55+.32*q,-D-.05-1.0*q)@ry(PI/2)@rz(-.31)) for q in(0,1.4,2.8)]
+        for q,x in enumerate((W+2.6,W+5.4)):   # trafo
+            g.box((x,.0,0),(2.2,.6,2.8),'BT',BE); g.box((x,1.25,0),(1.3,1.9,1.9),'BP',(.55,.62,.58)); [g.box((x+s*.82,1.2,-.7+i*.2),(.3,1.4,.05),'BP',(.50,.57,.53)) for s in(-1,1) for i in range(8 if g.L==0 else 2)]
+            for i in range(3): z=-.6+i*.6; lathe(g,[(0,.10)]+[(.08+k*.09+e,.13 if e else .07) for k in range(6) for e in(0,.03)]+[(.62,.03),(.72,.03),(.72,0)],'BP',(.42,.24,.18),10,m=tr(x,2.2,z)@rz(PI/2)); g.L==0 and g.cyl((x,2.9,z),(x-1.6,4.6+.1*i,z*1.4),.012,n=3,k='BY',t=(.1,.1,.1),kap=False)
+            g.cyl((x+.2,2.45,-.75),(x+.2,2.45,.75),.22,n=12,k='BP',t=(.55,.62,.58))
+        [ [g.cyl((x,-.2,z),(x,1.9,z),.035,n=5,k='BP',t=GRI) for x in np.linspace(W+.9,W+7.1,5)] for z in(-2.4,2.4)]; [boru(g,[(W+.9,y,-2.4),(W+7.1,y,-2.4),(W+7.1,y,2.4),(W+.9,y,2.4)],.014,GRI) for y in(.4,1.1,1.85)]; yazi(g,W+4,1.35,2.46,1.5,.38,6,0,.5)
+    return dict(kutu=[[0,0,W+.3,D+.3],[W+4,0,3.2,2.5]])
 def kapakkule(g):   # baraj üstündeki kapak odası
     W,D,H=2.3,1.7,3.0
     def f(i,w): P=[(0,1.8,1.1,1.0)] if i!=0 else [(.95,1.8,.8,.9)]; g.duvar(-w/2,w/2,-3,H,'BT',bosluk(P)+([(-1.35,-.35,0,2.0)] if i==0 else []),(1.05,1.04,1.0)); [g.pencere(*q,z=.02,ren=(.3,.38,.36)) for q in P]; i==0 and g.kapi(-.85,0,1.0,2.0,z=.02,ren=(.35,.42,.40),k='SC')
@@ -341,10 +380,17 @@ def manzara(g):   # seyir noktası: ahşap platform, dürbün, bank, pano
     g.box((-1.1,.68,.3),(1.6,.06,.4),'RW',A1); [g.box((-1.1+s*.65,.45,.3),(.08,.44,.36),'RW',A2) for s in(-1,1)]
     [g.cyl((-1.5+s*.65,.2,-1.1),(-1.5+s*.65,1.75,-1.1),.05,n=6,t=A2) for s in(-1,1)]; g.box((-1.5,1.4,-1.05),(1.35,.75,.05),'KT',(.95,.85,.7)); g.box((-1.5,1.84,-1.02),(1.55,.05,.3),'HC')
     return dict(kutu=[[0,-1.42,2.2,.1],[-2.15,0,.1,1.4],[2.15,0,.1,1.4]])
-def hayrat(g):   # taş köy çeşmesi, yalağı kuru
-    g.box((0,1.1,0),(2.3,3.0,.55),'TE'); g.box((0,2.68,0),(2.6,.2,.75),'TS',(1.1,1.08,1.05)); g.box((0,1.35,.29),(1.1,1.2,.06),'TY',(.7,.7,.7)); g.cyl((0,1.1,.3),(0,1.02,.52),.035,n=6,k='PS'); 
-    for z,w in((1.25,.14),(.36,.12)): g.box((0,.2,z),(2.1,.75,w),'TS')
-    for x in(-1.0,1.0): g.box((x,.2,.8),(.14,.75,1.0),'TS')
-    g.box((0,.1,.8),(1.9,.4,.8),'TY',(.4,.38,.34)); return dict(kutu=[[0,.4,1.2,1]])
+def hayrat(g):   # taş köy çeşmesi: kesme taş kemerli niş, hâlâ akan lüle, yosunlu yalak
+    g.box((0,1.05,0),(2.4,2.9,.6),'TE'); g.box((0,2.58,.02),(2.75,.18,.85),'TS',(1.12,1.1,1.05)); g.box((0,2.76,.0),(2.3,.2,.6),'TS',(1.0,.98,.94)); r=g.r
+    g.quad((-.5,.55,.302),(.5,.55,.302),(.5,1.45,.302),(-.5,1.45,.302),'TY',(.95,.95,.9)); n=[10,6,3][g.L]
+    for i in range(n):
+        a0,a1=PI*i/n,PI*(i+1)/n; c=(a0+a1)/2; g.quad((0,1.45,.302),(.5*math.cos(a0),1.45+.5*math.sin(a0),.302),(.5*math.cos(a1),1.45+.5*math.sin(a1),.302),(0,1.45,.302),'TY',(.95,.95,.9))
+        if g.L<2:
+            with g.suz(),g.at(tr(.62*math.cos(c),1.45+.62*math.sin(c),.33),rz(c-PI/2)): g.box((0,0,0),(1.95/n,.25,.14),'TS',cok((1.12,1.1,1.04),r.uniform(.88,1.06)))
+    with g.suz(): g.L<2 and [g.box((s*.62,.62+i*.30,.33),(.25,.28,.14),'TS',cok((1.12,1.1,1.04),r.uniform(.88,1.06))) for s in(-1,1) for i in range(3)]
+    if g.L<2: g.box((0,1.12,.32),(.24,.24,.06),'TS',(1.1,1.08,1.04)); g.cyl((0,1.13,.32),(0,1.09,.62),.035,n=8,k='PS',t=(.8,.7,.6)); g.box((0,2.16,.31),(.62,.3,.05),'TS',(1.25,1.22,1.16))
+    for z,w in((1.32,.18),(.40,.10)): g.box((0,.2,z),(2.2,.78,w),'TS')
+    for x in(-1.01,1.01): g.box((x,.2,.86),(.18,.78,.98),'TS')
+    g.quad((-.94,.50,1.24),(.94,.50,1.24),(.94,.50,.42),(-.94,.50,.42),'BY',(.035,.045,.04)); g.box((0,-.05,1.95),(2.6,.22,1.0),'TS',(.9,.9,.86)); return dict(kutu=[[0,.5,1.25,1]])
 EVLER=dict(yikik1=yikik1,yikik2=yikik2,yikik3=yikik3,gar=gar,vagon=vagon,vagon2=vagon2,loko=loko,kule=kule,iskeleev=iskeleev,portal=portal,santral=santral,kapakkule=kapakkule)
 ESYA=dict(durdurucu=durdurucu,cadir=cadir,ates=ates,masa=masa,iskele=iskele,karcit=karcit,karkazik=karkazik,gecit=gecit,manzara=manzara,hayrat=hayrat)

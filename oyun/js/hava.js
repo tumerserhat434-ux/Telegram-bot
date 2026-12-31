@@ -7,7 +7,7 @@ const HV={ // bulut, yağmur, sis, kar yağışı, rüzgâr
 const _bg=new Float32Array(8);
 const Hava={kr:0,d:'kapali',sis:.3,yag:0,ruz:.5,sy:null,
   sira(){const r=Math.random(),o=this.d;let n=o=='yagmur'?(r<.5?'kapali':r<.8?'sis':'cise'):o=='kapali'?(r<.34?'cise':r<.62?'yagmur':r<.84?'sis':'kar'):o=='cise'?(r<.45?'yagmur':'kapali'):r<.55?'kapali':r<.8?'cise':'yagmur';return n},
-  adim(dt){const uz=Ag.hava();if(!uz){{const o=Sky.hour;Sky.hour=(o+dt/75)%24;if(Sky.hour<o)G.gun=(G.gun||1)+1}if(G.weather=='oto'){G.wT-=dt;if(!(G.wT>0)){this.d=this.sira();G.wT={kapali:110+Math.random()*110,kar:240+Math.random()*120}[this.d]||100+Math.random()*90;G.msg(HVM[this.d])}}else this.d=HV[G.weather]?G.weather:'kapali';
+  adim(dt){const uz=Ag.hava();if(!uz){{const o=Sky.hour;Sky.hour=(o+dt/75)%24;if(Sky.hour<o)G.gun=(G.gun||1)+1}if(G.weather=='oto'){G.wT-=dt;if(!(G.wT>0)){this.d=this.sn||this.sira();this.sn='';G.wT={kapali:110+Math.random()*110,kar:240+Math.random()*120}[this.d]||100+Math.random()*90;G.msg(HVM[this.d])}}else this.d=HV[G.weather]?G.weather:'kapali';
       const H=HV[this.d];Sky.cloud=damp(Sky.cloud,H[0],.12,dt);W.rain=damp(W.rain,Sky.cloud>.65?H[1]:0,.25,dt);this.sis=damp(this.sis,H[2],.07,dt);this.yag=damp(this.yag,H[3],.2,dt);
       this.kr=this.yag>.3?Math.min(1,this.kr+dt/85*this.yag):Math.max(0,this.kr-dt/(W.rain>.3?60:150)*(this.d=='acik'?2:1));
       W.wet=W.rain>.2?Math.min(1,W.wet+dt/80*W.rain):toward(W.wet,this.d=='acik'?.3:.64,dt/(this.d=='acik'?240:420))}

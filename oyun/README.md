@@ -115,7 +115,11 @@ Her yol türü ayrı sürülür: kuru asfalt en iyi tutar, sonra taş, kum, kar 
 
 Haritada 57 köprü vardır. Dokuz yerde heyelan yolun yarısını kapatır: kenardan geç ya da inip taşları yuvarla (hepsi temizlenince 180 ₺). On gözetleme kulesine çıkınca çevredeki tehlikeler haritana işlenir. Sekiz kampta dinlenip kaydeder, bulduğun kamplar arasında aracınla geçiş yaparsın. On keşif noktası para ve deneyim verir.
 
-Kod: `js/bolge.js` (bölgeler, yollar, baraj ve şelale arazisi), `js/dis.js` (sahalar, işler, tüneller, raylar), `js/yerler.js` (kule, kamp, keşif, heyelan, zincir). Modeller: `tools/koy_bolge.py` (`assets/bolge.js`).
+Beş radyo ve görev merkezi vardır (haritada anten simgesi). İçeri girince üç şey yaparsın: sıradaki havayı öğrenirsin, 5 km çevredeki tehlikeleri haritana işletirsin ve ücreti %40 yüksek, süresi kısa bir acil sefer alabilirsin. Yeni acil sefer her teslimattan sonra gelir.
+
+Tünellerin tavanından su damlar, duvarlardan sızar ve yerde birikir. Damla sesi tünelde yankılanır.
+
+Kod: `js/bolge.js` (bölgeler, yollar, baraj ve şelale arazisi), `js/dis.js` (sahalar, işler, tüneller, raylar), `js/yerler.js` (kule, kamp, keşif, heyelan, zincir). `js/tunelsu.js` (tünel suyu ve çeşme). Modeller: `tools/koy_bolge.py` (`assets/bolge.js`), saha ve şehir yapıları `tools/koy_sanayi.py` ile `tools/koy_sehir.py` (`assets/sanayi.js`). Paketleme: `BOLGE=1` ya da `BOLGE=2` ile `python tools/koy_paket.py assets`.
 
 ## Yaşayan dünya
 
