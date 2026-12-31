@@ -101,9 +101,13 @@ Yükler 5,8 ile 26 ton arasındadır. Emektar'ın sınırı 12 tondur: 18 tonla 
 
 Tamircide ya da galeride her tır ve kamyon ayrı ayrı geliştirilir; takılan parça aracın üstünde görünür: çamur lastiği (2 kademe), güçlü motor ve dik egzoz (3), makas ve şasi takviyesi (2, daha çok yük taşır), yedek yakıt deposu (2), şnorkel (derin suda motor stop etmez), güçlü vinç (2, uzun halat) ve tepe lambası. Emektar'ı bırakmadan ağır yüke sokabilirsin.
 
+## Boya
+
+Boya yalnız tamircide, aracın atölyenin içindeyken yapılır. Panelde renge dokununca araç o boyayla görünür; beğenirsen ustalar astar atıp boyar. Düz renkler 4.000-8.000 ₺, geçişli ve desenli on boya (gün batımı, alev, kamuflaj, eski usul şerit, altın işleme ve başkaları) 20.000-50.000 ₺'dir. Desen tırın dorsesine, kamyonun damperine de geçer. Yıkama yalnız yıkama istasyonunda olur.
+
 ## Cep telefonu ve kurtarma
 
-Telefonun çalar: yolda kalan sürücüler, şoförlerin, müşterilerin arar. 6 ya da "Cevapla" ile açarsın. Yardıma gitmeyi kabul edersen yeri haritada çıkar. Depodaki yol yardım aracının dolaplarında akü takviyesi, bidon, yedek teker, halat gibi malzemeler vardır: arızaya uygun olanı alıp aracı çalıştır, batmış ya da devrilmiş olanı vinçle çıkar.
+Telefonun çalar: yolda kalan sürücüler, şoförlerin, müşterilerin arar. 6 ya da "Cevapla" ile açarsın. Yardıma gitmeyi kabul edersen yeri haritada çıkar. Depodaki yol yardım aracının dolaplarında akü takviyesi, bidon, yedek teker, halat gibi malzemeler vardır: arızaya uygun olanı alıp aracı çalıştır, batmış ya da devrilmiş olanı vinçle çıkar. Ücreti arayan baştan söyler, iş zorlaştıkça ve yol uzadıkça artar. Tır, kamyon ya da yol yardım aracı uzaktaysa Siparişler ekranından ücretle yanına çağırırsın.
 
 ## Şirket: şoförler ve müşteriler
 
@@ -115,7 +119,7 @@ Yol üstündeki kantarda dur, memur evraklarına baksın; uygunsa bariyer açıl
 
 ## Dinlenme tesisleri, açlık ve uyku
 
-Ekranın altındaki üç çubuk açlık, uyku ve tuvalet ihtiyacıdır. Tesislerin içine girilir: marketten yiyecek al (çantandan yersin), lokantada masaya otur ve garsona söyle, tuvaleti kullan, elini yıka, şoför odasında uyu. Uykusuz sürersen gözlerin kapanır ve tır kayar. Yolda ağaç dibi ve kabinde kestirmek de olur.
+Ekranın altındaki Yemek, Uyku ve Tuvalet çubukları ihtiyaçlarındır. Tesislerin içine girilir: marketten yiyecek al (çantandan yersin), lokantada masaya otur ve garsona söyle, tuvaleti kullan, elini yıka, şoför odasında uyu. Uykusuz sürersen gözlerin kapanır ve tır kayar. Yolda ağaç dibi ve kabinde kestirmek de olur.
 
 ## Özel yükler ve hikâye görevleri
 
@@ -127,7 +131,7 @@ Ekranın altındaki üç çubuk açlık, uyku ve tuvalet ihtiyacıdır. Tesisler
 
 ## Yol hayatı
 
-Yolda karşından ve arkandan tırlar gelir. Modelleri, renkleri ve yükleri (konteyner, tenteli kasa, boru, tomruk, saman ve başkaları) her seferinde değişir. Şeridinde gider, dönemeçte ve yokuşta yavaşlar, dar yerde sırasını bekler, arkasında kalırsan sağa çekilir, yolu kapatırsan korna çalıp geri çıkar. Çamura saplanırsan önünde durur: ön halatını onun tırına bağla, seni çekip çıkarsın. Yolda ayrıca yol çalışması (yol yarıya iner, levhalı görevli sırayı gösterir), iple araba çeken adamlar (yanlarına gidip E'yi basılı tut, yardım et) yola dökülen variller (kenara yuvarla, her biri 45 ₺), lastiği patlayan arabalar (yardım et, 200 ₺) ve el arabalı köylüler vardır. Daralan yerden bir şey devirmeden geçersen para kazanırsın, koni ve bariyer devirirsen ceza yersin.
+Yolda karşından ve arkandan tırlar gelir. Modelleri, renkleri ve yükleri (konteyner, tenteli kasa, boru, tomruk, saman ve başkaları) her seferinde değişir. Şeridinde gider, dönemeçte ve yokuşta yavaşlar, dar yerde sırasını bekler, arkasında kalırsan sağa çekilir, yolu kapatırsan korna çalıp geri çıkar. Çamura saplanırsan önünde durur: ön halatını onun tırına bağla, seni çekip çıkarsın. Yolda ayrıca yol çalışması (yol yarıya iner, levhalı görevli sırayı gösterir), iple araba çeken adamlar (yanlarına gidip E'yi basılı tut, yardım et), yola dökülen variller (kenara yuvarla), lastiği patlayan arabalar (yardım et) ve el arabalı köylüler vardır. Yardım ettiğin herkes ücretini öder. Daralan yerden bir şey devirmeden geçersen para kazanırsın. Seferde önüne yeni ağaçlar devrilir, uzun süre batmadan gidersen ileride yeni bir batak açılır. Devrik ağacı yoldan kaldırana 450 ₺ ödenir.
 
 Yol tıkanınca kimse durup beklemez. Şoförler engelin yanından omuza çıkıp dolaşır, burun buruna gelen iki tırdan biri geri çıkıp yer açar, şoför inip yola devrilmiş ağacı keser ve parçalarını kenara taşır. Geçit hiç yoksa (yıkık köprü gibi) geri dönüp başka yola gider.
 
@@ -192,7 +196,7 @@ Yağmur başlayınca yol ıslanıp parlar, çukurlardaki su yükselir; dinince y
 
 Tekerlek izleri çamuru gerçekten kazar ve kalıcıdır; aynı izden geçtikçe derinleşir. Her teker ayrı batar, boşa döndükçe altını oyar. Su kanalların dibinde toplanır. Ağır yerde yüklü kamyon kilitsiz kalabilir: önce 4x4 ve kilit, sonra düşük vites, olmazsa vinç. Yumuşak zeminde yük arttıkça tekerler batar, 4x4 ve diferansiyel kilidi fark eder, düşük vites (en çok 16 km/s) çekişi artırır. Sağ alttaki şema hangi dingilin çektiğini gösterir. Hava açık, kapalı, çiseleyen, yağmurlu, sisli ya da karlı olabilir.
 
-Köprüler ahşap, kütük, demir ya da betondur ve sağlam, hasarlı ya da yıkıktır. Hasarlı köprünün levhasındaki tonajı aşarsan çatırdar, sonra çöker. Yıkık köprüde onarım işini al, malzemeleri getir, tomrukları tırın vinciyle çek, tahtaları döşe: yol herkese açılır ve kayda geçer.
+Köprüler ahşap, kütük, demir ya da betondur ve sağlam, hasarlı ya da yıkıktır. Her köprünün taşıma sınırı vardır: hafif işlerde bazıları 12 tona kadar iner, yükün ağırlaştıkça sınırlar da yükselir. Sınırı aşarsan köprü çatırdar, sonra çöker; navigasyon ağır yükte böyle köprüden kaçınır. Yıkık köprüde onarım işini al, malzemeleri getir, tomrukları tırın vinciyle çek, tahtaları döşe: yol herkese açılır ve kayda geçer.
 
 ## Grafik
 
@@ -230,7 +234,7 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 - `tools/muzik.py` ana menü müziğini notalardan çalar (`assets/muzik.js`), `tools/props4.py` tamirci tabelasını ve eski binayı üretir (`assets/tamirci.js`).
 - `js/hasar.js`: çarpma ezikleri, saçılan parçalar, çatlak cam, far. `js/tamir.js`: atölyeye park, liftler, ustalar, tamir kamerası, çekici. `tools/koy_tamir.py` atölyeyi ve takımları modeller (`BOLGE=3 python koy_paket.py assets`, çıktı `assets/tamir.js`).
 - `js/ariza.js`: hasarlı aracın stop etmesi ve zor çalışması. `js/agiryuk.js`: ağır yükler, rampa hesabı, onay penceresi. `js/vinc.js`: mobil vinç, sahaları, halat ve sarkaç fiziği, tek düğmeyle yükleme. Modeller: `tools/vinc.py` (`assets/vinc.js`), `tools/agir_yuk.py` (`assets/agir.js`).
-- `js/gelis.js`: araç geliştirme (`tools/gelis_parca.py`, `assets/gelis.js`). `js/telefon.js`: telefon. `js/kurtar.js`: yol yardım aracı ve kurtarma (`tools/yardim.py`, `assets/yardim.js`). `js/sofor.js`: şoförler ve müşteri güveni.
+- `js/gelis.js`: araç geliştirme (`tools/gelis_parca.py`, `assets/gelis.js`). `js/telefon.js`: telefon (`tools/telefon.py`, `assets/telefon.js`: Blender'la çizilen çerçeve ve kişi resimleri). `js/boya.js`: boya atölyesi ve desenler (`tools/desen.py`, `assets/desen.js`). `js/kurtar.js`: yol yardım aracı ve kurtarma (`tools/yardim.py`, `assets/yardim.js`). `js/sofor.js`: şoförler ve müşteri güveni.
 - `js/kantar.js`: kantar, memur, bariyer. `js/tesis.js`: tesis içi, ihtiyaçlar (`Ihtiyac`). `js/ozel.js`: özel yükler. `js/hikaye.js`: hikâye görevleri. Kantar, tesis ve özel yük modelleri: `tools/koy_tesis.py` (`BOLGE=4 python koy_paket.py <klasör>`, çıktı `assets/tesis.js`).
 - Hazır içeriklerin kaynakları ve lisansları: [LISANS.md](LISANS.md).
 - `js/kum.js`: taneli dökme malzeme ve kovadaki yük. `js/agir.js`: ağırlık merkezi, düşük vites, kabin yaylanması. `js/kopru.js`: parçalı köprüler, tonaj, çökme ve onarım. `js/hava.js`: hava durumu, sis, rüzgâr, kar. `js/kamera.js`: ağırlık hissi veren kamera ve süspansiyon, kabin, çevre sesleri. `js/sasi.js`: araçların eksik şasi parçaları.

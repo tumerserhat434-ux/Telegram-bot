@@ -60,7 +60,7 @@ Sahalardaki atölye, ofis, ambar, hangar, silo, kırıcı, maden kulesi, tank, k
 
 Mobil vinç, kancası ve sapanları ile ağır yükler (araba kafesi ve arabalar, dozer, silindir, yakıt tankı, trafo, beton kiriş) bu proje için modellendi (`tools/vinc.py`, `tools/agir_yuk.py`).
 
-Araç geliştirme parçaları, yol yardım aracı ve kurtarma malzemeleri, kantar, dinlenme tesisleri (iç mekân ve yiyecekler dahil) ve özel yükler bu proje için modellendi (`tools/gelis_parca.py`, `tools/yardim.py`, `tools/koy_tesis.py`). Telefon sesleri kodla üretilir.
+Araç geliştirme parçaları, yol yardım aracı ve kurtarma malzemeleri, kantar, dinlenme tesisleri (iç mekân ve yiyecekler dahil) ve özel yükler bu proje için modellendi (`tools/gelis_parca.py`, `tools/yardim.py`, `tools/koy_tesis.py`). Telefon sesleri kodla üretilir. Telefonun gövdesi Blender'da modellenip çizildi (`tools/telefon.py`), arayan kişilerin resimleri oyundaki insan modellerinden çekildi. Boya desenleri kodla üretildi (`tools/desen.py`).
 
 Yol levhaları, yön ve köy tabelaları, tahta levhalar ile sokak lambaları bu proje için kodla çizildi ve modellendi (`js/levha.js`). Teneke ve cızırtı sesleri de kodla üretilir.
 
