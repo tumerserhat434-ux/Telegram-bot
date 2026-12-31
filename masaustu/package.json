@@ -1,7 +1,7 @@
 {
   "name": "camur-yolu",
   "productName": "Çamur Yolu",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "Çamur Yolu, Windows sürümü",
   "main": "main.js",
   "private": true

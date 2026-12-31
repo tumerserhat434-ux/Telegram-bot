@@ -97,6 +97,30 @@ On iki sahada 40 tonluk mobil vinç durur. Ağır yük işinde:
 
 Yükler 5,8 ile 26 ton arasındadır. Emektar'ın sınırı 12 tondur: 18 tonla dik ya da çamurlu rampada 4-14 km/s'e, 24 tonla 3-6 km/s'e düşer, 26 tonla çoğu yerde yürüyemez. Yol Kralı 26 tonla aynı rampaları 15 km/s ile çıkar. Yük ne kadar ağırsa düşük vites, 4x4 ve diferansiyel kilidi o kadar gerekir.
 
+## Tırını geliştirme
+
+Tamircide ya da galeride her tır ve kamyon ayrı ayrı geliştirilir; takılan parça aracın üstünde görünür: çamur lastiği (2 kademe), güçlü motor ve dik egzoz (3), makas ve şasi takviyesi (2, daha çok yük taşır), yedek yakıt deposu (2), şnorkel (derin suda motor stop etmez), güçlü vinç (2, uzun halat) ve tepe lambası. Emektar'ı bırakmadan ağır yüke sokabilirsin.
+
+## Cep telefonu ve kurtarma
+
+Telefonun çalar: yolda kalan sürücüler, şoförlerin, müşterilerin arar. 6 ya da "Cevapla" ile açarsın. Yardıma gitmeyi kabul edersen yeri haritada çıkar. Depodaki yol yardım aracının dolaplarında akü takviyesi, bidon, yedek teker, halat gibi malzemeler vardır: arızaya uygun olanı alıp aracı çalıştır, batmış ya da devrilmiş olanı vinçle çıkar.
+
+## Şirket: şoförler ve müşteriler
+
+Şirket ekranından boştaki tırına şoför tutarsın, sen sürerken o da iş yapar. Bazen batar ve arar; gidip çıkarırsın. Her sahanın müşterisi seni tanır: sağlam ve zamanında teslim güveni artırır, iyi müşteri daha çok öder; hasarlı mal götürürsen küser.
+
+## Kantar ve dağ yolları
+
+Yol üstündeki kantarda dur, memur evraklarına baksın; uygunsa bariyer açılır. Fazla yük, bağlanmamış ya da sızdıran yük ceza yer. Kantardan önceki tabela dağ yolunu gösterir: kantar yoktur ama yüksek rampaları vardır.
+
+## Dinlenme tesisleri, açlık ve uyku
+
+Ekranın altındaki üç çubuk açlık, uyku ve tuvalet ihtiyacıdır. Tesislerin içine girilir: marketten yiyecek al (çantandan yersin), lokantada masaya otur ve garsona söyle, tuvaleti kullan, elini yıka, şoför odasında uyu. Uykusuz sürersen gözlerin kapanır ve tır kayar. Yolda ağaç dibi ve kabinde kestirmek de olur.
+
+## Özel yükler ve hikâye görevleri
+
+İki işten sonra özel yükler çıkar: soğuk zincir (motor kapalıyken ısınır), canlı kuzu (sarsıntı ve sert fren huzurunu kaçırır), tehlikeli sıvı (sert sürüşte sızar, kantarda sıkı denetlenir). Hikâye görevleri teslim sayın arttıkça telefonla gelir: selde kalan köye ilaç, yıkılan köprüye malzeme, karda kalan yayla ve dört görev daha. Listesi Şirket ekranındadır.
+
 ## Lastik patlaması
 
 İlk işten sonra yolda ara sıra bir lastik patlar. Yavaşla, düz yerde dur, el frenini çek ve in. Sönük tekerin yanında E'yi (telefonda düğmeyi) basılı tutarak sırayla ilerle: krikoyu kur, bijonları gevşet, tırı kaldır, bijonları sök, tekeri çek. Sonra dorsenin sağ altındaki yedeği indir, yuvarla, tak, bijonları tak, krikoyu indir, sık. Patlak tekeri dorsenin altına as. Merkezlerdeki yirmi lastikçiden birine götür: usta tamir eder (350 ₺), parlayan tekeri alıp yerine asarsın. Yedeğin yoksa yeni lastik 1.500 ₺, ana menüdeki Servis'ten gezici lastikçi 2.500 ₺.
@@ -206,5 +230,7 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 - `tools/muzik.py` ana menü müziğini notalardan çalar (`assets/muzik.js`), `tools/props4.py` tamirci tabelasını ve eski binayı üretir (`assets/tamirci.js`).
 - `js/hasar.js`: çarpma ezikleri, saçılan parçalar, çatlak cam, far. `js/tamir.js`: atölyeye park, liftler, ustalar, tamir kamerası, çekici. `tools/koy_tamir.py` atölyeyi ve takımları modeller (`BOLGE=3 python koy_paket.py assets`, çıktı `assets/tamir.js`).
 - `js/ariza.js`: hasarlı aracın stop etmesi ve zor çalışması. `js/agiryuk.js`: ağır yükler, rampa hesabı, onay penceresi. `js/vinc.js`: mobil vinç, sahaları, halat ve sarkaç fiziği, tek düğmeyle yükleme. Modeller: `tools/vinc.py` (`assets/vinc.js`), `tools/agir_yuk.py` (`assets/agir.js`).
+- `js/gelis.js`: araç geliştirme (`tools/gelis_parca.py`, `assets/gelis.js`). `js/telefon.js`: telefon. `js/kurtar.js`: yol yardım aracı ve kurtarma (`tools/yardim.py`, `assets/yardim.js`). `js/sofor.js`: şoförler ve müşteri güveni.
+- `js/kantar.js`: kantar, memur, bariyer. `js/tesis.js`: tesis içi, ihtiyaçlar (`Ihtiyac`). `js/ozel.js`: özel yükler. `js/hikaye.js`: hikâye görevleri. Kantar, tesis ve özel yük modelleri: `tools/koy_tesis.py` (`BOLGE=4 python koy_paket.py <klasör>`, çıktı `assets/tesis.js`).
 - Hazır içeriklerin kaynakları ve lisansları: [LISANS.md](LISANS.md).
 - `js/kum.js`: taneli dökme malzeme ve kovadaki yük. `js/agir.js`: ağırlık merkezi, düşük vites, kabin yaylanması. `js/kopru.js`: parçalı köprüler, tonaj, çökme ve onarım. `js/hava.js`: hava durumu, sis, rüzgâr, kar. `js/kamera.js`: ağırlık hissi veren kamera ve süspansiyon, kabin, çevre sesleri. `js/sasi.js`: araçların eksik şasi parçaları.

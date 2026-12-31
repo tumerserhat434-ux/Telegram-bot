@@ -37,7 +37,13 @@ const Tesis={ic:null,q:null,s:null,kil:0,L:[],
   al:(q,x,z)=>Konak.al(q,x,z+q.dv),
   yer(q,X,Z,o={}){Konak.yer(q,X,Z,o);o.x=o.u;o.z=o.v-q.dv;return o},
   oda(x,z){for(const k in this.ODA){const[a,b,c,d]=this.ODA[k];if(x>a&&x<b&&z>c&&z<d)return k}return null},
-  kur(scene){this.m=['s_tesik','s_tesim','s_tesil','s_tesiw'].map(n=>{const m=new THREE.Mesh(Koy.M[n].g[0],Koy.mt);m.visible=false;m.receiveShadow=true;scene.add(m);return m});
+  // lokantadaki televizyon: menünün manzara fotoğrafı üstünde yavaş gezen kamera, altında haber bandı
+  tvKur(scene){const c=document.createElement('canvas');c.width=320;c.height=184;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;const m=new THREE.Mesh(new THREE.PlaneGeometry(1.07,.61),new THREE.MeshBasicMaterial({map:t,color:0x9aa4ac}));m.visible=false;scene.add(m);this.tv={c,t,m,s:0,im:null}},
+  tvAdim(dt){const v=this.tv,q=this.q;if(!q)return void(v.m.visible=false);v.m.visible=this.ic=='lokanta'||this.ic=='mutfak'||Math.hypot(Me.pos.x-q.x,Me.pos.z-q.z)<26;if(!v.m.visible)return;const p=this.al(q,-3.768,1.2);v.m.position.set(p.x,q.y+2.35,p.z);v.m.rotation.y=q.a+PI/2;v.m.material.color.setScalar(lerp(.62,.17,clamp((Math.abs(Sky.hour-12.5)-6)/2)));
+    if((v.s-=dt)>0)return;v.s=.12;const L=['haber','is','uzun'].filter(k=>Sahne.im?.[k]);if(!L.length)return;const T=G.t,k=L[(T/14|0)%L.length];if(v.k!=k){v.k=k;v.im=new Image();v.im.src=Sahne.im[k]}const g=v.c.getContext('2d'),i=v.im;if(!i.complete||!i.width)return;const f=(T%14)/14,w=i.width*.72,h=Math.min(i.height,w*184/320),W0=h*320/184;g.drawImage(i,(i.width-W0)*f,(i.height-h)*.5,W0,h,0,0,320,184);
+    g.fillStyle='rgba(10,14,20,.82)';g.fillRect(0,150,320,34);g.fillStyle='#8c1c14';g.fillRect(0,150,58,34);g.font='700 15px Barlow Condensed,sans-serif';g.textBaseline='middle';g.fillStyle='#e8e6e0';g.textAlign='center';g.fillText('HABER',29,168);const y=this.tvY||=['Yaylada yollar çamur, sürücüler dikkat','Kantarda evrak denetimi sıkılaştı','Köprü onarımları sürüyor','Dağ köylerine ilaç tırlarla ulaşıyor'].join('   •   ')+'   •   ';g.save();g.beginPath();g.rect(58,150,262,34);g.clip();g.textAlign='left';const yw=g.measureText(y).width,x=62-(T*34)%yw;g.fillText(y,x,168);g.fillText(y,x+yw,168);g.restore();
+    g.fillStyle='rgba(255,255,255,.05)';for(let j=0;j<184;j+=3)g.fillRect(0,j,320,1);v.t.needsUpdate=true},
+  kur(scene){this.m=['s_tesik','s_tesim','s_tesil','s_tesiw'].map(n=>{const m=new THREE.Mesh(Koy.M[n].g[0],Koy.mt);m.visible=false;m.receiveShadow=true;scene.add(m);return m});this.tvKur(scene);
     for(const q of Konak.T){const y=(t,x,z,Y,w,h,d,ters,o)=>{const p=this.al(q,x,z);return Pano.ek(t,p.x,q.y+Y,p.z,q.a+(ters||0),w,h,d,o)};
       y('tesis',0,5.515,4.35,7.4,1.22,q,0,{px:130,uz:320,k:.5});for(const[x,t]of[[-8.5,'MARKET'],[1.4,'LOKANTA'],[10,'TUVALET']])y('kucuk',x,4.68,2.66,1.36,.26,{t},0,{px:260,uz:90,k:.35});
       const p=q.pl,a=q.a+.35,s=Math.sin(a),c=Math.cos(a),Y=groundH(p.x,p.z)-.05;for(const t of[0,1]){const f=a+(t?PI:0),e=d=>[p.x+Math.sin(f)*d,p.z+Math.cos(f)*d],A=e(.176),B=e(.116);Pano.ek('pilon',A[0],Y+5.75,A[1],f,3.1,1.8,q,{px:170,uz:420,k:.6});Pano.ek('pilon2',B[0],Y+3.95,B[1],f,2.15,.98,q,{px:170,uz:300,k:.6})}
@@ -89,7 +95,7 @@ const Tesis={ic:null,q:null,s:null,kil:0,L:[],
   // --- kare
   adim(dt){const c=(G.veh||G.yolcu)?.pos||Me.pos,q=Konak.yakin(c,Konak.T,75);if(q!=this.q){this.q=q;if(q){const p=this.al(q,0,0);for(const m of this.m){m.position.set(p.x,q.y,p.z);m.rotation.y=q.a;m.updateMatrixWorld()}this.yerles(q)}}
     const g=!!q;for(const m of this.m)m.visible=g;const D=g?Math.hypot(q.x-c.x,q.z-c.z):1e9,ya=D<48;for(const b of[this.kasiyer,this.asci,this.garson,...this.mus])b.o.visible=ya&&b.var!==0;for(const k in this.tb)this.tb[k].visible=ya&&this.tb[k].var!==0;
-    if(!g||G.veh||G.yolcu)this.ic=null;else{const o=this.yer(q,Me.pos.x,Me.pos.z,this.o_||={});this.ic=this.oda(o.x,o.z)}if(!ya)return;
+    if(!g||G.veh||G.yolcu)this.ic=null;else{const o=this.yer(q,Me.pos.x,Me.pos.z,this.o_||={});this.ic=this.oda(o.x,o.z)}this.tvAdim(dt);if(!ya)return;
     for(const b of[this.kasiyer,this.asci,...this.mus])b.mx.update(dt);
     // garson: tabağı tezgâhtan alır, masaya bırakır
     const G_=this.garson,k=G_.k,s=this.s;if(k.go){if(Tamir.yuru(k,dt,1.35)&&Math.abs(wrapA(k.ha-k.a))<.08){k.go=0;G_.play('idle',.2);if(this.gas=='al'&&s?.y){this.gas='haz';k.bt=2.6}else if(this.gas=='gotur'&&s?.y){const y=s.y,c=s.c,p=this.al(q,c.x,c.mz+(c.z>c.mz?.2:-.2));y.m.position.set(p.x,q.y+.9,p.z);y.m.rotation.y=q.a+c.a;y.d='masa';G.msg('Garson: Afiyet olsun');this.don()}}}
@@ -107,5 +113,5 @@ const Tesis={ic:null,q:null,s:null,kil:0,L:[],
   kamera(p,o){const k=this.ic;if(!k||!this.q)return false;const q=this.q,a=this.yer(q,o.x,o.z,{}),b=this.yer(q,p.x,p.z,{});let R=this.ODA[k];if(k=='mutfak'||k=='lokanta')R=[-3.9,6.9,k=='mutfak'?-6.8:-3.6,4.36];const e=.28,L=[[R[0]+e-a.x,b.x-a.x],[R[1]-e-a.x,b.x-a.x],[R[2]+e-a.z,b.z-a.z],[R[3]-e-a.z,b.z-a.z]];let t=1;for(const[s,d]of L)if(d*s>=0&&Math.abs(d)>1e-4&&Math.sign(d)==Math.sign(s||d))t=Math.min(t,Math.max(0,s/d));const y0=q.y+.4,y1=q.y+3.05;p.x=o.x+(p.x-o.x)*t;p.z=o.z+(p.z-o.z)*t;p.y=clamp(o.y+(p.y-o.y)*Math.max(t,.35),y0,y1);return true},
   D(){return this.ic?this.s?.k=='masa'?2.1:2.6:4.1},boy(){const k=this.s?.k;return k=='masa'?-.28:k=='yat'?-.6:0},
   // odadaki lamba: yaya içerideyken far ışığı tavana taşınır
-  isik(l,nt){if(!this.ic||!this.q)return;const R=this.ODA[this.ic],q=this.q,o=this.yer(q,Me.pos.x,Me.pos.z,{}),x=clamp(o.x,R[0]+1.6,R[1]-1.6),z=clamp(o.z,R[2]+1.6,R[3]-1.6),p=this.al(q,x,z);l.position.set(p.x,q.y+3.2,p.z);l.target.position.set(p.x,q.y,p.z);l.target.updateMatrixWorld();l.angle=1.25;l.penumbra=1;l.distance=14;l.intensity=lerp(26,7,nt)}
+  isik(l,nt){if(!this.ic||!this.q)return;const R=this.ODA[this.ic],q=this.q,o=this.yer(q,Me.pos.x,Me.pos.z,{}),x=clamp(o.x,R[0]+1.6,R[1]-1.6),z=clamp(o.z,R[2]+1.6,R[3]-1.6),p=this.al(q,x,z);l.position.set(p.x,q.y+3.2,p.z);l.target.position.set(p.x,q.y,p.z);l.target.updateMatrixWorld();l.angle=1.25;l.penumbra=1;l.distance=14;l.intensity=lerp(26,18,nt)}
 };
