@@ -58,6 +58,8 @@ Yeni bölgelerin yıkık evleri, garı, lokomotifi, vagonları, gözetleme kules
 
 Sahalardaki atölye, ofis, ambar, hangar, silo, kırıcı, maden kulesi, tank, konteyner, apartman, bakkal, belediye, gümrük, çimento ve tuğla fabrikası, cami, saat kulesi, inşaat, radyo merkezi ve paslı araba bu proje için elle modellendi (`tools/koy_sanayi.py`, `tools/koy_sehir.py`). Tabelalardaki adlar uydurmadır, harfler Inter yazı tipidir (SIL Open Font License 1.1). Damla sesi kodla üretilir.
 
+Yol levhaları, yön ve köy tabelaları, tahta levhalar ile sokak lambaları bu proje için kodla çizildi ve modellendi (`js/levha.js`). Teneke ve cızırtı sesleri de kodla üretilir.
+
 Ana menü ve galerinin arka plan görselleri (akşam sahası, garaj) bu oyun için Higgsfield ile üretildi. Menü kartlarındaki resimler oyunun içinden çekildi. Fırça darbeleri ve logo `tools/firca.py` ile çizildi; logodaki harfler Anton, arayüz yazısı Barlow Condensed yazı tipidir (ikisi de SIL Open Font License 1.1).
 
 Windows sürümü Electron (MIT) ve Chromium ile paketlenir; lisans metinleri kurulum klasöründeki `LICENSE` ve `LICENSES.chromium.html` dosyalarındadır.

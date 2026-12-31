@@ -121,6 +121,14 @@ Tünellerin tavanından su damlar, duvarlardan sızar ve yerde birikir. Damla se
 
 Kod: `js/bolge.js` (bölgeler, yollar, baraj ve şelale arazisi), `js/dis.js` (sahalar, işler, tüneller, raylar), `js/yerler.js` (kule, kamp, keşif, heyelan, zincir). `js/tunelsu.js` (tünel suyu ve çeşme). Modeller: `tools/koy_bolge.py` (`assets/bolge.js`), saha ve şehir yapıları `tools/koy_sanayi.py` ile `tools/koy_sehir.py` (`assets/sanayi.js`). Paketleme: `BOLGE=1` ya da `BOLGE=2` ile `python tools/koy_paket.py assets`.
 
+### Tabelalar ve sokak lambaları
+
+Yol kenarında hız sınırı, viraj, kasis, geyik, kaygan yol, dar köprü, su baskını gibi küçük levhalar vardır. Köylerde ve sahalarda yer adı tabelaları, kavşaklarda uzaklık yazan yön tabelaları, köy girişlerinde elle yazılmış tahta levhalar durur. Hepsi paslı, çamurlu ve hafif eğridir; gece farla parlar. Tırla çarpınca devrilir.
+
+Köylerde, kavşaklarda ve sahalarda az sayıda sokak lambası vardır. Işıkları bilerek loştur ve yalnız altlarını aydınlatır. Kimi cızırdayıp göz kırpar, kimi sönmek üzeredir, kimi hiç yanmaz. Hava kararınca, bir de şiddetli yağmurda yanarlar.
+
+Kod: `js/levha.js` (`Levha`: levha resimleri, yerleşim, devrilme; `Lamba`: direkler, ışık, arıza). Resimler ve sesler kodla üretilir, dış dosya yoktur.
+
 ## Yaşayan dünya
 
 Yol boyunca 36 dağ mahallesi var; ilki ve en kalabalığı Sisliyayla. Haritada yakınlaşınca evleri ve adları görünür. Evlerin bacası rüzgârla savrulan dumanla tüter, pencereleri akşam yanar, gece yarısına doğru söner; bazı evler terk edilmiştir. Bahçelerde çamaşır, bayrak, odunluk, kümes, kuyu, bostan ve eski traktör bulunur. Evler, çitler ve eşyalar katıdır, tır içinden geçmez.
