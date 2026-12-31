@@ -26,8 +26,8 @@ const Kesif={N:128,A:new Uint8Array(128*128),t:0,d:0,
   ac(x,z,R){const N=this.N,h=WS/N,A=this.A;let d=0;for(let j=Math.max(0,Math.floor((z-R+WS/2)/h));j<=Math.min(N-1,(z+R+WS/2)/h|0);j++)for(let i=Math.max(0,Math.floor((x-R+WS/2)/h));i<=Math.min(N-1,(x+R+WS/2)/h|0);i++)if(!A[j*N+i]&&Math.hypot((i+.5)*h-WS/2-x,(j+.5)*h-WS/2-z)<R+h*.4){A[j*N+i]=255;d=1}if(d)this.d=1},
   var(x,z){const N=this.N,i=clamp((x+WS/2)/WS*N|0,0,N-1),j=clamp((z+WS/2)/WS*N|0,0,N-1);return this.A[j*N+i]>0},
   oran(){let n=0;for(const a of this.A)n+=a?1:0;return n/this.A.length},
-  kayit(){if(this.d||this.s==null){this.d=0;const N=this.A.length/8,b=new Uint8Array(N);for(let i=0;i<this.A.length;i++)if(this.A[i])b[i>>3]|=1<<(i&7);let s='';for(const c of b)s+=String.fromCharCode(c);this.s=btoa(s)}return{h:this.s,t:[...Teh.gor],m:Nav.mod,o:Nav.okAc?1:0,b:+Nav.bz.toFixed(2),a:Nav.ara.map(a=>[Math.round(a.x),Math.round(a.z)])}},
-  yukle(k,sv){this.A.fill(0);this.d=1;Nav.mod='guv';Nav.okAc=true;Teh.gor=new Set(Array.isArray(k?.t)?k.t:[]);if(k?.h){try{const s=atob(k.h);for(let i=0;i<this.A.length;i++)if(s.charCodeAt(i>>3)>>(i&7)&1)this.A[i]=255}catch(e){}Nav.mod=k.m=='kisa'?'kisa':'guv';Nav.okAc=k.o!==0;Nav.bz=clamp(+k.b||1,.45,3.2);Nav.ara=(Array.isArray(k.a)?k.a:[]).slice(0,6).map(a=>({x:+a[0]||0,z:+a[1]||0}))}
+  kayit(){if(this.d||this.s==null){this.d=0;const N=this.A.length/8,b=new Uint8Array(N);for(let i=0;i<this.A.length;i++)if(this.A[i])b[i>>3]|=1<<(i&7);let s='';for(const c of b)s+=String.fromCharCode(c);this.s=btoa(s)}return{s:WS,h:this.s,t:[...Teh.gor],m:Nav.mod,o:Nav.okAc?1:0,b:+Nav.bz.toFixed(2),a:Nav.ara.map(a=>[Math.round(a.x),Math.round(a.z)])}},
+  yukle(k,sv){this.A.fill(0);this.d=1;Nav.mod='guv';Nav.okAc=true;Teh.gor=new Set(Array.isArray(k?.t)?k.t:[]);if(k?.h){try{const s=atob(k.h);const N=this.N,E=k.s||9216;for(let i=0;i<this.A.length;i++)if(s.charCodeAt(i>>3)>>(i&7)&1){if(E==WS){this.A[i]=255;continue}const x=((i%N)+.5)*E/N-E/2,z=((i/N|0)+.5)*E/N-E/2;this.A[((z+WS/2)/WS*N|0)*N+((x+WS/2)/WS*N|0)]=255}}catch(e){}Nav.mod=k.m=='kisa'?'kisa':'guv';Nav.okAc=k.o!==0;Nav.bz=clamp(+k.b||1,.45,3.2);Nav.ara=(Array.isArray(k.a)?k.a:[]).slice(0,6).map(a=>({x:+a[0]||0,z:+a[1]||0}))}
     // eski kayıt: bugüne kadar gezilen yerler bilinmiyor, teslimat sayısı kadar geniş bir çevre açılır
     else{this.ac(0,640,620+Math.min(40,sv?.done||0)*130);for(const v of sv?.v||[])this.ac(v[1],v[2],500)}},
   adim(dt,p){if((this.t-=dt)>0)return;this.t=.4;this.ac(p.x,p.z,250);const j=G.job;if(j&&this.j!=j){this.j=j;for(const k of[j.from,j.to])this.ac(SITES[k].x,SITES[k].z,SITES[k].r+190)}}
@@ -45,17 +45,17 @@ const Oklar={n:16,t:0,
 const MMIN=.35,MMAX=11;
 const Nav={acik:false,mod:'guv',okAc:true,bz:1,ara:[],V:{x:0,z:0,a:PI,m:1,w:1,h:1,oy:0},h:{x:0,z:0,m:4},H:{x:0,z:0,m:4},ek:[],sec:null,suz:{},cz:false,
   init(r){this.r=r;this.kc=new THREE.Scene();this.kc.matrixWorldAutoUpdate=false;this.hazirla(r);
-    const U=this.U={...pick('tH','tMN','tNoi','tDt2'),uKar:GU.uKar,tB:{value:this.zem.texture},uC:{value:new THREE.Vector2()},uA:{value:new THREE.Vector2(0,-1)},uM:{value:1},uS:{value:new THREE.Vector2(1,1)},uOy:{value:0},uDa:{value:0},uCi:{value:10},uT:GU.uTime,uPk:{value:1}};
+    const U=this.U={...pick('tH','tMN','tNoi','tDt2','tBl'),uKar:GU.uKh,tB:{value:this.zem.texture},uC:{value:new THREE.Vector2()},uA:{value:new THREE.Vector2(0,-1)},uM:{value:1},uS:{value:new THREE.Vector2(1,1)},uOy:{value:0},uDa:{value:0},uCi:{value:10},uT:GU.uTime,uPk:{value:1}};
     const ORT=`uniform vec2 uC,uA,uS;uniform float uM,uOy,uDa,uPk;`,MASK=`float maske(vec2 s){return uDa<.5?1.:clamp((uDa-length(s))*uPk+.5,0.,1.);}`;this.ORT=ORT;
     // zemin
     const zm=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:U,vertexShader:`varying vec2 s;uniform vec2 uS;void main(){s=position.xy*uS*.5;gl_Position=vec4(position.xy,0.,1.);}`,
       fragmentShader:`precision highp float;${WGL}${ORT}uniform sampler2D tB,tMN,tNoi;uniform float uCi,uKar;varying vec2 s;${MASK}float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
-      void main(){float al=maske(s);if(al<=0.)discard;vec2 r=vec2(-uA.y,uA.x),p=uC+(r*s.x+uA*(s.y-uOy))*uM,uv=p/${WS}.+.5;float uz=smoothstep(3.2,9.,uM);vec3 c=texture2D(tB,uv).rgb;if(uz>.01){vec3 g=textureLod(tB,uv,4.6).rgb*.6+textureLod(tB,uv,3.2).rgb*.4;c=mix(c,g+(c-g)*.34,uz);}float h=mH(p),su=smoothstep(${WL}.25,${WL}.-.1,h);vec2 u=((p+${WS/2}.)/${NC}.+.5)/${NN}.;
+      void main(){float al=maske(s);if(al<=0.)discard;vec2 r=vec2(-uA.y,uA.x),p=uC+(r*s.x+uA*(s.y-uOy))*uM,uv=p/${WS}.+.5;float uz=smoothstep(3.2,9.,uM);vec3 c=texture2D(tB,uv).rgb;if(uz>.01){vec3 g=textureLod(tB,uv,4.6).rgb*.6+textureLod(tB,uv,3.2).rgb*.4;c=mix(c,g+(c-g)*.34,uz);}float h=mH(p);vec4 bt=texture2D(tBl,((p+${WS/2}.)/${BC}.+.5)/${BN}.);float su=smoothstep(bt.w+.25,bt.w-.1,h);vec2 u=((p+${WS/2}.)/${NC}.+.5)/${NN}.;
        // yakından: ağaç tepeleri ve toprak dokusu
        float yk=smoothstep(1.7,.75,uM);if(yk>.01){float o=texture2D(tMN,u).b*(1.-smoothstep(.1,.5,texture2D(tDt2,u).b));vec3 n=texture2D(tNoi,p*.021).rgb;c*=mix(1.,.80+.42*n.r,yk*(1.-su));if(o>.35){float T=0.,S=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=floor(p/6.5)+vec2(i,j),m=(g+.5+(vec2(hh(g),hh(g+7.))-.5)*.75)*6.5;float R=2.1+1.7*hh(g+3.),v=step(hh(g+11.),smoothstep(.35,.7,o));float d=length(p-m),d2=length(p-m-vec2(1.5,1.7));T=max(T,v*smoothstep(R,R-.9,d)*(.72+.5*hh(g+5.))*(1.-.35*smoothstep(-.4,1.,dot(p-m,vec2(.6,.6))/R)));S=max(S,v*smoothstep(R,R-1.2,d2));}c=mix(c,c*.58,S*yk);c=mix(c,vec3(.150,.195,.125)*(.55+.9*T),step(.01,T)*yk*.9);}}
        // eş yükselti çizgileri
        float k=h/uCi,f=max(fwidth(k),1e-5),e=abs(fract(k-.5)-.5)/f,K=k/5.,F=max(fwidth(K),1e-5),E=abs(fract(K-.5)-.5)/F;float ln=max((1.-smoothstep(.2,1.1,e))*.17*(1.-smoothstep(.16,.4,f)),(1.-smoothstep(.5,1.5,E))*.30*(1.-smoothstep(.16,.4,F)))*(1.-su);ln*=1.-.6*uz;c=mix(c,vec3(.80,.74,.60),ln);c=mix(c,vec3(.13,.27,.33),su*uz*.8);
-       c=mix(c,vec3(.62,.66,.71)*(.55+dot(c,vec3(1.1))),uKar*.62*(1.-su));
+       c=mix(c,vec3(.62,.66,.71)*(.55+dot(c,vec3(1.1))),max(uKar,smoothstep(.1,.6,bt.x)*.8)*.62*(1.-su));
        float kd=max(abs(p.x),abs(p.y));c=mix(c,vec3(.050,.056,.060),smoothstep(${WS/2-120}.,${WS/2-10}.,kd));
        if(uDa>.5)c*=1.-.42*smoothstep(uDa*.62,uDa,length(s));gl_FragColor=vec4(c,al);}`}));zm.frustumCulled=false;zm.renderOrder=0;this.kc.add(zm);
     // yol şeritleri: belli bir piksel kalınlığının altına inmez
@@ -76,8 +76,8 @@ const Nav={acik:false,mod:'guv',okAc:true,bz:1,ara:[],V:{x:0,z:0,a:PI,m:1,w:1,h:
       float yk=smoothstep(20.,215.,h);vec3 cy=mix(vec3(.225,.240,.170),vec3(.335,.310,.250),yk),om=mix(vec3(.105,.145,.100),vec3(.135,.160,.120),yk);float nz=texture2D(tNoi,p*.004).r,n2=texture2D(tNoi,p*.031).g;
       vec3 t=mix(cy*(.80+.4*nz),om*(.72+.55*n2),o);float ky=smoothstep(.52,.95,eg+(n2-.5)*.25);t=mix(t,vec3(.36,.355,.345)*(.7+.55*n2),ky);float kr=smoothstep(188.,235.,h+(nz-.5)*46.)*(1.-smoothstep(.7,1.2,eg));t=mix(t,vec3(.66,.69,.73),kr*.85);
       vec4 D=texture2D(tDt2,u);t=mix(t,vec3(.30,.285,.26),smoothstep(.35,.65,D.b)*.8);vec3 c=mix(t,f*vec3(.60,.62,.60),.38)*gol;
-      float su=smoothstep(${WL}.22,${WL}.-.05,h),dr=clamp((${WL}.-h)/3.,0.,1.);c=mix(c,mix(vec3(.115,.185,.215),vec3(.060,.110,.140),dr)*(.9+.2*n2),su);c=mix(c,vec3(.27,.33,.345),smoothstep(.0,.25,su)*smoothstep(1.,.55,su)*.7);
-      gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(.92)),1.);}`,{...pick('tH','tDt2','tMN','tNoi'),tU:{value:this.uy}});
+      vec4 bt=texture2D(tBl,((p+${WS/2}.)/${BC}.+.5)/${BN}.);c=mix(c,vec3(.56,.47,.33)*(.7+.5*n2)*gol,clamp(-bt.y,0.,1.)*.75);c=mix(c,vec3(.36,.35,.34)*(.65+.6*n2)*gol,clamp(bt.y,0.,1.)*.45);c=mix(c,vec3(.13,.16,.10)*(.7+.6*n2)*gol,clamp(-bt.x,0.,1.)*.6);c=mix(c,vec3(.33,.30,.34)*(.8+.4*n2)*gol,clamp(-bt.z,0.,1.)*.4);float su=smoothstep(bt.w+.22,bt.w-.05,h),dr=clamp((bt.w-h)/3.,0.,1.);c=mix(c,mix(vec3(.115,.185,.215),vec3(.060,.110,.140),dr)*(.9+.2*n2),su);c=mix(c,vec3(.27,.33,.345),smoothstep(.0,.25,su)*smoothstep(1.,.55,su)*.7);
+      gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(.92)),1.);}`,{...pick('tH','tDt2','tMN','tNoi','tBl'),tU:{value:this.uy}});
     // GLSL'de dikey eksen: doku v'si z ile aynı yönde
     pass(r,m,rt);r.setRenderTarget(null);m.dispose();this.uy.dispose();this.uy=null},
   // uzak görünüm için kıvrımları yumuşatılmış yol (uçlar yerinde kalır)

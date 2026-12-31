@@ -67,7 +67,7 @@ class Vehicle{
     const s0=this.mass0*G9/(nW*d.k),dir=this.sel=='D'?1:this.sel=='R'?-1:0;let sumO=0,nO=0,sl=0;const drvAll=this.awd;
     this.water=0;
     for(const w of this.wh){const lx=w.x-this.com.x,ly=w.r-this.com.y,lz=w.z-this.com.z;let rx=e[0]*lx+e[3]*ly+e[6]*lz,ry=e[1]*lx+e[4]*ly+e[7]*lz,rz=e[2]*lx+e[5]*ly+e[8]*lz;const X=this.pos.x+rx,Y=this.pos.y+ry,Z=this.pos.z+rz;
-      const g=ground(X,Z);let gh=g.h;w.mud=g.mud;w.surf=g.surf;w.water=g.water;w.sb=g.sb;w.det=g.det;w.bir=clamp(g.sb*9);const base=g.base,df=g.h-g.base;const k=w.r*.42,h1=yuzH(X+Fx*k,Z+Fz*k),h2=yuzH(X-Fx*k,Z-Fz*k);let eL=0,eF=0;
+      const g=ground(X,Z);{const o=g.surf==0?1:0;w.tK=g.surf==3?0:ss_(.12,.62,_d[5]);w.tY=Math.max(_d[6],0)*o;w.tM=g.surf==3?0:Math.max(-_d[6],0);w.tA=Math.max(_d[7],0)*o}let gh=g.h;w.mud=g.mud;w.surf=g.surf;w.water=g.water;w.sb=g.sb;w.det=g.det;w.bir=clamp(g.sb*9);const base=g.base,df=g.h-g.base;const k=w.r*.42,h1=yuzH(X+Fx*k,Z+Fz*k),h2=yuzH(X-Fx*k,Z-Fz*k);let eL=0,eF=0;
       // lastiğin eni: iç ve dış kenarının altındaki zemin. Kanal duvarı tekeri kaldırır ve kanalın içine iter
       if(g.surf!=3){const tw=w.drv||d.kind=='trailer'?.25:.15,L1=yuzH(X+e[0]*tw,Z+e[2]*tw)+Deform.get(X+e[0]*tw,Z+e[2]*tw),L2=yuzH(X-e[0]*tw,Z-e[2]*tw)+Deform.get(X-e[0]*tw,Z-e[2]*tw);gh=Math.max(gh*.5+(L1+L2)*.25,h1+df-.09*w.r,h2+df-.09*w.r);eL=clamp((L1-L2)/(2*tw)-e[1],-1.1,1.1);eF=clamp((h1-h2)/(2*k)-Fy,-.7,.7)}if(w.dl)gh-=w.dl;
       const uy=Math.max(Uy,.35),s=(gh+w.r-Y)/uy;let c=s+s0;w.ham=clamp(c,-.1,s0+.3);if(w.eq)c-=Math.min(w.eq,c*.8);
@@ -81,14 +81,14 @@ class Vehicle{
       const E=.7;let nx=-(h1-h2)/(2*k)*Fx,nz=-(h1-h2)/(2*k)*Fz;const sx=e[0],sz=e[2],l1=macroH(X+sx*E,Z+sz*E),l2=macroH(X-sx*E,Z-sz*E);nx-=(l1-l2)/(2*E)*sx;nz-=(l1-l2)/(2*E)*sz;if(g.surf==3){nx=nz=0}const nl=1/Math.hypot(nx,1,nz);const Nx=nx*nl,Ny=nl,Nz=nz*nl;
       const cs=Math.cos(ang),sn=Math.sin(ang);let ax=Fx*cs+e[0]*sn,ay=Fy*cs+e[1]*sn,az=Fz*cs+e[2]*sn;const dn=ax*Nx+ay*Ny+az*Nz;ax-=Nx*dn;ay-=Ny*dn;az-=Nz*dn;const al=1/Math.hypot(ax,ay,az);ax*=al;ay*=al;az*=al;const bx=Ny*az-Nz*ay,by=Nz*ax-Nx*az,bz=Nx*ay-Ny*ax;
       const vl=vc.x*ax+vc.y*ay+vc.z*az,vt=vc.x*bx+vc.y*by+vc.z*bz;
-      const depth=clamp(-df,0,.65),m=w.mud;let mu=g.surf==3?.75:g.surf==1?.82:g.surf==0?lerp(.82,.60,m):lerp(.68,.52,m);mu-=.07*W.wet+.10*GU.uKar.value;if(w.water>.05)mu*=.9;mu+=this.tyre*(.05+.1*m)-(this.bkL||0)*(.1+.14*m);
+      const depth=clamp(-df,0,.65),m=w.mud;let mu=g.surf==3?.75:g.surf==1?.82:g.surf==0?lerp(.82,.60,m):lerp(.68,.52,m);mu=yolMu(mu,w,X,Z,this.zinc);mu-=.07*W.wet+.10*Hava.kr*(this.zinc?.3:1);if(w.water>.05)mu*=.9;mu+=this.tyre*(.05+.1*m)-(this.bkL||0)*(.1+.14*m);
       if(this.cekT>0)mu*=3;if(this.bat)mu*=this.bat.h&&this.awd&&this.diff?.85:.42;if(w.pat)mu*=.72;const spinv=Math.abs(w.om*w.r-vl);mu*=1-.16*clamp(spinv/5)*(1-.4*this.tyre);let duv=0;/* derine inen teker sıvı çamurda tutunamaz, kendi kazdığı çukurun duvarına yaslanır */if(depth>.16&&g.surf!=3){mu*=1-.22*clamp((depth-.18)/.4)*(1-.45*this.tyre);const yn=Math.abs(vl)>.12?Math.sign(vl):Math.sign(w.om)||1,ah=Deform.get(X+Fx*w.r*yn,Z+Fz*w.r*yn);duv=clamp(ah-df-.18,0,.45)}
       const mS=Math.max(80,N/G9),C=.32*mS/dt;const R=w.r;let Td=0,drives=w.drv||(drvAll&&w.stF);
       if(d.kind=='truck'){if(drives)Td=this.dT/this.dN}else if(d.kind=='hydro'&&this.on&&this.thr>.02&&dir){Td=clamp((dir*this.thr*d.vmax/R-w.om)*this.Iw*14,-1,1);Td=0;const n=this.wh.filter(q=>q.drv).length;Td=clamp((dir*this.thr*d.vmax-w.om*R)*d.F*1.2,-d.F,d.F)/n*R}
       else if(d.kind=='track'&&this.on){const tg=clamp(dir*this.thr-w.s*this.steer*.75,-1,1)*d.vmax*(this.b.walk||UI.klv?1:0);Td=clamp((tg-w.om*R)*d.F*2.2,-d.F,d.F)/6*R}
       let om=(w.om+dt/this.Iw*(Td+C*vl*R))/(1+dt*C*R*R/this.Iw);
       // fren + yuvarlanma + çamur direnci
-      const dor=d.kind=='trailer'?.6:1/* öndeki dingiller çamuru sıkıştırdı, dorse izden gider */,crr=.011+m*.03*dor+(g.surf==0?(d.kind=='trailer'?.035:.095)*ss_(.55,1,m)*(1+Math.min(1,Math.abs(vl)*.09)):0)+Math.min(.05,w.sb*.17)*dor+dor*depth*(d.kind=='truck'||d.kind=='trailer'?.21-.05*this.tyre:.25)+(g.surf==2?.02:0)+duv*.32+(w.pat?.10:0)+(w.water>.1?Math.min(.12,w.water*.12):0);
+      const dor=d.kind=='trailer'?.6:1/* öndeki dingiller çamuru sıkıştırdı, dorse izden gider */,crr=.011+m*.03*dor+(g.surf==0?(d.kind=='trailer'?.035:.095)*ss_(.55,1,m)*(1+Math.min(1,Math.abs(vl)*.09)):0)+Math.min(.05,w.sb*.17)*dor+dor*depth*(d.kind=='truck'||d.kind=='trailer'?.21-.05*this.tyre:.25)+(g.surf==2?.02:0)+dor*(w.tM*.040+w.tY*.010+w.tK*.012)+duv*.32+(w.pat?.10:0)+(w.water>.1?Math.min(.12,w.water*.12):0);
       const Bt=(d.kind=='truck'||d.kind=='trailer'?.85*(this.bkF||1):.9)*N*R,br=(this.park&&!this.kum?1:0)*(d.kind=='truck'?.8:1)+(this.kum?0:this.brk)*(d.kind=='track'?0:1)+(d.kind!='truck'&&d.kind!='trailer'&&(this.thr<.02||!dir)?(d.kind=='track'?(Math.abs(this.steer)>.05?0:1):.35):0);
       om=toward(om,0,dt*(Math.min(1.2,br)*Bt+crr*N*R)/(this.Iw+C*R*R*dt));
       let fl=C*(om*R-vl),ft=-(d.kind=='track'?.1:m>.4?.2:.3)*mS/dt*vt;const mx=mu*N,tot=Math.hypot(fl,ft);w.skid=0;if(tot>mx){const q=mx/tot;fl*=q;ft*=q;w.skid=clamp((tot/mx-1)*.5+Math.abs(vt)*.25+spinv*.12);om=w.om+dt/this.Iw*(Td-fl*R);const o2=toward(om,0,dt*(Math.min(1.2,br)*Bt+crr*N*R*.5)/this.Iw);om=br>.1||Math.abs(om)<1?o2:om}
@@ -100,6 +100,8 @@ class Vehicle{
     this.avgSlip=nO?sl/nO:0;
     if(d.kind=='truck'&&nO){const av=sumO/nO,k=this.diff?.6:.08;for(const w of this.wh)if(w.drv||(drvAll&&w.stF))w.om+=(av-w.om)*k}
     const sp=this.v.length();F.addScaledVector(this.v,-(this.water>.3?900:18)-sp*4.2);
+    // nehrin akıntısı: suya giren yan yüzey kadar iter, yağmurda sel güçlenir
+    if(this.water>.22&&Dunya.akinti(this.pos.x,this.pos.z,_ak)){const v=2.5*(1+.55*W.rain)*_ak[2],vx=_ak[0]*v-this.v.x,vz=_ak[1]*v-this.v.z,yan=Math.abs(_ak[0]*Fz-_ak[1]*Fx),A=Math.min(this.water,1.3)*(d.box[0][3]*2*yan+2.4*(1-yan)),f=560*A*Math.hypot(vx,vz);this.addF(vx*f,0,vz*f,0,-.6,0);this.aki=f*v}else this.aki=0;
     // batağa gömülü tekerin tutuşu: yayılı çapa, aşılınca kayar
     if(this.bat){const b=this.bat,M=(this.mass+(this.trailer?.mass||0))*(b.h&&this.awd&&this.diff?.9:sp>1.5?6.2+Math.min(5,sp*.35):3.4)*(this.yedT>0?.35:1),X=this.pos.x-b.ax,Z=this.pos.z-b.az,q=Math.hypot(X,Z);if(q>1e-4){const f=M*Math.min(1,q/.14)/q;this.addF(-X*f-this.v.x*this.mass*3,0,-Z*f-this.v.z*this.mass*3,0,-.5,0);if(q>.14){b.ax=this.pos.x-X/q*.14;b.az=this.pos.z-Z/q*.14}}}
     // dingiller oynar: çukura düşen teker yükünü yitirmez, makaslar yükü sağ-sol ve arka iki dingil arasında paylaştırır
@@ -115,6 +117,9 @@ class Vehicle{
     const still=this.v.lengthSq()<.006&&this.w.lengthSq()<.002&&(this.park||this.brk>.5||this.thr<.02)&&!(this.occupied&&(this.thr>.02||Math.abs(this.steer)>.05&&this.d.kind=='track'));this.sleep=still?this.sleep+dt:0}
 }
 // zeminin geometrisi (tekerlek izleri hariç): çizilen yüzeyle aynı
+// yol türüne göre tutunma: asfalt sıkı, taş oynak, kum gevşek, kar kaygan, yer yer çıplak buz. Zincir karı ve buzu yener
+function yolMu(mu,w,X,Z,zn){if(w.tA)mu=lerp(mu,.92,w.tA);if(w.tY)mu=lerp(mu,.75,w.tY);if(w.tM)mu=lerp(mu,.54,w.tM);if(w.tK){const b=w.bz=w.tK*buzY(X,Z);mu=lerp(mu,lerp(zn?.70:.42,zn?.52:.21,b),w.tK)}else w.bz=0;return mu}
+const buzY=(x,z)=>ss_(.25,.6,SN(x*.13+SN(z*.11)*2)*SN(z*.12+SN(x*.09)*2)),_ak=[0,0,0];
 const yuzH=(x,z)=>macroH(x,z)+detailH(x,z,dataAt(x,z));
 const _f=V3(),_i1=V3(),_i2=V3(),_c1=V3(),_c2=V3(),_h1=V3(),_h2=V3();
 // 2B kutu-kutu / kutu-daire çarpışması
@@ -155,7 +160,8 @@ const MUDC=[.095,.066,.044],WATC=[.42,.46,.47],BIRC=[.19,.150,.112],DUST=[.5,.42
 const SULU=[.120,.088,.060],MUDK=[.086,.062,.042];
 // Tekerin savurduğu çamur. Lastik sırtına yapışan topaklar arkadan kopup teğet yönünde uçar, taban altından ezilen sulu çamur iki yana fışkırır, hızda kahverengi zerre bulutu kalır.
 // Miktar çamurun yumuşaklığına, birikintiye ve tekerin dönüş hızına bağlıdır; true dönerse kuru toz çıkmaz
-function sacilim(v,w,dt,m,sp){const su=clamp(Math.max((w.sb||0)*6,w.bir||0)),S=clamp(Math.max(m*1.5-.14,su*.95)),h=Math.abs(w.om*w.r),av=Math.abs(w.vl);if(S<.06||h+av<.9)return false;
+const KUMK=[.42,.33,.21],KARK=[.72,.76,.82];
+function sacilim(v,w,dt,m,sp){const kr=w.tK>.4,km=w.tM>.4,MUDK=kr?KARK:km?KUMK:MUDK0,MUDC=MUDK,SULU=kr?KARK:km?KUMK:SULU0,BIRC=kr?KARK:km?KUMK:BIRC0;m=Math.max(m*(1-w.tA*.85)*(1-w.tY*.6),w.tM*.36,w.tK*.34);const su=clamp(Math.max((w.sb||0)*6,w.bir||0)),S=clamp(Math.max(m*1.5-.14,su*.95)),h=Math.abs(w.om*w.r),av=Math.abs(w.vl);if(S<.06||h+av<.9)return false;
   const e=v.R.elements,dr=Math.sign(w.om)||1,y=w.x<0?-1:1,by=v.d.kind=='fork'||v.type=='fork'?.5:1,k=S*by*(G.q=='dusuk'?.55:1)*(v==G.veh||v==G.veh?.trailer?1:.6),kac=n=>Math.floor(n+Math.random()),X=w.cx,Y=w.cy,Z=w.cz,V=v.v;
   // arkaya savrulan topaklar: tekerle birlikte gider, dönüş hızı kadar geriye ve yukarı kopar
   for(let n=kac(dt*k*(8+Math.min(95,h*7+sp*13)));n>0;n--){const a=.28+Math.random()*.80,u=(.42+Math.random()*.58)*Math.min(10.5,1.6+h*.62+sp*.35),c=-dr*Math.cos(a)*u,yn=rnd(.55)+y*Math.random()*.7,s=Math.random()<su*.45;
@@ -168,16 +174,17 @@ function sacilim(v,w,dt,m,sp){const su=clamp(Math.max((w.sb||0)*6,w.bir||0)),S=c
   if(av>1)for(let n=kac(dt*k*Math.min(30,av*4.4));n>0;n--){const d=Math.random()<.76?y:-y,q=(.5+Math.random()*.7)*(1.5+Math.min(4.4,av*.5));const p=Particles.emit(3,X+e[0]*d*.28+e[6]*rnd(.25),Y+.10+(w.sb||0),Z+e[2]*d*.28+e[8]*rnd(.25),V.x*.35+e[0]*d*q,1.2+Math.random()*(1.2+Math.min(3,av*.36)),V.z*.35+e[2]*d*q,.17+Math.random()*.15,.6+Math.random()*.4,Math.random()<.1+su*.3?SULU:MUDK,1,.5+Math.min(.5,av*.06),.95,.3);p.gy=Y-.3}
   // zerre bulutu
   if(Math.random()<dt*k*Math.min(13,(h+sp)*1.1))Particles.emit(0,X-e[6]*dr*.35,Y+.22,Z-e[8]*dr*.35,V.x*.45+rnd(.5)+e[0]*y*.6,.7+Math.random()*.8,V.z*.45+rnd(.5)+e[2]*y*.6,.26,.85,BIRC,.20,1.15,.16,.8);return true}
+const MUDK0=MUDK,SULU0=SULU,BIRC0=BIRC;
 function wheelFx(v,dt){let sk=0,mu=0,spin=0;for(const w of v.wh){if(!w.contact)continue;const m=w.mud,sp=Math.abs(w.slip);sk=Math.max(sk,w.skid);mu=Math.max(mu,m);if(w.drv)spin=Math.max(spin,sp);const mv=Math.abs(w.vl)+sp;
-      if(w.surf!=3&&mv>.03){const wide=w.r*(v.type=='tir'||v.type=='kamyon'?w.drv?.62:.34:v.type=='exc'?.7:.4),agr=clamp(w.N/26000,.3,1.9),kd=Math.max(0,-w.det),dp=clamp((m*(.05+.10*m)+W.wet*.012)*agr*(1-.35*clamp(kd/.4))+m*Math.min(sp,6)*.022+.006,0,Math.max(.1,.70-kd));const e=v.R.elements,st=Math.min(3,1+(Math.abs(w.vl)*dt/.25|0));for(let i=0;i<st;i++){const k=(i/st)*w.vl*dt;Deform.press(w.cx-e[6]*k,w.cz-e[8]*k,wide,dp,clamp(dt*(4+mv*2.2),0,.8),m>.12?Math.min(.2,dp*.45):0)}
+      if(w.surf!=3&&mv>.03){const wide=w.r*(v.type=='tir'||v.type=='kamyon'?w.drv?.62:.34:v.type=='exc'?.7:.4),agr=clamp(w.N/26000,.3,1.9),m=Math.max(w.mud*(1-w.tA*.9)*(1-w.tY*.6),w.tM*.40,w.tK*.32),kd=Math.max(0,-w.det),dp=clamp((m*(.05+.10*m)+W.wet*.012)*agr*(1-.35*clamp(kd/.4))+m*Math.min(sp,6)*.022+.006,0,Math.max(.1,.70-kd));const e=v.R.elements,st=Math.min(3,1+(Math.abs(w.vl)*dt/.25|0));for(let i=0;i<st;i++){const k=(i/st)*w.vl*dt;Deform.press(w.cx-e[6]*k,w.cz-e[8]*k,wide,dp,clamp(dt*(4+mv*2.2),0,.8),m>.12?Math.min(.2,dp*.45):0)}
         /* her geçişte kanal biraz daha derinleşir: yumuşaklık ve yük kadar */if(m>.3&&Math.abs(w.vl)>.1){w.gc=(w.gc||0)+Math.abs(w.vl)*dt*m*m*.010*agr;if(w.gc>.005){const cur=-Deform.get(w.cx,w.cz);if(cur<.40*m&&cur+kd<.66)Deform.press(w.cx,w.cz,wide,Math.min(.42*m,cur+w.gc+.004),1,Math.min(.16,cur*.4));w.gc=0}}
         /* karın yolun ortasını sıyırır */if(w.s>0&&w.kr>.02&&Math.abs(w.vl)>.1){const mx=w.cx-e[0]*w.x,mz=w.cz-e[2]*w.x;Deform.press(mx,mz,.36,Math.min(.5,-Deform.get(mx,mz)+w.kr*.5),.5,0)}
         /* boşa dönen teker toprağı söker: kaymanın hızı, çamurun yumuşaklığı ve tekere binen yük kadar, durmadan derinleşir */
         const yum=w.surf==1?0:clamp(m*1.25-.18),cek=w.drv||v.awd&&w.stF;if(cek&&sp>.9&&yum>.02){w.kz=(w.kz||0)+dt*yum*.006*Math.min(5,sp-.6)*clamp(w.N/24000,.4,1.6)/(1+Math.abs(w.vl)*1.5);if(w.kz>.007){const cur=-Deform.get(w.cx,w.cz),son=Math.min(.62*clamp(yum*1.25),.76-kd);if(cur<son)Deform.press(w.cx,w.cz,wide,Math.min(son,cur+w.kz+.004),1,Math.min(.24,cur*.5));w.kz=0}}}
-      if(w.water>.06&&mv>.8){for(let i=0;i<2;i++)if(Math.random()<dt*22*Math.min(2,mv*.35))Particles.emit(2,w.cx+rnd(.4),suY(w.cx,w.cz)+.05,w.cz+rnd(.4),v.v.x*.45+rnd(1.6),1+Math.random()*Math.min(4,mv*.6),v.v.z*.45+rnd(1.6),.03+Math.random()*.08,1.1,WATC,.55,.05,1,.2);if(Math.random()<dt*7)Particles.emit(0,w.cx,WL+.2,w.cz,rnd(.6)+v.v.x*.3,.7,rnd(.6)+v.v.z*.3,.35,.8,WATC,.22,.9,.1,.8)}
+      if(w.water>.06&&mv>.8){for(let i=0;i<2;i++)if(Math.random()<dt*22*Math.min(2,mv*.35))Particles.emit(2,w.cx+rnd(.4),suY(w.cx,w.cz)+.05,w.cz+rnd(.4),v.v.x*.45+rnd(1.6),1+Math.random()*Math.min(4,mv*.6),v.v.z*.45+rnd(1.6),.03+Math.random()*.08,1.1,WATC,.55,.05,1,.2);if(Math.random()<dt*7)Particles.emit(0,w.cx,suY(w.cx,w.cz)+.2,w.cz,rnd(.6)+v.v.x*.3,.7,rnd(.6)+v.v.z*.3,.35,.8,WATC,.22,.9,.1,.8)}
       else if(sacilim(v,w,dt,m,sp));
       else if(m<.3&&W.wet<.25&&mv>3.5&&Math.random()<dt*7*(.35-m)*3)Particles.emit(0,w.cx,w.cy+.15,w.cz,rnd(.5)+v.v.x*.25,.35+Math.random()*.4,rnd(.5)+v.v.z*.25,.35,2.2,DUST,.2,1.15,-.01,.9)}
-  v.skid=damp(v.skid||0,sk,10,dt);v.mudUnder=damp(v.mudUnder||0,mu,6,dt);v.spin=damp(v.spin,spin,10,dt);const s=v.v.length();if(mu>.2)v.mud=Math.min(1,v.mud+dt*mu*(.0007*Math.min(9,s)+.0016*Math.min(6,spin))*(1.25-v.mud));{let sb=0;for(const w of v.wh)if(w.contact)sb=Math.max(sb,w.sb||0,w.water||0);v.su=toward(v.su||0,sb>.03&&s>.4?1:0,dt*(sb>.03?.6:.012))}/* derin su çamurun gevşeğini alır, şiddetli yağmur üstünü yıkar; asıl temizlik yıkamada */if(v.water>.35&&s>.5&&v.mud>.35)v.mud=Math.max(.35,v.mud-dt*.012);if(W.rain>.3&&v.mud>.4)v.mud=Math.max(.4,v.mud-dt*.0005)}
+  v.skid=damp(v.skid||0,sk,10,dt);v.mudUnder=damp(v.mudUnder||0,mu,6,dt);v.spin=damp(v.spin,spin,10,dt);const s=v.v.length();if(mu>.2&&!(v.wh[0].tK>.5))v.mud=Math.min(1,v.mud+dt*mu*(.0007*Math.min(9,s)+.0016*Math.min(6,spin))*(1.25-v.mud));{let sb=0;for(const w of v.wh)if(w.contact)sb=Math.max(sb,w.sb||0,w.water||0);v.su=toward(v.su||0,sb>.03&&s>.4?1:0,dt*(sb>.03?.6:.012))}/* derin su çamurun gevşeğini alır, şiddetli yağmur üstünü yıkar; asıl temizlik yıkamada */if(v.water>.35&&s>.5&&v.mud>.35)v.mud=Math.max(.35,v.mud-dt*.012);if(W.rain>.3&&v.mud>.4)v.mud=Math.max(.4,v.mud-dt*.0005)}
 const rnd=k=>(Math.random()-.5)*2*k;
 // görsel güncelleme
 // kir ve ıslaklık bölgeleri araca göre: ters dönüşüm ve dingil yerleri bütün kaplamalarına verilir

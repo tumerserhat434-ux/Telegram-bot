@@ -36,16 +36,22 @@ const Kopru={L:[],ipucu:'',el:null,g:{},t:0,
     Y('lamba',y=>{y.kutu(0,.07,0,.16,.12,.11,{c:[.7,.45,.03],r:.5},.012);y.torna([[.085,-.03],[.09,0],[.085,.03]],SMZ.celik,0,.22,0,'z',18)});
     Y('direk',y=>{y.torna([[.035,-.3],[.035,2.35]],GV,0,0,0,'y',10)})},
   // ================= kurulum =================
-  kur(scene){this.sc=scene;this.kutuphane();this.kan=new THREE.MeshBasicMaterial({color:0xffa52a,toneMapped:false});W.bridges.forEach((b,i)=>{b.i=i;b.T=KPR.T[i%4];b.k=b.T.k;b.s=Math.sin(b.a);b.c=Math.cos(b.a);b.Y=b.y+.07;b.NP=Math.floor(KPR.HL*2/KPR.ST);b.o=new THREE.Group();b.o.position.set(b.x,b.Y,b.z);b.o.rotation.y=b.a;b.o.updateMatrixWorld(true);scene.add(b.o);b.col=[];b.an=new Set();b.eg=0;b.sal=0;b.kork=[];
-      for(const s of[-1,1])for(let q=0;q<16;q++){const[x,z]=this.yer(b,-20.2+(q+.5)*2.525,3.62*s);b.kork.push(Col.add({x,z,s:b.s,c:b.c,hw:.16,hl:1.26,y1:WL+5.5}))}
-      this.parcala(b);this.durum(b,null);this.L.push(b)})},
+  kur(scene){this.sc=scene;this.kutuphane();this.kan=new THREE.MeshBasicMaterial({color:0xffa52a,toneMapped:false});this.sec();W.bridges.forEach((b,i)=>{b.i=i;b.k=b.T.k;b.P=[];b.lam=[];b.lv=[];b.su??=WL;b.s=Math.sin(b.a);b.c=Math.cos(b.a);b.Y=b.y+.07;b.NP=Math.floor(KPR.HL*2/KPR.ST);b.o=new THREE.Group();b.o.position.set(b.x,b.Y,b.z);b.o.rotation.y=b.a;b.o.updateMatrixWorld(true);scene.add(b.o);b.col=[];b.an=new Set();b.eg=0;b.sal=0;b.kork=[];
+      for(const s of[-1,1])for(let q=0;q<16;q++){const[x,z]=this.yer(b,-20.2+(q+.5)*2.525,3.62*s);b.kork.push(Col.add({x,z,s:b.s,c:b.c,hw:.16,hl:1.26,y1:b.Y+1.5}))}
+      this.durum(b,null);this.L.push(b)})},
+  // parçalar yalnız yaklaşınca kurulur (66 köprü birden belleği doldurmasın)
+  ciz(b){this.parcala(b);this.levha(b);this.oturt(b)},
+  // tür ve başlangıç hâli: tek erişimli yolda hep geçilir; başka yolu olan yerde hasarlı ya da yıkık çıkabilir
+  sec(){const R=W.roads,r=rng(2911),bag=K=>{const E=new Map(),D=new Set();R.forEach((q,i)=>{for(const n of q.n)D.add(n);if(!K.has(i))for(const e of[0,1])(E.get(q.n[e])||E.set(q.n[e],[]).get(q.n[e])).push(q.n[1-e])});const S=[R[0].n[0]],V=new Set(S);while(S.length)for(const n of E.get(S.pop())||[])if(!V.has(n)){V.add(n);S.push(n)}return V.size==D.size},K=new Set();
+    W.bridges.forEach((b,i)=>{if(i<4){b.T=KPR.T[i];b.d0=b.T.d;if(b.d0==2)K.add(b.ri)}});
+    W.bridges.forEach((b,i)=>{if(i<4)return;const q=R[b.ri],v=r(),d=r(),ana=!q.dar;b.T=KPR.T[ana?(v<.42?1:v<.74?0:3):(v<.44?2:v<.84?0:1)];const tek=!bag(new Set([...K,b.ri]));b.d0=b.T.k=='beton'?0:tek?(b.T.k=='demir'&&d<.5?1:0):ana?(d<.62?0:1):d<.34?0:d<.80?1:2;if(b.d0==2){if(K.size>7&&!K.has(b.ri))b.d0=1;else K.add(b.ri)}})},
   yer:(b,l,w)=>[b.x+b.s*l+b.c*w,b.z+b.c*l-b.s*w],
   ic(b,x,z,o){const dx=x-b.x,dz=z-b.z;o[0]=dx*b.s+dz*b.c;o[1]=dx*b.c-dz*b.s;return o},
   // başlangıçtaki hali ya da kayıttan
-  durum(b,k){const r=rng(b.i*97+13);b.tk=new Uint8Array(b.NP);b.sk=[0,0,0,0];b.ky=new Uint8Array(32);b.hp=[1,1,1,1];b.cat=0;b.gor=0;b.is=null;b.d=b.T.d;
+  durum(b,k){const r=rng(b.i*97+13);b.tk=new Uint8Array(b.NP);b.sk=[0,0,0,0];b.ky=new Uint8Array(32);b.hp=[1,1,1,1];b.cat=0;b.gor=0;b.is=null;b.d=b.d0;
     if(k){b.d=k.d|0;b.gor=k.g|0;b.cat=k.c|0;for(const i of k.t||[])if(i<b.NP)b.tk[i]=1;for(const i of k.r||[])if(i<32)b.ky[i]=1;b.sk=(k.s||[0,0,0,0]).slice(0,4);b.hp=b.sk.map(q=>q?0:b.d?.7:1);if(k.i)b.is=k.i}
     else if(b.d==1){this.zedele(b,r)}else if(b.d==2){this.zedele(b,r);this.yik(b,1);this.yik(b,2)}
-    this.hesap(b);this.oturt(b);this.saha(b)},
+    this.hesap(b);if(b.M)this.oturt(b);this.saha(b)},
   zedele(b,r=Math.random){let i=8+r()*6|0;while(i<b.NP-8){const n=r()<.55?1:r()<.7?2:3;for(let q=0;q<n;q++)b.tk[i+q]=1;i+=n+5+r()*13|0}for(let q=0;q<32;q++)if(r()<.24)b.ky[q]=1;b.cat=1;b.hp=[.7,.7,.7,.7]},
   yik(b,s){b.sk[s]=1;b.hp[s]=0;const p=b.NP/4;for(let i=Math.ceil(s*p);i<Math.min(b.NP,(s+1)*p);i++)b.tk[i]=1;for(let q=0;q<4;q++){b.ky[s*4+q]=1;b.ky[16+s*4+q]=1}},
   // tabliye yüksekliği: dar boşlukta teker çöker, genişte düşer
@@ -72,7 +78,7 @@ const Kopru={L:[],ipucu:'',el:null,g:{},t:0,
   // parçanın şu anki durumuna göre olması gereken yer
   hedef(b,p){const o=_kpH;o.s=1;o.p.copy(p.p);o.q.copy(p.q);const st=b.sk,r=p.r,z=p.p.z,s=p.s??(p.i!=null&&(p.t=='tahta'||p.t=='yari'||p.t=='iz')?Math.min(3,Math.floor((z+KPR.HL)/10.1)):0);
     const cok=ad=>{/* yıkık açıklık: bir ucu ayakta, öteki suda */const ic=s==1?1:s==2?-1:s==0?1:-1,mz=(ic>0?-20.2+s*10.1:-10.1+s*10.1),a=ic*(.40+(ad||0)*.09);_kpV.set(0,-.35,mz);o.p.sub(_kpV);_kpQ.setFromAxisAngle(_kpX,a);o.p.applyQuaternion(_kpQ).add(_kpV);o.q.premultiply(_kpQ)};
-    const su=()=>{o.p.set((r[0]-.5)*9,WL+.03-b.Y+r[3]*.03,z+(r[1]-.5)*5);const g=this.zem(b,o.p.z,o.p.x)+.06;if(g>o.p.y)o.p.y=g;o.q.setFromEuler(_kpE.set((r[2]-.5)*.12,r[1]*3.1,(r[3]-.5)*.12))};
+    const su=()=>{o.p.set((r[0]-.5)*9,b.su+.03-b.Y+r[3]*.03,z+(r[1]-.5)*5);const g=this.zem(b,o.p.z,o.p.x)+.06;if(g>o.p.y)o.p.y=g;o.q.setFromEuler(_kpE.set((r[2]-.5)*.12,r[1]*3.1,(r[3]-.5)*.12))};
     switch(p.t){
       case'tahta':if(b.tk[p.i]){if(st[s]&&r[0]<.45){cok(r[1]);o.p.x+=(r[2]-.5)*.7;_kpQ.setFromEuler(_kpE.set((r[3]-.5)*.5,(r[1]-.5)*.7,(r[2]-.5)*.2));o.q.multiply(_kpQ)}else if(r[2]<.45)su();else o.s=0}break;
       case'yari':if(!b.tk[p.i]||st[s]||r[0]<.35)o.s=0;else{o.p.x=p.y*(3.4-1.4);o.q.setFromEuler(_kpE.set((r[1]-.5)*.12,p.y>0?PI:0,(p.y>0?1:-1)*(r[2]*.16)));o.p.y-=r[2]*.18}break;
@@ -92,12 +98,12 @@ const Kopru={L:[],ipucu:'',el:null,g:{},t:0,
   // hepsini anında yerine koy
   oturt(b){b.an.clear();for(const p of b.P){const o=this.hedef(b,p);p.cp.copy(o.p);p.cq.copy(o.q);p.cs=o.s;this.yaz(b,p)}},
   // değişen parçaları canlandır: dus (yerçekimi, suya çarpma) ya da kur (elden yerine)
-  canlan(b,nasil,ox,oz){let n=0;for(const p of b.P){if(p.t=='sabit')continue;const o=this.hedef(b,p);if(p.cs==o.s&&p.cp.distanceToSquared(o.p)<1e-5&&Math.abs(p.cq.dot(o.q))>.99999)continue;p.hp=o.p.clone();p.hq=o.q.clone();p.hs=o.s;p.bp=p.cp.clone();p.bq=p.cq.clone();
+  canlan(b,nasil,ox,oz){if(!b.M)return;let n=0;for(const p of b.P){if(p.t=='sabit')continue;const o=this.hedef(b,p);if(p.cs==o.s&&p.cp.distanceToSquared(o.p)<1e-5&&Math.abs(p.cq.dot(o.q))>.99999)continue;p.hp=o.p.clone();p.hq=o.q.clone();p.hs=o.s;p.bp=p.cp.clone();p.bq=p.cq.clone();
       if(/^(st|tom|bar|bag)/.test(p.t)){p.cp.copy(o.p);p.cq.copy(o.q);p.cs=o.s;this.yaz(b,p);continue}
       if(nasil=='dus'){p.an=2;p.vy=0;p.dt=Math.hypot(p.cp.z-(oz||0),p.cp.x-(ox||0))*.045+p.r[1]*.3;p.w=V3(p.r[0]-.5,p.r[1]-.5,p.r[2]-.5).multiplyScalar(4);p.t0=0;if(!p.cs){p.cs=1;p.cp.copy(p.p);p.cq.copy(p.q)}if(!o.s&&p.t!='yari'){p.hs=1;p.gid=1}}
       else{p.an=1;p.t0=0;p.dt=n++*.09;if(p.hs&&!p.cs||p.t=='tahta'){p.bp.set(p.p.x+(ox??0)*.2,p.p.y+1.0,p.p.z+(oz>0?1:-1)*1.2);p.bq.copy(p.q);p.cs=p.hs}}b.an.add(p)}},
   hareket(b,dt){for(const p of b.an){if((p.dt-=dt)>0)continue;p.t0+=dt;if(p.an==1){const k=sstep(0,.42,p.t0);p.cp.lerpVectors(p.bp,p.hp,k);p.cp.y+=Math.sin(k*PI)*.25;p.cq.slerpQuaternions(p.bq,p.hq,k);p.cs=p.hs;if(k>=1){if(p.t=='tahta'||p.t=='iz')Snd.play('darbe',.35,1.2+p.r[0]*.4,{n:4});b.an.delete(p);p.an=0}}
-      else{const sy=WL-b.Y,suda=p.cp.y<sy;if(!suda)p.vy-=9.8*dt;else{if(!p.su){p.su=1;const[x,z]=this.yer(b,p.cp.z,p.cp.x);for(let q=0;q<5;q++)Particles.emit(2,x+rnd(.5),WL+.05,z+rnd(.5),rnd(1.6),1.5+Math.random()*3,rnd(1.6),.03+Math.random()*.06,1.1,WATC,.55,.05,1,.2);if(Math.random()<.2)Snd.noise(.55,'lowpass',2200,500,.5,.35,{rv:1})}p.vy=p.vy*Math.exp(-5*dt)}
+      else{const sy=b.su-b.Y,suda=p.cp.y<sy;if(!suda)p.vy-=9.8*dt;else{if(!p.su){p.su=1;const[x,z]=this.yer(b,p.cp.z,p.cp.x);for(let q=0;q<5;q++)Particles.emit(2,x+rnd(.5),b.su+.05,z+rnd(.5),rnd(1.6),1.5+Math.random()*3,rnd(1.6),.03+Math.random()*.06,1.1,WATC,.55,.05,1,.2);if(Math.random()<.2)Snd.noise(.55,'lowpass',2200,500,.5,.35,{rv:1})}p.vy=p.vy*Math.exp(-5*dt)}
         p.cp.y+=p.vy*dt;const k=clamp(p.t0/1.5);p.cp.x=lerp(p.bp.x,p.hp.x,k*k);p.cp.z=lerp(p.bp.z,p.hp.z,k*k);p.cq.slerpQuaternions(p.bq,p.hq,sstep(0,1.3,p.t0));if(p.cp.y<=p.hp.y||p.t0>4){p.cp.copy(p.hp);p.cq.copy(p.hq);if(p.gid){p.cs=0;p.gid=0}p.su=0;p.an=0;b.an.delete(p);if(p.t=='kiris')Snd.thump(.8)}}
       this.yaz(b,p)}},
   levha(b){for(const m of b.lv){const g=m.c.getContext('2d'),t=b.d==2?'':b.kap+'t';g.fillStyle='#b3201a';g.fillRect(0,0,160,160);g.fillStyle='#ece9e0';g.beginPath();g.arc(80,80,57,0,TAU);g.fill();g.fillStyle='#15171a';g.textAlign='center';g.textBaseline='middle';if(b.d==2){g.fillStyle='#b3201a';g.fillRect(34,66,92,28)}else{g.font='700 64px Barlow Condensed,sans-serif';g.fillText(t,80,84)}m.material.map.needsUpdate=true;const s=b.lv.indexOf(m)?1:-1;m.position.set(4.5*s,this.zem(b,s*25.5,4.5*s)+2.05,s*25.5+s*.05)}
@@ -108,7 +114,7 @@ const Kopru={L:[],ipucu:'',el:null,g:{},t:0,
   kirT(b,i){if(b.tk[i]||b.k=='beton')return false;let n=1;for(let q=i-1;b.tk[q];q--)n++;for(let q=i+1;b.tk[q];q++)n++;if(n>3)return false;b.tk[i]=1;this.hesap(b);const z=-KPR.HL+(i+.5)*.3;this.canlan(b,'dus',0,z);const[x,Z]=this.yer(b,z,0);Snd.play('dal_kir',.9,.8+Math.random()*.4);for(let q=0;q<14;q++)Particles.emit(1,x+rnd(1.6),b.Y+.1,Z+rnd(1.6),rnd(2),1+Math.random()*2,rnd(2),.012+Math.random()*.02,1,[.42,.30,.18],1);return true},
   cok(b,s){const m=s==0?0:s==3?3:s;this.yik(b,m);if(m==1&&b.hp[2]<.75)this.yik(b,2);if(m==2&&b.hp[1]<.75)this.yik(b,1);const ilk=b.d<2;b.d=2;b.is=null;this.sahaSil(b);b.gor=1;this.hesap(b);this.canlan(b,'dus',0,-15.15+m*10.1);Snd.play('dal_kir',1,.45);Snd.play('dal_kir',.9,.7);Snd.crash?.(.7);Snd.thump(1.4);Cam.sh=Math.max(Cam.sh||0,1);if(ilk){G.msg('Köprü çöktü! Ağırlık dayanımını aştı','kotu');Save.now()}this.yolla(b)},
   // ================= her kare =================
-  adim(dt){this.ipucu='';this.yak=null;const p=(G.veh||G.yolcu)?.pos||Me.pos;let yd=1e9;for(const b of this.L){const D=Math.hypot(b.x-p.x,b.z-p.z),v=D<900;if(b.o.visible!=v)b.o.visible=v;if(b.an.size)this.hareket(b,dt);if(D<yd){yd=D;this.yak=b}
+  adim(dt){this.ipucu='';this.yak=null;const p=(G.veh||G.yolcu)?.pos||Me.pos;let yd=1e9;for(const b of this.L){const D=Math.hypot(b.x-p.x,b.z-p.z),v=D<620;if(v&&!b.M)this.ciz(b);if(b.o.visible!=v)b.o.visible=v;if(b.an.size)this.hareket(b,dt);if(D<yd){yd=D;this.yak=b}
       if(b.d==2){const y=(G.t*1.4+b.i*.3)%1<.5;for(const m of b.lam)for(const q of m.is_)q.visible=y}
       if(D>130)continue;if(!b.gor&&b.d&&D<115){b.gor=1;if(b.d==2&&G.veh)G.msg('İleride köprü yıkılmış, yol kapalı','kotu');else if(G.veh)G.msg(b.T.ad+' hasarlı: en çok '+b.kap+' ton','kotu');Nav.yenile?.()}
       if(D<34){b.hz=0;const t=this.agirlik(b),kp=b.d==2?b.T.c[1]*.6:b.kap,R=t/kp,hz=b.hz;b.yk=t;b.eg=damp(b.eg,t?Math.min(.13,.035+.055*R):0,5,dt);const sl=t&&hz>.3?Math.min(1,R*.7)*(b.k=='beton'?.05:b.k=='demir'?.4:1):0;b.sal=damp(b.sal,sl,2,dt);b.o.rotation.z=Math.sin(G.t*3.1)*.0042*b.sal;b.o.rotation.x=Math.sin(G.t*2.3+1)*.0011*b.sal;b.o.position.y=b.Y-b.eg*.55+Math.sin(G.t*5.3)*.008*b.sal;
@@ -127,7 +133,7 @@ const Kopru={L:[],ipucu:'',el:null,g:{},t:0,
   bitti3:I=>I.p*3>=I.g[0],
   incele(b){const l=this.ic(b,Me.pos.x,Me.pos.z,_kpL)[0],yn=l>0?1:-1,g=KPR.G[b.k][b.d-1].slice();let y=null,bs=1e9;for(const w of[5.7,-5.7,6.6,-6.6])for(const a of[27,29.5,32,35]){const h=this.zem(b,yn*a,w),q=Math.abs(h-this.zem(b,yn*a,0))*3+Math.abs(this.zem(b,yn*a+2,w)-this.zem(b,yn*a-2,w))+a*.02+(Col.near(...this.yer(b,yn*a,w),2.4,[]).length?6:0);if(q<bs){bs=q;y=[yn*a,w]}}
     const L=[];for(let i=0;i<b.NP;i++)if(b.tk[i])L.push(i);if(yn>0)L.reverse();const K=[];for(let i=0;i<32;i++)if(b.ky[i])K.push(i);b.is={yn,g,v:[0,0,0],p:0,y,L,K,A:this.agacYer(b,yn,g[0]/3,y)};this.saha(b);this.hesap(b);this.canlan(b,'kur');Snd.cash?.();G.msg('Köprü onarım işi alındı. Malzemeleri getir','iyi');Save.now()},
-  agacYer(b,yn,n,y){const A=[],P=[];for(let k=0;k<140&&A.length<n;k++){const l=yn*(33+k%28*1.6),w=(k*7%3-1||1)*(8.4+(k*13%7)*.7),a=b.a+((k*5%7)/7-.5)*1.1,[x,z]=this.yer(b,l,w),s=Math.sin(a),c=Math.cos(a),h=d=>macroH(x+s*d,z+c*d);if(Math.hypot(l-y[0],w-y[1])<9||Math.abs(h(-5.6)-h(6))>2.3||Math.abs(h(0)-(h(-5.6)+h(6))/2)>.9||h(0)<WL+1||Math.abs(h(0)-b.y)>4||A.some(q=>Math.hypot(q[0]-x,q[1]-z)<7))continue;if(Col.near(x,z,7,[]).some(o=>{const u=o.x-x,v=o.z-z;return Math.abs(u*c-v*s)<.7+(o.r||1)&&Math.abs(u*s+v*c)<6.2}))continue;if(Math.abs(dataAt(x+s*5,z+c*5)[0])<4.2||Math.abs(dataAt(x-s*5,z-c*5)[0])<4.2)continue;A.push([r2_(x),r2_(z),+wrapA(a).toFixed(3),0,[0,0,0]])}
+  agacYer(b,yn,n,y){const A=[],P=[];for(let k=0;k<140&&A.length<n;k++){const l=yn*(33+k%28*1.6),w=(k*7%3-1||1)*(8.4+(k*13%7)*.7),a=b.a+((k*5%7)/7-.5)*1.1,[x,z]=this.yer(b,l,w),s=Math.sin(a),c=Math.cos(a),h=d=>macroH(x+s*d,z+c*d);if(Math.hypot(l-y[0],w-y[1])<9||Math.abs(h(-5.6)-h(6))>2.3||Math.abs(h(0)-(h(-5.6)+h(6))/2)>.9||h(0)<b.su+1||Math.abs(h(0)-b.y)>4||A.some(q=>Math.hypot(q[0]-x,q[1]-z)<7))continue;if(Col.near(x,z,7,[]).some(o=>{const u=o.x-x,v=o.z-z;return Math.abs(u*c-v*s)<.7+(o.r||1)&&Math.abs(u*s+v*c)<6.2}))continue;if(Math.abs(dataAt(x+s*5,z+c*5)[0])<4.2||Math.abs(dataAt(x-s*5,z-c*5)[0])<4.2)continue;A.push([r2_(x),r2_(z),+wrapA(a).toFixed(3),0,[0,0,0]])}
     for(let k=A.length;k<n;k++){const[x,z]=this.yer(b,yn*(34+k*14),k%2?-9:9);A.push([r2_(x),r2_(z),+b.a.toFixed(3),0,[0,0,0]])}return A},
   // onarım sahasındaki ağaçlar
   saha(b){this.sahaSil(b);if(!b.is||!Devrik.P)return;b.ag=b.is.A.map(q=>{const t={x:q[0],z:q[1],a:q[2],c:q[3],g:0,p:q[4],f:0,d:0,kp:b.i};Devrik.ekle(t);return t})},
@@ -160,9 +166,10 @@ const Kopru={L:[],ipucu:'',el:null,g:{},t:0,
   kart(b){const e=this.kh||(this.kh=(()=>{const q=document.createElement('div');q.id='kpr';q.hidden=true;$('#oyun').appendChild(q);return q})());if(!b){e.hidden=true;this.ki=null;return}const I=b.is,g=I?I.g:KPR.G[b.k][b.d-1],v=I?I.v:[0,0,0],k=[b.i,b.d,v,I?.p,this.el?.m,b.kap].join();e.hidden=false;if(k==this.ki)return;this.ki=k;const as=!I?0:!(v[0]>=g[0])?1:!(this.bitti3(I)&&v[1]>=g[1]&&v[2]>=g[2])?2:3;
     e.innerHTML=`<h4>${b.T.ad}<b class="${b.d==2?'y':'h'}">${b.d==2?'YIKIK':'HASARLI'}</b></h4><p>${b.d==2?'Yol kapalı':'En çok '+b.kap+' ton'} · onarılınca ${b.T.c[0]} ton · ${KPR.ODUL[g[0]>3?1:0].toLocaleString('tr')} ₺</p><ul>${KPR.MAL.map((m,i)=>`<li class="${v[i]>=g[i]?'ok':''}"><span>${m}</span><i style="--p:${v[i]/g[i]}"></i><b>${v[i]}/${g[i]}</b></li>`).join('')}</ul><small>Gerekli ekipman: motorlu testere, vinç</small><ol>${['Hasarı incele','Malzeme topla','Köprüyü onar','Yolu aç, devam et'].map((t,i)=>`<li class="${i<as?'ok':i==as?'su':''}">${t}</li>`).join('')}</ol>`},
   // ================= yol ağı ve kayıt =================
-  yolu(i){return this.L.find(b=>b.ri==i)},kapali(i){return this.yolu(i)?.d==2},
-  ceza(i){const b=this.yolu(i);if(!b||!b.gor||!b.d)return 0;if(b.d==2)return 1e5;const v=G.veh;return v&&v.d.kind=='truck'&&(v.mass+(v.trailer?.mass||0))/1000>b.kap*1.05?4e4:0},
-  arada(ri,i,uc){const b=this.yolu(ri);return b&&(uc?i<b.bi:i>b.bi)?this.ceza(ri):0},
+  yolu(i){if(!this.yk){this.yk=new Map();for(const b of this.L)(this.yk.get(b.ri)||this.yk.set(b.ri,[]).get(b.ri)).push(b)}return this.yk.get(i)||[]},kapali(i){return this.yolu(i).some(b=>b.d==2)},
+  ceza(i){let c=0;for(const b of this.yolu(i))c=Math.max(c,this.cz(b));return c},
+  cz(b){if(!b.gor||!b.d)return 0;if(b.d==2)return 1e5;const v=G.veh;return v&&v.d.kind=='truck'&&(v.mass+(v.trailer?.mass||0))/1000>b.kap*1.05?4e4:0},
+  arada(ri,i,uc){let c=0;for(const b of this.yolu(ri))if(uc?i<b.bi:i>b.bi)c=Math.max(c,this.cz(b));return c},
   // çok oyunculu: köprünün hali değişince arkadaşlara yolla; gelen hal kendi köprümüze işlenir
   yolla(b){if(!Ag.oda)return;const k=this.kayit()[b.i];Ag.olay('kpr',b.i,{d:k.d,c:k.c,s:k.s,t:k.t,r:k.r})},
   olay(pr,i,a){const b=this.L[i|0];if(!b||!a||typeof a!='object')return;const dz=(q,n)=>Array.isArray(q)?q.slice(0,n).map(e=>e|0):[],d=clamp(a.d|0,0,2),e=b.d;b.d=d;b.cat=a.c?1:0;b.sk=[0,1,2,3].map(q=>dz(a.s,4)[q]?1:0);b.tk.fill(0);for(const q of dz(a.t,200))if(q>=0&&q<b.NP)b.tk[q]=1;b.ky.fill(0);for(const q of dz(a.r,32))if(q>=0&&q<32)b.ky[q]=1;b.hp=b.sk.map(q=>q?0:d?.7:1);if(!d||d==2&&e!=2){b.is=null;this.sahaSil(b)}this.hesap(b);this.canlan(b,d==2&&e!=2?'dus':'kur');if(d!=e)G.msg(d==0?pr.ad+' köprüyü onardı, yol açık':d==2?'Köprü çöktü!':'Köprü hasar gördü',d?'kotu':'iyi')},

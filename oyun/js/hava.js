@@ -1,23 +1,24 @@
 'use strict';
 // ---- Hava: kapalı gök, çise, sağanak, vadi sisi, kar ve rüzgâr. Hedef değerler yumuşakça izlenir, gölgelendiriciler GU üzerinden okur ----
-Object.assign(GU,{uKar:{value:0},uRuz:{value:.4},uSisY:{value:0},tSs:{value:null},uYg:{value:new THREE.Vector4(1,0,.3,1)}});
+Object.assign(GU,{uKar:{value:0},uKh:{value:0},uRuz:{value:.4},uSisY:{value:0},tSs:{value:null},uYg:{value:new THREE.Vector4(1,0,.3,1)}});
 const HV={ // bulut, yağmur, sis, kar yağışı, rüzgâr
   acik:[.18,0,.05,0,.35],kapali:[.88,0,.32,0,.55],cise:[.92,.42,.5,0,.6],yagmur:[.98,1,.6,0,1],sis:[.86,0,1,0,.12],kar:[.92,0,.55,1,.6]},
  HVM={kapali:'Hava kapalı, yollar hâlâ çamur',cise:'Hafif yağmur çiseliyor',yagmur:'Yağmur bastırıyor, yollar çamurlaşacak',sis:'Vadiye sis çöküyor, farları yak',kar:'Kar başladı, zemin kayganlaşacak'};
-const Hava={d:'kapali',sis:.3,yag:0,ruz:.5,sy:null,
+const _bg=new Float32Array(8);
+const Hava={kr:0,d:'kapali',sis:.3,yag:0,ruz:.5,sy:null,
   sira(){const r=Math.random(),o=this.d;let n=o=='yagmur'?(r<.5?'kapali':r<.8?'sis':'cise'):o=='kapali'?(r<.34?'cise':r<.62?'yagmur':r<.84?'sis':'kar'):o=='cise'?(r<.45?'yagmur':'kapali'):r<.55?'kapali':r<.8?'cise':'yagmur';return n},
   adim(dt){const uz=Ag.hava();if(!uz){{const o=Sky.hour;Sky.hour=(o+dt/75)%24;if(Sky.hour<o)G.gun=(G.gun||1)+1}if(G.weather=='oto'){G.wT-=dt;if(!(G.wT>0)){this.d=this.sira();G.wT={kapali:110+Math.random()*110,kar:240+Math.random()*120}[this.d]||100+Math.random()*90;G.msg(HVM[this.d])}}else this.d=HV[G.weather]?G.weather:'kapali';
       const H=HV[this.d];Sky.cloud=damp(Sky.cloud,H[0],.12,dt);W.rain=damp(W.rain,Sky.cloud>.65?H[1]:0,.25,dt);this.sis=damp(this.sis,H[2],.07,dt);this.yag=damp(this.yag,H[3],.2,dt);
-      GU.uKar.value=this.yag>.3?Math.min(1,GU.uKar.value+dt/85*this.yag):Math.max(0,GU.uKar.value-dt/(W.rain>.3?60:150)*(this.d=='acik'?2:1));
+      this.kr=this.yag>.3?Math.min(1,this.kr+dt/85*this.yag):Math.max(0,this.kr-dt/(W.rain>.3?60:150)*(this.d=='acik'?2:1));
       W.wet=W.rain>.2?Math.min(1,W.wet+dt/80*W.rain):toward(W.wet,this.d=='acik'?.3:.64,dt/(this.d=='acik'?240:420))}
-    G.wR=W.rain>.2?W.rain:0;this.ruz=damp(this.ruz,HV[this.d]?.[4]??.5,.15,dt);GU.uRuz.value=this.ruz;GU.uRain.value=W.rain;GU.uWet.value=W.wet;
+    G.wR=W.rain>.2?W.rain:0;this.ruz=damp(this.ruz,HV[this.d]?.[4]??.5,.15,dt);GU.uRuz.value=this.ruz;GU.uRain.value=W.rain;GU.uWet.value=W.wet;{const c=GU.uCamP.value;dataAt(c.x,c.z,_bg);this.bo=_bg;GU.uKh.value=this.kr;GU.uKar.value=Math.max(this.kr,sstep(.12,.62,_bg[5]))}
     // sisin oturduğu taban: çevredeki alçak yerlerin yüksekliği
     if((this.t=(this.t||0)-dt)<0){this.t=.5;const c=GU.uCamP.value,L=[];for(let i=0;i<14;i++){const a=i*2.4,r=40+i*22;L.push(macroH(c.x+Math.cos(a)*r,c.z+Math.sin(a)*r))}L.sort((a,b)=>a-b);this.syH=Math.max(WL,L[3])}this.sy=this.sy==null||Math.abs(this.sy-this.syH)>60?this.syH:damp(this.sy,this.syH,.6,dt);GU.uSisY.value=this.sy;this.sabah();
     if(this.yap){const c=GU.uCamP.value,q=(((c.z+WS/2)/NC|0)*NN+((c.x+WS/2)/NC|0))*4+2;this.yo=damp(this.yo??0,sstep(60,170,W.N[q]||0)*(1-GU.uKar.value*.8),.8,dt);this.yap.visible=this.yo>.03;this.yap.material.uniforms.uM.value=this.yo*(.35+.65*this.ruz)}if(this.kar){this.kar.visible=this.yag>.03;this.kar.material.uniforms.uM.value=this.yag}},
   // günün saatine göre sis: sabah vadiye çöker, öğlen incelir, akşam yeniden toplanır; arada yavaşça kabarıp dağılır
   sabah(){const h=Sky.hour,s=this.sb=Math.exp(-(((h-6.9)/2.1)**2)),a=Math.exp(-(((h-20.6)/2.3)**2)),o=sstep(10,12.5,h)*(1-sstep(15,17.8,h)),n=1+.26*Math.sin(G.t*.019)+.17*Math.sin(G.t*.0079+1.3),k=GU.uKar.value;GU.uYg.value.set((.80+.85*s+.35*a-.28*o)*n,(.22+1.0*s+.55*a+.35*W.wet)*(1-o*.6)*(1-W.rain*.55)*(1-k*.7)*(1.25-n*.25),.25+.75*s+.35*W.rain+.25*a,1+.9*s);this.ek=clamp(this.sis+(.30*s+.12*a)*(1-this.sis)-.05*o*this.sis)},
   // harita: her noktanın vadi tabanı (r) ve nemi (g); dere, birikinti ve orman nemli
-  harita(){const N=384,k=HN/N,A=new Float32Array(N*N),M=new Float32Array(N*N),B=new Float32Array(N*N);for(let j=0;j<N;j++)for(let i=0;i<N;i++){let h=1e9;for(let b=1;b<8;b+=3)for(let a=1;a<8;a+=3)h=Math.min(h,W.H[(j*k+b|0)*HN+(i*k+a|0)]);A[j*N+i]=Math.max(h,WL)}
+  harita(){const N=512,k=HN/N,A=new Float32Array(N*N),M=new Float32Array(N*N),B=new Float32Array(N*N);for(let j=0;j<N;j++)for(let i=0;i<N;i++){let h=1e9;for(let b=1;b<8;b+=3)for(let a=1;a<8;a+=3)h=Math.min(h,W.H[(j*k+b|0)*HN+(i*k+a|0)]);A[j*N+i]=Math.max(h,WL)}
     const sz=(src,dst,f)=>{for(let j=0;j<N;j++)for(let i=0;i<N;i++)dst[j*N+i]=f(src,i,j)},c=(v)=>v<0?0:v>N-1?N-1:v,mn=(R,dx,dz)=>(s,i,j)=>{let h=1e9;for(let q=-R;q<=R;q++)h=Math.min(h,s[c(j+q*dz)*N+c(i+q*dx)]);return h},or=(R,dx,dz)=>(s,i,j)=>{let h=0,w=0;for(let q=-R;q<=R;q++){const g=1-Math.abs(q)/(R+1);h+=s[c(j+q*dz)*N+c(i+q*dx)]*g;w+=g}return h/w};
     sz(A,B,mn(5,1,0));sz(B,M,mn(5,0,1));sz(M,B,or(6,1,0));sz(B,M,or(6,0,1));const D=new Float32Array(N*N*4),cs=WS/N;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=(i+.5)*cs-WS/2,z=(j+.5)*cs-WS/2,q=j*N+i,o=W.N[(((j*4)*NN+i*4)*4)+2]/255,alc=1-sstep(4,30,A[q]-M[q]);D[q*4]=M[q];D[q*4+1]=Math.max(1-sstep(25,130,W.rivDist(x,z)),.30+.28*o,.62*alc)*(1-sstep(35,70,A[q]-M[q])*.7);D[q*4+2]=A[q];D[q*4+3]=1}for(const g of W.gol)for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){const i=((g.x+WS/2)/cs|0)+a,j=((g.z+WS/2)/cs|0)+b;if(i<0||j<0||i>=N||j>=N)continue;const q=(j*N+i)*4+1;D[q]=Math.max(D[q],1-sstep(1,3.4,Math.hypot(a,b)))}
     const H=new Uint16Array(D.length);for(let i=0;i<D.length;i++)H[i]=THREE.DataUtils.toHalfFloat(D[i]);const t=new THREE.DataTexture(H,N,N,THREE.RGBAFormat,THREE.HalfFloatType);t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;GU.tSs.value=t},
