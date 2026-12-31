@@ -90,7 +90,8 @@ for s,sg in(('L',1),('R',-1)):
 bo=W.sum(1)<1e-6;W[bo,ix_('Pelvis')]=1;W/=W.sum(1,keepdims=True)
 # komşularla yumuşat (parmaklarda az)
 if KI:              # kol ile gövde arasındaki köprü üçgenler atılır
-    lb=np.where(KOL['L']|KOL['R'],1,np.where(K[:,1]<YA,2,0));at=((lb[KF]==1).any(1)&(lb[KF]==2).any(1));print('köprü',at.sum());KF=KF[~at];F=F[~at];D['F']=F;e=e[~((lb[e]==1).any(1)&(lb[e]==2).any(1))]
+    lb=np.where(KOL['L']|KOL['R'],1,np.where(K[:,1]<YA,2,0));at=((lb[KF]==1).any(1)&(lb[KF]==2).any(1));kv=np.unique(KF[at]);print('köprü',at.sum());KF=KF[~at];F=F[~at]
+    l=connected_components(coo_matrix((np.ones(len(KF)*2),(KF[:,[0,1]].T.ravel(),KF[:,[1,2]].T.ravel())),shape=(len(K),)*2),directed=False)[1];sy=np.bincount(l[KF[:,0]],minlength=l.max()+1);ku=np.zeros(l.max()+1,bool);ku[l[kv]]=True;at=(ku&(sy<900))[l[KF[:,0]]];print('kırıntı',at.sum());KF=KF[~at];F=F[~at];D['F']=F;e=e[~((lb[e]==1).any(1)&(lb[e]==2).any(1))]
 e=np.concatenate([e,e[:,::-1]]);Y=coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),shape=(len(K),)*2).tocsr();Y.data[:]=1;Y=coo_matrix(Y).multiply(1/np.maximum(np.asarray(Y.sum(1)),1)).tocsr();el=W[:,[i for i in kol if 'Finger' in B_[i] or 'Hand' in B_[i]]].sum(1)
 for k in range(60):
     W2=Y@W;f=np.where(el>.3,.5 if k<10 else 0,1)[:,None]*.7;W=W*(1-f)+W2*f
