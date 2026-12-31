@@ -53,6 +53,8 @@ Object.assign(SITES,{
 const RAY={g:[[1500,4120],[1750,4560],[2140,4900],[2560,5022],[3020,5060],[3420,4930],[3820,4640],[4020,4300]],P:null,h:null};
 const BARAJ={x:5150,z:600,hl:128,su:64,ust:66.6,taban:36,gx:5150,gz:960,rx:320,rz:330};
 const Dunya={dere:[],oz:[],tun:[],
+  // örtünün (kar, kum, çiçek) kenarı: bölge yuvarlağını girintili çıkıntılı kırar, kar yükseğe tırmanıp vadilerde çekilir
+  ortW(b,x,z){if(b.batak)return this.agirlik(b,x,z);const dx=x-b.x,dz=z-b.z,q=dx*dx+dz*dz;if(q>b.r*b.r*2.3)return 0;let d=Math.sqrt(q)/b.r;const n=pn(x*.0011+b.z,z*.0011-b.x)*.62+pn(x*.0037+b.x,z*.0037)*.34+pn(x*.013,z*.013+b.z)*.13;d+=n*sstep(.30,.75,d);if(b.kar&&W.H)d-=clamp((macroH(x,z)-172)/110,-.8,1)*.30*sstep(.42,.8,Math.sqrt(q)/b.r);return 1-sstep(.72,1,d)},
   agirlik(b,x,z){const dx=x-b.x,dz=z-b.z,q=dx*dx+dz*dz;return q>b.r*b.r*1.5?0:1-sstep(.60,1,Math.sqrt(q)/b.r*(1+.20*pn(x*.0027+b.x,z*.0027+b.z)))},
   // doğal yüksekliğe bölgelerin payı
   yuk(x,z,b,y){if(Math.max(Math.abs(x),Math.abs(z))<3700)return b;const im=sstep(3700,4050,Math.max(Math.abs(x),Math.abs(z)));
@@ -64,7 +66,7 @@ const Dunya={dere:[],oz:[],tun:[],
     return b},
   // yolun k. örneğindeki yüzey türü: elle verilen liste ve içinden geçtiği bölge
   tipAl(r,t,x,z,o){o.asf=o.kaya=o.kum=o.kar=o.batak=0;if(!r.yeni)return o;const L=r.tip;if(L){let i=0;while(i<L.length-2&&t>L[i+1][0])i++;const A=L[i],B=L[i+1],s=sstep(A[0],B[0],t);o[A[1]]+=A[2]*(A[1]==B[1]?1-s:1-sstep(.4,.6,s));o[B[1]]+=B[2]*(A[1]==B[1]?s:sstep(.4,.6,s))}
-    for(const b of BOLGE){const w=this.agirlik(b,x,z);if(w>0)for(const k of['kaya','kum','kar','batak'])if(b[k])o[k]=Math.max(o[k],b[k]*sstep(.15,.6,w))}const q=1-Math.max(o.kar,o.batak);o.asf*=1-o.kum;o.kaya*=q*(1-o.kum)*(1-o.asf);o.asf*=q;return o},
+    for(const b of BOLGE){const w=this.ortW(b,x,z);if(w>0)for(const k of['kaya','kum','kar','batak'])if(b[k])o[k]=Math.max(o[k],b[k]*sstep(.15,.6,w))}const q=1-Math.max(o.kar,o.batak);o.asf*=1-o.kum;o.kaya*=q*(1-o.kum)*(1-o.asf);o.asf*=q;return o},
   kesit(T,o,v,q){const L=(k,w,r,m,b)=>{const a=T[k];if(a>0){o.w=lerp(o.w,w,a);o.r=lerp(o.r,r,a);o.m=lerp(o.m,m,a);o.b*=1-a*(1-b)}};L('asf',3.05+v*.35,.03,.05,.3);L('kaya',2.35+v*.75,.10,.09,.9);L('kum',2.75+v*.4,.42,.09,.8);L('kar',2.45+v*.4,.34,.14,.8);L('batak',2.25+v*.3,.86,.97,.6)},
   // ---- dereler ----
   hazirla(){const M=this.M=new Map();W.roads.forEach((r,ri)=>r.P.forEach((p,i)=>{if(i%3)return;const k=Math.floor(p[0]/32)*4096+Math.floor(p[1]/32);(M.get(k)||M.set(k,[]).get(k)).push([p[0],p[1],ri,i])}))},
@@ -125,7 +127,7 @@ const Dunya={dere:[],oz:[],tun:[],
     // baraj gölü ve sazlık su düzeyi
     for(let j=0;j<BN;j++)for(let i=0;i<BN;i++){const x=i*BC-WS/2,z=j*BC-WS/2,q=j*BN+i;if(z>602&&z<1420&&x>4700&&x<5600&&this.golD(x,z)<1.12)su[q]=BARAJ.su;const b=BOLGE[0];if(this.agirlik(b,x,z)>.35)su[q]=b.su}},
   // ---- örtü dokusu: x kar(+)/batak(-), y kaya(+)/kum(-), z asfalt(+)/çiçekli çayır(-), w su düzeyi ----
-  ortu(){const B=W.B=new Uint16Array(BN*BN*4),F=new Float32Array(BN*BN*3),th=THREE.DataUtils.toHalfFloat;for(let j=0;j<BN;j++)for(let i=0;i<BN;i++){const x=i*BC-WS/2,z=j*BC-WS/2,q=(j*BN+i)*3;if(Math.max(Math.abs(x),Math.abs(z))<3700)continue;for(const b of BOLGE){const w=this.agirlik(b,x,z);if(w<=0)continue;if(b.kar)F[q]=Math.max(F[q],w);if(b.batak)F[q]=Math.min(F[q],-w);if(b.kaya)F[q+1]=Math.max(F[q+1],w*b.kaya);if(b.kum)F[q+1]=Math.min(F[q+1],-w);if(b.cicek)F[q+2]=Math.min(F[q+2],-w)}}
+  ortu(){const B=W.B=new Uint16Array(BN*BN*4),F=new Float32Array(BN*BN*3),th=THREE.DataUtils.toHalfFloat;for(let j=0;j<BN;j++)for(let i=0;i<BN;i++){const x=i*BC-WS/2,z=j*BC-WS/2,q=(j*BN+i)*3;if(Math.max(Math.abs(x),Math.abs(z))<3700)continue;for(const b of BOLGE){const w=this.ortW(b,x,z);if(w<=0)continue;if(b.kar)F[q]=Math.max(F[q],w);if(b.batak)F[q]=Math.min(F[q],-w);if(b.kaya)F[q+1]=Math.max(F[q+1],w*b.kaya);if(b.kum)F[q+1]=Math.min(F[q+1],-w);if(b.cicek)F[q+2]=Math.min(F[q+2],-w)}}
     const T={};W.roads.forEach((r,ri)=>{if(!ROADS[ri].yeni)return;const n=r.P.length;for(let k=0;k<n;k+=3){const[x,z]=r.P[k];this.tipAl(ROADS[ri],k/(n-1),x,z,T);for(let j=Math.floor((z-30+WS/2)/BC);j<=(z+30+WS/2)/BC;j++)for(let i=Math.floor((x-30+WS/2)/BC);i<=(x+30+WS/2)/BC;i++){if(i<0||j<0||i>=BN||j>=BN)continue;const d=Math.hypot(i*BC-WS/2-x,j*BC-WS/2-z),w=1-sstep(15,29,d),q=(j*BN+i)*3;if(w<=0)continue;if(T.asf)F[q+2]=Math.max(F[q+2]<0?F[q+2]*(1-w):F[q+2],T.asf*w);if(T.kaya)F[q+1]=Math.max(F[q+1],T.kaya*w);if(T.kum&&F[q+1]<=0)F[q+1]=Math.min(F[q+1],-T.kum*w)}}});
     for(let q=0;q<BN*BN;q++){for(let c=0;c<3;c++)B[q*4+c]=th(F[q*3+c]);B[q*4+3]=th(W.su[q])}this.F=F;
     // bölge bitki örtüsü: kumda ve çayırda ağaç yok, sazlıkta ve taşlıkta seyrek; su altında hiç
