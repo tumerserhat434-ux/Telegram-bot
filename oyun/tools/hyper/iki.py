@@ -34,6 +34,15 @@ def bol(T,ax,p,q):      # her üçgeni p->q doğrusuna göre ayır: (sol, sağ)
 for z1,y0_,k_ in A.get('bas',[]):
     m=(T[...,2]<z1)&(T[...,1]>y0_);T[...,1]=np.where(m,y0_+(T[...,1]-y0_)*k_,T[...,1])
 OUT={}
+# istenmeyen parça (kutunun içinde kalan üçgenler): [x0,x1,y0,y1,z0,z1]
+for b in A.get('sil3',[]):T=T[~np.all([(T[...,i]>=b[2*i])&(T[...,i]<=b[2*i+1]) for i in range(3)],0).all(1)]
+# yalnız bir yanda duran parça (şnorkel gibi): kutudaki, öbür yanda karşılığı olmayan üçgenler aynalanmadan saklanır
+TEK=T[:0]
+if A.get('tek'):
+    from scipy.spatial import cKDTree
+    c=T[...,:3].mean(1);v=T[T[...,0].min(1)>0][...,:3].reshape(-1,3)*[-1,1,1];m=np.zeros(len(T),bool)
+    for b in A['tek']:m|=np.all([(c[:,i]>=b[2*i])&(c[:,i]<=b[2*i+1]) for i in range(3)],0)
+    i=np.where(m)[0];TEK=T[i[cKDTree(v).query(c[i])[0]>.02]];print('tek yanlı',len(TEK))
 # yarım: x=0'dan kes
 a,b=bol(T,(0,1),np.array([0,0.]),np.array([0,-1.]));T=a if a[...,0].mean()>0 else b
 def terim(a,b,sim):return np.stack([np.ones_like(a),b,a*a,b*b,a*a*b],1) if sim else np.stack([np.ones_like(a),a,b,a*a,a*b,b*b],1)
@@ -93,13 +102,13 @@ def cam(ad,eks,L,r,sim=0,alt=.35,kol=None,ic=-.006):
 for c in A['cam']:cam(**c)
 # ayna düzlemine oturt
 T[...,0]=np.maximum(T[...,0],0);m=np.abs(T[...,0])<2e-4;T[...,0][m]=0
-w=np.linalg.norm(np.cross(T[:,1,:3]-T[:,0,:3],T[:,2,:3]-T[:,0,:3]),axis=1);T=T[w>1e-10];T=T[~(T[...,0]<1e-5).all(1)];print('yarım gövde',len(T))
+w=np.linalg.norm(np.cross(T[:,1,:3]-T[:,0,:3],T[:,2,:3]-T[:,0,:3]),axis=1);T=T[w>1e-10];T=T[~(T[...,0]<1e-5).all(1)];T=np.concatenate([T,TEK]);print('yarım gövde',len(T))
 def kay(T):
     V=T.reshape(-1,8);k,i,v=np.unique(np.round(V[:,:3]/2e-5).astype(np.int64),axis=0,return_index=True,return_inverse=True);F=v.reshape(-1,3);F=F[(F[:,0]!=F[:,1])&(F[:,1]!=F[:,2])&(F[:,0]!=F[:,2])];return V[i,:3],F
 V=T.reshape(-1,8);np.savez(O+'/yuksek.npz',T=T.astype('f4'))
 Pk,Fk=kay(T);bos();o=ag('az',Pk,Fk);bpy.context.view_layer.objects.active=o;o.select_set(True);vg=o.vertex_groups.new(name='k')
-vg.add(np.where((Pk[:,0]<1e-4))[0].tolist(),1.,'REPLACE')
-d=o.modifiers.new('d','DECIMATE');d.ratio=A['ucgen']/len(Fk);d.vertex_group='k';d.vertex_group_factor=.6;d.invert_vertex_group=True;bpy.ops.object.modifier_apply(modifier='d')
+vg.add(np.where((np.abs(Pk[:,0])<1e-4))[0].tolist(),1.,'REPLACE')
+d=o.modifiers.new('d','DECIMATE');d.ratio=A.get('ucgen',34000)/len(Fk);d.vertex_group='k';d.vertex_group_factor=.6;d.invert_vertex_group=True;bpy.ops.object.modifier_apply(modifier='d')
 me=o.data;co=np.empty(len(me.vertices)*3,'f4');me.vertices.foreach_get('co',co);co=co.reshape(-1,3);co[np.abs(co[:,0])<.004,0]=0;me.vertices.foreach_set('co',co.ravel());me.update();print('sade',len(me.polygons))
 me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool));me.set_sharp_from_angle(angle=.7)
 fi=np.empty(len(me.polygons)*3,'i4');me.loops.foreach_get('vertex_index',fi);fi=fi.reshape(-1,3);X=G(co)

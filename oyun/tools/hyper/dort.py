@@ -9,7 +9,7 @@ ad,O,AS=sys.argv[2:5];A=json.load(open(sys.argv[1]))[ad];rd=lambda t:np.load(f'{
 im=cv2.distanceTransformWithLabels((~dl).astype('u1'),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL);lab=im[1];yy,xx=np.where(dl);X=X[yy,xx][lab-1]
 kutu=lambda b:np.all([(X[...,i]>=b[2*i])&(X[...,i]<=b[2*i+1]) for i in range(3)],0)
 lin=lambda q:np.where(q<=.04045,q/12.92,((q+.055)/1.055)**2.4);srg=lambda q:np.where(q<=.0031308,q*12.92,1.055*np.maximum(q,0)**(1/2.4)-.055)
-hsv=cv2.cvtColor(c.astype('f4'),cv2.COLOR_RGB2HSV);h,s,v=hsv[...,0],hsv[...,1],hsv[...,2];r=A['boya'];dh=np.abs((h-r['ton']+180)%360-180);bm=(1-ss(r['tol']*.6,r['tol'],dh))*ss(r['doy'],r['doy']+.14,s)*ss(.10,.2,v)
+hsv=cv2.cvtColor(c.astype('f4'),cv2.COLOR_RGB2HSV);h,s,v=hsv[...,0],hsv[...,1],hsv[...,2];r=A['boya'];dh=np.abs((h-r.get('ton',0)+180)%360-180);bm=(1-ss(r.get('tol',9)*.6,r.get('tol',9),dh))*ss(r['doy'],r['doy']+.14,s)*ss(.10,.2,v) if 'ton' in r else (1-ss(r['doy'],r['doy']+.1,s))*ss(*r['acik'],v)     # acik: gri/bej boya, parlaklıktan
 kb=np.zeros(bm.shape,bool)
 for b in r['kutu']:kb|=kutu(b)
 bm*=kb;c=lin(c.astype(float));rg=mr[...,1].copy();me=mr[...,2].copy()
@@ -20,8 +20,8 @@ for b in A.get('sil_boya',[]):
 for b in A.get('sil_koyu',[]):
     k=kutu(b)&(c@LU>.035);c[k]=[.012,.012,.013]
 bm=cv2.GaussianBlur(bm.astype('f4'),(3,3),0);to=np.clip((c@LU)/ref,.45,1.35)[...,None];b1=bm[...,None];c=c*(1-b1)+pc*to*b1;rg=rg*(1-bm)+(np.clip(rg*.62,.30,.62))*bm;me=me*(1-bm)
-for b,m,q in A.get('metal',[]):     # krom/çelik parçalar
-    k=kutu(b)&(bm<.3);sv=(c.max(-1)-c.min(-1));k&=(sv<.10)&(c@LU>.03);me[k]=m;rg[k]=np.clip(rg[k]*q,.16,.8);c[k]=np.minimum(c[k]*1.25,.85)
+for b,m,q,*lm in A.get('metal',[]):     # krom/çelik parçalar
+    k=kutu(b)&(bm<.3);sv=(c.max(-1)-c.min(-1));k&=(sv<.10)&(c@LU>(lm[0] if lm else .03));me[k]=m;rg[k]=np.clip(rg[k]*q,.16,.8);c[k]=np.minimum(c[k]*1.25,.85)
 gv=np.clip(ao,0,1)**.55;gv=np.where(bm>.5,gv*.74+.26,gv*.62+.42);c=c*gv[...,None]+(1-bm[...,None])*np.array([.0065,.0055,.0046])*np.clip(ao,0,1)[...,None];print('boya ref %.4f'%ref,srg(pc).round(3),'boyalı %.2f'%by.mean(),'metal %.3f'%(me>.4).mean())
 # yazı renkleri: ayrılmış üst şerit
 YR=dict(krem=((.72,.66,.54),.6,0),krom=((.62,.63,.65),.28,.9),siyah=((.015,.015,.016),.6,0),beyaz=((.8,.8,.78),.5,0));UVY={};c[:70]=0
@@ -32,18 +32,43 @@ def webp(x,q):
 Z=np.load(O+'/iki.npz');T=np.load(O+'/yuksek.npz')['T'].astype(float)
 def der(ek,s,b):         # kutunun önündeki yüzey: eksen, yön, [a0,a1,b0,b1]
     ax={0:(2,1),2:(0,1)}[ek];t=T[...,:3].mean(1);m=(t[:,ax[0]]>b[0])&(t[:,ax[0]]<b[1])&(t[:,ax[1]]>b[2])&(t[:,ax[1]]<b[3])&(T[...,3+ek].mean(1)*s>.4);return np.percentile(t[m][:,ek]*s,b[4] if len(b)>4 else 90)*s
-PK={'yari':Z['govde'].astype(float)};
+GV=Z['govde'].astype(float);tk=GV[...,0].min(1)<-1e-4;PK={'yari':GV[~tk]}
+if tk.any():PK['tek']=GV[tk]
+
 for k in('cam_on','fit_on','cam_kapi','fit_kapi'):PK[k]=Z[k].astype(float)
+# yazının oturacağı düzlem: kutudaki yüzeye uydurulur (eğik kaput, kapı)
+def duz(ek,b):
+    ax={0:(2,1),2:(0,1)}[ek];t=T[...,:3].mean(1);m=(t[:,ax[0]]>b[0])&(t[:,ax[0]]<b[1])&(t[:,ax[1]]>b[2])&(t[:,ax[1]]<b[3])&(T[...,3+ek].mean(1)>.4)&(t[:,0]>0);w=np.linalg.norm(np.cross(T[m][:,1,:3]-T[m][:,0,:3],T[m][:,2,:3]-T[m][:,0,:3]),axis=1);t=t[m];w=np.sqrt(w/w.max());or_=ek==2 and b[0]<0;M=np.stack([np.ones(len(t)),t[:,ax[0]]*(0 if or_ else 1),t[:,ax[1]]],1);d=t[:,ek];ok=np.ones(len(t),bool)
+    for _ in range(6):
+        k=np.linalg.lstsq(M[ok]*w[ok,None],d[ok]*w[ok],rcond=None)[0];e=d-M@k;ok=e>np.percentile(e,25)
+    k[0]+=np.percentile(d-M@k,b[4] if len(b)>4 else 90);return k
 # yazılar: kalın harfler, ince kabartma
 bos();Y=[]
-def yazi(m,fnt,boy,en,rk,eks,mer,kal=.004):
-    cu=bpy.data.curves.new('y','FONT');cu.body=m;cu.font=bpy.data.fonts.load(fnt);cu.size=1;cu.extrude=kal/boy;cu.resolution_u=3;cu.align_x='CENTER';cu.align_y='CENTER';o=bpy.data.objects.new('y',cu);bpy.context.scene.collection.objects.link(o);g=bpy.context.evaluated_depsgraph_get();e=o.evaluated_get(g).to_mesh();e.calc_loop_triangles();V=np.array([v.co for v in e.vertices]);f=np.array([t.vertices for t in e.loop_triangles]);hy=V[:,1].max()-V[:,1].min();V[:,1]-=(V[:,1].max()+V[:,1].min())/2;V[:,0]-=(V[:,0].max()+V[:,0].min())/2;V*=[boy/hy,boy/hy,boy];V[:,0]*=en
-    d={'x':([0,0,-1.],[0,1,0],[1,0,0]),'-x':([0,0,1.],[0,1,0],[-1,0,0]),'z':([1.,0,0],[0,1,0],[0,0,1])}[eks];W=V@np.array(d,float)+np.array(mer);t=W[f];n=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]);n/=np.maximum(np.linalg.norm(n,axis=1),1e-12)[:,None];u=np.zeros((len(f),3,2))+UVY[rk];Y.append(np.concatenate([t,np.repeat(n[:,None],3,1),u],2));print(m,len(f),W.min(0).round(2),W.max(0).round(2))
+DAG=[[(-1,0),(-.62,.62),(-.42,.42),(-.12,.86),(.04,1),(.5,.42),(.62,.5),(1,0),(.74,0),(.56,.24),(.42,.16),(.08,.66),(-.02,.5),(-.16,.66),(-.5,0)]];YIL=[[(np.sin(i*np.pi/5)*(1 if i%2==0 else .40)*.6,.5+.6*np.cos(i*np.pi/5)*(1 if i%2==0 else .40)) for i in range(10)]]
+def yazi(m,fnt,boy,en,rk,eks,mer,kal=.004,duz=None):
+    cu=bpy.data.curves.new('y','FONT');cu.body=m;cu.font=bpy.data.fonts.load(fnt);cu.size=1;cu.extrude=kal/boy;cu.resolution_u=3;cu.align_x='CENTER';cu.align_y='CENTER';o=bpy.data.objects.new('y',cu);bpy.context.scene.collection.objects.link(o);g=bpy.context.evaluated_depsgraph_get();e=o.evaluated_get(g).to_mesh();e.calc_loop_triangles();V=np.array([v.co for v in e.vertices]);f=np.array([t.vertices for t in e.loop_triangles])
+    if m in('dag','yildiz'):
+        from shapely.geometry import Polygon;from shapely.ops import triangulate as tr
+        V=[];f=[];h=kal/boy
+        for P in(DAG if m=='dag' else YIL):
+            p=Polygon(P)
+            for q in __import__('shapely').constrained_delaunay_triangles(p).geoms:
+                a=np.array(q.exterior.coords)[:3];a=a if np.linalg.det([a[1]-a[0],a[2]-a[0]])>0 else a[::-1];n=len(V);V+=[(x,y,h) for x,y in a];f.append((n,n+1,n+2))
+            R=np.array(p.exterior.coords)[:-1];R=R if p.exterior.is_ccw else R[::-1]
+            for i in range(len(R)):
+                a,b=R[i],R[(i+1)%len(R)];n=len(V);V+=[(*a,-h),(*b,-h),(*b,h),(*a,h)];f+=[(n,n+1,n+2),(n,n+2,n+3)]
+        V=np.array(V,float);f=np.array(f)
+    hy=V[:,1].max()-V[:,1].min();V[:,1]-=(V[:,1].max()+V[:,1].min())/2;V[:,0]-=(V[:,0].max()+V[:,0].min())/2;V*=[boy/hy,boy/hy,boy];V[:,0]*=en
+    d={'x':([0,0,-1.],[0,1,0],[1,0,0]),'-x':([0,0,1.],[0,1,0],[-1,0,0]),'z':([1.,0,0],[0,1,0],[0,0,1])}[eks];W=V@np.array(d,float)+np.array(mer)
+    if duz is not None:
+        i=0 if eks!='z' else 2;s=-1 if eks=='-x' else 1;W[:,i]+=s*(duz[0]+duz[1]*W[:,2 if i==0 else 0]+duz[2]*W[:,1])
+    t=W[f];n=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]);n/=np.maximum(np.linalg.norm(n,axis=1),1e-12)[:,None];u=np.zeros((len(f),3,2))+UVY[rk];Y.append(np.concatenate([t,np.repeat(n[:,None],3,1),u],2));print(m,len(f),W.min(0).round(2),W.max(0).round(2))
+FN='/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf'
 for q in A['yazi']:
-    b=q['kutu'];ek={'x':0,'z':2}[q['eks']];p=der(ek,1,b)+q.get('one',.002)
+    b=q['kutu'];ek={'x':0,'z':2}[q['eks']];p=0;k=duz(ek,b);k[0]+=q.get('one',.002);print(q['m'],'düzlem',k.round(3))
     if ek==0:
-        for s in(1,-1):yazi(q['m'],q['font'],q['boy'],q.get('en',1),q['renk'],'x' if s>0 else '-x',[p*s,(b[2]+b[3])/2,(b[0]+b[1])/2])
-    else:yazi(q['m'],q['font'],q['boy'],q.get('en',1),q['renk'],'z',[(b[0]+b[1])/2,(b[2]+b[3])/2,p])
+        for s in(1,-1):yazi(q['m'],FN,q['boy'],q.get('en',1),q['renk'],'x' if s>0 else '-x',[0,(b[2]+b[3])/2,(b[0]+b[1])/2],duz=k)
+    else:yazi(q['m'],FN,q['boy'],q.get('en',1),q['renk'],'z',[(b[0]+b[1])/2,(b[2]+b[3])/2,0],duz=k)
 if Y:PK['yazi']=np.concatenate(Y)
 # lambalar: ince cam kapaklar (ışık bayrağı oyunda)
 def kapak(b,ek,s,z,k=.006):

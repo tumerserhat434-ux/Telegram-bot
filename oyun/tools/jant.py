@@ -100,6 +100,11 @@ S={'emektar':dict(govde=celik('ddd6c2',.55),kenar=celik('d2cab4',.55),koyu=koyu,
  'ayi':dict(govde=celik('5c6064',.5),kenar=celik('666a6e',.48),koyu=koyu,N=8,delik=(.229,.0270,.0180),som=(met('9a9da0',.3),.0172,.028),pul=met('7e8285',.4),sap=met('b0b3b6',.25),poyra='rediktor',pm=celik('85898c',.42),pk=1.15,cember=celik('e08a1c',.45),cv=24),
  'kuzey':dict(govde=met('e4e7e9',.24),kenar=met('eef0f1',.16),dkenar=met('dfe3e5',.1),koyu=koyu,N=10,delik=(.229,.0205,.0205),som=(met('c9cdd0',.16),.0168,.030),pul=met('b6babd',.25),sap=met('c9cdd0',.2),kap='kapali',poyra='kapak',pm=met('d6dadc',.24),kapak=met('1b3c63',.3)),
  'dafar':dict(govde=celik('6f665b',.72),kenar=celik('5f564c',.74),koyu=koyu,N=8,delik=(.229,.0270,.0180),som=(met('8a847b',.45),.0172,.028),pul=met('6f6a62',.55),sap=met('9a948a',.4),poyra='rediktor',pm=celik('6a6259',.6),pk=1.15),
+ 'karakurt':dict(govde=celik('5a5f48',.74),kenar=celik('4f5440',.76),koyu=koyu,N=8,delik=(.229,.0270,.0180),som=(met('7f7b70',.5),.0172,.028),pul=met('69665c',.58),sap=met('8d897c',.45),poyra='rediktor',pm=celik('565b45',.66),pk=1.2),
+ 'volgrad':dict(govde=celik('3d4043',.6),kenar=celik('45484b',.58),koyu=koyu,N=10,delik=(.229,.0225,.0190),som=(met('8c8e90',.38),.0170,.026),pul=met('6e7072',.45),sap=met('9a9c9e',.35),poyra='rediktor',pm=celik('4a4d50',.5),pk=1.0),
+ 'zilar':dict(govde=celik('8a5a34',.74),kenar=celik('6b5137',.78),koyu=koyu,N=8,delik=(.229,.0285,.0170),som=(met('7d776c',.5),.0172,.026),pul=met('665f55',.58),sap=met('8a8478',.45),poyra='rediktor',pm=celik('6a6256',.66),pk=1.05),
+ 'maner':dict(govde=celik('5b5c5c',.7),kenar=celik('515252',.72),koyu=koyu,N=10,delik=(.229,.0225,.0190),som=(met('85857f',.45),.0170,.027),pul=met('6b6b66',.52),sap=met('95958f',.4),poyra='rediktor',pm=celik('626361',.6),pk=1.15),
+ 'tatrak':dict(govde=celik('5a2a29',.7),kenar=celik('4b2826',.74),koyu=koyu,N=8,delik=(.229,.0270,.0180),som=(met('857f78',.46),.0172,.028),pul=met('6a645e',.55),sap=met('938d86',.42),poyra='rediktor',pm=celik('585350',.62),pk=1.15),
  'kral':dict(govde=krom,kenar=krom,dkenar=krom,koyu=koyu,N=10,delik=(.229,.0255,.0175),som=(krom,.0170,.030),pul=krom,sap=krom,kap='sivri',poyra='krom',pm=krom)}
 def golge(A,cift,n=96):                          # köşe başına ortam gölgesi; lastik yanağı da engel
     P=np.vstack(A.p); N=np.vstack(A.n); I=np.vstack(A.i); L=.262 if cift else .150; t=np.arange(33)/32*T2; W=[(L-.012,.315),(L+.012,.345),(L+.016,.42)]; o=len(P); TP=np.vstack([yer(x,r,t) for x,r in W]); TI=[[o+k*33+j,o+k*33+j+1,o+(k+1)*33+j] for k in range(2) for j in range(32)]+[[o+k*33+j+1,o+(k+1)*33+j+1,o+(k+1)*33+j] for k in range(2) for j in range(32)]
@@ -119,7 +124,7 @@ if __name__=='__main__':
     J={}
     TEK=sys.argv[2:] if 'sys' in globals() else []      # adı verilen jantlar: yalnız onlar, tır paketine eklenecek satır olarak
     for k,st in S.items():
-        if (k in TEK) if TEK else k=='dafar':
+        if (k in TEK) if TEK else k in('dafar','karakurt','volgrad','zilar','maner','tatrak'):
             if not TEK:continue
         elif TEK:continue
         for c in(0,1):
