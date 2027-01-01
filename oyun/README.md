@@ -85,7 +85,7 @@ Tır kullandıkça motor yağı, radyatör suyu, fren balatası ve lastikler esk
 
 ## Hız ve tonaj
 
-Boş tır hızlıdır, yük bindikçe azami hız ve kalkış düşer. Her tırın bir üst sınırı vardır: Emektar 12, Bozkır 16, Boz Ayı 20, Kuzey V8 25, Yol Kralı 28 ton. Tablette yükün yanında bu tırla düz yolda ne kadar gideceğin yazar. Sınırı aşan yük kilitli değildir: kart hangi tırın daha uygun olduğunu yazar, siparişi alırken onay sorulur. Üstteki süzgeçler: Hepsi, Yakın, Uzun yol, Ağır yük. Uzun yol seferleri 4,6 km'den uzundur, fazla öder.
+Boş tır hızlıdır, yük bindikçe azami hız ve kalkış düşer. Her tırın bir üst sınırı vardır: Emektar 12, Bozkır 16, Zilar 131 18, Boz Ayı 6x6 20, DAFAR 480 23, Tatrak 815 24, Kuzey V8 25, Kara Kurt 6x6 26, Volgrad RTX 26, Riverland T900 27, Yol Kralı 28, Maner TGS 30 ton. Tablette yükün yanında bu tırla düz yolda ne kadar gideceğin yazar. Sınırı aşan yük kilitli değildir: kart hangi tırın daha uygun olduğunu yazar, siparişi alırken onay sorulur. Üstteki süzgeçler: Hepsi, Yakın, Uzun yol, Ağır yük. Uzun yol seferleri 4,6 km'den uzundur, fazla öder.
 
 ## Ağır yük ve vinç
 
@@ -205,12 +205,13 @@ Düşük, Orta, Yüksek ve Ultra. Ultra güçlü ekran kartı içindir: 4096 gö
 ## Geliştirme
 
 - `js/`: oyun kodu, düz script. `lib/`: three.js r170. `assets/`: modeller, dokular ve sesler (base64).
-- `assets/tir/`: satın alınabilir beş tır (Emektar, Bozkır, Boz Ayı 6x6, Kuzey V8, Yol Kralı). Her tırın dosyası yalnız kullanılınca iner; tanımları `js/tirlar.js`, 3D galeri `js/galeri.js` içindedir.
+- `assets/tir/`: satın alınabilir 12 tır. Her tırın dosyası yalnız kullanılınca iner; tanımları `js/tirlar.js`, 3D galeri `js/galeri.js` içindedir.
 - `assets/kamyon/`: damperli kamyonların şasi, damper ve kapak modelleri; kabinleri `assets/tir/` içindedir. `tools/kamyon.py` ikisini de modeller ve pişirir, `tools/paket.py` paketler, `tools/parca.py` ortak parçalardır. `js/kamyonlar.js`: kamyon tanımları, damper, kasadaki yük ve satın alma.
 - `tools/ekskavator.py` ekskavatörü modeller (`assets/ekskavator.js`). `js/ekskavator.js`: paletler, silindirler, malzemeler, kazma, tek düğmeyle kova (`Kazi`) ve yükleme yerleri (`KAZI`).
 - `tools/foto/`: tırları fotoğraftan modelleme. `kamera.py` fotoğrafın kamerasını çözer, `tirlar.py` ölçülen kesitlerden gövdeyi kurar, `foto.py` fotoğrafı kaplama olarak giydirir. `onar.py` fotoğraftaki aynanın arkasında kalan bozuk yerleri temizler, gerçek ön ve kapı camını, lastik fitilleri ve silecekleri kurar (`python onar.py <paket klasörü> <çıktı klasörü>`). Yeniden üretmek için: `bash tools/foto/yap.sh tools/foto/kaynak <geçici klasör> <python>`.
 - `js/catal.js`: forklift yardımı (hizalama, otomatik alma/bırakma). `js/yolda.js`: saplanma, kazık, halat ve kumanda. `js/yika.js`: yıkama. `js/saha.js`: yeni sahaların binaları. `js/kabin.js`: tır kabini ve direksiyonu tutan eller.
 - `tools/kabin.py` kabini kurar ve ışığını pişirir, `kabin_paket.py` paketler. Her tırın kendi kabini vardır; malzeme ve donanım farkları `tools/kabin_stil.py` içindedir. Hepsini üretmek için: `bash tools/kabin_tum.sh <çıktı> <bpy'li python> <gltf-transform klasörü> [stil…]`. Oyun `assets/kabin/<ad>.js` dosyasını yalnız o tır kullanılınca indirir.
+- Yedi yeni tırın kabini ayrı parçalardan kurulur: kabuk `tools/kabin2.py` (`kabin_stil2.py`, `kabin2_ek.py`), torpido, direksiyon ve vites kolu Hyper3D modelidir. `tools/hyper/torpido_ref.py` torpidonun referans resmini çizer, `kabin_parca.py` parçaları sadeleştirip tek kaplamaya toplar, `kabin_yer.py` göstergeleri ve düğmeleri `tools/hyper/yer/<tır>.json` dosyasındaki yerlere, yüzeye oturtur. Hepsi: `bash tools/kabin2_tum.sh <geçici klasör> <bpy'li python> <gltf-transform klasörü> <parça kökü> 2048 170 <tır>…`. Ortak küçük parçalar `assets/kabin/parca.js` içindedir; ibreleri, şalterleri, vites kolunun esnemesini ve ekranları `js/kabin.js` oynatır.
 - `tools/cekici.py` Emektar'ı (başlangıç tırı) baştan modeller ve dokularını pişirir, `cekici_paket.py` `assets/tir/emektar.js` dosyasını yazar. Diğer dört tır fotoğraf kaplamalıdır.
 - `js/kapi.js`: açılan kapılar ve binme/inme. Emektar'ın kapısı ayrı parçadır; fotoğraf kaplamalı tırlarda kapı `KAPI[k].P` sınırından gövdeden kesilir, eksik depo üstleri burada gerçek depoyla değiştirilir. Adam kapıyı açar, basamağı çıkar, oturur, kapı kapanır; eylem tuşuna yeniden basmak hızlandırır. `enterV`/`exitV` anında bindirip indirir, oyuncu yolu `Kapi.bin`/`Kapi.in` üzerindendir. Çok oyunculuda kapı ve tırmanış karşı tarafta da görünür (`kp` alanı).
 - `tools/dorse.py` dorseyi modeller ve dokularını pişirir, `dorse_paket.py` `assets/dorse.js` dosyasını yazar. `pisir.py` ortak modelleme ve pişirme parçalarıdır. Dorse çekicinin boyasını alır.
