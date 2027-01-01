@@ -5,11 +5,7 @@ from ham import *
 from ortak import *
 A=json.load(open(sys.argv[1]))[sys.argv[2]];D=oku(sys.argv[3]);O=sys.argv[4];os.makedirs(O,exist_ok=True)
 P,N,F,U=D['P'],D['N'],D['F'],D['U'];sx,sy,sz,dz=A['olcek'];y0=P[:,1].min();P=P-[A.get('ox',0),0,0];print('üçgen',len(F))
-# teker silindirleri (ham ölçüde): [z, r]
-C=P[F];
-sil=np.zeros(len(F),bool)
-for z,r,*t in A['teker']:          # [z, r, (iç sınır x), (pay)]
-    d=np.hypot(C[...,1]-(y0+r),C[...,2]-z);sil|=((d<r*1.03+(t[1] if len(t)>1 else .002))&(np.abs(C[...,0])>(t[0] if t else .185))).all(1)
+sil=teker_sec(P,F,A,y0)
 F=F[~sil];Q=np.stack([P[:,0]*sx,(P[:,1]-y0)*sy,P[:,2]*sz+dz],1);n=N/np.array([sx,sy,sz]);n/=np.linalg.norm(n,axis=1)[:,None]
 bos();o=ag('ham',Q,F,U[F]);s,k=sahne(1400,900,8)
 # görünürlük: köşe başına ortam gölgesi; 0 ise içeride

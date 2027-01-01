@@ -212,8 +212,10 @@ function detailH(x,z,D){let d=Math.abs(D[0]);const s=D[0]<0?-1:1,w=D[4],R=D[2],f
   const kn=(1-ss_(.24,.64,Math.abs(t-1.02)+w2*.08+w6*.04))*R*(.38+.13*w1+.06*w3),or=R*(.06+w6*.03)*(1-ss_(.2,.55,t)),om=(.04+.24*R)*ss_(Math.max(w-.45,1.5),w+.2,d)*(1-ss_(w+.9,w+1.8,d)),e=(d-w-2.15)/.62,hn=Math.exp(-e*e)*(.16+.34*ss_(-.35,.35,w4))*ss_(.02,.14,R);
   const yt=(ky>.02?ky*(tasH(x,z,1.17)*.17+tasH(x+7.3,z+2.9,.67)*.085):0)-(as>.02?as*(Math.max(0,tasH(x+3.1,z+9.7,5.3)-.42)*.24+Math.max(0,tasH(x+1.7,z+5.3,2.3)-.62)*.12):0);
   return f*(on*((or-kn-Math.max(0,w1-.35)*.2*m-ss_(.38,.8,w3)*.09+w2*.025*(1+R)+w6*.022*(.4+R))*(1-.82*as)+yt)+om*(1+.35*w2)-hn+(1-on)*(w1*.07+ss_(w+1.6,w+5,d)*(w3*.26+w4*.42+kb)))+D[3]*w2*.012}
-// birikinti: çukurda toplanan suyun yüzeyi, zeminin genel seviyesinden bu kadar aşağıdadır (yol dışında yok)
-function suL(x,z,D){return Math.abs(D[0])>D[4]+3||D[3]>.6?9:.45-.33*clamp(D[1]*.5+W.wet*.6)+.19*ss_(D[4]+.8,D[4]+1.6,Math.abs(D[0]))+.09*SN(x*.21+SN(z*.16)*2)*SN(z*.18+SN(x*.12)*1.6)}
+// birikinti: çukurda toplanan suyun yüzeyi, zeminin genel seviyesinden bu kadar aşağıdadır (yol dışında yok). GLSL'deki suL ile birebir aynı
+// b: yağmurla yükselen su; q: yağmur olmasa da kurumayan gölcükler (yol boyunca öbek öbek; izler derinse yüzey de biraz alçalır)
+function suL(x,z,D){const d=Math.abs(D[0]);if(d>D[4]+3||D[3]>.6)return 9;const q=ss_(-.35,.10,.62*SN(x*.19+SN(z*.13)*1.8)*SN(z*.17+SN(x*.15)*1.6)+.5*SN(x*.47+SN(z*.39)*1.5+2.1)*SN(z*.43+SN(x*.35)*1.7+.8)),b=.45-.33*clamp(D[1]*.5+W.wet*.6)+.09*SN(x*.21+SN(z*.16)*2)*SN(z*.18+SN(x*.12)*1.6);
+  return Math.min(b,.42-q*(.424-.19*D[2]))+.19*ss_(D[4]+.8,D[4]+1.6,d)}
 // su yüzeyinin yüksekliği: nehir ya da yolu basan su
 function suY(x,z){const g=W.golI&&W.golI.get(Math.floor(x/32)*4096+Math.floor(z/32));return g&&(x-g.x)**2+(z-g.z)**2<(g.r+5)**2?g.y:suB(x,z)}
 function suB(x,z){if(!W.su)return WL;const u=clamp((x+WS/2)/BC,0,BN-1.001),v=clamp((z+WS/2)/BC,0,BN-1.001),i=u|0,j=v|0,a=u-i,b=v-j,k=j*BN+i,S=W.su;return(S[k]*(1-a)+S[k+1]*a)*(1-b)+(S[k+BN]*(1-a)+S[k+BN+1]*a)*b}

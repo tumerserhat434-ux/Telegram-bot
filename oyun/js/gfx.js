@@ -16,7 +16,8 @@ float detH(vec2 p,vec4 D){float ky=max(gT.y,0.),as=max(gT.z,0.);float d=abs(D.x)
  float kn=(1.-smoothstep(.24,.64,abs(t-1.02)+w2*.08+w6*.04))*R*(.38+.13*w1+.06*w3),or=R*(.06+w6*.03)*(1.-smoothstep(.2,.55,t)),om=(.04+.24*R)*smoothstep(max(w-.45,1.5),w+.2,d)*(1.-smoothstep(w+.9,w+1.8,d)),e=(d-w-2.15)/.62,hn=exp(-e*e)*(.16+.34*smoothstep(-.35,.35,w4))*smoothstep(.02,.14,R);
  float yt=(ky>.02?ky*(tas(p,1.17)*.17+tas(p+vec2(7.3,2.9),.67)*.085):0.)-(as>.02?as*(max(0.,tas(p+vec2(3.1,9.7),5.3)-.42)*.24+max(0.,tas(p+vec2(1.7,5.3),2.3)-.62)*.12):0.);
  return f*(on*((or-kn-max(0.,w1-.35)*.2*m-smoothstep(.38,.8,w3)*.09+w2*.025*(1.+R)+w6*.022*(.4+R))*(1.-.82*as)+yt)+om*(1.+.35*w2)-hn+(1.-on)*(w1*.07+smoothstep(w+1.6,w+5.,d)*(w3*.26+w4*.42+kb)))+D.w*w2*.012;}
-float suL(vec2 p,vec4 D){return abs(D.x)>gW+3.||D.w>.6?9.:.45-.33*clamp(D.y*.5+uWet*.6,0.,1.)+.19*smoothstep(gW+.8,gW+1.6,abs(D.x))+.09*sin(p.x*.21+sin(p.y*.16)*2.)*sin(p.y*.18+sin(p.x*.12)*1.6);}
+float suL(vec2 p,vec4 D){float d=abs(D.x);if(d>gW+3.||D.w>.6)return 9.;float q=smoothstep(-.35,.10,.62*sin(p.x*.19+sin(p.y*.13)*1.8)*sin(p.y*.17+sin(p.x*.15)*1.6)+.5*sin(p.x*.47+sin(p.y*.39)*1.5+2.1)*sin(p.y*.43+sin(p.x*.35)*1.7+.8)),b=.45-.33*clamp(D.y*.5+uWet*.6,0.,1.)+.09*sin(p.x*.21+sin(p.y*.16)*2.)*sin(p.y*.18+sin(p.x*.12)*1.6);
+ return min(b,.42-q*(.424-.19*D.z))+.19*smoothstep(gW+.8,gW+1.6,d);}
 float defH(vec2 p){vec2 q=abs(p/${Deform.R}-uDefC);float k=1.-smoothstep(${Deform.N/2-22}.,${Deform.N/2-4}.,max(q.x,q.y));return k<=0.?0.:k*(textureLod(tDef,p/${Deform.R*Deform.N},0.).r*255.-128.)/127.*${Deform.SC};}
 `;
 const MATS={};
@@ -230,7 +231,7 @@ const Terrain={leaf:2,K:7,G:16,cap:4200,R:{2:24,4:52,8:90,16:140},rad(s){return 
          C*=mix(1.,.5+no3.g*.24+n4*.48+no2.r*.35,fv*.8+.2);C*=mix(vec3(1.),mix(vec3(.92,.80,.655),vec3(.80,.735,.645),uIsl),clamp(wM,0.,1.));C*=mix(vec3(1.),vec3(.70,.67,.62),clamp(wD,0.,1.)*smoothstep(gW+2.6,gW+.6,abs(D.x)));}C*=mix(1.,.8,clamp(wR/max(wR+wG+wF+wM+wS+wD,.01),0.,1.));C*=mix(vec3(1.),mix(vec3(.72,.86,.6),vec3(1.28,1.08,.74),smoothstep(.25,.75,no.b*.65+no2.b*.35)),clamp(wG+wF*.6,0.,1.));C*=mix(1.,mn.a,.75);
          C*=1.-clamp(-dfm*1.6,0.,.45);
          float yuk=mix(NN.b,mk.b,.42*yk1),sd=-(det+dfm)-suL(P,D)-(yuk-.5)*.035;
-         float pud=smoothstep(-.012,.016,sd)*nf*(1.-rk),su=max(sd,0.),sah=sit*smoothstep(.665-uWet*.06,.7-uWet*.06,ln+(NN.b-.5)*-.05)*nf;if(sah>pud){pud=sah;su=.02;}
+         float pud=smoothstep(-.012,.016,sd)*nf*(1.-rk),su=max(sd,0.),sah=sit*smoothstep(.645-max(uWet,.5)*.06,.68-max(uWet,.5)*.06,ln+(NN.b-.5)*-.05)*nf;if(sah>pud){pud=sah;su=.02;}
          float under=smoothstep(wl+.12,wl-.05,vWP.y);if(gl||wl>${WL}.5)pud*=1.-under;
          // ıslaklık: yağmur (uIsl) + suya yakınlık + çamurun kendi nemi; çukurda kalır, sırtta kurur
          float cmr=clamp(max(wM,on*.6*(1.-max(max(wA,wK),bKy*.8))),0.,1.),yakin=smoothstep(-.20,-.01,sd),cuk=clamp(.5+(.5-yuk)*1.9+(no3.b-.5)*.5,0.,1.);

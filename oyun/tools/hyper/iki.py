@@ -4,6 +4,7 @@ import sys,os,json;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from scipy.spatial import Delaunay
 from ortak import *
+from ham import yuva,gorunur
 from shapely.geometry import Polygon,Point
 from shapely import contains_xy
 class Path:
@@ -45,6 +46,10 @@ if A.get('tek'):
     i=np.where(m)[0];TEK=T[i[cKDTree(v).query(c[i])[0]>.02]];print('tek yanlı',len(TEK))
 # yarım: x=0'dan kes
 a,b=bol(T,(0,1),np.array([0,0.]),np.array([0,-1.]));T=a if a[...,0].mean()>0 else b
+# bozuk, üst üste binmiş sacın önüne temiz, kaburgalı levha: [x1,y0,y1,z,[u0,v0,u1,v1] temiz boya örneği,[kaburga x...]]
+for x1,y0_,y1_,z0,uv,kb_ in A.get('levha',[]):
+    X_,Y_=np.meshgrid(np.linspace(0,x1,75),np.linspace(y0_,y1_,45),indexing='ij');s_=lambda q:np.clip(q,0,1)**2*(3-2*np.clip(q,0,1));H=sum(s_((.045-np.abs(X_-k))/.016) for k in kb_)*s_((Y_-y0_-.05)/.03)*s_((y1_-.05-Y_)/.03);Z_=z0-.014*H+.05*(1-s_((x1-X_)/.02))+.05*(1-s_((y1_-Y_)/.02));gx,gy=np.gradient(Z_,X_[:,0],Y_[0]);q=np.stack([X_,Y_,Z_,*np.moveaxis(nr(np.stack([gx,gy,-np.ones_like(gx)],-1)),-1,0),uv[0]+(uv[2]-uv[0])*X_/x1,uv[1]+(uv[3]-uv[1])*(Y_-y0_)/(y1_-y0_)],-1);a,b,c,d=q[:-1,:-1],q[1:,:-1],q[1:,1:],q[:-1,1:]
+    T=T[~((T[...,0].max(1)<x1)&(T[...,1].min(1)>y0_)&(T[...,1].max(1)<y1_+.03)&(T[...,2].min(1)>z0-.01)&(T[...,2].max(1)<z0+.06))];T=np.concatenate([T,np.stack([a,c,b],-2).reshape(-1,3,8),np.stack([a,d,c],-2).reshape(-1,3,8)])
 def terim(a,b,sim):return np.stack([np.ones_like(a),b,a*a,b*b,a*a*b],1) if sim else np.stack([np.ones_like(a),a,b,a*a,a*b,b*b],1)
 def cam(ad,eks,L,r,sim=0,alt=.35,kol=None,ic=-.006):
     """eks: 'x' yan, 'z' ön, '-z' arka. L düzlem çokgeni (x: [z,y], z: [x,y])"""
@@ -102,7 +107,7 @@ def cam(ad,eks,L,r,sim=0,alt=.35,kol=None,ic=-.006):
 for c in A['cam']:cam(**c)
 # ayna düzlemine oturt
 T[...,0]=np.maximum(T[...,0],0);m=np.abs(T[...,0])<2e-4;T[...,0][m]=0
-w=np.linalg.norm(np.cross(T[:,1,:3]-T[:,0,:3],T[:,2,:3]-T[:,0,:3]),axis=1);T=T[w>1e-10];T=T[~(T[...,0]<1e-5).all(1)];T=np.concatenate([T,TEK]);print('yarım gövde',len(T))
+w=np.linalg.norm(np.cross(T[:,1,:3]-T[:,0,:3],T[:,2,:3]-T[:,0,:3]),axis=1);T=T[w>1e-10];T=T[~(T[...,0]<1e-5).all(1)];q=A['teker'][0];T=np.concatenate([T,TEK,yuva(T,q[0]*A['olcek'][2]+A['olcek'][3],q[1]*A['olcek'][1],q[1]*A['olcek'][2],A.get('duvar',.42),D['c'])]);print('yarım gövde',len(T))
 def kay(T):
     V=T.reshape(-1,8);k,i,v=np.unique(np.round(V[:,:3]/2e-5).astype(np.int64),axis=0,return_index=True,return_inverse=True);F=v.reshape(-1,3);F=F[(F[:,0]!=F[:,1])&(F[:,1]!=F[:,2])&(F[:,0]!=F[:,2])];return V[i,:3],F
 V=T.reshape(-1,8);np.savez(O+'/yuksek.npz',T=T.astype('f4'))
@@ -111,10 +116,11 @@ vg.add(np.where((np.abs(Pk[:,0])<1e-4))[0].tolist(),1.,'REPLACE')
 d=o.modifiers.new('d','DECIMATE');d.ratio=A.get('ucgen',34000)/len(Fk);d.vertex_group='k';d.vertex_group_factor=.6;d.invert_vertex_group=True;bpy.ops.object.modifier_apply(modifier='d')
 me=o.data;co=np.empty(len(me.vertices)*3,'f4');me.vertices.foreach_get('co',co);co=co.reshape(-1,3);co[np.abs(co[:,0])<.004,0]=0;me.vertices.foreach_set('co',co.ravel());me.update();print('sade',len(me.polygons))
 me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool));me.set_sharp_from_angle(angle=.7)
-fi=np.empty(len(me.polygons)*3,'i4');me.loops.foreach_get('vertex_index',fi);fi=fi.reshape(-1,3);X=G(co)
+# uzun ince üçgenler düz sacda gölge çizgisi yapmasın: köşe normali büyük yüzlere göre ağırlıklı
+d=o.modifiers.new('n','WEIGHTED_NORMAL');d.keep_sharp=True;d.weight=100;d.mode='FACE_AREA';bpy.ops.object.modifier_apply(modifier='n');me=o.data
+fi=np.empty(len(me.polygons)*3,'i4');me.loops.foreach_get('vertex_index',fi);fi=fi.reshape(-1,3);X=G(co);ln=np.empty(len(me.loops)*3,'f4');me.corner_normals.foreach_get('vector',ln);ln=G(ln.reshape(-1,3)).reshape(-1,3,3)
 # görünmeyen yüzler atılır, az görünenlere küçük pay düşer
-from scipy.spatial import cKDTree
-ao=D['ao'];q=D['P'].copy();q[:,0]*=A['yan'];t=cKDTree(q);w=X[fi].mean(1);g=ao[t.query(w,k=6)[1]].max(1);tut=g>A.get('gizli',.03);print('gizli atılan',(~tut).sum());kb=A['kabin'];ks=(w[:,2]>kb[0])&(w[:,1]>kb[1]);pay=np.where(ks,1.,np.where((np.abs(w[:,0])<.75)&(w[:,2]<2.9)&(w[:,2]>-3),.42,.62));pay[ks&(g<.2)]=.6;pay[ks&(w[:,2]<kb[2])]=.7
+w=X[fi].mean(1);g=gorunur(X.astype(float),fi);tut=g>A.get('gizli',.004);ar=np.linalg.norm(np.cross(X[fi[:,1]]-X[fi[:,0]],X[fi[:,2]]-X[fi[:,0]]),axis=1)/2;print('gizli atılan',(~tut).sum(),'alan m2',ar[~tut].sum().round(2));kb=A['kabin'];ks=(w[:,2]>kb[0])&(w[:,1]>kb[1]);pay=np.where(ks,1.,np.where((np.abs(w[:,0])<.75)&(w[:,2]<2.9)&(w[:,2]>-3),.42,.62));pay[ks&(g<.2)]=.6;pay[ks&(w[:,2]<kb[2])]=.7
 import xatlas
 at=xatlas.Atlas();gr=[];KM=[]
 for p in np.unique(pay[tut]):
@@ -131,7 +137,7 @@ while 1:
     if at.atlas_count==1:break
     t*=.96
 print('texel/m %.0f'%t,'atlas',at.width,at.height,'doluluk %.2f'%at.utilization,'parça',at.chart_count)
-ln=np.empty(len(me.loops)*3,'f4');me.corner_normals.foreach_get('vector',ln);ln=G(ln.reshape(-1,3)).reshape(-1,3,3);L=[]
+L=[]
 for i,(m,vv) in enumerate(gr):
     vm,ii,uv=at[i];uv=uv/np.array([1,1]) if uv.max()<=1.001 else uv/np.array([at.width,at.height]);L.append(np.concatenate([X[fi[m]],ln[m],uv[ii.astype(int)]],2))
 L=np.concatenate(L);L[...,7]*=.965

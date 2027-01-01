@@ -4,6 +4,8 @@ const Snd={on:false,vol:.9,muz:.7,B:{},last:{},
   init(){if(this.x){this.x.resume();return}try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
     const X=this.x=new(window.AudioContext||window.webkitAudioContext)();X.resume();const sr=X.sampleRate,G_=(v,to)=>{const g=X.createGain();g.gain.value=v;g.connect(to);return g};
     const lim=X.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=8;lim.attack.value=.003;lim.release.value=.2;lim.connect(X.destination);this.m=G_(this.vol,lim);this.mg=G_(0,lim);this.muzYuk();
+    // arkadaş sesi kendi yolundan çıkar: oyun sesi kısılsa da kapansa da etkilenmez; kısık konuşan yükseltilir, bağıran taşmaz
+    const ks=X.createDynamicsCompressor(),sn=X.createDynamicsCompressor();ks.threshold.value=-30;ks.knee.value=14;ks.ratio.value=5;ks.attack.value=.006;ks.release.value=.22;sn.threshold.value=-3;sn.knee.value=0;sn.ratio.value=20;sn.attack.value=.001;sn.release.value=.12;sn.connect(X.destination);this.kc=G_(Konus.vol,sn);ks.connect(this.kc);this.ks=G_(1,ks);
     // dış dünya kabin içinde boğuklaşır
     this.lp=X.createBiquadFilter();this.lp.type='lowpass';this.lp.frequency.value=16000;this.lp.Q.value=.3;this.lp.connect(this.m);this.w=G_(1,this.lp);
     // vadi yankısı
@@ -53,7 +55,7 @@ const Snd={on:false,vol:.9,muz:.7,B:{},last:{},
   ratchet(){for(let i=0;i<9;i++)this.play('el_freni',.55,1.5+Math.random()*.1,{at:i*.085,to:this.m})},
   cash(){[659,880,1319].forEach((f,i)=>this.tone(f,f,.5,'sine',.13,{at:i*.09}))},
   set(p,v,k=.06){p.setTargetAtTime(v,this.x.currentTime,k)},
-  update(dt,v,cab,cam){if(!this.on)return;const S=this,out=cab?.6:1;S.set(S.m.gain,S.vol*(G.paused?0:1),.03);S.set(S.lp.frequency,cab?1500:16000,.08);
+  update(dt,v,cab,cam){if(!this.on)return;const S=this,out=cab?.6:1;S.dk=(S.dk??1)+((Konus.kon?.5:1)-(S.dk??1))*Math.min(1,dt*(Konus.kon?9:2.5));S.set(S.m.gain,S.vol*S.dk*(G.paused?0:1),.03);/* arkadaş konuşurken oyun sesi kendiliğinden geri çekilir */S.set(S.lp.frequency,cab?1500:16000,.08);
     const e=v&&(v.on||v.crank>0||v.rpm>60)?v:Vehs.filter(q=>q.on).sort((a,b)=>a.pos.distanceToSquared(cam.position)-b.pos.distanceToSquared(cam.position))[0];S.eng.update(e,cab&&e==v,e?1/(1+Math.max(0,e.pos.distanceTo(cam.position)-9)*.09):0);
     {let u=null,d=140;for(const q of Vehs)if(q.uzak&&q.on&&q!=e){const D=q.pos.distanceTo(cam.position);if(D<d){d=D;u=q}}S.eng2.update(u,false,u?(cab?.55:1)*(1-d/140)/(1+Math.max(0,d-9)*.09):0)}
     let sp=0,mu=0,sk=0,wt=0,h=0,tk=0;if(v){const a=v.trailer;sp=v.v.length();mu=v.mudUnder||0;sk=v.skid||0;if(a)sk=Math.max(sk,(a.skid||0)*.7);wt=v.water;h=v.d.kind=='truck'?(v.bed?Math.abs(v.bed.v):0):v.f?Math.abs(v.f.vl)+Math.abs(v.f.vt)*.6:v.b?Math.min(1.2,Math.abs(v.b.va||0)+Math.abs(v.b.vb||0)+Math.abs(v.b.vs||0)+Math.abs(v.b.v1||0)+Math.abs(v.b.v2||0)+Math.abs(v.b.v3||0)):v.vn?Vinc.is_(v):0;if(!v.on)h=0;tk=v.d.kind=='track'?Math.max(...v.wh.map(w=>Math.abs(w.om*w.r))):0;}if(G.winchPull&&G.winch)h=Math.max(h,.85/(1+Math.max(0,G.winch.v.pos.distanceTo(cam.position)-8)*.05));

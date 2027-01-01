@@ -1,10 +1,11 @@
 'use strict';
 // ---- Kapılar: modellenmiş ya da gövdeden kesilmiş açılan kapı; kapıyı açıp binme, inip kapatma ----
+// tun: kabin altındaki motor ve şanzıman tüneli [alt, üst, dingilden öne, arkaya, yarı genişlik]; tekerin üstünden karşı taraf görünmez
 // P: kapı sınırı [z,y] (dışbükey parçalar); al/bel: kapı altı ve cam altı; dz: dışarıdan bakınca iç mekânın kayması; kes: iç mekânın gövdeye sığan bölümü [z0,z1,yüst]
 const KAPI={
-  emektar:{as:1,z:[2.235,3.665],al:1.205,bel:1.96,ust:2.865,dz:0,kes:[1.66,3.86,2.98],sx:.925},
-  bozkir:{P:[[[1.925,.935],[2.79,.935],[2.80,1.72],[2.62,2.31],[2.54,2.345],[1.99,2.345],[1.912,2.26]]],al:.935,bel:1.83,dz:.45,kes:[1.82,2.86,2.40],sx:.9,depo:[.14,1.22,.44,.975]},
-  ayi:{P:[[[2.23,1.535],[3.20,1.535],[3.41,1.73],[3.42,2.2],[3.36,2.36],[3.17,2.955],[2.425,2.955]]],al:1.535,bel:2.32,dz:.35,kes:[2.16,3.42,2.92],sx:.9},
+  emektar:{tun:[.86,1.36,.95,.80,.44],as:1,z:[2.235,3.665],al:1.205,bel:1.96,ust:2.865,dz:0,kes:[1.66,3.86,2.98],sx:.925},
+  bozkir:{tun:[.72,1.18,.45,.75,.42],P:[[[1.925,.935],[2.79,.935],[2.80,1.72],[2.62,2.31],[2.54,2.345],[1.99,2.345],[1.912,2.26]]],al:.935,bel:1.83,dz:.45,kes:[1.82,2.86,2.40],sx:.9,depo:[.14,1.22,.44,.975]},
+  ayi:{tun:[.86,1.48,1.10,.85,.44],P:[[[2.23,1.535],[3.20,1.535],[3.41,1.73],[3.42,2.2],[3.36,2.36],[3.17,2.955],[2.425,2.955]]],al:1.535,bel:2.32,dz:.35,kes:[2.16,3.42,2.92],sx:.9},
   // tam: gövde, şasi ve çamurluk tek model (tools/hyper); yarısı saklanır, burada aynalanır
   dafar:{tam:1,xm:1.5,P:[[[1.955,1.45],[2.28,1.45],[2.28,2.655],[1.955,2.655]],[[2.28,1.45],[2.53,1.31],[2.53,2.655],[2.28,2.655]],[[2.53,1.31],[2.64,1.235],[2.80,1.235],[2.80,2.10],[2.70,2.5],[2.66,2.655],[2.53,2.655]]],al:1.30,bel:2.03,ust:2.64,dz:0,kes:[1.47,2.90,2.66,1.46],sx:.77},
   karakurt:{tam:1,xm:1.5,P:[[[1.705,1.59],[2.41,1.59],[2.41,2.62],[1.705,2.62]],[[2.41,1.59],[2.585,1.49],[2.585,2.1],[2.47,2.62],[2.41,2.62]]],al:1.55,bel:2.11,ust:2.62,dz:0,kes:[1.0,2.66,2.64,1.56],sx:.76},
@@ -13,8 +14,8 @@ const KAPI={
   zilar:{tam:1,xm:1.5,P:[[[1.245,1.43],[1.49,1.43],[1.785,1.83],[1.785,2.2],[1.7,2.655],[1.245,2.655]]],al:1.45,bel:2.14,ust:2.655,dz:0,kes:[.55,2.12,2.66,1.45],sx:.76},
   maner:{tam:1,xm:1.5,P:[[[2.07,1.62],[2.46,1.61],[2.46,3.0],[2.07,3.0]],[[2.46,1.61],[2.59,1.555],[2.59,3.0],[2.46,3.0]],[[2.59,1.555],[2.78,1.45],[2.78,3.0],[2.59,3.0]],[[2.78,1.45],[3.25,1.45],[3.25,2.35],[3.08,2.83],[3.0,3.0],[2.78,3.0]]],al:1.47,bel:2.32,ust:2.975,dz:0,kes:[1.2,3.4,3.0,1.6],sx:.85},
   tatrak:{tam:1,xm:1.5,P:[[[1.965,1.645],[2.3,1.635],[2.3,2.94],[1.965,2.94]],[[2.3,1.635],[2.46,1.58],[2.46,2.94],[2.3,2.94]],[[2.46,1.58],[2.61,1.48],[2.61,2.94],[2.46,2.94]],[[2.61,1.48],[2.74,1.37],[2.74,2.94],[2.61,2.94]],[[2.74,1.37],[3.18,1.37],[3.18,2.22],[2.86,2.94],[2.74,2.94]]],al:1.39,bel:2.28,ust:2.94,dz:0,kes:[1.22,3.28,2.97,1.62],sx:.83},
-  kuzey:{P:[[[2.77,1.405],[3.07,1.405],[3.07,2.885],[2.80,2.885],[2.775,2.75]],[[3.07,1.405],[3.42,1.185],[3.83,1.185],[3.79,1.7],[3.76,2.885],[3.07,2.885]]],al:1.19,bel:2.12,dz:.2,kes:[1.5,3.9,3.1],sx:.92,depo:[-.13,1.34,.38,.965]},
-  kral:{P:[[[2.735,1.32],[2.80,1.19],[3.44,1.19],[3.44,1.92],[3.31,2.41],[3.22,2.475],[2.86,2.475],[2.76,2.38],[2.735,2.2]]],al:1.19,bel:1.97,dz:.45,kes:[1.0,3.52,2.62],sx:.88}
+  kuzey:{tun:[.80,1.42,.95,.90,.44],P:[[[2.77,1.405],[3.07,1.405],[3.07,2.885],[2.80,2.885],[2.775,2.75]],[[3.07,1.405],[3.42,1.185],[3.83,1.185],[3.79,1.7],[3.76,2.885],[3.07,2.885]]],al:1.19,bel:2.12,dz:.2,kes:[1.5,3.9,3.1],sx:.92,depo:[-.13,1.34,.38,.965]},
+  kral:{tun:[.80,1.28,.22,.90,.42],P:[[[2.735,1.32],[2.80,1.19],[3.44,1.19],[3.44,1.92],[3.31,2.41],[3.22,2.475],[2.86,2.475],[2.76,2.38],[2.735,2.2]]],al:1.19,bel:1.97,dz:.45,kes:[1.0,3.52,2.62],sx:.88}
 };
 const _q1p=V3(),_q2p=V3(),_q3p=V3(),_q4p=V3();
 const Kapi={AC:1.18,b:null,
@@ -56,10 +57,11 @@ const Kapi={AC:1.18,b:null,
   kenar(g,s){const p=g.attributes.position,I=g.index.array,e=new Map(),a=q=>Math.round(p.getX(q)*2e3)+'_'+Math.round(p.getY(q)*2e3)+'_'+Math.round(p.getZ(q)*2e3),v=[];for(let i=0;i<I.length;i+=3)for(let j=0;j<3;j++){const u=I[i+j],w=I[i+(j+1)%3],A=a(u),B=a(w);if(A==B)continue;const k=A<B?A+'|'+B:B+'|'+A,n=e.get(k);n?n[2]++:e.set(k,[u,w,1])}
     for(const[u,w,n]of e.values()){if(n>1)continue;const A=[p.getX(u),p.getY(u),p.getZ(u)],B=[p.getX(w),p.getY(w),p.getZ(w)],d=s*.045,C=[B[0]-d,B[1],B[2]],D=[A[0]-d,A[1],A[2]];v.push(...A,...B,...C,...A,...C,...D)}const h=new THREE.BufferGeometry();h.setAttribute('position',new THREE.Float32BufferAttribute(v,3));h.computeVertexNormals();return h},
   malz(){if(this.mi)return;this.mi=new THREE.MeshStandardMaterial({color:0x17181a,roughness:.75,side:THREE.DoubleSide});this.mb=new THREE.MeshStandardMaterial({color:0x1d1f21,roughness:.85,side:THREE.BackSide,envMapIntensity:.5});this.mk=new THREE.MeshStandardMaterial({color:0x07090b,roughness:.05,envMapIntensity:1.5});this.ms=new THREE.MeshStandardMaterial({color:0x0a0d10,roughness:.05,envMapIntensity:1.5,transparent:true,opacity:.42,depthWrite:false})},
+  tunel([y0,y1,o,a,w]){const s=new THREE.Shape(),c=.07;s.moveTo(-w+c,y0);s.lineTo(w-c,y0);s.lineTo(w,y0+c);s.lineTo(w,y1-c);s.lineTo(w-c*1.6,y1);s.lineTo(-w+c*1.6,y1);s.lineTo(-w,y1-c);s.lineTo(-w,y0+c);const L=[new THREE.ExtrudeGeometry(s,{depth:o+a,bevelEnabled:false}).translate(0,0,-a)],k=(x,y,z,b,h,d)=>L.push(new THREE.BoxGeometry(b,h,d).translate(x,y,z));for(const q of[1,-1]){for(let z=-a+.16;z<o;z+=.31)k(q*w,(y0+y1)/2,z,.035,y1-y0-.18,.045);k(q*w,y0+.13,(o-a)/2,.06,.05,o+a-.1)}return Dorse.kat(L.map(g=>[this.renkli(g,(x,y)=>{const u=.014+.016*clamp((y-y0)/(y1-y0))+.006*Math.sin(y*41+x*9);return[u*1.08,u,u*.9]},.86),1,1]))},
   // --- gövdeyi araca giydir (oyun ve galeri ortak). ek(mesh,üst): sahneye katar
   kabuk(v,k,T,ek,lm,dz=0){this.malz();const K=KAPI[k],km=v.type=='kamyon'||v.type=='yardim',mk=(g,m,u,gol=1)=>{const q=new THREE.Mesh(g,m);q.castShadow=!!gol;q.receiveShadow=true;ek(q,u);return q},yer=q=>{q.position.z=dz;return q};v.kab=[];const X=v.kpi={k,K,T,dz,s:{},ark:[],cam:[],mod:-1};
     for(const[g,ka]of T.dis){const q=yer(mk(g,v.fm));if(ka)v.kab.push(q);if(ka==1){const a=yer(mk(g,this.mb,undefined,0));a.visible=false;X.ark.push(a)}}
-    if(T.sas&&!km){v.kab.push(yer(mk(T.sas,v.fm)))}if(T.dep)v.kab.push(yer(mk(T.dep,lm)));if(T.ekp)v.kab.push(yer(mk(T.ekp,lm)));if(T.lam)v.kab.push(yer(mk(T.lam,lm,undefined,0)));if(T.lamA&&!km)v.kab.push(yer(mk(T.lamA,lm,undefined,0)));
+    if(K.tun){const q=mk(T.tun??=(g=>(T.tum.push(g),g))(this.tunel(K.tun)),lm,undefined,0);q.position.z=(A=>A?.z?.[0]??A?.dz?.[0]?.[0]??v.d.w[0][1])(ARAC[k]);v.kab.push(q)}if(T.sas&&!km){v.kab.push(yer(mk(T.sas,v.fm)))}if(T.dep)v.kab.push(yer(mk(T.dep,lm)));if(T.ekp)v.kab.push(yer(mk(T.ekp,lm)));if(T.lam)v.kab.push(yer(mk(T.lam,lm,undefined,0)));if(T.lamA&&!km)v.kab.push(yer(mk(T.lamA,lm,undefined,0)));
     if(T.cam){const q=yer(mk(T.cam[0],this.mk,undefined,0));v.kab.push(q);if(K.as||K.tam)X.cam.push(q)}if(T.fit)v.kab.push(yer(mk(T.fit[0],lm)));
     for(const s of[1,-1]){const a=T.kapi[s];if(!a)continue;const G=new THREE.Group();G.position.set(a.h[0]*s,0,a.h[1]+dz);ek(G);const y=q=>{q.position.set(-a.h[0]*s,0,-a.h[1]);return q};y(mk(a.g,v.fm,G));if(a.r)y(mk(a.r,this.mi,G,0));const b=y(mk(a.g,this.mb,G,0));b.position.x-=s*.03;b.visible=false;X.ark.push(b);if(T.cam){const q=y(mk(T.cam[s],this.mk,G,0));if(K.as||K.tam)X.cam.push(q)}if(T.fit)y(mk(T.fit[s],lm,G,0));v.kab.push(G);X.s[s]={G,a:0,t:0,hx:a.h[0],hz:a.h[1]+dz,ac:0}}Agir.topla(v,T,ek)},
   // --- iç mekân: kendi kapı döşemesi ayrılır, gövdenin dışına taşan bölümü atılır
