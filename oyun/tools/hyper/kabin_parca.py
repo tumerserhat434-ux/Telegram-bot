@@ -1,5 +1,5 @@
 # Hyper3D kabin parçaları -> tek kaplamada sade ağlar: python kabin_parca.py <çıktı klasörü> <kaplama px> <ad>=<pbr.glb>;<tür>;<ölçü>;<üçgen>;<kaplama payı>[;ek] ...
-# tür: torpido (ölçü: gen,boy,der,orta x,taban y,arka z; ek: 1 = arkası kesilir)  direksiyon (ölçü: yarıçap)  kol (ölçü: boy; taban y=0)  on (öne bakan küçük parça: ölçü boy; ek: kalan ön derinlik m; ek2: alttan atılan oran)  cubuk (dik duran parça öne yatırılır: boy)
+# tür: torpido (ölçü: gen,boy,der,orta x,taban y,arka z[,yatıklık m]; ek: 1 = arkası kesilir)  direksiyon (ölçü: yarıçap)  kol (ölçü: boy; taban y=0)  on (öne bakan küçük parça: ölçü boy; ek: kalan ön derinlik m; ek2: alttan atılan oran)  cubuk (dik duran parça öne yatırılır: boy)
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from ortak import *
 from ham import oku
@@ -12,6 +12,7 @@ for a in sys.argv[3:]:
     if len(q)>6: y=P[:,1].min()+np.ptp(P[:,1])*float(q[6]);F=F[(P[F][:,:,1]>y).all(1)];u=np.unique(F);P[~np.isin(np.arange(len(P)),u)]=P[u].mean(0);P-=(P[u].min(0)+P[u].max(0))/2      # ek2: altı at
     if t=='torpido':
         P=P*[-1,1,-1];d=np.ptp(P,0);P=P/d*[o[0],o[1],o[2]];P+=[o[3],o[4]-P[:,1].min(),o[5]-P[:,2].max()]
+        if len(o)>6: P[:,2]+=np.clip((P[:,1]-o[4])/o[1],0,1)*o[6]*np.clip((o[5]-P[:,2])/o[2]*1.6,0,1)      # yüz yukarı bakar: üst kenar öne (cama) yatar
     elif t=='direksiyon':      # simit düzlemi: en uzak halkadan düzlem uydur, göbek ortada
         k=np.linalg.norm(P[:,:2],axis=1);s=P[k>np.percentile(k,60)];c=s.mean(0);_,_,v=np.linalg.svd((s-c)[::max(1,len(s)//20000)],full_matrices=False);n=v[2]*np.sign(v[2][2]);x=np.array([1,0,0])-n*n[0];x/=np.linalg.norm(x);y=np.cross(n,x);P=(P-c)@np.stack([x,y,n],1);h=(P[:,:2].min(0)+P[:,:2].max(0))/2;P[:,:2]-=h;w=np.ptp(P[:,:2],0);print(ad,'eğim',np.degrees(np.arccos(n[2])).round(1),'oran',(w[0]/w[1]).round(3));P[:,:2]*=2*o[0]/w;P[:,2]*=2*o[0]/w.mean();P=cev(P,[[-1,0,0],[0,0,1],[0,1,0]])
     elif t=='kol': P=P*[-1,1,-1]*(o[0]/np.ptp(P[:,1]));P[:,1]-=P[:,1].min();b=P[P[:,1]<o[0]*.06];P[:,[0,2]]-=(b[:,[0,2]].min(0)+b[:,[0,2]].max(0))/2

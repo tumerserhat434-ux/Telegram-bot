@@ -37,7 +37,7 @@ c,o_,n_=jpg(a,86),jpg(orm,88),jpg(n,82)
 # Hyper3D parçaları (varsa): ayrı ağ, kaplama ve ışık -> h:{g,c,n,o}; yer: göstergelerin, düğmelerin ve ekranın yeri
 hx=''
 if len(sys.argv)>4:
-    PK=sys.argv[4]; b,mb=isik('p_l.exr'); rp=lambda k:cv2.imread(f'{PK}/p_{k}.png')[...,::-1].astype('f4'); hc=rp('c'); ho=rp('o'); N=hc.shape[0]; ho=cv2.resize(ho,(N//2,N//2),interpolation=cv2.INTER_AREA); b=cv2.resize(doldur(b[...,None]*255,mb),(N//2,N//2)); ho=np.dstack([b,np.clip(ho[...,1]*.85+38,90,255),ho[...,2]*.7])
+    PK=sys.argv[4]; b,mb=isik('p_l.exr'); rp=lambda k:cv2.imread(f'{PK}/p_{k}.png')[...,::-1].astype('f4'); hc=255*(rp('c')/255)**.74; ho=rp('o'); N=hc.shape[0]; ho=cv2.resize(ho,(N//2,N//2),interpolation=cv2.INTER_AREA); b=np.clip(b*1.12,.3,1); b=cv2.resize(doldur(b[...,None]*255,mb),(N//2,N//2)); ho=np.dstack([b,np.clip(ho[...,1]*.85+38,90,255),ho[...,2]*.7])
     hx=',\nh:{g:"%s",\nc:"%s",\nn:"%s",\no:"%s"},\nyer:%s'%(base64.b64encode(open(O+'/p.q.glb','rb').read()).decode(),jpg(hc,88),jpg(rp('n'),84),jpg(ho,86),open(PK+'/yer.json').read().replace('\n',''))
 gl=base64.b64encode(open(O+'/kabin.q.glb','rb').read()).decode()
 open(out,'w').write(('(window.KABINT=window.KABINT||{}).%s={'%AD if AD else 'window.KABIN={')+'g:"%s",\nc:"%s",\nn:"%s",\no:"%s"%s};\n'%(gl,c,n_,o_,hx)); print(os.path.getsize(out)//1024,'KB toplam')
