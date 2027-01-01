@@ -29,7 +29,15 @@ Oyun ana menüde, akşam sahasında açılır. İlk girişte nakliye şirketini 
 
 Ana menüdeki Çok Oyunculu ya da haritanın yanındaki ekip düğmesi. Oda kur, arkadaşın açık odalardan katılsın (en çok 6 kişi). Herkesin tırı ve siparişi kendine; forkliftler, kepçe, ekskavatör ve damperli kamyon ortak. Arkadaşının yükünü taşıyana sipariş bitince pay gelir; halat arkadaşın tırına bağlanabilir, onun vincini de kumandayla sen çekebilirsin, tırına yolcu binilebilir.
 
-Bağlantı claude.ai sayfasının `room` yeteneğiyle kurulur: yalnız sayfayı claude.ai hesabıyla açan davetliler birbirini görür. Dosyadan açınca oyun tek kişiliktir. Kod: `js/ag.js` (başındaki not kuralları anlatır); `tools/oda_taklit.js` bağlantıyı yerelde taklit eder.
+Bağlantı claude.ai sayfasının `room` yeteneğiyle kurulur: yalnız sayfayı claude.ai hesabıyla açan davetliler birbirini görür. Dosyadan açınca oyun tek kişiliktir. Windows sürümü kendi bağlantısını kullanır (aşağıda); sayfayla Windows sürümü birbirini görmez. Kod: `js/ag.js` (başındaki not kuralları anlatır); `tools/oda_taklit.js` bağlantıyı yerelde taklit eder.
+
+### Windows sürümünde oda
+
+Çok Oyunculu ekranında "Yeni oda kur" 7 haneli bir kod verir; arkadaşın kodu yazıp Katıl der. Hesap gerekmez, iki tarafın da aynı sürümü kurması gerekir. Kod: `js/baglanti.js`.
+
+- Buluşma: oyuncular ücretsiz ve herkese açık MQTT sunucularında (EMQX, HiveMQ, Mosquitto, Eclipse) oda kodundan türetilen bir konuda selamlaşır. Dördüne birden bağlanılır, biri çalışsa yeter. Bu sunucular için hizmet sözü yoktur.
+- Oyun verisi ve ses WebRTC ile iki bilgisayar arasında doğrudan gider (STUN: Google, Cloudflare). Modem izin vermezse aynı sunuculardan, saniyede en çok 7 paketle geçer.
+- Sunuculardan geçen her şey koddan türetilen anahtarla şifrelidir (PBKDF2 + AES-GCM). Doğrudan bağlantıda odadakiler birbirinin IP adresini görebilir; kodu yalnız tanıdığına ver.
 
 ### Sesli konuşma
 

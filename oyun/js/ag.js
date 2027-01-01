@@ -1,6 +1,6 @@
 'use strict';
 // ---- Birlikte oynama: aynı sayfayı açan oyuncular, odalar, araçların ve yükün eşitlenmesi ----
-// Taşıma: claude.ai sayfasının "room" yeteneği. Her oyuncu yalnız kendi durumunu (presence) yayar; mesajlar kaybolabilir,
+// Taşıma: tarayıcıda claude.ai sayfasının "room" yeteneği, Windows sürümünde oda koduyla js/baglanti.js. Her oyuncu yalnız kendi durumunu (presence) yayar; mesajlar kaybolabilir,
 // bu yüzden her pakette durumun tamamı bulunur. Sayaçlar toplam değer, olaylar sıra numaralıdır: kayıp ve tekrar zarar vermez.
 // Yetki: her aracı ve paleti tek oyuncu hesaplar. Devralan "ep" sayısını artırır; büyük ep kazanır, eşitse küçük kimlik.
 // Kişisel: tır + dorse + sipariş. Ortak: damperli kamyon, forkliftler, kepçe, ekskavatör.
@@ -14,7 +14,7 @@ const var_=(o,k)=>typeof k=='string'&&Object.hasOwn(o,k);
 const _a1=V3(),_a2=V3(),_a3=V3(),_aq=new THREE.Quaternion(),_aq2=new THREE.Quaternion();
 const Ag={ns:null,durum:'kapali',ben:'',ad:'',oda:null,kat:0,P:new Map(),lobi:[],yrd:new Set(),k:0,dk:{},E:[],es:0,Y:[],ys:0,ya:null,pn:0,gT:0,sT:0,son:'',korna:0,
   // --- bağlantı
-  baglan(){return this.bk||(this.bk=(async()=>{this.durum='bekle';let r=null;try{r=window.claude?.use?await window.claude.use('room'):null}catch(e){console.warn('oda',e)}if(!r){this.durum='yok';UI.ekipYenile?.();return false}
+  baglan(){return this.bk||(this.bk=(async()=>{this.durum='bekle';let r=null;try{r=window.MASA&&Bag.oda?Bag.oda:window.claude?.use?await window.claude.use('room'):null}catch(e){console.warn('oda',e)}if(!r){this.durum='yok';UI.ekipYenile?.();return false}
       this.ns=r;const kop=()=>{this.durum='yok';this.bagli=false;if(this.oda){this.ayril(true);G.msg('Bağlantı kapandı, tek başına devam ediyorsun','kotu')}UI.ekipYenile?.()};
       r.onPeers(c=>this.dinle(c.peers),kop);r.onConnection(c=>{this.bagli=c;UI.ekipYenile?.()},kop);this.durum='hazir';this.yay({ad:this.ad,oda:0,d:null});return true})())},
   yay(o){const p=this.ns?.presence(o);p&&p.catch&&p.catch(e=>{if(!this.uy){this.uy=1;console.warn('oda yayını',e?.code,e?.message)}})},
@@ -24,12 +24,16 @@ const Ag={ns:null,durum:'kapali',ben:'',ad:'',oda:null,kat:0,P:new Map(),lobi:[]
   odalar(){const m=new Map();for(const q of this.lobi)if(q.oda){if(!m.has(q.oda))m.set(q.oda,[]);m.get(q.oda).push(q)}return[...m].map(([kod,u])=>({kod,u:u.sort((a,b)=>a.kat-b.kat||(a.id<b.id?-1:1))}))},
   setAd(a){this.ad=temizAd(a)||this.rastAd();if(this.ns)this.yay({ad:this.ad});Save.now()},
   rastAd:()=>ADLAR[Math.random()*ADLAR.length|0],
+  // Windows sürümü: koda bağlan, odadaki biri görünene kadar bekle, sonra gir. Sonuç boşsa girildi, değilse nedeni
+  async katil(kod){if(this.oda||!this.ns?.gir)return'Önce bulunduğun odadan ayrıl.';const no=this.kt=(this.kt||0)+1,t0=performance.now();await this.ns.gir(kod);while(no==this.kt&&performance.now()-t0<3e4){if(this.lobi.some(q=>q.oda==kod)){if(this.gir(kod))return'';break}await new Promise(r=>setTimeout(r,200))}
+    if(no!=this.kt)return null;const dolu=this.lobi.some(q=>q.oda==kod),net=this.ns.connected();this.ns.cik();return dolu?'Oda dolu.':net?'Bu kodla açık oda bulunamadı. Kodu kontrol et, arkadaşının odası açık olsun.':'Buluşma sunucularına ulaşılamadı. İnternetini ya da güvenlik duvarını kontrol et.'},
+  katilma(){this.kt=(this.kt||0)+1;if(!this.oda)this.ns?.cik?.()},
   // --- oda
   gir(kod){if(this.oda)this.ayril(true);const yeni=!kod,dolu=kod&&this.lobi.filter(q=>q.oda==kod).length;if(!this.ns||!this.ben)return false;if(dolu>=AZAMI){G.msg('Oda dolu','kotu');return false}
-    if(!yeni&&G.veh&&MAK.includes(G.veh.id))this.zorlaIn();this.oda=kod||Array.from({length:7},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.random()*31|0]).join('');this.kat=Date.now();this.t0=performance.now();this.k=0;this.dk={};this.E=[];this.Y=[];this.ya=null;this.yrd.clear();this.yerT=yeni?0:1.6;this.son='';
+    if(!yeni&&G.veh&&MAK.includes(G.veh.id))this.zorlaIn();this.oda=kod||Array.from({length:7},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.random()*31|0]).join('');this.kat=yeni?Date.now():Math.max(Date.now(),...this.lobi.filter(q=>q.oda==kod).map(q=>q.kat+1));/* saati geri olan bilgisayar kurucu sanılmasın */this.ns.gir?.(this.oda);this.t0=performance.now();this.k=0;this.dk={};this.E=[];this.Y=[];this.ya=null;this.yrd.clear();this.yerT=yeni?0:1.6;this.son='';
     for(const id of MAK){const v=Vehs.find(q=>q.id==id);if(!yeni&&v.f&&v.f.pal){const p=v.f.pal;v.f.pal=null;p.st='yer';p.v=p.vc=null;p.pos.y=groundH(p.pos.x,p.pos.z)+.01}v.ep=yeni?1:0;v.tt=yeni?this.ben:'';v.uzak=!yeni;v.oks=0}
     for(const p of G.pallets)this.kimlik(p);G.paused=false;this.dinle(this.ns.peers());this.gonder(true);G.msg(yeni?'Oda kuruldu':'Odaya katıldın','iyi');Konus.gir(this.oda);return true},
-  ayril(sessiz){if(!this.oda)return;this.oda=null;Konus.cik();if(G.yolcu)this.yolcuIn(true);for(const pr of[...this.P.values()])this.cikar(pr,true);for(const id of MAK){const v=Vehs.find(q=>q.id==id);v.uzak=false;v.tt='';v.sleep=0;v.occupied=G.veh==v;if(v!=G.veh){v.thr=0;v.park=true}}for(const p of[...G.pallets]){p.tt='';p.uz=false}if(G.winch?.av)G.winch=null;if(this.ns)this.yay({oda:0,d:null});if(!sessiz)G.msg('Odadan ayrıldın');UI.ekipYenile?.()},
+  ayril(sessiz){if(!this.oda)return;this.oda=null;Konus.cik();if(G.yolcu)this.yolcuIn(true);for(const pr of[...this.P.values()])this.cikar(pr,true);for(const id of MAK){const v=Vehs.find(q=>q.id==id);v.uzak=false;v.tt='';v.sleep=0;v.occupied=G.veh==v;if(v!=G.veh){v.thr=0;v.park=true}}for(const p of[...G.pallets]){p.tt='';p.uz=false}if(G.winch?.av)G.winch=null;if(this.ns)this.yay({oda:0,d:null});this.ns?.cik?.();if(!sessiz)G.msg('Odadan ayrıldın');UI.ekipYenile?.()},
   uyeler(){return[this.ben,...this.P.keys()]},
   kurucu(){let b=this.ben,k=this.kat;for(const p of this.P.values())if(p.kat<k||p.kat==k&&p.id<b){b=p.id;k=p.kat}return b},
   // --- kimlik
