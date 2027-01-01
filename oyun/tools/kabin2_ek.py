@@ -40,8 +40,8 @@ if 'teyp' in E2 or 'telsizT' in E2:
 if 'perde' in E2:      # ön camın üstünde püsküllü perde
     vs=[];fs=[];N=132
     for i in range(N+1):
-        x=-1.04+2.08*i/N; q=Vector(WT(x)); sk=.055+.045*abs(math.sin(i/N*math.pi*9))
-        for y,z in((.045,-.05),(.0,-.062),(-sk*.55,-.064),(-sk,-.060)): vs.append((x,q.y+y-.005,q.z+z+.006*math.sin(i*1.9)))
+        x=-1.04+2.08*i/N; q=Vector(WT(x)); sk=.085+.045*abs(math.sin(i/N*math.pi*9)); D_=-.11*(abs(x)/XW)**3; q=Vector((x,YT-.20,2.47+D_))
+        for y,z in((.02,.0),(.0,-.008),(-sk*.55,-.012),(-sk,-.008)): vs.append((x,q.y+y-.005,q.z+z+.006*math.sin(i*1.9)))
     for i in range(N):
         for j in range(3): a=i*4+j; fs.append([a,a+1,a+5,a+4])
     mk('onperde',vs,fs,'perde',w=1.1,ang=70); tube([(vs[i*4+3][0],vs[i*4+3][1],vs[i*4+3][2]) for i in range(0,N+1)],.0042,'puskul',5,w=.7)

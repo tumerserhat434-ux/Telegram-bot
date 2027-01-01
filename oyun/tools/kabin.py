@@ -128,7 +128,7 @@ if Q['konsol']=='raf':       # sığ raf: telsiz ve iki hoparlör
     for x in(-.62,.62): F=fr((x,YT-.135,2.20),(-.45,math.pi,0)); lathe([(.062,-.004),(.066,.008),(.055,.012),(.052,.006),(.03,.0),(.0,.004)],'siyah',F,28,w=1); [rbox((0,-.045+i*.015,.010),(.10*math.sqrt(1-((-.045+i*.015)/.056)**2),.004,.004),.001,'metal',F=F,seg=1,w=.8) for i in range(7)]
     rbox((.02,YT-.165,2.27),(.24,.065,.17),.008,'siyah',w=1.1); F=fr((.02,YT-.165,2.183),(0,math.pi,0)); rbox((.03,.004,.0),(.075,.03,.003),.001,'mavi',F=F,w=1.3); [lathe([(.011,0),(.0105,.012),(.0,.013)],'krom',F@Matrix.Translation((a,-.004,0)),14,w=1.2) for a in(-.09,-.055,.095)]
 for s in(1,-1):
-    rbox((s*.56,YT-.262,2.52),(.62,.17,.016),.007,Q.get('siper','tavan'),rot=(.95,0,0),w=.7); tube([(s*.27,YT-.215,2.44),(s*.85,YT-.215,2.44)],.006,'siyah',8)     # güneşlikler
+    if 'perde' not in Q.get('ek2',()): rbox((s*.56,YT-.262,2.52),(.62,.17,.016),.007,Q.get('siper','tavan'),rot=(.95,0,0),w=.7); tube([(s*.27,YT-.215,2.44),(s*.85,YT-.215,2.44)],.006,'siyah',8)     # güneşlikler
     (rbox((s*.2,YT-.1,2.1),(.11,.02,.07),.008,'siyah',w=.8),rbox((s*.2,YT-.112,2.1),(.085,.006,.05),.003,'ikon',w=.8)) if Q['konsol']!='yok' else 0          # okuma lambası
 # ön cam çerçevesi (siyah bant) + direkler
 WB=lambda x:(x,YS+.035,2.80-.13*(abs(x)/XW)**3); WT=lambda x:(x,YT-.10,2.60-.11*(abs(x)/XW)**3)
