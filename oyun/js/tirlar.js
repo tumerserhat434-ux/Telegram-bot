@@ -39,7 +39,7 @@ const Dorse={
 };
 const Tir={sahip:{emektar:1},aktif:'emektar',mal:{},P:null,
   // paketi yükle: ağ + kaplama; yalnız gereken tır bellekte durur
-  yukle(k,uz){const K=uz&&!this.mal[k]?k+'~':k;return this.mal[K]||(this.mal[K]=(async()=>{if(!window.TIRV?.[k])await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`assets/tir/${k}.js`;s.onload=ok;s.onerror=()=>no(new Error('Tır dosyası inmedi'));document.head.append(s);setTimeout(()=>s.remove(),0)});
+  yukle(k,uz){const K=uz&&!this.mal[k]?k+'~':k;return this.mal[K]||(this.mal[K]=(async()=>{if(!window.TIRV?.[k])await icerik(`assets/tir/${k}.js`,'Tır dosyası inmedi');
       const D=TIRV[k];TIRV[k]=null;const b=atob(D.g),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
       const tx=async(s,c,n)=>{const im=(await loadImg(s)).image;let src=im;if(n<im.width){src=document.createElement('canvas');src.width=src.height=n;src.getContext('2d').drawImage(im,0,0,n,n)}const t=new THREE.Texture(src);t.flipY=false;t.colorSpace=c?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=c?6:2;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.needsUpdate=true;return t};
       const n=uz||G.q=='dusuk'?1024:2048;const[g,c,o,nr]=await Promise.all([new THREE.GLTFLoader().parseAsync(a.buffer,''),tx(D.c,1,n),tx(D.o,0,n/2),D.n&&tx(D.n,0,uz||G.q!='yuksek'&&G.q!='ultra'?1024:2048)]);const m={};for(const q of g.scene.children)m[q.name]=q;return{T:Kapi.hazirla(k,m,D),f:nr?[c,o,nr]:[c,o],ref:D.ref||TIRLAR[k].ref,K}})().catch(e=>{delete this.mal[K];throw e}))},

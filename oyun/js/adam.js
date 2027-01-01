@@ -9,7 +9,7 @@ const Adam={hz:{},
   boy:()=>G.q=='dusuk'?1024:2048,
   oyuncu(){const a=window.SOFOR,c=window.CANTA;window.SOFOR=window.CANTA=null;return a?this.kur(a,this.boy(),c):null},
   // çalışanlar oyun açıldıktan sonra sırayla iner; inene kadar eski işçiler durur
-  async isciler(){for(const k of['i1','i2','i3','i4','i5'])try{await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`assets/isci/${k}.js`;s.onload=ok;s.onerror=()=>no(new Error('İşçi dosyası inmedi'));document.head.append(s);setTimeout(()=>s.remove(),0)});const D=ISCI[k];ISCI[k]=null;Me.src[k]=await this.kur(D,G.q=='dusuk'?512:G.q=='orta'?1024:1536);await new Promise(r=>setTimeout(r,250))}catch(e){console.warn(e)}},
+  async isciler(){for(const k of['i1','i2','i3','i4','i5'])try{await icerik(`assets/isci/${k}.js`,'İşçi dosyası inmedi');const D=ISCI[k];ISCI[k]=null;Me.src[k]=await this.kur(D,G.q=='dusuk'?512:G.q=='orta'?1024:1536);await new Promise(r=>setTimeout(r,250))}catch(e){console.warn(e)}},
   // i1..i5 hazırsa onu, değilse eski modeli ver
   sec:(k,y)=>Me.src?.[k]?k:y
 };

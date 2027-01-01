@@ -26,7 +26,7 @@ const Kabin={m:null,bs:new THREE.Object3D(),D:5.5,T:{},gn:{value:1},ez:{value:ne
   async ac(D,k){const{m,mat}=await this.pak(D),s=KSTIL[k],S={k,s,m,mat};if(D.h){S.h=await this.pak(D.h);S.yer=D.yer;S.p=await this.ortak();this.pano(S)}if(!D.h||s.dijital)S.kad=this.kadran(s);if(s.led)S.led=new THREE.MeshBasicMaterial({color:s.led,toneMapped:true});return S},
   // yedi kabinin ortak küçük parçaları: gösterge kasası, düğmeler, el freni valfi, kontak anahtarı
   ortak(){return this.op||(this.op=(async()=>{await this.dosya('parca');const D=window.KPARCA;window.KPARCA=null;const P=await this.pak(D),o=P.m.saat,a=o.geometry.attributes.position;P.z=0;o.updateMatrix();for(let i=0;i<a.count;i++){_k1.fromBufferAttribute(a,i).applyMatrix4(o.matrix);if(Math.hypot(_k1.x,_k1.y)<.03)P.z=Math.max(P.z,_k1.z)}P.z+=.0006;return P})().catch(e=>{this.op=null;throw e}))},
-  dosya:k=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=`assets/kabin/${k}.js`;s.onload=ok;s.onerror=()=>no(new Error('Kabin dosyası inmedi'));document.head.append(s);setTimeout(()=>s.remove(),0)}),
+  dosya:k=>icerik(`assets/kabin/${k}.js`,'Kabin dosyası inmedi'),
   // tırın kendi kabini: dosyası yalnız gerekince iner, kullanılmayan bellekten silinir
   al(k){return k=='temel'?Promise.resolve(this.S):this.T[k]||(this.T[k]=(async()=>{if(!window.KABINT?.[k])await this.dosya(k);const D=KABINT[k];KABINT[k]=null;return this.ac(D,k)})().catch(e=>{delete this.T[k];throw e}))},
   async degis(v,k){if(v.kbT==k)return;v.kbT=k;try{const S=await this.al(k);if(v.sil||v.kbT!=k)return;if(v.kbK)v.icn.remove(v.kbK);this.kur(v,S);const b=v==G.veh||v==G.yolcu?Me.b?.el:null;if(b)for(const h of[b.h.L,b.h.R]){h.g=null;h.t=0}this.temizle()}catch(e){console.warn('kabin',e);if(v.kbT==k)v.kbT=''}},
