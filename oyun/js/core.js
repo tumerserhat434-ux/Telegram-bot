@@ -21,8 +21,9 @@ function fbm(x,z,o){let s=0,a=.5,f=1;for(let i=0;i<o;i++){s+=a*pn(x*f+i*17.3,z*f
 function ridged(x,z,o){let s=0,a=.5,f=1,w=1;for(let i=0;i<o;i++){let n=1-Math.abs(pn(x*f+i*31.7,z*f+i*11.9));n*=n*w;w=clamp(n*1.6);s+=a*n;a*=.5;f*=2.07}return s}
 const _v1=V3(),_v2=V3(),_v3=V3(),_v4=V3(),_q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_m1=new THREE.Matrix4();
 
-// Sonradan inen içerik dosyası (tır, kabin, işçi). Web sayfasında PAKET=1'dir: dosyanın sıkıştırılmış hâli (.bin, tools/sayfa.py) iner, açılıp aynen çalıştırılır
-const icerik=async(yol,hata)=>{if(!window.PAKET)return new Promise((ok,no)=>{const s=document.createElement('script');s.src=yol;s.onload=ok;s.onerror=()=>no(new Error(hata));document.head.append(s);setTimeout(()=>s.remove(),0)});
-  let b;try{const r=await fetch(yol.replace(/\.js$/,'.bin'));if(!r.ok)throw r.status;b=new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())}catch(e){throw new Error(hata+' ('+(e.message||e)+')')}
-  const n=new DataView(b.buffer).getUint32(0,true),L=JSON.parse(new TextDecoder().decode(b.subarray(4,4+n))),K=[];let o=4+n;const iskelet=new TextDecoder().decode(b.subarray(o,o+=L[0]));for(const u of L.slice(1)){let s='';for(let i=0;i<u;i+=24576)s+=btoa(String.fromCharCode.apply(null,b.subarray(o+i,o+Math.min(u,i+24576))));o+=u;K.push(s)}
+// Sonradan inen içerik dosyası (tır, kamyon, kabin, işçi). Web sayfasında dosyanın içi sıkıştırılmıştır (tools/sayfa.py -> PKT): açılıp aynen çalıştırılır
+const icerik=async(yol,hata)=>{await new Promise((ok,no)=>{const s=document.createElement('script');s.src=yol;s.onload=ok;s.onerror=()=>no(new Error(hata));document.head.append(s);setTimeout(()=>s.remove(),0)});
+  const p=window.PKT;if(!p||!p[yol])return;const a=atob(p[yol]),z=new Uint8Array(a.length);delete p[yol];for(let i=0;i<a.length;i++)z[i]=a.charCodeAt(i);
+  const b=new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()),n=new DataView(b.buffer).getUint32(0,true),D=new TextDecoder(),L=JSON.parse(D.decode(b.subarray(4,4+n))),K=[];let o=4+n;const iskelet=D.decode(b.subarray(o,o+=L[0]));
+  for(const u of L.slice(1)){let s='';for(let i=0;i<u;i+=24576)s+=btoa(String.fromCharCode.apply(null,b.subarray(o+i,o+Math.min(u,i+24576))));o+=u;K.push(s)}
   const s=document.createElement('script');s.textContent=iskelet.replace(/\u0001(\d+)\u0001/g,(_,i)=>K[i]);document.head.append(s);s.remove()};
