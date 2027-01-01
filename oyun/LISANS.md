@@ -64,6 +64,8 @@ Araç geliştirme parçaları, yol yardım aracı ve kurtarma malzemeleri, kanta
 
 Yedi yeni tırın (DAFAR 480, Kara Kurt 6x6, Riverland T900, Volgrad RTX, Zilar 131, Maner TGS, Tatrak 815) gövdesi, oyuncu karakteri ve sırt çantası, beş yol çalışanı ve bu tırların kabin parçaları (torpido, direksiyon, vites kolu, gösterge gövdesi, düğmeler) kullanıcının verdiği görsellere bakılarak Hyper3D Rodin ile üretildi; sadeleştirme, iskelet, kaplama ve ışık pişirme bu projenin araçlarıyla yapıldı (`tools/hyper/`). Kara Kurt, Riverland ve Maner torpidolarının temiz referans görselleri Higgsfield ile, Zilar, Tatrak, DAFAR ve Volgrad torpidolarınınki Blender'da (`tools/hyper/torpido_ref.py`) hazırlandı. Araç adları uydurmadır.
 
+Öğreticideki anlatıcı sesi yapay zekâ ile üretildi: ElevenLabs (elevenlabs.io), Voice Library'deki "Sefik" sesi. Ücretsiz planda üretildiği için ElevenLabs'in koşullarına göre ticari kullanım dışındadır ve kaynak belirtilir.
+
 Yol levhaları, yön ve köy tabelaları, tahta levhalar ile sokak lambaları bu proje için kodla çizildi ve modellendi (`js/levha.js`). Teneke ve cızırtı sesleri de kodla üretilir.
 
 Ana menü ve galerinin arka plan görselleri (akşam sahası, garaj) bu oyun için Higgsfield ile üretildi. Menü kartlarındaki resimler oyunun içinden çekildi. Fırça darbeleri ve logo `tools/firca.py` ile çizildi; logodaki harfler Anton, arayüz yazısı Barlow Condensed yazı tipidir (ikisi de SIL Open Font License 1.1).
